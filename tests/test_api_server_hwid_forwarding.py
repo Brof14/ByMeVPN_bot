@@ -188,5 +188,118 @@ class TestSubscriptionHwidForwarding(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(failed.exception.status_code, 503)
 
 
+class TestSubscriptionExpiryRecovery(unittest.IsolatedAsyncioTestCase):
+    async def test_subscription_userinfo_is_read_from_panel_with_allowed_device_headers(self):
+        calls = []
+        userinfo = "upload=123; download=456; total=1000000; expire=1893456000"
+
+        class Response:
+            status_code = 200
+            headers = {"Subscription-Userinfo": userinfo}
+
+        class Client:
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *args):
+                return False
+
+            async def get(self, url, headers=None):
+                calls.append((url, dict(headers or {})))
+                return Response()
+
+        with patch.object(api_router.httpx, "AsyncClient", return_value=Client()):
+            result = await api_router.fetch_subscription_userinfo(
+                "https://subscription.example.invalid:2096/yay/test-only",
+                {
+                    "X-HWID": "device-hwid",
+                    "X-Device-OS": "Android",
+                    "Authorization": "Bearer must-not-forward",
+                    "Cookie": "must-not-forward",
+                },
+            )
+
+        self.assertEqual(result, userinfo)
+        self.assertEqual(calls[0][0], "https://127.0.0.1:2096/yay/test-only")
+        self.assertEqual(calls[0][1]["Host"], "subscription.example.invalid:2096")
+        self.assertEqual(calls[0][1]["X-HWID"], "device-hwid")
+        self.assertEqual(calls[0][1]["X-Device-OS"], "Android")
+        self.assertNotIn("Authorization", calls[0][1])
+        self.assertNotIn("Cookie", calls[0][1])
+
+    def test_expiry_parser_accepts_only_positive_unix_timestamps(self):
+        self.assertEqual(
+            api_router.parse_subscription_expiry("upload=1; download=2; expire=1893456000"),
+            1893456000,
+        )
+        self.assertEqual(api_router.parse_subscription_expiry("upload=1; expire=0"), 0)
+        self.assertEqual(api_router.parse_subscription_expiry("upload=1; expire=invalid"), 0)
+        self.assertEqual(api_router.parse_subscription_expiry(None), 0)
+
+    async def test_panel_feed_expiry_recovers_status_when_client_expiry_is_missing(self):
+        expiry = int(api_router.time.time()) + 86400
+        panel_client = {
+            "uuid": "11111111-2222-3333-4444-555555555555",
+            "subscription_url": "https://subscription.example.invalid:2096/yay/test-only",
+            "expiry_time": 0,
+            "limit_hwid": 2,
+            "enable": True,
+        }
+        with (
+            patch.object(api_router.database, "get_user_keys", new=AsyncMock(return_value=[])),
+            patch.object(api_router.database, "get_trial_claim_reservation", new=AsyncMock(return_value=None)),
+            patch("xui_client.get_xui_client_details", new=AsyncMock(return_value=panel_client)),
+            patch.object(
+                api_router,
+                "fetch_subscription_userinfo",
+                new=AsyncMock(return_value=f"upload=1; download=2; total=0; expire={expiry}"),
+            ) as read_userinfo,
+            patch.object(
+                api_router,
+                "fetch_and_parse_real_nodes",
+                new=AsyncMock(return_value=[{"node_code": "verified-node"}]),
+            ) as read_nodes,
+        ):
+            sub_url, servers, status = await api_router.get_user_real_subscription(
+                12345,
+                {"X-HWID": "device-hwid", "X-Device-OS": "Android"},
+            )
+
+        self.assertEqual(sub_url, panel_client["subscription_url"])
+        self.assertEqual(servers, [{"node_code": "verified-node"}])
+        self.assertEqual(status["status"], "active")
+        self.assertEqual(status["expires_at_unix"], expiry)
+        self.assertEqual(status["seconds_remaining"], expiry - int(api_router.time.time()))
+        self.assertIsNone(status["plan_code"])
+        self.assertEqual(status["plan_name"], "Подписка ByMeVPN")
+        read_userinfo.assert_awaited_once()
+        read_nodes.assert_awaited_once()
+
+    async def test_missing_expiry_metadata_remains_unknown_instead_of_fabricating_access(self):
+        panel_client = {
+            "uuid": "11111111-2222-3333-4444-555555555555",
+            "subscription_url": "https://subscription.example.invalid:2096/yay/test-only",
+            "expiry_time": 0,
+            "limit_hwid": 2,
+            "enable": True,
+        }
+        with (
+            patch.object(api_router.database, "get_user_keys", new=AsyncMock(return_value=[])),
+            patch.object(api_router.database, "get_trial_claim_reservation", new=AsyncMock(return_value=None)),
+            patch("xui_client.get_xui_client_details", new=AsyncMock(return_value=panel_client)),
+            patch.object(api_router, "fetch_subscription_userinfo", new=AsyncMock(return_value=None)),
+            patch.object(api_router, "fetch_and_parse_real_nodes", new=AsyncMock()) as read_nodes,
+        ):
+            _, servers, status = await api_router.get_user_real_subscription(
+                12345,
+                {"X-HWID": "device-hwid"},
+            )
+
+        self.assertEqual(servers, [])
+        self.assertEqual(status["status"], "unknown")
+        self.assertEqual(status["trial_unavailable_reason"], "subscription_verification_required")
+        read_nodes.assert_not_awaited()
+
+
 if __name__ == "__main__":
     unittest.main()
