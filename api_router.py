@@ -652,6 +652,74 @@ async def fetch_and_parse_real_nodes(
     return servers
 
 
+def parse_subscription_expiry(user_info_header: Optional[str]) -> int:
+    """Extract the panel's authoritative Unix expiry from Subscription-Userinfo."""
+    if not user_info_header:
+        return 0
+    for field in user_info_header.split(";"):
+        key, separator, value = field.partition("=")
+        if not separator or key.strip().casefold() != "expire":
+            continue
+        try:
+            expiry = int(value.strip())
+        except (TypeError, ValueError):
+            return 0
+        return expiry if expiry > 0 else 0
+    return 0
+
+
+async def fetch_subscription_userinfo(
+    sub_url: str,
+    request_headers: Optional[Dict[str, str]] = None,
+) -> Optional[str]:
+    """Read trusted panel subscription metadata without logging or exposing its URL."""
+    parsed = urlparse(sub_url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return None
+
+    scheme = parsed.scheme
+    local_url = f"{scheme}://127.0.0.1:{parsed.port or 2096}{parsed.path}"
+    if parsed.query:
+        local_url = f"{local_url}?{parsed.query}"
+
+    allowed_headers = ("X-HWID", "X-Device-OS", "X-Ver-OS", "X-Device-Model", "User-Agent")
+    upstream_headers = {
+        name: value for name in allowed_headers
+        if (value := (request_headers or {}).get(name))
+    }
+    host_header = f"[{parsed.hostname}]" if ":" in parsed.hostname else parsed.hostname
+    if parsed.port:
+        host_header = f"{host_header}:{parsed.port}"
+    upstream_headers["Host"] = host_header
+
+    def _userinfo(response: Any) -> Optional[str]:
+        if response.status_code != 200:
+            return None
+        return (
+            response.headers.get("Subscription-Userinfo")
+            or response.headers.get("subscription-userinfo")
+        )
+
+    try:
+        # The local panel listener may use a hostname-specific certificate;
+        # this exception is scoped to loopback only.
+        async with httpx.AsyncClient(verify=False, timeout=5.0) as local_client:
+            response = await local_client.get(local_url, headers=upstream_headers)
+            header = _userinfo(response)
+            if header:
+                return header
+    except Exception:
+        pass
+
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as public_client:
+            response = await public_client.get(sub_url, headers=upstream_headers)
+            return _userinfo(response)
+    except Exception as exc:
+        logger.warning("Subscription metadata lookup failed (%s)", type(exc).__name__)
+        return None
+
+
 async def get_user_real_subscription(
     user_id: int,
     request_headers: Optional[Dict[str, str]] = None,
@@ -724,6 +792,20 @@ async def get_user_real_subscription(
                     sub_url = links[0]
         except Exception as e:
             logger.warning(f"Error checking 3x-ui for user {user_id}: {e}")
+
+    # Some panel versions omit expiry_time from the client object while
+    # still publishing the authoritative expiry in Subscription-Userinfo.
+    # Recover only a positive Unix timestamp from the same server-issued feed;
+    # never turn a missing/zero expiry into an assumed active subscription.
+    if sub_url and expiry_ts <= 0:
+        user_info = await fetch_subscription_userinfo(sub_url, request_headers)
+        feed_expiry = parse_subscription_expiry(user_info)
+        if feed_expiry > 0:
+            expiry_ts = feed_expiry
+            # A panel-only subscription has no locally verified plan duration.
+            # Keep its access dates, but do not infer a 1-month product.
+            if best_key is None:
+                days_count = 0
 
     # If no active subscription or expired: return none and empty servers (NO FAKE SERVERS)
     if not sub_url or (expiry_ts and expiry_ts <= now):
@@ -835,7 +917,7 @@ async def get_user_real_subscription(
     sub_dict = {
         "status": "trial" if is_trial else "active",
         "plan_code": plan_code,
-        "plan_name": f"Подписка ByMeVPN ({days_count} дн.)",
+        "plan_name": f"Подписка ByMeVPN ({days_count} дн.)" if days_count > 0 else "Подписка ByMeVPN",
         "expires_at": expires_at,
         "expires_at_utc": expires_at_utc,
         "expires_at_unix": expiry_ts,
