@@ -1042,6 +1042,40 @@ async def cb_legacy_connect_button(callback: CallbackQuery):
     await _open_connect_page(callback, key_id)
 
 
+@router.callback_query(F.data.startswith("key_tiktok:"))
+async def cb_tiktok_iphone_guide(callback: CallbackQuery, bot: Bot):
+    """Show the optional iPhone TikTok setup guide for the owner's active key."""
+    try:
+        key_id = int(callback.data.split(":", 1)[1])
+    except (IndexError, ValueError):
+        await callback.answer("Подписка не найдена.", show_alert=True)
+        return
+
+    key = await get_key_by_id(key_id)
+    if not key or key["user_id"] != callback.from_user.id:
+        await callback.answer("Подписка не найдена.", show_alert=True)
+        return
+    if int(key.get("expiry") or 0) <= int(time.time()):
+        await callback.answer("Для этой инструкции нужна активная подписка.", show_alert=True)
+        return
+
+    await safe_answer(callback)
+    text = (
+        "<b>TikTok на iPhone</b>\\n\\n"
+        "Если TikTok недоступен или работает некорректно, попробуйте выполнить настройку в таком порядке:\\n\\n"
+        "<b>1.</b> Откройте «Настройки» iPhone → «Основные» → «Язык и регион» → «Регион» и выберите США.\\n"
+        "<b>2.</b> Перед удалением TikTok сохраните нужные черновики: локальные черновики могут пропасть после удаления приложения.\\n"
+        "<b>3.</b> Удалите TikTok, если готовы к этому шагу.\\n"
+        "<b>4.</b> Подключите ByMeVPN к серверу США.\\n"
+        "<b>5.</b> Заново установите TikTok и только после подключения VPN откройте приложение и войдите в аккаунт.\\n\\n"
+        "<i>Это не гарантирует доступ: на доступность TikTok также могут влиять настройки Apple ID и App Store, а также ограничения самого сервиса.</i>"
+    )
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="← К подписке", callback_data=f"key_info:{key_id}")
+    ]])
+    await send_or_edit(bot, callback, text, keyboard, photo=KEY)
+
+
 # ---------------------------------------------------------------------------
 # Renew key → go to buy flow
 # ---------------------------------------------------------------------------
