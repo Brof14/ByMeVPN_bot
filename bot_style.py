@@ -260,6 +260,7 @@ _PREFIX_ICONS = (
     ("key_device:", "devices"),
     ("key_info:", "subscription"),
     ("key_instructions:", "connect"),
+    ("key_tiktok:", "ios"),
     ("key_renew:", "renew"),
     ("key_settings:", "settings"),
     ("manage_payment_methods", "card"),
