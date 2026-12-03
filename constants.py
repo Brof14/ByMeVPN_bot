@@ -274,8 +274,11 @@ def format_days_left(expiry: int) -> str:
     left = expiry - int(time.time())
     if left <= 0:
         return "истёк"
-    d = left // SECONDS_PER_DAY
-    if d > 0:
+    # A key that expires tomorrow still has one full day of access, so round
+    # up like the customer-facing key screen instead of truncating 11d23h to
+    # 11 days. Under 24 hours, keep the more precise hour display.
+    if left >= SECONDS_PER_DAY:
+        d = (left + SECONDS_PER_DAY - 1) // SECONDS_PER_DAY
         return f"{d} дн."
-    h = left // 3600
+    h = max(1, left // 3600)
     return f"{h} ч."

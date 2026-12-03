@@ -1599,7 +1599,7 @@ async def cb_user_keys(callback: CallbackQuery):
             f"{status} <b>#{k['id']}</b> {k.get('remark','')}\n"
             f"   👤 User ID: {uid}\n"
             f"   📅 Создан: {created_str}\n"
-            f"   ⏳ До: {fmt_date(k['expiry'])} ({k['days']} дн.)"
+            f"   ⏳ До: {fmt_date(k['expiry'])} ({fmt_days_left(int(k['expiry']))})"
         )
     await callback.message.edit_text(
         "\n".join(lines), parse_mode="HTML",

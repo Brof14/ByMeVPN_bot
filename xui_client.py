@@ -102,6 +102,33 @@ async def _close_failed_api(api: AsyncApi) -> None:
             logger.debug("Could not close failed 3x-ui API session: %s", close_error)
 
 
+async def _refresh_csrf_after_login(api: AsyncApi) -> None:
+    """Bind the CSRF token to the session that exists *after* login.
+
+    3x-ui 3.12 clears the anonymous session on a successful login. That removes
+    the pre-login CSRF token and sets a new authenticated session cookie, while
+    py3xui 0.7.0 keeps the pre-login token cached. Sending that stale token and
+    the new cookie makes every unsafe request fail with 403 ("CSRF validation
+    failed"). Re-read the token through the authenticated cookie and publish
+    both values to every py3xui sub-client.
+    """
+    client_api = getattr(api, "client", None)
+    if client_api is None:
+        return
+    refresh = getattr(client_api, "_get_csrf_token", None)
+    if not callable(refresh):
+        # Older panels/SDK builds have no CSRF extension at all.
+        return
+
+    await refresh()
+
+    # AsyncApi setters propagate the refreshed values (including the session
+    # cookie) to client/inbound/database/server sub-clients.
+    api.session = client_api.session
+    api.csrf_token = client_api.csrf_token
+    api.cookie_name = client_api.cookie_name
+
+
 async def _get_api() -> AsyncApi:
     """Get or create an authenticated pooled 3x-ui API connection."""
     global _api_pool
@@ -125,6 +152,9 @@ async def _get_api() -> AsyncApi:
                 # Publish the candidate only after authentication succeeds. A failed
                 # login must never poison the global pool for the process lifetime.
                 await candidate.login()
+                # 3x-ui rotates the CSRF token when login upgrades the anonymous
+                # session; py3xui 0.7.0 does not fetch the replacement itself.
+                await _refresh_csrf_after_login(candidate)
             except Exception as exc:
                 last_error = exc
                 await _close_failed_api(candidate)
@@ -1002,7 +1032,11 @@ async def delete_xui_user(user_id: int) -> bool:
         api = await _get_api()
         client_uuid = await _find_client_uuid(api, email)
         if client_uuid:
-            async def delete_from_inbound(inbound_id: int) -> None:
+            # 3x-ui deletes a client by email across all inbounds, so a single
+            # successful call is usually enough. Trying the configured inbounds
+            # one by one keeps this idempotent on older panels and avoids
+            # concurrent duplicate deletes that can look like a partial failure.
+            for inbound_id in XUI_INBOUND_IDS:
                 try:
                     await _api_call_with_retry(api.client.delete, inbound_id, client_uuid)
                 except Exception as exc:
@@ -1013,14 +1047,26 @@ async def delete_xui_user(user_id: int) -> bool:
                         email, inbound_id, type(exc).__name__,
                     )
 
-            await asyncio.gather(*(delete_from_inbound(iid) for iid in XUI_INBOUND_IDS))
+                try:
+                    if await _xui_user_absent_on_all_inbounds(api, email):
+                        logger.info("3x-ui user %s deleted and verified", email)
+                        return True
+                except Exception as exc:
+                    # Keep trying other inbounds; the final readback below
+                    # still fails closed if the panel never becomes readable.
+                    logger.warning(
+                        "3x-ui deletion readback for user %s failed (%s)",
+                        email, type(exc).__name__,
+                    )
 
         verified = await _xui_user_absent_on_all_inbounds(api, email)
         if not verified:
             logger.error("3x-ui user %s remains on at least one inbound", email)
         return verified
     except Exception as exc:
-        logger.error("Unable to confirm 3x-ui deletion for user %s (%s)", email, type(exc).__name__)
+        logger.error(
+            "Unable to confirm 3x-ui deletion for user %s: %s", email, exc
+        )
         return False
 
 

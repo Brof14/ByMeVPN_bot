@@ -127,6 +127,22 @@ def _parse_xui_inbound_ids(value: str | None) -> list[int]:
 
 
 XUI_INBOUND_IDS: list[int] = _parse_xui_inbound_ids(os.getenv("XUI_INBOUND_IDS"))
+# XUI_INBOUND_ID is accepted only as a derived compatibility alias. The plural
+# list is authoritative: an old singular value must never override a configured
+# subscription set during a panel migration.
+_legacy_inbound_id = (os.getenv("XUI_INBOUND_ID") or "").strip()
+if _legacy_inbound_id:
+    _legacy_inbound_id_value: int | None = None
+    try:
+        _legacy_inbound_id_value = int(_legacy_inbound_id)
+    except ValueError:
+        pass
+    if _legacy_inbound_id_value is not None and _legacy_inbound_id_value not in XUI_INBOUND_IDS:
+        _logging.getLogger(__name__).warning(
+            "Ignoring legacy XUI_INBOUND_ID=%s; XUI_INBOUND_IDS=%s is authoritative",
+            _legacy_inbound_id_value,
+            ",".join(map(str, XUI_INBOUND_IDS)),
+        )
 XUI_INBOUND_ID = XUI_INBOUND_IDS[0]  # primary (обратная совместимость)
 # Current panel remarks, verified against the live inbounds on 2026-10-17.
 # The panel remark is preferred at runtime; these labels are a safe fallback.

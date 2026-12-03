@@ -1,5 +1,6 @@
 """Admin deletion is an irreversible, billing-sensitive two-step operation."""
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -111,6 +112,37 @@ class AdminDeletionHandlerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(events, [])
         self.assertIn("другая операция", text)
         self.assertEqual(released, 0)
+
+
+class AdminKeyListDisplayTests(unittest.IsolatedAsyncioTestCase):
+    async def test_key_list_shows_remaining_days_not_tariff_days(self):
+        # Key #99 is a three-day trial whose expiry was extended to 15.12.2026.
+        # The list must show the actual remaining term, not the original tariff.
+        expiry = int(time.time()) + 12 * 86400 - 60
+        key = {
+            "id": 99,
+            "user_id": 1264392682,
+            "remark": "ByMeVPN_1264392682",
+            "days": 3,
+            "expiry": expiry,
+            "created": expiry - 12 * 86400,
+        }
+        callback = SimpleNamespace(
+            data="admin_user_keys:1264392682",
+            from_user=SimpleNamespace(id=1),
+            message=SimpleNamespace(edit_text=AsyncMock()),
+        )
+
+        with (
+            patch("handlers.admin._is_admin", return_value=True),
+            patch("handlers.admin.safe_answer", new=AsyncMock()),
+            patch("handlers.admin.get_user_keys", new=AsyncMock(return_value=[key])),
+        ):
+            await admin.cb_user_keys(callback)
+
+        text = callback.message.edit_text.await_args.args[0]
+        self.assertIn("(12 дн.)", text)
+        self.assertNotIn("(3 дн.)", text)
 
 
 class CancelAllMethodsTests(unittest.IsolatedAsyncioTestCase):

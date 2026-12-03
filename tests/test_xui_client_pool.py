@@ -26,16 +26,40 @@ class _FakeSession:
         self.closed = True
 
 
+class _FakeClientApi:
+    def __init__(self, csrf_error=None):
+        self.csrf_error = csrf_error
+        self.refresh_calls = 0
+        self.csrf_token = "pre-login-csrf"
+        self.session = "pre-login-session"
+        self.cookie_name = "3x-ui"
+
+    async def _get_csrf_token(self):
+        self.refresh_calls += 1
+        if self.csrf_error:
+            raise self.csrf_error
+        # 3x-ui 3.12 binds a fresh token and cookie to the authenticated session.
+        self.session = "authenticated-session"
+        self.csrf_token = "authenticated-csrf"
+        return self.csrf_token
+
+
 class _FakeApi:
-    def __init__(self, login_error=None):
+    def __init__(self, login_error=None, csrf_error=None):
         self.login_error = login_error
         self.login_calls = 0
         self.session = _FakeSession()
+        self.client = _FakeClientApi(csrf_error=csrf_error)
+        self.csrf_token = None
+        self.cookie_name = None
 
     async def login(self):
         self.login_calls += 1
         if self.login_error:
             raise self.login_error
+        # The SDK keeps the token minted before login until it is refreshed.
+        self.csrf_token = "pre-login-csrf"
+        self.cookie_name = "3x-ui"
 
 
 class TestXuiClientPool(unittest.IsolatedAsyncioTestCase):
@@ -98,7 +122,39 @@ class TestXuiClientPool(unittest.IsolatedAsyncioTestCase):
         self.assertIs(xui_client._api_pool, recovered)
         self.assertEqual(failed.login_calls, 1)
         self.assertEqual(recovered.login_calls, 1)
+        self.assertEqual(recovered.client.refresh_calls, 1)
         self.assertTrue(failed.session.closed)
+
+    async def test_login_refreshes_csrf_token_for_the_authenticated_session(self):
+        candidate = _FakeApi()
+
+        with patch("xui_client.AsyncApi", return_value=candidate):
+            api = await xui_client._get_api()
+
+        self.assertIs(api, candidate)
+        self.assertIs(xui_client._api_pool, candidate)
+        self.assertEqual(candidate.client.refresh_calls, 1)
+        self.assertEqual(candidate.csrf_token, "authenticated-csrf")
+        self.assertEqual(candidate.session, "authenticated-session")
+        self.assertEqual(candidate.cookie_name, "3x-ui")
+        self.assertNotEqual(candidate.csrf_token, "pre-login-csrf")
+
+    async def test_csrf_refresh_failure_closes_candidate_and_retries_login(self):
+        failed = _FakeApi(csrf_error=RuntimeError("csrf endpoint unavailable"))
+        recovered = _FakeApi()
+
+        with (
+            patch("xui_client.AsyncApi", side_effect=[failed, recovered]),
+            patch("xui_client.asyncio.sleep", new=AsyncMock()),
+        ):
+            api = await xui_client._get_api()
+
+        self.assertIs(api, recovered)
+        self.assertEqual(failed.login_calls, 1)
+        self.assertEqual(failed.client.refresh_calls, 1)
+        self.assertTrue(failed.session.closed)
+        self.assertEqual(recovered.client.refresh_calls, 1)
+        self.assertEqual(recovered.csrf_token, "authenticated-csrf")
 
     async def test_authentication_error_invalidates_cached_pool(self):
         cached = _FakeApi()
@@ -111,6 +167,26 @@ class TestXuiClientPool(unittest.IsolatedAsyncioTestCase):
             await xui_client._api_call_with_retry(unauthorized)
 
         self.assertIsNone(xui_client._api_pool)
+
+    async def test_invalidation_reconnects_with_a_fresh_csrf_bound_session(self):
+        xui_client._api_pool = _FakeApi()
+
+        async def csrf_rejected():
+            raise RuntimeError("HTTP 403 CSRF validation failed")
+
+        with self.assertRaisesRegex(RuntimeError, "CSRF"):
+            await xui_client._api_call_with_retry(csrf_rejected)
+
+        self.assertIsNone(xui_client._api_pool)
+
+        recovered = _FakeApi()
+        with patch("xui_client.AsyncApi", return_value=recovered):
+            api = await xui_client._get_api()
+
+        self.assertIs(api, recovered)
+        self.assertEqual(recovered.client.refresh_calls, 1)
+        self.assertEqual(recovered.csrf_token, "authenticated-csrf")
+        self.assertEqual(recovered.session, "authenticated-session")
 
     async def test_existing_client_update_failure_never_falls_through_to_add(self):
         """A found UUID must not be re-added when safe update fails."""
@@ -348,6 +424,81 @@ class TestXuiClientPool(unittest.IsolatedAsyncioTestCase):
 
         self.assertIn("Лимит устройств достигнут: 1 из 1", await run(1))
         self.assertNotIn("Лимит устройств достигнут", await run(0))
+
+
+class TestDeleteXuiUser(unittest.IsolatedAsyncioTestCase):
+    def _api(self):
+        return SimpleNamespace(client=SimpleNamespace(delete=AsyncMock()))
+
+    async def test_delete_stops_after_first_verified_absence(self):
+        api = self._api()
+
+        async def passthrough(func, *args, **kwargs):
+            return await func(*args, **kwargs)
+
+        with (
+            patch.object(xui_client, "XUI_INBOUND_IDS", [81, 82, 83]),
+            patch("xui_client._get_api", new=AsyncMock(return_value=api)),
+            patch("xui_client._find_client_uuid", new=AsyncMock(return_value="uuid-1")),
+            patch(
+                "xui_client._xui_user_absent_on_all_inbounds",
+                new=AsyncMock(return_value=True),
+            ) as verify,
+            patch("xui_client._api_call_with_retry", new=passthrough),
+        ):
+            self.assertTrue(await xui_client.delete_xui_user(123))
+
+        self.assertEqual(api.client.delete.await_count, 1)
+        self.assertEqual(verify.await_count, 1)
+
+    async def test_delete_tries_next_inbound_when_readback_still_present(self):
+        api = self._api()
+
+        async def passthrough(func, *args, **kwargs):
+            return await func(*args, **kwargs)
+
+        with (
+            patch.object(xui_client, "XUI_INBOUND_IDS", [81, 82, 83]),
+            patch("xui_client._get_api", new=AsyncMock(return_value=api)),
+            patch("xui_client._find_client_uuid", new=AsyncMock(return_value="uuid-1")),
+            patch(
+                "xui_client._xui_user_absent_on_all_inbounds",
+                new=AsyncMock(side_effect=[False, True]),
+            ),
+            patch("xui_client._api_call_with_retry", new=passthrough),
+        ):
+            self.assertTrue(await xui_client.delete_xui_user(123))
+
+        self.assertEqual(api.client.delete.await_count, 2)
+
+    async def test_delete_fails_closed_when_panel_never_confirms(self):
+        api = self._api()
+
+        async def passthrough(func, *args, **kwargs):
+            return await func(*args, **kwargs)
+
+        with (
+            patch.object(xui_client, "XUI_INBOUND_IDS", [81, 82, 83]),
+            patch("xui_client._get_api", new=AsyncMock(return_value=api)),
+            patch("xui_client._find_client_uuid", new=AsyncMock(return_value="uuid-1")),
+            patch(
+                "xui_client._xui_user_absent_on_all_inbounds",
+                new=AsyncMock(return_value=False),
+            ),
+            patch("xui_client._api_call_with_retry", new=passthrough),
+        ):
+            self.assertFalse(await xui_client.delete_xui_user(123))
+
+        self.assertEqual(api.client.delete.await_count, 3)
+
+    async def test_delete_without_configured_inbounds_never_calls_panel(self):
+        with (
+            patch.object(xui_client, "XUI_INBOUND_IDS", []),
+            patch("xui_client._get_api", new=AsyncMock()) as get_api,
+        ):
+            self.assertFalse(await xui_client.delete_xui_user(123))
+
+        get_api.assert_not_awaited()
 
 
 if __name__ == "__main__":
