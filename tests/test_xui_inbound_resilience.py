@@ -129,5 +129,43 @@ class TestPanelShareLinks(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(requested, ["panel/api/clients/subLinks/abc123"])
 
 
+class TestRecoveryInboundScan(unittest.IsolatedAsyncioTestCase):
+    async def test_missing_inbounds_are_excluded_from_recovery_scan(self):
+        import config
+        import subscription_recovery
+
+        def inbound(client_stats):
+            return SimpleNamespace(client_stats=client_stats)
+
+        async def get_by_id(inbound_id):
+            if inbound_id == 96:
+                raise ValueError("inbound 96: record not found")
+            if inbound_id == 85:
+                return inbound([SimpleNamespace(
+                    email="12345",
+                    uuid=UUID,
+                    sub_id="abc123",
+                    expiry_time=1800000000000,
+                    enable=True,
+                )])
+            return inbound([])
+
+        api = SimpleNamespace(inbound=SimpleNamespace(get_by_id=get_by_id))
+
+        async def call(func, *args, **kwargs):
+            return await func(*args, **kwargs)
+
+        with (
+            patch.object(config, "XUI_INBOUND_IDS", [85, 96, 97]),
+            patch("xui_client._get_api", new=AsyncMock(return_value=api)),
+            patch("xui_client._api_call_with_retry", new=call),
+        ):
+            inbound_ids, by_inbound = await subscription_recovery._read_inbounds(12345)
+
+        self.assertEqual(inbound_ids, [85, 97])
+        self.assertEqual(len(by_inbound[85]), 1)
+        self.assertEqual(by_inbound[97], [])
+
+
 if __name__ == "__main__":
     unittest.main()

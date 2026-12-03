@@ -110,9 +110,12 @@ if (
 
 # Inbound set is configurable for controlled panel migrations; production defaults
 # to the currently used client subscription set.
+_DEFAULT_XUI_INBOUND_IDS = "85,96,97,98,99,100,101,102,103,104"
+
+
 def _parse_xui_inbound_ids(value: str | None) -> list[int]:
     """Parse configured panel inbounds; default to the current production set."""
-    raw = (value or "13,14,40").strip()
+    raw = (value or _DEFAULT_XUI_INBOUND_IDS).strip()
     try:
         inbound_ids = [int(item.strip()) for item in raw.split(",") if item.strip()]
     except ValueError as exc:

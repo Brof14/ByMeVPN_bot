@@ -22,15 +22,24 @@ _EXPIRY_TOLERANCE = 120
 
 async def _read_inbounds(user_id: int) -> tuple[list[int], dict[int, list[dict]]]:
     from config import XUI_INBOUND_IDS
-    from xui_client import _api_call_with_retry, _get_api
+    from xui_client import _api_call_with_retry, _get_api, _inbound_record_missing
 
-    inbound_ids = [int(iid) for iid in XUI_INBOUND_IDS]
-    if not inbound_ids:
+    configured_ids = [int(iid) for iid in XUI_INBOUND_IDS]
+    if not configured_ids:
         raise RuntimeError("no_configured_inbounds")
     api = await _get_api()
 
     async def read(iid: int):
-        inbound = await _api_call_with_retry(api.inbound.get_by_id, iid)
+        try:
+            inbound = await _api_call_with_retry(api.inbound.get_by_id, iid)
+        except Exception as exc:
+            if _inbound_record_missing(exc):
+                # Prepared in advance but not created in the panel yet: it
+                # cannot hold a profile, so exclude it from the assessment
+                # instead of failing every recovery preview.
+                logger.warning("Inbound %d does not exist; skipping recovery check", iid)
+                return iid, None
+            raise
         clients = getattr(inbound, "client_stats", None)
         if clients is None:
             raise RuntimeError("inbound_state_unavailable")
@@ -47,8 +56,11 @@ async def _read_inbounds(user_id: int) -> tuple[list[int], dict[int, list[dict]]
             })
         return iid, found
 
-    results = await asyncio.gather(*(read(iid) for iid in inbound_ids))
-    return inbound_ids, dict(results)
+    results = await asyncio.gather(*(read(iid) for iid in configured_ids))
+    inbound_ids = [iid for iid, rows in results if rows is not None]
+    if not inbound_ids:
+        raise RuntimeError("no_existing_inbounds")
+    return inbound_ids, {iid: rows for iid, rows in results if rows is not None}
 
 
 async def _paid_term_coverage(key: dict) -> dict:
@@ -244,7 +256,8 @@ async def execute_key_recovery(key_id: int, admin_id: int) -> dict:
     )
     from xui_client import (
         Client, _api_call_with_retry, _get_api, _inbound_name,
-        delete_xui_user, set_xui_client_limits, update_xui_client_settings,
+        _inbound_record_missing, delete_xui_user, set_xui_client_limits,
+        update_xui_client_settings,
     )
 
     first = await assess_key_recovery(key_id)
@@ -298,7 +311,16 @@ async def execute_key_recovery(key_id: int, admin_id: int) -> dict:
                     raise RuntimeError("subscription_id_invalid")
                 api = await _get_api()
                 for iid in [int(value) for value in XUI_INBOUND_IDS]:
-                    inbound = await _api_call_with_retry(api.inbound.get_by_id, iid)
+                    try:
+                        inbound = await _api_call_with_retry(api.inbound.get_by_id, iid)
+                    except Exception as exc:
+                        if _inbound_record_missing(exc):
+                            logger.warning(
+                                "Inbound %d does not exist; skipping restore for user %s",
+                                iid, uid,
+                            )
+                            continue
+                        raise
                     current = getattr(inbound, "client_stats", None)
                     if current is None:
                         raise RuntimeError("inbound_state_unavailable")

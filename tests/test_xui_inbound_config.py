@@ -10,8 +10,9 @@ from config import _parse_xui_inbound_ids
 
 class TestXuiInboundConfig(unittest.TestCase):
     def test_default_preserves_the_current_production_inbounds(self):
-        self.assertEqual(_parse_xui_inbound_ids(None), [13, 14, 40])
-        self.assertEqual(_parse_xui_inbound_ids(""), [13, 14, 40])
+        expected = [85, 96, 97, 98, 99, 100, 101, 102, 103, 104]
+        self.assertEqual(_parse_xui_inbound_ids(None), expected)
+        self.assertEqual(_parse_xui_inbound_ids(""), expected)
 
     def test_legacy_singular_inbound_does_not_override_the_configured_list(self):
         with patch.dict(os.environ, {
