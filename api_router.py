@@ -652,6 +652,30 @@ async def fetch_and_parse_real_nodes(
     return servers
 
 
+async def _panel_share_links_as_nodes(
+    user_id: int, fallback_uuid: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """Build server nodes from the authenticated panel when the feed is empty.
+
+    The public subscription listener is HWID-gated, so server-side reads can
+    return 404 for a valid key when the device headers are absent or the HWID
+    limit is reached. The panel API still exposes the same share links.
+    """
+    try:
+        from xui_client import get_user_server_links
+        links = await get_user_server_links(user_id)
+    except Exception as exc:
+        logger.warning("Panel share-link fallback failed (%s)", type(exc).__name__)
+        return []
+    nodes: List[Dict[str, Any]] = []
+    for index, line in enumerate(links or []):
+        node = parse_single_node_line(line, index, fallback_uuid)
+        if node:
+            nodes.append(node)
+    nodes.sort(key=lambda s: 0 if s.get("config", {}).get("security") == "reality" else 1)
+    return nodes
+
+
 def parse_subscription_expiry(user_info_header: Optional[str]) -> int:
     """Extract the panel's authoritative Unix expiry from Subscription-Userinfo."""
     if not user_info_header:
@@ -891,6 +915,8 @@ async def get_user_real_subscription(
         }
 
     servers = await fetch_and_parse_real_nodes(sub_url, sub_uuid, request_headers)
+    if not servers:
+        servers = await _panel_share_links_as_nodes(user_id, sub_uuid)
 
     seconds_remaining = max(0, expiry_ts - now)
     # Preserve the legacy display string for released clients.
@@ -2656,6 +2682,11 @@ async def activate_trial(
         raise _correlated_http_error(
             503, "Пробный период создан, но список серверов пока недоступен", correlation_id,
         ) from None
+
+    if not servers:
+        servers = await _panel_share_links_as_nodes(
+            user_id, str(res.get("uuid") or ""),
+        )
 
     trial_status = {
         "status": "trial",

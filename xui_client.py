@@ -41,6 +41,15 @@ def _device_client_not_found(exc: Exception) -> bool:
     )
 
 
+def _inbound_record_missing(exc: Exception) -> bool:
+    """The panel explicitly says the configured inbound no longer exists.
+
+    Deleted inbounds must not turn a healthy provisioning run into a partial
+    failure, but transport/auth errors still have to fail closed.
+    """
+    return isinstance(exc, ValueError) and "record not found" in str(exc).casefold()
+
+
 def _device_lookup_failure(stage: str, exc: Exception) -> None:
     correlation = device_lookup_correlation.get()
     if not correlation:
@@ -551,6 +560,12 @@ async def create_xui_user(
                     logger.info("✅ Successfully added client %s to inbound %d with remark %s", email, iid, inbound_name)
                     return True
                 except Exception as e:
+                    if _inbound_record_missing(e):
+                        logger.warning(
+                            "Inbound %d no longer exists; skipping it for %s",
+                            iid, email,
+                        )
+                        return "missing"
                     err_str = str(e)
                     logger.error("❌ Inbound %d failed: %s", iid, err_str)
                     if "Duplicate" in err_str or "duplicate" in err_str.lower() or "already exists" in err_str.lower():
@@ -577,6 +592,11 @@ async def create_xui_user(
         
         results = await asyncio.gather(*create_tasks, return_exceptions=True)
         success_count = sum(1 for r in results if r is True)
+        missing_inbounds = [
+            iid for iid, result in zip(inbound_ids, results)
+            if result == "missing"
+        ]
+        required_inbound_count = len(inbound_ids) - len(missing_inbounds)
         
         # Log detailed results
         logger.info("=== Creation results for %s ===", email)
@@ -585,9 +605,16 @@ async def create_xui_user(
                 logger.error("Inbound %d: Exception - %s", iid, str(result))
             elif result is True:
                 logger.info("Inbound %d: ✅ SUCCESS", iid)
+            elif result == "missing":
+                logger.warning("Inbound %d: ⚠️ SKIPPED (removed from panel)", iid)
             else:
                 logger.error("Inbound %d: ❌ FAILED (returned False)", iid)
-        logger.info("Total successful: %d/%d", success_count, len(inbound_ids))
+        logger.info(
+            "Total successful: %d/%d existing configured inbounds%s",
+            success_count,
+            required_inbound_count,
+            f" (removed: {missing_inbounds})" if missing_inbounds else "",
+        )
         
         # Remote nodes (7,8,10,11) need sync verification - check if client actually exists on remote node
         remote_inbounds = [iid for iid in inbound_ids if iid in (7, 8, 10, 11)]
@@ -667,8 +694,11 @@ async def create_xui_user(
             if not all(client_state.values()):
                 logger.warning("⚠️ Some remote inbounds still missing client after monitoring period")
 
-        if success_count != len(inbound_ids):
-            logger.error("Incomplete panel provisioning for user %s: %d/%d mandatory inbounds", email, success_count, len(inbound_ids))
+        if required_inbound_count == 0 or success_count != required_inbound_count:
+            logger.error(
+                "Incomplete panel provisioning for user %s: %d/%d existing mandatory inbounds",
+                email, success_count, required_inbound_count,
+            )
             # Leave the partial panel state for deterministic reconciliation;
             # never return a paid-access success from an incomplete write.
             return None
@@ -1012,7 +1042,14 @@ async def _xui_user_absent_on_all_inbounds(api: AsyncApi, email: str) -> bool:
     if not XUI_INBOUND_IDS:
         return False
     for inbound_id in XUI_INBOUND_IDS:
-        inbound = await _api_call_with_retry(api.inbound.get_by_id, inbound_id)
+        try:
+            inbound = await _api_call_with_retry(api.inbound.get_by_id, inbound_id)
+        except Exception as exc:
+            if _inbound_record_missing(exc):
+                # A removed inbound cannot contain the client. Treat it as
+                # absent instead of blocking deletion verification forever.
+                continue
+            raise
         clients = getattr(inbound, "client_stats", None)
         if clients is None:
             raise RuntimeError(f"Cannot verify 3x-ui inbound {inbound_id}")
@@ -1269,6 +1306,67 @@ async def get_user_subscription_links(user_id: int) -> Optional[List[str]]:
 
     except Exception as e:
         logger.error("get_user_subscription_links FAILED for user=%d (%s)", user_id, type(e).__name__)
+        return None
+
+
+async def get_user_server_links(user_id: int) -> Optional[List[str]]:
+    """Return panel-generated share links for one client.
+
+    The public subscription listener enforces the HWID gate, so a server-side
+    fetch without the device headers can legitimately return 404. The
+    authenticated panel API already knows the client's inbounds and returns
+    the same links, which lets callers still show the active servers.
+    """
+    email = str(int(user_id))
+    try:
+        api = await _get_api()
+        client_api = api.client
+
+        sub_id = ""
+        try:
+            client = await _api_call_with_retry(client_api.get_by_email, email)
+            sub_id = getattr(client, "sub_id", "") or ""
+        except Exception as e:
+            logger.debug(
+                "get_user_server_links: get_by_email failed for %s (%s)",
+                email, type(e).__name__,
+            )
+
+        async def request(path: str) -> List[str]:
+            url = client_api._url(path)
+            response = await client_api._get(url, {"Accept": "application/json"})
+            response.raise_for_status()
+            payload = response.json()
+            if not isinstance(payload, dict) or not payload.get("success"):
+                raise RuntimeError("3x-ui links API returned an unsuccessful response")
+            raw = payload.get("obj")
+            if not isinstance(raw, list):
+                return []
+            return [
+                item.strip()
+                for item in raw
+                if isinstance(item, str) and "://" in item
+            ]
+
+        # subLinks mirrors the subscription view: it contains only inbounds
+        # that are currently enabled, so disabled standbys are not advertised.
+        if sub_id:
+            try:
+                return await _api_call_with_retry(
+                    request,
+                    f"panel/api/clients/subLinks/{quote(sub_id, safe='')}",
+                )
+            except Exception as e:
+                logger.debug(
+                    "get_user_server_links: subLinks failed for %s (%s)",
+                    email, type(e).__name__,
+                )
+
+        return await _api_call_with_retry(
+            request, f"panel/api/clients/links/{quote(email, safe='')}",
+        )
+    except Exception as e:
+        logger.warning("get_user_server_links failed for user=%d (%s)", user_id, type(e).__name__)
         return None
 
 

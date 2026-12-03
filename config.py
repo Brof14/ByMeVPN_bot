@@ -152,6 +152,15 @@ XUI_INBOUND_NAMES = {
     14: "🇩🇪Germany-3",
     15: "🇩🇪Germany-4",
     40: "ByMeVPN · 40",
+    # Current panel inbounds (2026-12-03). Live remarks still take priority;
+    # these labels keep client remarks readable if the remark lookup is skipped.
+    85: "🇩🇪Germany",
+    86: "🇪🇸Spain",
+    87: "🇪🇸Spain",
+    88: "🇪🇸Spain",
+    93: "🇩🇪Germany",
+    94: "🇩🇪Germany",
+    95: "🇩🇪Germany",
 }
 XUI_SUB_PATH = os.getenv("XUI_SUB_PATH", "sub")
 
