@@ -37,6 +37,69 @@ class TestReferralStart(unittest.IsolatedAsyncioTestCase):
         award.assert_awaited_once_with(bot, inviter_id, new_user_id)
         self.assertTrue(menu.await_args.kwargs["is_new_referral"])
 
+    async def test_middleware_marked_first_start_awards_inviter_despite_created_row(self):
+        """Production middleware registers the user before cmd_start runs.
+
+        A fresh DB lookup inside cmd_start therefore finds the row created by
+        the middleware. The forwarded first-start flag must still drive referral
+        attribution.
+        """
+        inviter_id, new_user_id = 813, 814
+        message = SimpleNamespace(
+            from_user=SimpleNamespace(
+                id=new_user_id, full_name="New User", first_name="New", username="new_user",
+            ),
+            text=f"/start {inviter_id}",
+            answer=AsyncMock(),
+        )
+        bot = SimpleNamespace()
+        state = SimpleNamespace(update_data=AsyncMock())
+        with (
+            patch("database.is_account_tombstoned", new=AsyncMock(return_value=False)),
+            patch("handlers.start.find_user_by_id", new=AsyncMock(return_value={"user_id": inviter_id})),
+            patch("handlers.start.ensure_user", new=AsyncMock()),
+            patch("database.log_analytics_event", new=AsyncMock()),
+            patch("handlers.start.get_user_keys", new=AsyncMock(return_value=[])),
+            patch("database.set_referrer", new=AsyncMock()) as set_ref,
+            patch("database.set_user_source", new=AsyncMock()),
+            patch("database.get_user_keys", new=AsyncMock(return_value=[])),
+            patch("handlers.start.get_referrer", new=AsyncMock(return_value=inviter_id)),
+            patch("referral_system_new.process_referral_click", new=AsyncMock(return_value=True)) as click,
+            patch("referral_system_new.award_referral_signup_bonus", new=AsyncMock(return_value=True)) as award,
+            patch("handlers.start._send_main_menu", new=AsyncMock()) as menu,
+        ):
+            await cmd_start(message, bot, state, is_new_user=True)
+
+        set_ref.assert_awaited_once_with(new_user_id, inviter_id)
+        click.assert_awaited_once_with(inviter_id, new_user_id)
+        award.assert_awaited_once_with(bot, inviter_id, new_user_id)
+        self.assertTrue(menu.await_args.kwargs["is_new_referral"])
+
+    async def test_returning_user_is_not_attributed_or_rewarded(self):
+        inviter_id, returning_id = 815, 816
+        message = SimpleNamespace(
+            from_user=SimpleNamespace(
+                id=returning_id, full_name="Returning", first_name="Returning", username="returning",
+            ),
+            text=f"/start {inviter_id}",
+            answer=AsyncMock(),
+        )
+        state = SimpleNamespace(update_data=AsyncMock())
+        with (
+            patch("database.is_account_tombstoned", new=AsyncMock(return_value=False)),
+            patch("handlers.start.find_user_by_id", new=AsyncMock(return_value={"user_id": inviter_id})),
+            patch("handlers.start.ensure_user", new=AsyncMock()),
+            patch("handlers.start.get_user_keys", new=AsyncMock(return_value=[])),
+            patch("database.set_referrer", new=AsyncMock()) as set_ref,
+            patch("referral_system_new.award_referral_signup_bonus", new=AsyncMock()) as award,
+            patch("handlers.start._send_main_menu", new=AsyncMock()) as menu,
+        ):
+            await cmd_start(message, SimpleNamespace(), state, is_new_user=False)
+
+        set_ref.assert_not_awaited()
+        award.assert_not_awaited()
+        self.assertFalse(menu.await_args.kwargs["is_new_referral"])
+
     async def test_unknown_inviter_does_not_trigger_a_reward(self):
         message = SimpleNamespace(
             from_user=SimpleNamespace(id=822, full_name="New", first_name="New", username=None),

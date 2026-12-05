@@ -452,7 +452,12 @@ async def _send_main_menu(
 
 @router.message(F.text.startswith("/start"))
 @monitor_performance("start_command")
-async def cmd_start(message: Message, bot: Bot, state: FSMContext) -> None:
+async def cmd_start(
+    message: Message,
+    bot: Bot,
+    state: FSMContext,
+    is_new_user: bool | None = None,
+) -> None:
     """
     /start — register or return to main menu.
     Supports referral links: /start 123456
@@ -470,7 +475,14 @@ async def cmd_start(message: Message, bot: Bot, state: FSMContext) -> None:
             await message.answer("Этот аккаунт удалён. Если это ошибка, обратитесь в поддержку.")
             return
         is_first_start = True
+    elif is_new_user is not None:
+        # UserProfileMiddleware registers the user before this handler and
+        # forwards whether the account existed beforehand. Relying on a fresh
+        # DB lookup here would always see the middleware-created row and silently
+        # disable referral attribution for every genuinely new user.
+        is_first_start = bool(is_new_user)
     else:
+        # Direct calls (tests, scripts) still work without the middleware data.
         is_first_start = await find_user_by_id(user_id) is None
 
     # Register user (idempotent)

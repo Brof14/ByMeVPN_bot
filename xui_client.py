@@ -17,6 +17,7 @@ import httpx
 from py3xui import AsyncApi, Client
 
 from config import (
+    PUBLIC_SUB_BASE_URL,
     XUI_API_URL,
     XUI_INBOUND_IDS,
     XUI_INBOUND_NAMES,
@@ -316,6 +317,30 @@ def _build_sub_url(sub_id: str) -> str:
     parsed = urlparse(XUI_URL)
     base_url = f"{parsed.scheme}://{parsed.netloc}"
     return f"{base_url}/{XUI_SUB_PATH.strip('/')}/{sub_id}"
+
+
+def build_public_sub_url(sub_id: str) -> str:
+    """User-facing subscription URL.
+
+    ``_build_sub_url`` stays the raw 3x-ui feed used by internal fetches.
+    When ``PUBLIC_SUB_BASE_URL`` is configured, users receive the JSON endpoint
+    served by the API container instead; otherwise behaviour is unchanged.
+    """
+    if PUBLIC_SUB_BASE_URL:
+        return f"{PUBLIC_SUB_BASE_URL}/sub/{sub_id}"
+    return _build_sub_url(sub_id)
+
+
+def subscription_sub_id(url: str) -> str:
+    """Extract the subscription identifier from a panel or public JSON URL."""
+    try:
+        parsed = urlparse(url)
+        parts = [part for part in (parsed.path or "").split("/") if part]
+        if len(parts) >= 2 and parts[-2] in ("sub", XUI_SUB_PATH.strip("/")):
+            return parts[-1]
+    except Exception:
+        pass
+    return ""
 
 
 def _ms_to_ts(ms: int) -> int:
@@ -729,7 +754,7 @@ async def create_xui_user(
         # the authoritative 3x-ui subscription, not guessed defaults.
         vless_links = []
         # Генерируем ссылку на подписку
-        subscription_url = _build_sub_url(sub_id)
+        subscription_url = build_public_sub_url(sub_id)
         logger.info("Resolved subscription URL for user %s", email)
 
         return {
@@ -1179,7 +1204,7 @@ async def update_xui_user(
             datetime.fromtimestamp(final_expiry_ms / 1000).strftime("%d.%m.%Y"),
         )
 
-        subscription_url = _build_sub_url(sub_id)
+        subscription_url = build_public_sub_url(sub_id)
         return {
             "subscription_url": subscription_url,
             "username": email,
@@ -1300,7 +1325,7 @@ async def get_user_subscription_links(user_id: int) -> Optional[List[str]]:
             logger.warning("get_user_subscription_links: client %s has no sub_id", email)
             return []
 
-        url = _build_sub_url(sub_id)
+        url = build_public_sub_url(sub_id)
         logger.info("get_user_subscription_links: resolved URL for user %s", email)
         return [url]
 

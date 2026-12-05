@@ -72,6 +72,7 @@ class UserProfileMiddleware(BaseMiddleware):
                     ensure_user,
                     is_account_tombstoned,
                     reactivate_admin_deleted_account,
+                    find_user_by_id,
                 )
                 # Deleted users cannot re-enter through stale callbacks or
                 # payment events; an explicit /start may reset admin-deleted
@@ -102,7 +103,14 @@ class UserProfileMiddleware(BaseMiddleware):
                             )
                         return None
                     logger.info("Admin-deleted account restarted as a fresh Telegram user %s", user.id)
+                    is_new_user = True
+                else:
+                    # This middleware registers the user before the handler runs,
+                    # so handlers cannot detect a first /start with a DB lookup.
+                    # Pass the pre-registration state through middleware data.
+                    is_new_user = await find_user_by_id(user.id) is None
                 await ensure_user(user.id, user.username)
+                data["is_new_user"] = is_new_user
             except Exception:
                 logger.exception("Could not check Telegram account state for user %s", user.id)
                 # If account state cannot be verified, do not risk creating

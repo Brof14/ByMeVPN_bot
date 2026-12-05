@@ -1,0 +1,592 @@
+"""Public JSON subscription profiles for third-party Xray clients.
+
+The endpoint is intentionally separate from the authenticated mobile API and
+from the raw 3x-ui feed:
+
+* ``GET /sub/{sub_id}`` fetches the raw panel feed from loopback, forwards the
+  device headers required by the 3x-ui HWID gate, and returns Xray JSON
+  profiles (one least-ping balancer profile plus one profile per node).
+* ``/api/v1/servers`` and ``/api/v1/vpn/session`` keep using the raw feed and
+  the existing parser, so native clients are unchanged.
+
+The subscription exposes exactly two automatic profiles (fast TCP Reality and
+mobile XHTTP) plus one single-node profile per country from the TCP Reality
+pool. All profiles share clean remote DNS for foreign domains, local DNS for
+Russian domains, explicit Meta/Instagram plus QUIC handling, and permanent
+ad-blocking for desktop and mobile clients.
+"""
+from __future__ import annotations
+
+import base64
+import binascii
+import re
+from typing import Any, Dict, List, Optional
+from urllib.parse import urlparse
+
+import httpx
+from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse, Response
+
+from config import XUI_SUB_PATH, XUI_URL
+
+AUTO_REMARKS = "🇪🇺Авто · Самый быстрый"
+MOBILE_REMARKS = "🇪🇺Авто · Мобильный интернет"
+PROBE_URL = "https://www.gstatic.com/generate_204"
+PROBE_INTERVAL = "15s"
+MOBILE_PROBE_INTERVAL = "30s"
+PROBE_TIMEOUT = "3s"
+PROBE_SAMPLING = 2
+PROBE_METHOD = "GET"
+DOMAIN_STRATEGY = "IPIfNonMatch"
+ADBLOCK_DOMAINS = ["geosite:category-ads-all"]
+ADBLOCK_RULE = {
+    "type": "field",
+    "domain": list(ADBLOCK_DOMAINS),
+    "outboundTag": "block",
+}
+FOREIGN_DNS = "https://1.1.1.1/dns-query"
+# Yandex DNS is a Russian IP, so the first DNS routing rule sends it to
+# ``direct``. ``localhost`` is not usable on iOS/Android, where no local
+# resolver listens on 127.0.0.1:53 inside the tunnel.
+RU_DNS = "77.88.8.8"
+RU_DNS_DOMAINS = [
+    "geosite:category-ru",
+    "geosite:private",
+    "domain:ru",
+    "domain:su",
+    "domain:xn--p1ai",
+]
+DNS_QUERY_STRATEGY = "UseIPv4"
+# Static address for the probe host so burstObservatory does not need a DoH
+# round-trip during a cold start (iOS PacketTunnelProvider has a 50 MB limit).
+GSTATIC_HOST = "www.gstatic.com"
+GSTATIC_IP = "142.250.74.195"
+DNS_TAG = "dns-in"
+# Meta properties have their own domains/CDNs that are not always covered by
+# the generic non-CN list, so route them explicitly before any IP rule. The
+# concrete instagram/fbcdn domains are already inside the geosite categories.
+META_DOMAINS = [
+    "geosite:instagram",
+    "geosite:facebook",
+    "geosite:threads",
+    "geosite:whatsapp",
+]
+QUIC_BLOCK_RULE = {
+    "type": "field",
+    "network": "udp",
+    "port": "443",
+    "outboundTag": "block",
+}
+SNIFFING = {
+    "enabled": True,
+    "destOverride": ["http", "tls", "quic"],
+    "routeOnly": True,
+}
+SOCKS_PORT = 10808
+HTTP_PORT = 10809
+
+_SUB_ID_RE = re.compile(r"^[A-Za-z0-9]{8,64}$")
+_FORWARD_HEADERS = ("X-HWID", "X-Device-OS", "X-Ver-OS", "X-Device-Model", "User-Agent")
+_PASSTHROUGH_HEADERS = (
+    "Subscription-Userinfo",
+    "Profile-Title",
+    "Profile-Update-Interval",
+    "Support-Url",
+    "Profile-Web-Page-Url",
+    "Announce",
+    "Cache-Control",
+)
+_HWID_HEADERS = (
+    "X-Hwid-Active",
+    "X-Hwid-Blocked",
+    "X-Hwid-Not-Supported",
+    "X-Hwid-Limit",
+    "X-Hwid-Max-Devices-Reached",
+)
+
+router = APIRouter()
+
+
+# ---------------------------------------------------------------------------
+# Panel feed
+# ---------------------------------------------------------------------------
+
+def _panel_origin() -> tuple[str, str]:
+    """Return the loopback feed base URL and the Host header 3x-ui expects."""
+    parsed = urlparse(XUI_URL)
+    port = parsed.port or 2096
+    host = parsed.netloc or "bymevpn.duckdns.org"
+    base = f"https://127.0.0.1:{port}/{XUI_SUB_PATH.strip('/')}"
+    return base, host
+
+
+def panel_feed_url(sub_id: str) -> str:
+    """Loopback URL of the raw 3x-ui feed for one subscription."""
+    base, _ = _panel_origin()
+    return f"{base}/{sub_id}"
+
+
+def _forward_headers(request: Request) -> Dict[str, str]:
+    return {
+        name: value
+        for name in _FORWARD_HEADERS
+        if (value := request.headers.get(name))
+    }
+
+
+async def fetch_panel_feed(sub_id: str, request: Request) -> httpx.Response:
+    """Fetch the raw feed, preserving the device headers used by the HWID gate."""
+    _, host = _panel_origin()
+    headers = _forward_headers(request)
+    headers["Host"] = host
+    async with httpx.AsyncClient(verify=False, timeout=10.0) as client:
+        return await client.get(panel_feed_url(sub_id), headers=headers)
+
+
+# ---------------------------------------------------------------------------
+# Parsing
+# ---------------------------------------------------------------------------
+
+def decode_subscription_links(raw: str) -> List[str]:
+    """Decode a base64 3x-ui body, tolerating an already plain-text body."""
+    text = raw or ""
+    compact = "".join(text.split())
+    if compact:
+        try:
+            decoded = base64.b64decode(
+                compact + "=" * (-len(compact) % 4), validate=False
+            ).decode("utf-8", "ignore")
+        except (binascii.Error, ValueError):
+            decoded = ""
+        if "://" in decoded:
+            text = decoded
+    return [
+        line.strip()
+        for line in text.splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    ]
+
+
+def parse_supported_nodes(raw: str) -> List[Dict[str, Any]]:
+    """Parse all VLESS nodes from the feed; Xray JSON cannot express Hysteria2."""
+    from api_router import parse_single_node_line
+
+    nodes: List[Dict[str, Any]] = []
+    for index, line in enumerate(decode_subscription_links(raw)):
+        node = parse_single_node_line(line, index)
+        if not node:
+            continue
+        if (node.get("config") or {}).get("protocol") != "vless":
+            continue
+        nodes.append(node)
+    nodes.sort(
+        key=lambda node: 0
+        if (node.get("config") or {}).get("security") == "reality"
+        else 1
+    )
+    return nodes
+
+
+# ---------------------------------------------------------------------------
+# Xray JSON builders
+# ---------------------------------------------------------------------------
+
+def _alpn(value: str) -> List[str]:
+    return [item.strip() for item in (value or "").split(",") if item.strip()]
+
+
+def _stream_settings(config: Dict[str, Any]) -> Dict[str, Any]:
+    network = str(config.get("network") or "tcp").lower()
+    security = str(config.get("security") or "none").lower()
+    stream: Dict[str, Any] = {"network": network, "security": security}
+
+    if security == "reality":
+        stream["realitySettings"] = {
+            "serverName": config.get("server_name") or "",
+            "fingerprint": config.get("fingerprint") or "chrome",
+            "publicKey": config.get("public_key") or "",
+            "shortId": config.get("short_id") or "",
+            "spiderX": "/",
+        }
+    elif security == "tls":
+        tls: Dict[str, Any] = {
+            "serverName": config.get("server_name") or "",
+            "fingerprint": config.get("fingerprint") or "chrome",
+            "allowInsecure": False,
+        }
+        alpn = _alpn(config.get("alpn") or "")
+        if alpn:
+            tls["alpn"] = alpn
+        stream["tlsSettings"] = tls
+
+    if network == "tcp":
+        stream["tcpSettings"] = {"header": {"type": "none"}}
+    elif network == "grpc":
+        grpc: Dict[str, Any] = {"serviceName": config.get("transport_path") or ""}
+        mode = str(config.get("transport_mode") or "").lower()
+        if mode:
+            grpc["multiMode"] = mode in ("multi", "true", "1")
+        stream["grpcSettings"] = grpc
+    elif network == "ws":
+        ws: Dict[str, Any] = {"path": config.get("transport_path") or "/"}
+        if config.get("transport_host"):
+            ws["headers"] = {"Host": config["transport_host"]}
+        stream["wsSettings"] = ws
+    elif network == "httpupgrade":
+        upgrade: Dict[str, Any] = {"path": config.get("transport_path") or "/"}
+        if config.get("transport_host"):
+            upgrade["host"] = config["transport_host"]
+        stream["httpupgradeSettings"] = upgrade
+    elif network == "xhttp":
+        xhttp: Dict[str, Any] = {
+            "path": config.get("transport_path") or "/",
+            "mode": config.get("transport_mode") or "auto",
+        }
+        if config.get("transport_host"):
+            xhttp["host"] = config["transport_host"]
+        # Reuse the HTTP/2 session instead of reconnecting for every burst of
+        # mobile traffic. This is a client-side hint only; the panel inbound
+        # does not need any matching server-side option.
+        xhttp["xmux"] = {"hKeepAlivePeriod": 30}
+        stream["xhttpSettings"] = xhttp
+    return stream
+
+
+def build_outbound(node: Dict[str, Any], tag: str) -> Dict[str, Any]:
+    config = node.get("config") or {}
+    user: Dict[str, Any] = {
+        "id": config.get("uuid") or "",
+        "encryption": config.get("encryption") or "none",
+    }
+    flow = config.get("flow") or ""
+    if flow:
+        user["flow"] = flow
+    return {
+        "tag": tag,
+        "protocol": "vless",
+        "settings": {
+            "vnext": [
+                {
+                    "address": config.get("server") or "",
+                    "port": int(config.get("port") or 443),
+                    "users": [user],
+                }
+            ]
+        },
+        "streamSettings": _stream_settings(config),
+    }
+
+
+def _inbounds() -> List[Dict[str, Any]]:
+    return [
+        {
+            "tag": "socks-in",
+            "listen": "127.0.0.1",
+            "port": SOCKS_PORT,
+            "protocol": "socks",
+            "settings": {"auth": "noauth", "udp": True},
+            "sniffing": dict(SNIFFING),
+        },
+        {
+            "tag": "http-in",
+            "listen": "127.0.0.1",
+            "port": HTTP_PORT,
+            "protocol": "http",
+            "settings": {},
+            "sniffing": dict(SNIFFING),
+        },
+    ]
+
+
+def _base_config(remarks: str) -> Dict[str, Any]:
+    return {
+        "remarks": remarks,
+        "log": {"loglevel": "none"},
+        "inbounds": _inbounds(),
+    }
+
+
+def fast_nodes(nodes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Nodes eligible for the leastPing pool: fast TCP Reality only.
+
+    gRPC/XHTTP and other transports are still exposed as individual profiles,
+    but probing them adds latency, so they stay out of the automatic pool.
+    When there are no TCP Reality nodes at all, fall back to every node.
+    """
+    selected = []
+    for node in nodes:
+        config = node.get("config") or {}
+        network = str(config.get("network") or "").lower()
+        security = str(config.get("security") or "").lower()
+        if network == "tcp" and security == "reality":
+            selected.append(node)
+    return selected or list(nodes)
+
+
+def xhttp_nodes(nodes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Nodes eligible for the mobile pool: XHTTP transport only."""
+    selected = []
+    for node in nodes:
+        config = node.get("config") or {}
+        if str(config.get("network") or "").lower() == "xhttp":
+            selected.append(node)
+    return selected
+
+
+def _dns_config() -> Dict[str, Any]:
+    """Split DNS between a Russian resolver and clean remote DoH.
+
+    Two flat servers only: no heavy ``geolocation-!cn`` geosite (it is costly
+    on iOS and misclassifies some Russian services) and no ``localhost`` (not
+    available on phones). ``77.88.8.8`` matches the first routing rule by
+    ``geoip:ru`` and goes ``direct``; the DoH endpoint is contacted by IP so it
+    needs no bootstrap and follows the proxy/balancer rule. IPv4-only
+    resolution avoids broken mobile IPv6 and Happy Eyeballs delays.
+    """
+    return {
+        "servers": [
+            {
+                "address": RU_DNS,
+                "domains": list(RU_DNS_DOMAINS),
+                "skipFallback": True,
+            },
+            {
+                "address": FOREIGN_DNS,
+                "skipFallback": True,
+            },
+        ],
+        "hosts": {GSTATIC_HOST: GSTATIC_IP},
+        "queryStrategy": DNS_QUERY_STRATEGY,
+        "tag": DNS_TAG,
+    }
+
+
+def _ru_rules() -> List[Dict[str, Any]]:
+    """Direct routing for Russian domains/IPs and private networks."""
+    return [
+        {
+            "type": "field",
+            "domain": [
+                "geosite:category-ru",
+                "geosite:private",
+                "domain:ru",
+                "domain:su",
+                "domain:xn--p1ai",
+                "regexp:.*\\.ru$",
+                "regexp:.*\\.su$",
+                "regexp:.*\\.xn--p1ai$",
+            ],
+            "outboundTag": "direct",
+        },
+        {
+            "type": "field",
+            "ip": ["geoip:ru", "geoip:private"],
+            "outboundTag": "direct",
+        },
+    ]
+
+
+def _edge_rules(*, use_balancer: bool) -> List[Dict[str, Any]]:
+    """Rules that must run before the Russian/IP split and the final proxy.
+
+    QUIC is blocked first so desktop browsers stop waiting for HTTP/3 and fall
+    back to TCP immediately. Meta domains are then pinned to the proxy before
+    any ``geoip:ru`` rule can accidentally capture a CDN IP. For DNS the first
+    rule matches RU/private IPs (including the Yandex resolver) and sends them
+    ``direct``; the second catches every remaining DNS query, i.e. DoH. Xray
+    does not support ``!geoip`` negation, so the second rule relies on the
+    first one already having consumed RU/private destinations.
+    """
+    target = (
+        {"balancerTag": "least-ping"}
+        if use_balancer
+        else {"outboundTag": "proxy"}
+    )
+    return [
+        dict(QUIC_BLOCK_RULE),
+        {
+            "type": "field",
+            "domain": list(META_DOMAINS),
+            **target,
+        },
+        {
+            "type": "field",
+            "inboundTag": [DNS_TAG],
+            "ip": ["geoip:ru", "geoip:private"],
+            "outboundTag": "direct",
+        },
+        {
+            "type": "field",
+            "inboundTag": [DNS_TAG],
+            **target,
+        },
+    ]
+
+
+def _fallback_tag(nodes: List[Dict[str, Any]]) -> str:
+    """Prefer a stable XHTTP/CDN node for the balancer fallback.
+
+    XHTTP sessions survive network changes better than raw TCP Reality, so if
+    the pool contains one, use it; otherwise keep the first node.
+    """
+    for index, node in enumerate(nodes):
+        config = node.get("config") or {}
+        if str(config.get("network") or "").lower() == "xhttp":
+            return f"node-{index}"
+    return "node-0"
+
+
+def _balanced_config(
+    nodes: List[Dict[str, Any]],
+    remarks: str,
+    *,
+    prefix_rules: Optional[List[Dict[str, Any]]] = None,
+    dns: Optional[Dict[str, Any]] = None,
+    extra_outbounds: Optional[List[Dict[str, Any]]] = None,
+    probe_interval: str = PROBE_INTERVAL,
+    probe_sampling: int = PROBE_SAMPLING,
+) -> Dict[str, Any]:
+    """Shared builder for the automatic profiles."""
+    config = _base_config(remarks)
+    outbounds = [
+        build_outbound(node, f"node-{index}")
+        for index, node in enumerate(nodes)
+    ]
+    outbounds.extend([
+        {"tag": "direct", "protocol": "freedom", "settings": {}},
+        {"tag": "block", "protocol": "blackhole", "settings": {}},
+    ])
+    if extra_outbounds:
+        outbounds.extend(extra_outbounds)
+    config["outbounds"] = outbounds
+    # Burst observatory supports a hard per-probe timeout (unlike the older
+    # background observatory). The initial check runs immediately, so a client
+    # gets a usable leastPing result within one 3-second timeout. Mobile uses a
+    # slower interval and lower sampling to save battery.
+    config["burstObservatory"] = {
+        "subjectSelector": ["node-"],
+        "pingConfig": {
+            "destination": PROBE_URL,
+            "connectivity": "",
+            "interval": probe_interval,
+            "sampling": probe_sampling,
+            "timeout": PROBE_TIMEOUT,
+            "httpMethod": PROBE_METHOD,
+        },
+    }
+    rules = list(prefix_rules or [])
+    rules.extend(_edge_rules(use_balancer=True))
+    rules.extend(_ru_rules())
+    rules.append(dict(ADBLOCK_RULE))
+    rules.append({
+        "type": "field",
+        "network": "tcp,udp",
+        "balancerTag": "least-ping",
+    })
+    config["routing"] = {
+        "domainStrategy": DOMAIN_STRATEGY,
+        "balancers": [
+            {
+                "tag": "least-ping",
+                "selector": ["node-"],
+                "fallbackTag": _fallback_tag(nodes),
+                "strategy": {"type": "leastPing"},
+            }
+        ],
+        "rules": rules,
+    }
+    config["dns"] = dns if dns is not None else _dns_config()
+    return config
+
+
+def build_least_ping_config(nodes: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Full client config with TCP Reality nodes behind a leastPing balancer."""
+    return _balanced_config(fast_nodes(nodes), AUTO_REMARKS)
+
+
+def build_mobile_config(nodes: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Mobile profile: XHTTP nodes behind the same leastPing balancer."""
+    pool = xhttp_nodes(nodes)
+    if not pool:
+        return None
+    return _balanced_config(
+        pool,
+        MOBILE_REMARKS,
+        probe_interval=MOBILE_PROBE_INTERVAL,
+    )
+
+
+def build_single_config(node: Dict[str, Any]) -> Dict[str, Any]:
+    """Standalone config for one node, named after the panel remark."""
+    remarks = str(node.get("remark") or node.get("display_name") or "ByMeVPN")
+    config = _base_config(remarks)
+    config["outbounds"] = [
+        build_outbound(node, "proxy"),
+        {"tag": "direct", "protocol": "freedom", "settings": {}},
+        {"tag": "block", "protocol": "blackhole", "settings": {}},
+    ]
+    config["routing"] = {
+        "domainStrategy": DOMAIN_STRATEGY,
+        "rules": _edge_rules(use_balancer=False) + _ru_rules() + [
+            dict(ADBLOCK_RULE),
+            {
+                "type": "field",
+                "network": "tcp,udp",
+                "outboundTag": "proxy",
+            },
+        ],
+    }
+    config["dns"] = _dns_config()
+    return config
+
+
+def build_profiles(nodes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    if not nodes:
+        return []
+    profiles = [build_least_ping_config(nodes)]
+    mobile = build_mobile_config(nodes)
+    if mobile is not None:
+        profiles.append(mobile)
+    # Country profiles mirror the fast TCP pool only: XHTTP lives in the
+    # mobile automatic profile, so it must not duplicate countries here.
+    profiles.extend(build_single_config(node) for node in fast_nodes(nodes))
+    return profiles
+
+
+# ---------------------------------------------------------------------------
+# Route
+# ---------------------------------------------------------------------------
+
+@router.get("/sub/{sub_id}", include_in_schema=False)
+async def json_subscription(sub_id: str, request: Request):
+    """Return Xray JSON profiles for a subscription without Bearer auth."""
+    if not _SUB_ID_RE.fullmatch(sub_id or ""):
+        return JSONResponse({"error": "invalid_subscription_id"}, status_code=404)
+
+    try:
+        response = await fetch_panel_feed(sub_id, request)
+    except httpx.HTTPError:
+        return JSONResponse({"error": "panel_unavailable"}, status_code=502)
+
+    # HWID-gated feeds return 404 (or another non-200) without a registered
+    # device. Proxy the status and the HWID headers unchanged so the client
+    # can show the same "device limit" state as the raw subscription.
+    if response.status_code != 200:
+        headers = {
+            name: response.headers[name]
+            for name in _HWID_HEADERS
+            if name in response.headers
+        }
+        return Response(status_code=response.status_code, headers=headers)
+
+    headers = {
+        name: response.headers[name]
+        for name in _PASSTHROUGH_HEADERS
+        if name in response.headers
+    }
+    nodes = parse_supported_nodes(response.text)
+    if not nodes:
+        return JSONResponse(
+            {"error": "no_supported_nodes"}, status_code=502, headers=headers,
+        )
+    return JSONResponse(content=build_profiles(nodes), headers=headers)

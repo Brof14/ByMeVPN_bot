@@ -36,6 +36,18 @@ VLESS = {"node_code": "node-vless", "config": {
     "server": "vpn.example.invalid", "public_key": "test-key",
     "uuid": "11111111-1111-4111-8111-111111111111"
 }}
+XHTTP = {
+    "node_code": "node-xhttp",
+    "transport": "xhttp",
+    "purpose": "mobile",
+    "hidden_from_country_list": True,
+    "config": {
+        "protocol": "vless", "security": "reality", "network": "xhttp",
+        "server": "mobile.example.invalid", "public_key": "test-key",
+        "uuid": "11111111-1111-4111-8111-111111111111",
+        "transport_extra": {"xmux": {"hKeepAlivePeriod": 30}},
+    },
+}
 
 
 class DesktopSessionContract(unittest.IsolatedAsyncioTestCase):
@@ -54,6 +66,20 @@ class DesktopSessionContract(unittest.IsolatedAsyncioTestCase):
                 api_router.SessionRequest(node_code="auto"), request("Android"), user_id=123
             )
         self.assertEqual(actual["protocol"], "hysteria2")
+
+    async def test_xhttp_session_propagates_transport_extra_and_purpose(self):
+        with patch.object(api_router, "get_user_real_subscription",
+                          new=AsyncMock(return_value=("url", [XHTTP], {}))):
+            actual = await api_router.create_vpn_session(
+                api_router.SessionRequest(node_code="node-xhttp"),
+                request("Android"), user_id=123,
+            )
+        self.assertEqual(
+            actual["transport_extra"], {"xmux": {"hKeepAlivePeriod": 30}}
+        )
+        self.assertEqual(actual["transport"], "xhttp")
+        self.assertEqual(actual["purpose"], "mobile")
+        self.assertTrue(actual["hidden_from_country_list"])
 
     async def test_unknown_code_is_not_silently_turned_into_other_server(self):
         with patch.object(api_router, "get_user_real_subscription",

@@ -217,6 +217,12 @@ APP_PUBLIC_URL = (
 # from WEBHOOK_URL: deployments may use an internal or placeholder webhook
 # address that is not a browser-accessible HTTPS origin.
 APP_CONNECT_PAGE_URL = (os.getenv("APP_CONNECT_PAGE_URL") or "").strip().rstrip("/")
+
+# Optional public base for the JSON subscription endpoint (/sub/{sub_id}).
+# When empty (default), user-facing links keep pointing at the raw 3x-ui feed
+# and nothing changes. Example: https://bymevpn.duckdns.org
+PUBLIC_SUB_BASE_URL = (os.getenv("PUBLIC_SUB_BASE_URL") or "").strip().rstrip("/")
+
 APP_CONNECT_TLS_HOST = os.getenv("APP_CONNECT_TLS_HOST") or "0.0.0.0"
 APP_CONNECT_TLS_PORT = int(os.getenv("APP_CONNECT_TLS_PORT") or "8443")
 APP_CONNECT_TLS_CERT_FILE = os.getenv("APP_CONNECT_TLS_CERT_FILE") or ""

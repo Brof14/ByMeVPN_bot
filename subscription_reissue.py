@@ -8,7 +8,7 @@ import uuid
 from urllib.parse import quote
 
 from database import update_user_key_credentials
-from xui_client import _api_call_with_retry, _get_api, _build_sub_url
+from xui_client import _api_call_with_retry, _get_api, build_public_sub_url as _build_sub_url
 
 logger = logging.getLogger(__name__)
 _locks: dict[int, asyncio.Lock] = {}

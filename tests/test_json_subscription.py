@@ -1,0 +1,591 @@
+"""Tests for the public JSON subscription endpoint and Xray profile builders."""
+import base64
+import json
+import os
+import secrets
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = str(Path(__file__).resolve().parent.parent)
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+os.environ.setdefault("DB_FILE", "/tmp/test_json_subscription.db")
+os.environ.setdefault("JWT_SECRET", secrets.token_urlsafe(48))
+
+from starlette.requests import Request
+import json_subscription
+import api_router
+import xui_client
+
+UUID = "11111111-1111-4111-8111-111111111111"
+SUB_ID = "abcdef1234567890"
+
+SNIFFING = {
+    "enabled": True,
+    "destOverride": ["http", "tls", "quic"],
+    "routeOnly": True,
+}
+BURST_OBSERVATORY = {
+    "subjectSelector": ["node-"],
+    "pingConfig": {
+        "destination": "https://www.gstatic.com/generate_204",
+        "connectivity": "",
+        "interval": "15s",
+        "sampling": 2,
+        "timeout": "3s",
+        "httpMethod": "GET",
+    },
+}
+MOBILE_BURST_OBSERVATORY = {
+    **BURST_OBSERVATORY,
+    "pingConfig": {
+        **BURST_OBSERVATORY["pingConfig"],
+        "interval": "30s",
+    },
+}
+BALANCER = {
+    "tag": "least-ping",
+    "selector": ["node-"],
+    "fallbackTag": "node-0",
+    "strategy": {"type": "leastPing"},
+}
+BALANCER_RULE = {
+    "type": "field",
+    "network": "tcp,udp",
+    "balancerTag": "least-ping",
+}
+META_DOMAINS = [
+    "geosite:instagram",
+    "geosite:facebook",
+    "geosite:threads",
+    "geosite:whatsapp",
+]
+QUIC_BLOCK_RULE = {
+    "type": "field",
+    "network": "udp",
+    "port": "443",
+    "outboundTag": "block",
+}
+ADBLOCK_RULE = {
+    "type": "field",
+    "domain": ["geosite:category-ads-all"],
+    "outboundTag": "block",
+}
+META_BALANCER_RULE = {
+    "type": "field",
+    "domain": META_DOMAINS,
+    "balancerTag": "least-ping",
+}
+META_PROXY_RULE = {
+    "type": "field",
+    "domain": META_DOMAINS,
+    "outboundTag": "proxy",
+}
+DNS_DIRECT_RULE = {
+    "type": "field",
+    "inboundTag": ["dns-in"],
+    "ip": ["geoip:ru", "geoip:private"],
+    "outboundTag": "direct",
+}
+DNS_BALANCER_RULE = {
+    "type": "field",
+    "inboundTag": ["dns-in"],
+    "balancerTag": "least-ping",
+}
+DNS_PROXY_RULE = {
+    "type": "field",
+    "inboundTag": ["dns-in"],
+    "outboundTag": "proxy",
+}
+RU_DOMAIN_RULE = {
+    "type": "field",
+    "domain": [
+        "geosite:category-ru",
+        "geosite:private",
+        "domain:ru",
+        "domain:su",
+        "domain:xn--p1ai",
+        "regexp:.*\\.ru$",
+        "regexp:.*\\.su$",
+        "regexp:.*\\.xn--p1ai$",
+    ],
+    "outboundTag": "direct",
+}
+RU_IP_RULE = {
+    "type": "field",
+    "ip": ["geoip:ru", "geoip:private"],
+    "outboundTag": "direct",
+}
+PROXY_RULE = {
+    "type": "field",
+    "network": "tcp,udp",
+    "outboundTag": "proxy",
+}
+STATIC_HOSTS = {"www.gstatic.com": "142.250.74.195"}
+DNS = {
+    "servers": [
+        {
+            "address": "77.88.8.8",
+            "domains": [
+                "geosite:category-ru",
+                "geosite:private",
+                "domain:ru",
+                "domain:su",
+                "domain:xn--p1ai",
+            ],
+            "skipFallback": True,
+        },
+        {
+            "address": "https://1.1.1.1/dns-query",
+            "skipFallback": True,
+        },
+    ],
+    "hosts": STATIC_HOSTS,
+    "queryStrategy": "UseIPv4",
+    "tag": "dns-in",
+}
+BALANCED_RULES = [
+    QUIC_BLOCK_RULE,
+    META_BALANCER_RULE,
+    DNS_DIRECT_RULE,
+    DNS_BALANCER_RULE,
+    RU_DOMAIN_RULE,
+    RU_IP_RULE,
+    ADBLOCK_RULE,
+    BALANCER_RULE,
+]
+SINGLE_RULES = [
+    QUIC_BLOCK_RULE,
+    META_PROXY_RULE,
+    DNS_DIRECT_RULE,
+    DNS_PROXY_RULE,
+    RU_DOMAIN_RULE,
+    RU_IP_RULE,
+    ADBLOCK_RULE,
+    PROXY_RULE,
+]
+
+
+def _request(headers=None, path=f"/sub/{SUB_ID}"):
+    return Request({
+        "type": "http",
+        "http_version": "1.1",
+        "method": "GET",
+        "scheme": "https",
+        "path": path,
+        "raw_path": path.encode(),
+        "query_string": b"",
+        "headers": [
+            (key.lower().encode(), value.encode())
+            for key, value in (headers or {}).items()
+        ],
+        "client": ("127.0.0.1", 12345),
+        "server": ("test.invalid", 443),
+    })
+
+
+def _link(host, remark, port=443, network="tcp"):
+    query = "security=reality&type=" + network
+    if network == "tcp":
+        query += "&flow=xtls-rprx-vision"
+    if network == "grpc":
+        query += "&serviceName=grpc-main"
+    if network == "xhttp":
+        query += "&path=/xhttp-mobile&mode=packet-up"
+    return (
+        f"vless://{UUID}@{host}:{port}?{query}"
+        "&sni=cdn.example.com&pbk=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        f"&sid=0123abcd&fp=chrome#{remark}"
+    )
+
+
+def _base64_body(*links):
+    return base64.b64encode("\n".join(links).encode()).decode()
+
+
+class FakeResponse:
+    def __init__(self, status_code=200, text="", headers=None):
+        self.status_code = status_code
+        self.text = text
+        self.headers = headers or {}
+        self.content = text.encode()
+
+
+class FakeClient:
+    def __init__(self, response, calls):
+        self.response = response
+        self.calls = calls
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *args):
+        return False
+
+    async def get(self, url, headers=None):
+        self.calls.append((url, dict(headers or {})))
+        return self.response
+
+
+class JsonSubscriptionBuilderTests(unittest.TestCase):
+    def setUp(self):
+        self.nodes = json_subscription.parse_supported_nodes(
+            _base64_body(
+                _link("pl.example.com", "🇵🇱Poland"),
+                _link("es.example.com", "🇪🇸Spain", network="grpc"),
+                _link("nl.example.com", "🇳🇱Netherlands", network="xhttp"),
+            )
+        )
+
+    def test_parses_only_vless_nodes_and_keeps_remarks(self):
+        self.assertEqual(len(self.nodes), 3)
+        self.assertEqual(self.nodes[0]["remark"], "🇵🇱Poland")
+        self.assertEqual(self.nodes[1]["remark"], "🇪🇸Spain")
+        self.assertEqual(self.nodes[2]["remark"], "🇳🇱Netherlands")
+
+    def test_least_ping_profile_has_balancer_and_burst_observatory(self):
+        profiles = json_subscription.build_profiles(self.nodes)
+        self.assertEqual(len(profiles), 3)
+
+        auto = profiles[0]
+        self.assertEqual(auto["remarks"], "🇪🇺Авто · Самый быстрый")
+        # Only the TCP Reality node enters the probe pool.
+        self.assertEqual(
+            [item["tag"] for item in auto["outbounds"]],
+            ["node-0", "direct", "block"],
+        )
+        self.assertEqual(auto["burstObservatory"], BURST_OBSERVATORY)
+        self.assertNotIn("observatory", auto)
+        self.assertEqual(auto["routing"]["domainStrategy"], "IPIfNonMatch")
+        self.assertEqual(auto["log"], {"loglevel": "none"})
+        self.assertEqual(auto["routing"]["balancers"], [BALANCER])
+        self.assertEqual(auto["routing"]["rules"], BALANCED_RULES)
+        self.assertEqual(auto["dns"], DNS)
+        self.assertEqual(
+            {inbound["port"] for inbound in auto["inbounds"]},
+            {10808, 10809},
+        )
+        self.assertEqual(
+            {inbound["listen"] for inbound in auto["inbounds"]},
+            {"127.0.0.1"},
+        )
+        for inbound in auto["inbounds"]:
+            self.assertEqual(inbound["sniffing"], SNIFFING)
+
+    def test_meta_and_quic_rules_run_before_ru_ip_split(self):
+        auto = json_subscription.build_least_ping_config(self.nodes)
+        rules = auto["routing"]["rules"]
+        self.assertEqual(rules[0], QUIC_BLOCK_RULE)
+        self.assertEqual(rules[1], META_BALANCER_RULE)
+        self.assertLess(rules.index(META_BALANCER_RULE), rules.index(RU_IP_RULE))
+        self.assertEqual(auto["dns"]["servers"][0]["address"], "77.88.8.8")
+        self.assertEqual(
+            auto["dns"]["servers"][1]["address"], "https://1.1.1.1/dns-query"
+        )
+        self.assertNotIn("domains", auto["dns"]["servers"][1])
+        self.assertEqual(auto["dns"]["queryStrategy"], "UseIPv4")
+        self.assertEqual(
+            auto["dns"]["hosts"]["www.gstatic.com"], "142.250.74.195"
+        )
+        self.assertEqual(
+            auto["burstObservatory"]["pingConfig"]["destination"],
+            "https://www.gstatic.com/generate_204",
+        )
+        self.assertEqual(
+            auto["burstObservatory"]["pingConfig"]["timeout"], "3s"
+        )
+        self.assertEqual(
+            auto["burstObservatory"]["pingConfig"]["interval"], "15s"
+        )
+        self.assertEqual(
+            auto["burstObservatory"]["pingConfig"]["sampling"], 2
+        )
+
+    def test_no_unsupported_geoip_negation_or_localhost_dns(self):
+        profiles = json_subscription.build_profiles(self.nodes)
+        for profile in profiles:
+            routing = json.dumps(profile["routing"], ensure_ascii=False)
+            dns = json.dumps(profile.get("dns", {}), ensure_ascii=False)
+            self.assertNotIn("!geoip", routing)
+            self.assertNotIn("localhost", dns)
+            self.assertIn("77.88.8.8", dns)
+            self.assertIn("UseIPv4", dns)
+
+    def test_mobile_profile_uses_only_xhttp_nodes(self):
+        profiles = json_subscription.build_profiles(self.nodes)
+        mobile = profiles[1]
+        self.assertEqual(mobile["remarks"], "🇪🇺Авто · Мобильный интернет")
+        self.assertEqual(
+            [item["tag"] for item in mobile["outbounds"]],
+            ["node-0", "direct", "block"],
+        )
+        node = mobile["outbounds"][0]
+        self.assertEqual(node["streamSettings"]["network"], "xhttp")
+        self.assertEqual(
+            node["streamSettings"]["xhttpSettings"]["path"], "/xhttp-mobile"
+        )
+        self.assertEqual(
+            node["streamSettings"]["xhttpSettings"]["xmux"],
+            {"hKeepAlivePeriod": 30},
+        )
+        self.assertEqual(mobile["burstObservatory"], MOBILE_BURST_OBSERVATORY)
+        self.assertEqual(mobile["routing"]["domainStrategy"], "IPIfNonMatch")
+        self.assertEqual(mobile["log"], {"loglevel": "none"})
+        self.assertEqual(mobile["routing"]["balancers"], [BALANCER])
+        self.assertEqual(mobile["routing"]["rules"], BALANCED_RULES)
+        self.assertEqual(mobile["dns"], DNS)
+        for inbound in mobile["inbounds"]:
+            self.assertEqual(inbound["sniffing"], SNIFFING)
+
+    def test_mobile_profile_is_skipped_without_xhttp_nodes(self):
+        nodes = json_subscription.parse_supported_nodes(
+            _base64_body(
+                _link("pl.example.com", "🇵🇱Poland"),
+                _link("es.example.com", "🇪🇸Spain", network="grpc"),
+            )
+        )
+        self.assertIsNone(json_subscription.build_mobile_config(nodes))
+        profiles = json_subscription.build_profiles(nodes)
+        self.assertEqual(len(profiles), 2)
+        self.assertEqual(profiles[1]["remarks"], "🇵🇱Poland")
+
+    def test_adblock_rule_is_present_in_every_profile(self):
+        profiles = json_subscription.build_profiles(self.nodes)
+        for profile in profiles:
+            rules = profile["routing"]["rules"]
+            self.assertIn(ADBLOCK_RULE, rules)
+            # Ad blocking must run before the final catch-all rule.
+            self.assertEqual(rules.index(ADBLOCK_RULE), len(rules) - 2)
+        self.assertEqual(profiles[0]["routing"]["rules"], BALANCED_RULES)
+        self.assertEqual(profiles[2]["routing"]["rules"], SINGLE_RULES)
+
+    def test_country_profiles_keep_only_tcp_reality_nodes(self):
+        profiles = json_subscription.build_profiles(self.nodes)
+        # auto + mobile + one TCP country profile.
+        self.assertEqual(len(profiles), 3)
+        countries = [profile["remarks"] for profile in profiles[2:]]
+        self.assertEqual(countries, ["🇵🇱Poland"])
+        self.assertNotIn("🇪🇸Spain", countries)
+        self.assertNotIn("🇳🇱Netherlands", countries)
+        for profile in profiles[2:]:
+            self.assertNotIn("observatory", profile)
+            self.assertNotIn("burstObservatory", profile)
+            self.assertEqual(profile["routing"]["domainStrategy"], "IPIfNonMatch")
+            self.assertEqual(profile["routing"]["rules"], SINGLE_RULES)
+            self.assertEqual(profile["dns"], DNS)
+            self.assertEqual(profile["log"], {"loglevel": "none"})
+            for inbound in profile["inbounds"]:
+                self.assertEqual(inbound["sniffing"], SNIFFING)
+
+    def test_country_profiles_fall_back_to_all_nodes_without_tcp_reality(self):
+        nodes = json_subscription.parse_supported_nodes(
+            _base64_body(
+                _link("es.example.com", "🇪🇸Spain", network="grpc"),
+                _link("nl.example.com", "🇳🇱Netherlands", network="xhttp"),
+            )
+        )
+        profiles = json_subscription.build_profiles(nodes)
+        # auto + mobile + both fallback country profiles.
+        self.assertEqual(len(profiles), 4)
+        self.assertEqual(
+            [profile["remarks"] for profile in profiles[2:]],
+            ["🇪🇸Spain", "🇳🇱Netherlands"],
+        )
+
+    def test_least_ping_falls_back_to_all_nodes_without_tcp_reality(self):
+        nodes = json_subscription.parse_supported_nodes(
+            _base64_body(
+                _link("es.example.com", "🇪🇸Spain", network="grpc"),
+                _link("nl.example.com", "🇳🇱Netherlands", network="xhttp"),
+            )
+        )
+        auto = json_subscription.build_least_ping_config(nodes)
+        self.assertEqual(
+            [item["tag"] for item in auto["outbounds"]],
+            ["node-0", "node-1", "direct", "block"],
+        )
+        self.assertEqual(
+            auto["routing"]["balancers"][0]["fallbackTag"], "node-1"
+        )
+
+    def test_individual_profile_uses_original_remark_and_one_node(self):
+        profiles = json_subscription.build_profiles(self.nodes)
+        self.assertEqual(profiles[2]["remarks"], "🇵🇱Poland")
+        self.assertEqual(profiles[2]["outbounds"][0]["tag"], "proxy")
+        self.assertEqual(len(profiles[2]["outbounds"]), 3)
+        self.assertNotIn("observatory", profiles[2])
+        self.assertNotIn("burstObservatory", profiles[2])
+        self.assertEqual(profiles[2]["dns"], DNS)
+
+    def test_reality_tcp_stream_settings(self):
+        outbound = json_subscription.build_outbound(self.nodes[0], "node-0")
+        stream = outbound["streamSettings"]
+        self.assertEqual(stream["network"], "tcp")
+        self.assertEqual(stream["security"], "reality")
+        self.assertEqual(stream["realitySettings"]["serverName"], "cdn.example.com")
+        self.assertEqual(stream["realitySettings"]["shortId"], "0123abcd")
+        self.assertEqual(outbound["settings"]["vnext"][0]["users"][0]["flow"],
+                         "xtls-rprx-vision")
+
+    def test_grpc_stream_settings(self):
+        outbound = json_subscription.build_outbound(self.nodes[1], "node-1")
+        stream = outbound["streamSettings"]
+        self.assertEqual(stream["network"], "grpc")
+        self.assertEqual(stream["grpcSettings"]["serviceName"], "grpc-main")
+        self.assertNotIn("flow", outbound["settings"]["vnext"][0]["users"][0])
+
+    def test_xhttp_stream_settings(self):
+        outbound = json_subscription.build_outbound(self.nodes[2], "node-2")
+        stream = outbound["streamSettings"]
+        self.assertEqual(stream["network"], "xhttp")
+        self.assertEqual(stream["xhttpSettings"]["path"], "/xhttp-mobile")
+        self.assertEqual(stream["xhttpSettings"]["mode"], "packet-up")
+        self.assertEqual(
+            stream["xhttpSettings"]["xmux"], {"hKeepAlivePeriod": 30}
+        )
+        self.assertNotIn("flow", outbound["settings"]["vnext"][0]["users"][0])
+
+
+class JsonSubscriptionEndpointTests(unittest.IsolatedAsyncioTestCase):
+    async def test_forwards_device_headers_and_passthrough_headers(self):
+        calls = []
+        response = FakeResponse(
+            status_code=200,
+            text=_base64_body(
+                _link("pl.example.com", "🇵🇱Poland"),
+                _link("es.example.com", "🇪🇸Spain"),
+                _link("nl.example.com", "🇳🇱Netherlands", network="xhttp"),
+            ),
+            headers={
+                "Subscription-Userinfo": "upload=1; download=2; total=0; expire=1800000000",
+                "Profile-Title": "base64:QnlNZVZQTg==",
+                "Profile-Update-Interval": "1",
+                "Support-Url": "https://t.me/ByMeVPNBot",
+                "Profile-Web-Page-Url": "https://t.me/ByMeVPNBot",
+                "Announce": "base64:aGVsbG8=",
+                "Cache-Control": "no-cache, no-store, must-revalidate",
+            },
+        )
+        request = _request({
+            "X-HWID": "test-installation",
+            "X-Device-OS": "Android",
+            "X-Ver-OS": "15",
+            "X-Device-Model": "Phone X",
+            "User-Agent": "Happ/2.0",
+            "Authorization": "Bearer must-not-forward",
+        })
+
+        with patch.object(json_subscription.httpx, "AsyncClient",
+                          return_value=FakeClient(response, calls)):
+            result = await json_subscription.json_subscription(SUB_ID, request)
+
+        self.assertEqual(result.status_code, 200)
+        self.assertTrue(result.headers["content-type"].startswith("application/json"))
+        profiles = json.loads(result.body)
+        self.assertEqual(len(profiles), 4)
+        self.assertEqual(profiles[0]["remarks"], "🇪🇺Авто · Самый быстрый")
+        self.assertEqual(profiles[1]["remarks"], "🇪🇺Авто · Мобильный интернет")
+        self.assertEqual(
+            [profile["remarks"] for profile in profiles[2:]],
+            ["🇵🇱Poland", "🇪🇸Spain"],
+        )
+
+        self.assertEqual(
+            result.headers["subscription-userinfo"],
+            "upload=1; download=2; total=0; expire=1800000000",
+        )
+        self.assertEqual(result.headers["profile-update-interval"], "1")
+        self.assertEqual(result.headers["support-url"], "https://t.me/ByMeVPNBot")
+        self.assertEqual(result.headers["cache-control"], "no-cache, no-store, must-revalidate")
+
+        url, upstream_headers = calls[0]
+        sub_path = json_subscription.XUI_SUB_PATH.strip("/")
+        self.assertTrue(url.endswith(f"/{sub_path}/{SUB_ID}"))
+        self.assertTrue(url.startswith("https://127.0.0.1:"))
+        self.assertEqual(upstream_headers["X-HWID"], "test-installation")
+        self.assertEqual(upstream_headers["X-Device-OS"], "Android")
+        self.assertEqual(upstream_headers["X-Ver-OS"], "15")
+        self.assertEqual(upstream_headers["X-Device-Model"], "Phone X")
+        self.assertEqual(upstream_headers["User-Agent"], "Happ/2.0")
+        self.assertNotIn("Authorization", upstream_headers)
+
+    async def test_proxies_hwid_404_and_hwid_headers(self):
+        calls = []
+        response = FakeResponse(
+            status_code=404,
+            headers={
+                "X-Hwid-Limit": "true",
+                "X-Hwid-Max-Devices-Reached": "true",
+            },
+        )
+        request = _request({"X-HWID": "unknown-device"})
+
+        with patch.object(json_subscription.httpx, "AsyncClient",
+                          return_value=FakeClient(response, calls)):
+            result = await json_subscription.json_subscription(SUB_ID, request)
+
+        self.assertEqual(result.status_code, 404)
+        self.assertEqual(result.headers["x-hwid-limit"], "true")
+        self.assertEqual(result.headers["x-hwid-max-devices-reached"], "true")
+        self.assertEqual(result.body, b"")
+
+    async def test_rejects_malformed_sub_id_without_calling_panel(self):
+        calls = []
+        request = _request()
+        with patch.object(json_subscription.httpx, "AsyncClient",
+                          return_value=FakeClient(FakeResponse(), calls)):
+            result = await json_subscription.json_subscription("../etc/passwd", request)
+
+        self.assertEqual(result.status_code, 404)
+        self.assertEqual(calls, [])
+
+    async def test_unparseable_body_fails_closed(self):
+        calls = []
+        response = FakeResponse(status_code=200, text="not-a-subscription")
+        with patch.object(json_subscription.httpx, "AsyncClient",
+                          return_value=FakeClient(response, calls)):
+            result = await json_subscription.json_subscription(SUB_ID, _request())
+
+        self.assertEqual(result.status_code, 502)
+        self.assertEqual(json.loads(result.body), {"error": "no_supported_nodes"})
+
+
+class PublicSubscriptionUrlTests(unittest.TestCase):
+    def test_public_url_is_opt_in(self):
+        with patch.object(xui_client, "PUBLIC_SUB_BASE_URL", ""):
+            self.assertEqual(
+                xui_client.build_public_sub_url("abc123"),
+                xui_client._build_sub_url("abc123"),
+            )
+        with patch.object(xui_client, "PUBLIC_SUB_BASE_URL", "https://bymevpn.example"):
+            self.assertEqual(
+                xui_client.build_public_sub_url("abc123"),
+                "https://bymevpn.example/sub/abc123",
+            )
+
+    def test_internal_fetch_maps_json_url_back_to_panel_feed(self):
+        with patch.object(api_router, "PUBLIC_SUB_BASE_URL", "https://bymevpn.example"):
+            self.assertEqual(
+                api_router._panel_feed_url("https://bymevpn.example/sub/abc123"),
+                xui_client._build_sub_url("abc123"),
+            )
+        panel = xui_client._build_sub_url("abc123")
+        self.assertEqual(api_router._panel_feed_url(panel), panel)
+
+    def test_subscription_id_is_extracted_from_both_url_shapes(self):
+        self.assertEqual(
+            xui_client.subscription_sub_id("https://bymevpn.example/sub/abc123"),
+            "abc123",
+        )
+        self.assertEqual(
+            xui_client.subscription_sub_id(xui_client._build_sub_url("abc123")),
+            "abc123",
+        )
+        self.assertEqual(xui_client.subscription_sub_id("https://example.test/"), "")
+
+
+if __name__ == "__main__":
+    unittest.main()

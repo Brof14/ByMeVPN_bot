@@ -35,7 +35,7 @@ import database
 import email_identity
 from auth_rate_limits import require_auth_quota
 from entitlements import EntitlementSigningError, create_entitlement, device_binding, load_private_key
-from config import XUI_SUB_PATH, XUI_URL
+from config import PUBLIC_SUB_BASE_URL, XUI_SUB_PATH, XUI_URL
 from telegram_post_compat import TelegramSessionTokenBody, register_telegram_check_post
 from telegram_auth_storage_compat import install_telegram_auth_storage_compat
 from mobile_refresh_compat import install_mobile_refresh_storage_compat
@@ -424,6 +424,28 @@ def _detect_geo(remark: str) -> Tuple[str, str, str, str]:
     return country, code, city, flag
 
 
+# Keep the client-side XHTTP session reuse hint in one place. The public JSON
+# subscription embeds the same value so native apps and third-party clients
+# behave identically.
+XHTTP_KEEPALIVE_SECONDS = 30
+
+
+def _is_xhttp(net_type: str) -> bool:
+    return str(net_type or "").casefold() == "xhttp"
+
+
+def _transport_extra(net_type: str) -> Dict[str, Any]:
+    """Transport tuning that cannot be expressed in a VLESS share URI."""
+    if _is_xhttp(net_type):
+        return {"xmux": {"hKeepAlivePeriod": XHTTP_KEEPALIVE_SECONDS}}
+    return {}
+
+
+def _node_purpose(net_type: str) -> str:
+    """``mobile`` nodes are used under the hood by the mobile auto mode."""
+    return "mobile" if _is_xhttp(net_type) else "country"
+
+
 def parse_single_node_line(line: str, index: int, fallback_uuid: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """Parse real vless:// or hysteria2:// line into ServerNode with VpnSessionConfig."""
     try:
@@ -489,6 +511,9 @@ def parse_single_node_line(line: str, index: int, fallback_uuid: Optional[str] =
                 "load_percent": None,
                 "metrics_status": "not_measured",
                 "is_premium": False,
+                "transport": net_type,
+                "purpose": _node_purpose(net_type),
+                "hidden_from_country_list": _is_xhttp(net_type),
                 "country_en": country,
                 "city_en": base_city,
                 "config": {
@@ -507,6 +532,7 @@ def parse_single_node_line(line: str, index: int, fallback_uuid: Optional[str] =
                     "transport_path": transport_path,
                     "transport_host": transport_host,
                     "transport_mode": transport_mode,
+                    "transport_extra": _transport_extra(net_type),
                     "alpn": params.get("alpn", [""])[0],
                 },
             }
@@ -556,6 +582,9 @@ def parse_single_node_line(line: str, index: int, fallback_uuid: Optional[str] =
                 "load_percent": None,
                 "metrics_status": "not_measured",
                 "is_premium": False,
+                "transport": "udp",
+                "purpose": "country",
+                "hidden_from_country_list": False,
                 "country_en": country,
                 "city_en": base_city,
                 "config": {
@@ -571,6 +600,7 @@ def parse_single_node_line(line: str, index: int, fallback_uuid: Optional[str] =
                     "short_id": "",
                     "fingerprint": params.get("fp", ["firefox"])[0],
                     "network": "udp",
+                    "transport_extra": {},
                     "alpn": params.get("alpn", [""])[0],
                 },
             }
@@ -581,12 +611,36 @@ def parse_single_node_line(line: str, index: int, fallback_uuid: Optional[str] =
     return None
 
 
+def _panel_feed_url(sub_url: str) -> str:
+    """Map a public JSON subscription URL back to the raw 3x-ui feed.
+
+    Only URLs on the configured ``PUBLIC_SUB_BASE_URL`` origin are rewritten.
+    Panel URLs are returned unchanged so internal fetches and legacy links
+    keep working exactly as before.
+    """
+    try:
+        if not PUBLIC_SUB_BASE_URL:
+            return sub_url
+        parsed = urlparse(sub_url)
+        public = urlparse(PUBLIC_SUB_BASE_URL)
+        if (parsed.scheme, parsed.netloc) != (public.scheme, public.netloc):
+            return sub_url
+        parts = [part for part in (parsed.path or "").split("/") if part]
+        if len(parts) == 2 and parts[0] == "sub":
+            from xui_client import _build_sub_url
+            return _build_sub_url(parts[1])
+    except Exception:
+        pass
+    return sub_url
+
+
 async def fetch_and_parse_real_nodes(
     sub_url: str,
     fallback_uuid: Optional[str] = None,
     request_headers: Optional[Dict[str, str]] = None,
 ) -> List[Dict[str, Any]]:
     """Fetch raw base64 subscription from 3x-ui and parse into actual real nodes."""
+    sub_url = _panel_feed_url(sub_url)
     raw_content = ""
     parsed = urlparse(sub_url)
     # Preserve HTTPS and the subscription host: the listener uses them for
@@ -697,6 +751,7 @@ async def fetch_subscription_userinfo(
     request_headers: Optional[Dict[str, str]] = None,
 ) -> Optional[str]:
     """Read trusted panel subscription metadata without logging or exposing its URL."""
+    sub_url = _panel_feed_url(sub_url)
     parsed = urlparse(sub_url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         return None
@@ -3365,6 +3420,11 @@ async def create_vpn_session(req: SessionRequest, request: Request, user_id: int
         raise HTTPException(status_code=500, detail="Неполная конфигурация VPN-узла на сервере")
 
     response = dict(config)
+    # Expose the transport markers at the session root as well, so clients can
+    # apply the same manual-country filtering they use on /servers.
+    for marker in ("transport", "purpose", "hidden_from_country_list"):
+        if marker in matched:
+            response.setdefault(marker, matched[marker])
     if _entitlement_requested(headers):
         sub_dict = await _attach_signed_entitlement(user_id, headers, sub_dict)
         access_fields = _bootstrap_entitlement_fields(sub_dict)

@@ -121,8 +121,10 @@ except Exception as _router_err:
 
 from update_site import router as update_site_router
 from download_routes import router as download_router
+from json_subscription import router as json_subscription_router
 app.include_router(update_site_router)
 app.include_router(download_router)
+app.include_router(json_subscription_router)
 
 
 
@@ -247,6 +249,19 @@ async def app_login_redirect(sub: str = "", name: str = "", ticket: str = ""):
     )
 
 
+def _same_subscription_url(left: str, right: str) -> bool:
+    """Compare panel and public JSON links for the same subscription."""
+    if left == right:
+        return True
+    try:
+        from xui_client import subscription_sub_id
+        left_id = subscription_sub_id(left)
+        right_id = subscription_sub_id(right)
+        return bool(left_id and right_id and left_id == right_id)
+    except Exception:
+        return False
+
+
 @app.get("/connect")
 async def connection_choice_page(ticket: str = "", u: int = 0, s: str = "", k: int = 0):
     """Resolve the exact VPN subscription and validate a revocable link."""
@@ -316,7 +331,9 @@ async def connection_choice_page(ticket: str = "", u: int = 0, s: str = "", k: i
                     panel = await get_xui_client_details(u, strict=True)
                     if (
                         panel and panel.get("enable") is not False
-                        and str(panel.get("subscription_url") or "") == subscription_url
+                        and _same_subscription_url(
+                            str(panel.get("subscription_url") or ""), subscription_url
+                        )
                         and int(panel.get("expiry_time") or 0) // 1000 > now
                     ):
                         expires = int(panel["expiry_time"]) // 1000

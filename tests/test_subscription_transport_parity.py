@@ -70,6 +70,33 @@ class SubscriptionTransportParityTests(unittest.TestCase):
         self.assertEqual(node["fingerprint"], "chrome")
         self.assertEqual(node["alpn"], "h3")
 
+    def test_xhttp_exposes_xmux_and_mobile_purpose(self):
+        node = parse_single_node_line(
+            f"vless://{UUID}@vpn.example.com:443?security=reality&type=xhttp"
+            "&path=%2Fxhttp-mobile&mode=packet-up&sni=cdn.example.com"
+            "&pbk=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA#Mobile",
+            0,
+        )
+        self.assertEqual(node["transport"], "xhttp")
+        self.assertEqual(node["purpose"], "mobile")
+        self.assertTrue(node["hidden_from_country_list"])
+        self.assertEqual(
+            node["config"]["transport_extra"],
+            {"xmux": {"hKeepAlivePeriod": 30}},
+        )
+
+    def test_tcp_node_stays_visible_for_manual_country_choice(self):
+        node = parse_single_node_line(
+            f"vless://{UUID}@vpn.example.com:443?security=reality&type=tcp"
+            "&flow=xtls-rprx-vision&sni=cdn.example.com"
+            "&pbk=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA#Country",
+            0,
+        )
+        self.assertEqual(node["transport"], "tcp")
+        self.assertEqual(node["purpose"], "country")
+        self.assertFalse(node["hidden_from_country_list"])
+        self.assertEqual(node["config"]["transport_extra"], {})
+
     def test_hysteria_percent_encoded_password_is_decoded_before_xray_auth(self):
         node = self.node(
             "hysteria2://pa%3Ass%40word@vpn.example.com:59763?"
