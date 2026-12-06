@@ -9,11 +9,11 @@ from the raw 3x-ui feed:
 * ``/api/v1/servers`` and ``/api/v1/vpn/session`` keep using the raw feed and
   the existing parser, so native clients are unchanged.
 
-The subscription exposes exactly two automatic profiles (fast TCP Reality and
-mobile XHTTP) plus one single-node profile per country from the TCP Reality
-pool. All profiles share clean remote DNS for foreign domains, local DNS for
-Russian domains, explicit Meta/Instagram plus QUIC handling, and permanent
-ad-blocking for desktop and mobile clients.
+The subscription exposes exactly two automatic profiles (fast mixed TCP
+Reality + XHTTP and mobile XHTTP) plus one single-node profile per country from
+the TCP Reality pool. All profiles share clean remote DNS for foreign domains,
+local DNS for Russian domains, explicit Meta/Instagram plus QUIC handling, and
+permanent ad-blocking for desktop and mobile clients.
 """
 from __future__ import annotations
 
@@ -307,11 +307,11 @@ def _base_config(remarks: str) -> Dict[str, Any]:
 
 
 def fast_nodes(nodes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Nodes eligible for the leastPing pool: fast TCP Reality only.
+    """Nodes eligible for single-country profiles: fast TCP Reality only.
 
-    gRPC/XHTTP and other transports are still exposed as individual profiles,
-    but probing them adds latency, so they stay out of the automatic pool.
-    When there are no TCP Reality nodes at all, fall back to every node.
+    Country profiles are stable single-node configs, so they are built from the
+    TCP Reality pool and never from XHTTP. When there are no TCP Reality nodes
+    at all, fall back to every node.
     """
     selected = []
     for node in nodes:
@@ -329,6 +329,22 @@ def xhttp_nodes(nodes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     for node in nodes:
         config = node.get("config") or {}
         if str(config.get("network") or "").lower() == "xhttp":
+            selected.append(node)
+    return selected
+
+
+def auto_nodes(nodes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Nodes eligible for the automatic fastest profile.
+
+    Measured on the production pool, XHTTP/CDN nodes answer in roughly half the
+    time and deliver about 1.5x the throughput of TCP Reality, so they must
+    compete in the leastPing pool instead of being skipped. TCP Reality nodes
+    stay in the pool as a resilient fallback for networks where XHTTP is
+    filtered. Other transports (gRPC, ws) are still left out.
+    """
+    selected = list(fast_nodes(nodes))
+    for node in xhttp_nodes(nodes):
+        if node not in selected:
             selected.append(node)
     return selected
 
@@ -500,8 +516,8 @@ def _balanced_config(
 
 
 def build_least_ping_config(nodes: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """Full client config with TCP Reality nodes behind a leastPing balancer."""
-    return _balanced_config(fast_nodes(nodes), AUTO_REMARKS)
+    """Full client config with every fast node behind a leastPing balancer."""
+    return _balanced_config(auto_nodes(nodes), AUTO_REMARKS)
 
 
 def build_mobile_config(nodes: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:

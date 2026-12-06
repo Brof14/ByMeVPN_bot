@@ -252,16 +252,19 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
 
         auto = profiles[0]
         self.assertEqual(auto["remarks"], "🇪🇺Авто · Самый быстрый")
-        # Only the TCP Reality node enters the probe pool.
+        # TCP Reality and XHTTP compete in the probe pool; gRPC stays out.
         self.assertEqual(
             [item["tag"] for item in auto["outbounds"]],
-            ["node-0", "direct", "block"],
+            ["node-0", "node-1", "direct", "block"],
         )
         self.assertEqual(auto["burstObservatory"], BURST_OBSERVATORY)
         self.assertNotIn("observatory", auto)
         self.assertEqual(auto["routing"]["domainStrategy"], "IPIfNonMatch")
         self.assertEqual(auto["log"], {"loglevel": "none"})
-        self.assertEqual(auto["routing"]["balancers"], [BALANCER])
+        self.assertEqual(
+            auto["routing"]["balancers"],
+            [{**BALANCER, "fallbackTag": "node-1"}],
+        )
         self.assertEqual(auto["routing"]["rules"], BALANCED_RULES)
         self.assertEqual(auto["dns"], DNS)
         self.assertEqual(
@@ -339,6 +342,21 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
         self.assertEqual(mobile["dns"], DNS)
         for inbound in mobile["inbounds"]:
             self.assertEqual(inbound["sniffing"], SNIFFING)
+
+    def test_fastest_pool_combines_xhttp_and_tcp_reality(self):
+        auto = json_subscription.build_least_ping_config(self.nodes)
+        self.assertEqual(
+            [item["tag"] for item in auto["outbounds"]],
+            ["node-0", "node-1", "direct", "block"],
+        )
+        self.assertEqual(
+            [item["streamSettings"]["network"] for item in auto["outbounds"][:2]],
+            ["tcp", "xhttp"],
+        )
+        # XHTTP survives network changes, so it is the balancer fallback.
+        self.assertEqual(
+            auto["routing"]["balancers"][0]["fallbackTag"], "node-1"
+        )
 
     def test_mobile_profile_is_skipped_without_xhttp_nodes(self):
         nodes = json_subscription.parse_supported_nodes(
