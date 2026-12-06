@@ -343,14 +343,14 @@ def render_connection_choice_page(subscription_url: str, user_name: str = "") ->
         "note": "Собственное приложение ByMeVPN находится в разработке. APK для Android (ARM64) можно скачать из последнего релиза.",
         "download": "https://github.com/Brof14/ByMeVPN-app/releases/latest",
         "release_api": "https://api.github.com/repos/Brof14/ByMeVPN-app/releases/latest",
-        "release_pattern": r"^ByMeVPN-v.+-arm64-v8a\\.apk$",
+        "release_pattern": r"^ByMeVPN-v.+-arm64-v8a\.apk$",
     }
     bymevpn_windows = {
         "name": "ByMeVPN для Windows", "icon": "bymevpn", "manual": True,
         "note": "Собственное приложение ByMeVPN для Windows находится в разработке. Установщик .exe доступен в последнем релизе.",
         "download": "https://github.com/Brof14/ByMeVPN-app-windows/releases/latest",
         "release_api": "https://api.github.com/repos/Brof14/ByMeVPN-app-windows/releases/latest",
-        "release_pattern": r"\\.exe$",
+        "release_pattern": r"\.exe$",
     }
     apps = {
         "android": [
