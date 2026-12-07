@@ -1036,9 +1036,7 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
         channel_status = None
 
     if channel_status == "awarded":
-        reward_rows = [[
-            InlineKeyboardButton(text="Бонус начислен · моя подписка", callback_data="my_keys"),
-        ]]
+        reward_rows = []
         channel_note = "Бонус начислен: <b>+15 дней</b>."
         try:
             current_keys = await get_user_keys(user_id)
