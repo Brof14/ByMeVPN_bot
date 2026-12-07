@@ -33,7 +33,7 @@ BURST_OBSERVATORY = {
     "pingConfig": {
         "destination": "https://www.gstatic.com/generate_204",
         "connectivity": "",
-        "interval": "15s",
+        "interval": "10s",
         "sampling": 2,
         "timeout": "3s",
         "httpMethod": "GET",
@@ -301,7 +301,7 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
             auto["burstObservatory"]["pingConfig"]["timeout"], "3s"
         )
         self.assertEqual(
-            auto["burstObservatory"]["pingConfig"]["interval"], "15s"
+            auto["burstObservatory"]["pingConfig"]["interval"], "10s"
         )
         self.assertEqual(
             auto["burstObservatory"]["pingConfig"]["sampling"], 2

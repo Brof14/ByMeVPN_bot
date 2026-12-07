@@ -32,7 +32,7 @@ from config import XUI_SUB_PATH, XUI_URL
 AUTO_REMARKS = "🇪🇺Авто · Самый быстрый"
 MOBILE_REMARKS = "🇪🇺Авто · Мобильный интернет"
 PROBE_URL = "https://www.gstatic.com/generate_204"
-PROBE_INTERVAL = "15s"
+PROBE_INTERVAL = "10s"
 MOBILE_PROBE_INTERVAL = "30s"
 PROBE_TIMEOUT = "3s"
 PROBE_SAMPLING = 2
