@@ -63,7 +63,7 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
     total_earned_rub = int(stats.get("total_earned_rub", 0) or 0)
     text = (
         "<b>Партнёрская программа</b>\n\n"
-        "<b>50% с каждой оплаты</b> приглашённого пользователя — включая продления.\n"
+        "<b>50% с каждой оплаты в рублях</b> — подписки, продления и увеличение устройств. Telegram Stars пока не участвуют.\n"
         "<b>+15 дней</b> — за его регистрацию по вашей ссылке.\n\n"
         "<b>Ваша статистика</b>\n"
         f"Приглашено: <b>{registrations}</b>\n"
