@@ -1034,7 +1034,7 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
     if channel_status == "awarded":
         reward_rows = [[
             InlineKeyboardButton(
-                text="+15 дней начислены · моя подписка", callback_data="my_keys",
+                text="Бонус начислен · моя подписка", callback_data="my_keys",
             ),
         ]]
         try:
@@ -1050,6 +1050,9 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
                 channel_note = "Бонус за канал начислен.\n\n"
         except Exception:
             channel_note = "Бонус за канал начислен.\n\n"
+    elif channel_status == "revoked":
+        reward_rows = []
+        channel_note = "Бонус отозван после отписки от канала. Повторное начисление не предусмотрено.\\n\\n"
     elif channel_status == "reserved":
         reward_rows = [[
             InlineKeyboardButton(
@@ -1131,8 +1134,10 @@ async def cb_channel_bonus_check(callback: CallbackQuery, bot: Bot):
             logger.exception("Could not read channel reward state for user %d", user_id)
             status = None
         message = (
-            "Бонус +15 дней уже начислен."
+            "Бонус уже начислен."
             if status == "awarded" else
+            "Бонус отозван после отписки и повторно не начисляется."
+            if status == "revoked" else
             "Бонус уже проверяется. Повторите попытку позже; не нужно оформлять новый доступ."
         )
         await safe_answer(callback, message, alert=True)
@@ -1144,7 +1149,18 @@ async def cb_channel_bonus_check(callback: CallbackQuery, bot: Bot):
         from constants import DEFAULT_DEVICE_LIMIT
         keys = await get_user_keys(user_id)
         latest = max(keys, key=lambda item: int(item.get("expiry") or 0)) if keys else None
-        baseline_expiry = int(latest.get("expiry") or 0) if latest else int(time.time())
+        now = int(time.time())
+        baseline_expiry = int(latest.get("expiry") or 0) if latest else now
+        from channel_bonus import reserve_channel_bonus_window
+        window = await reserve_channel_bonus_window(
+            user_id,
+            baseline_expiry,
+            max(baseline_expiry, now) + 15 * 86400,
+        )
+        if not window:
+            await safe_answer(callback, "Не удалось подготовить бонус. Попробуйте ещё раз позже.", alert=True)
+            await _render_free_vpn(callback, bot)
+            return
         delivered = await deliver_key(
             bot=bot, user_id=user_id, chat_id=user_id,
             config_name=f"ByMeVPN_{user_id}", days=15,
@@ -1163,15 +1179,10 @@ async def cb_channel_bonus_check(callback: CallbackQuery, bot: Bot):
         return
 
     try:
-        from channel_bonus import record_channel_bonus_window
-        updated_keys = await get_user_keys(user_id)
-        updated_latest = max(updated_keys, key=lambda item: int(item.get("expiry") or 0)) if updated_keys else None
-        if updated_latest:
-            await record_channel_bonus_window(
-                user_id,
-                baseline_expiry,
-                int(updated_latest.get("expiry") or 0),
-            )
+        from channel_bonus import activate_channel_bonus_window
+        window_active = await activate_channel_bonus_window(user_id)
+        if not window_active:
+            raise RuntimeError("Channel bonus window could not be activated")
         recorded = await complete_channel_subscription_bonus(user_id)
     except Exception:
         logger.exception("Could not finalize channel bonus ledger for user %d", user_id)
