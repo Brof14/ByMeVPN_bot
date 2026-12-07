@@ -22,6 +22,7 @@ async def _ensure_tables(db: aiosqlite.Connection) -> None:
             payment_ref TEXT NOT NULL,
             gross_rub INTEGER NOT NULL,
             commission_rub INTEGER NOT NULL,
+            reversed_rub INTEGER NOT NULL DEFAULT 0,
             created_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),
             UNIQUE(provider, payment_ref)
         )
@@ -79,6 +80,59 @@ async def record_payment_commission(
         )
         await db.commit()
     return commission
+
+
+async def reverse_payment_commission(provider: str, payment_ref: str) -> dict | None:
+    """Reverse a full RUB commission after an administrator confirms a refund.
+
+    The commission is removed from the referrer's available balance even if
+    it was already withdrawn; a negative balance is offset by future rewards.
+    The row-level reversed_rub guard makes duplicate admin confirmations safe.
+    """
+    provider = str(provider).strip().lower()
+    payment_ref = str(payment_ref).strip()
+    if not provider or not payment_ref:
+        return None
+
+    async with aiosqlite.connect(database.DB_FILE, timeout=30) as db:
+        await db.execute("BEGIN IMMEDIATE")
+        await _ensure_tables(db)
+        row = await (await db.execute(
+            "SELECT referrer_id, commission_rub, reversed_rub "
+            "FROM referral_commissions WHERE provider=? AND payment_ref=?",
+            (provider, payment_ref),
+        )).fetchone()
+        if not row:
+            await db.rollback()
+            return None
+        referrer_id, commission_rub, reversed_rub = int(row[0]), int(row[1]), int(row[2] or 0)
+        reversal = commission_rub - reversed_rub
+        if reversal <= 0:
+            await db.rollback()
+            return None
+        cursor = await db.execute(
+            "UPDATE referral_commissions SET reversed_rub=commission_rub "
+            "WHERE provider=? AND payment_ref=? AND reversed_rub=?",
+            (provider, payment_ref, reversed_rub),
+        )
+        if cursor.rowcount != 1:
+            await db.rollback()
+            return None
+        await db.execute(
+            "UPDATE referral_balance SET balance=balance-?, "
+            "total_earned=MAX(0, total_earned-?) WHERE user_id=?",
+            (reversal, reversal, referrer_id),
+        )
+        balance_row = await (await db.execute(
+            "SELECT balance FROM referral_balance WHERE user_id=?",
+            (referrer_id,),
+        )).fetchone()
+        await db.commit()
+    return {
+        "referrer_id": referrer_id,
+        "reversed_rub": reversal,
+        "balance_rub": int(balance_row[0]) if balance_row else 0,
+    }
 
 
 async def create_payout_request(
