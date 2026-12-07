@@ -281,7 +281,12 @@ async def partner_payout_confirm(callback: CallbackQuery, state: FSMContext, bot
         await state.clear()
         await callback.message.answer("Данные заявки устарели. Начните оформление вывода заново.")
         return
-    from referral_cash import create_payout_request
+    admins = [int(admin_id) for admin_id in ADMIN_IDS if int(admin_id) > 0]
+    if not admins:
+        await state.clear()
+        await callback.message.answer("Вывод временно недоступен: не настроен получатель заявок.")
+        return
+    from referral_cash import create_payout_request, cancel_payout_request
     try:
         payout_id = await create_payout_request(
             callback.from_user.id, int(data["amount"]), str(data["method"]),
@@ -316,13 +321,18 @@ async def partner_payout_confirm(callback: CallbackQuery, state: FSMContext, bot
         InlineKeyboardButton(text="Подтвердить перевод", callback_data=f"admin_ref_payout_paid:{payout_id}"),
         InlineKeyboardButton(text="Отклонить", callback_data=f"admin_ref_payout_cancel:{payout_id}"),
     ]])
-    for admin_id in ADMIN_IDS:
-        if int(admin_id) <= 0:
-            continue
+    notified_admins = 0
+    for admin_id in admins:
         try:
-            await bot.send_message(int(admin_id), admin_text, parse_mode="HTML", reply_markup=admin_kb)
+            await bot.send_message(admin_id, admin_text, parse_mode="HTML", reply_markup=admin_kb)
+            notified_admins += 1
         except Exception:
             logger.exception("Could not send referral payout request %d to admin %s", payout_id, admin_id)
+    if not notified_admins:
+        await cancel_payout_request(payout_id)
+        await callback.message.answer(
+            "Не удалось передать заявку администратору. Она отменена, средства возвращены на баланс. Попробуйте позже."
+        )
 
 
 @router.callback_query(F.data.startswith("admin_ref_payout_paid:"))
