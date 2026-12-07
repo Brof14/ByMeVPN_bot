@@ -248,7 +248,7 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
 
     def test_least_ping_profile_has_balancer_and_burst_observatory(self):
         profiles = json_subscription.build_profiles(self.nodes)
-        self.assertEqual(len(profiles), 3)
+        self.assertEqual(len(profiles), 4)
 
         auto = profiles[0]
         self.assertEqual(auto["remarks"], "🇪🇺Авто · Самый быстрый")
@@ -367,8 +367,19 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
         )
         self.assertIsNone(json_subscription.build_mobile_config(nodes))
         profiles = json_subscription.build_profiles(nodes)
-        self.assertEqual(len(profiles), 2)
+        self.assertEqual(len(profiles), 3)
         self.assertEqual(profiles[1]["remarks"], "🇵🇱Poland")
+        self.assertEqual(profiles[2]["remarks"], "🇪🇸Spain")
+
+    def test_grpc_inbound_is_exposed_as_standalone_profile(self):
+        profiles = json_subscription.build_profiles(self.nodes)
+        remarks = [profile["remarks"] for profile in profiles]
+        self.assertIn("🇪🇸Spain", remarks)
+        profile = profiles[remarks.index("🇪🇸Spain")]
+        self.assertEqual(
+            profile["outbounds"][0]["streamSettings"]["network"], "grpc"
+        )
+        self.assertEqual(profile["routing"]["rules"], SINGLE_RULES)
 
     def test_adblock_rule_is_present_in_every_profile(self):
         profiles = json_subscription.build_profiles(self.nodes)
@@ -382,12 +393,15 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
 
     def test_country_profiles_keep_only_tcp_reality_nodes(self):
         profiles = json_subscription.build_profiles(self.nodes)
-        # auto + mobile + one TCP country profile.
-        self.assertEqual(len(profiles), 3)
-        countries = [profile["remarks"] for profile in profiles[2:]]
-        self.assertEqual(countries, ["🇵🇱Poland"])
-        self.assertNotIn("🇪🇸Spain", countries)
-        self.assertNotIn("🇳🇱Netherlands", countries)
+        # auto + mobile + one TCP country profile + the gRPC reserve profile.
+        self.assertEqual(len(profiles), 4)
+        self.assertEqual(
+            [profile["remarks"] for profile in profiles[2:]],
+            ["🇵🇱Poland", "🇪🇸Spain"],
+        )
+        self.assertNotIn(
+            "🇳🇱Netherlands", [profile["remarks"] for profile in profiles]
+        )
         for profile in profiles[2:]:
             self.assertNotIn("observatory", profile)
             self.assertNotIn("burstObservatory", profile)

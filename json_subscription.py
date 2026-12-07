@@ -565,7 +565,14 @@ def build_profiles(nodes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         profiles.append(mobile)
     # Country profiles mirror the fast TCP pool only: XHTTP lives in the
     # mobile automatic profile, so it must not duplicate countries here.
-    profiles.extend(build_single_config(node) for node in fast_nodes(nodes))
+    # Every other enabled inbound (for example a gRPC reserve) still gets a
+    # single-node profile, otherwise it would be invisible in the subscription.
+    countries = fast_nodes(nodes)
+    profiles.extend(build_single_config(node) for node in countries)
+    covered = countries + xhttp_nodes(nodes)
+    profiles.extend(
+        build_single_config(node) for node in nodes if node not in covered
+    )
     return profiles
 
 
