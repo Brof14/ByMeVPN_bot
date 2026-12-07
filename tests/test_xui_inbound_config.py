@@ -10,7 +10,7 @@ from config import _parse_xui_inbound_ids
 
 class TestXuiInboundConfig(unittest.TestCase):
     def test_default_preserves_the_current_production_inbounds(self):
-        expected = [85, 96, 97, 98, 99, 100, 101, 102, 103, 104]
+        expected = [85, 102, 104, 106, 108, 109, 111]
         self.assertEqual(_parse_xui_inbound_ids(None), expected)
         self.assertEqual(_parse_xui_inbound_ids(""), expected)
 

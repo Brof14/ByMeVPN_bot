@@ -446,6 +446,22 @@ def _node_purpose(net_type: str) -> str:
     return "mobile" if _is_xhttp(net_type) else "country"
 
 
+def _auto_transport_rank(node: Dict[str, Any]) -> int:
+    """Order automatic choices by measured speed: XHTTP, TCP, then others.
+
+    ``/servers`` is sorted with this rank so ``node_code == "auto"`` (and
+    clients that simply take the first entry) land on the fastest transport
+    instead of the gRPC reserve. Explicit node selection is unaffected.
+    """
+    config = node.get("config") or {}
+    network = str(config.get("network") or "").casefold()
+    if _is_xhttp(network):
+        return 0
+    if network in ("tcp", "raw"):
+        return 1
+    return 2
+
+
 def parse_single_node_line(line: str, index: int, fallback_uuid: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """Parse real vless:// or hysteria2:// line into ServerNode with VpnSessionConfig."""
     try:
@@ -702,7 +718,12 @@ async def fetch_and_parse_real_nodes(
         if node:
             servers.append(node)
 
-    servers.sort(key=lambda s: 0 if s.get("config", {}).get("security") == "reality" else 1)
+    servers.sort(
+        key=lambda s: (
+            0 if s.get("config", {}).get("security") == "reality" else 1,
+            _auto_transport_rank(s),
+        )
+    )
     return servers
 
 
@@ -726,7 +747,12 @@ async def _panel_share_links_as_nodes(
         node = parse_single_node_line(line, index, fallback_uuid)
         if node:
             nodes.append(node)
-    nodes.sort(key=lambda s: 0 if s.get("config", {}).get("security") == "reality" else 1)
+    nodes.sort(
+        key=lambda s: (
+            0 if s.get("config", {}).get("security") == "reality" else 1,
+            _auto_transport_rank(s),
+        )
+    )
     return nodes
 
 

@@ -51,6 +51,21 @@ XHTTP = {
 
 
 class DesktopSessionContract(unittest.IsolatedAsyncioTestCase):
+    def test_auto_transport_rank_prefers_xhttp_then_tcp(self):
+        grpc = {"config": {"protocol": "vless", "security": "reality", "network": "grpc"}}
+        self.assertEqual(api_router._auto_transport_rank(XHTTP), 0)
+        self.assertEqual(api_router._auto_transport_rank(VLESS), 1)
+        self.assertEqual(api_router._auto_transport_rank(grpc), 2)
+
+    async def test_android_auto_takes_the_sorted_mobile_transport(self):
+        with patch.object(api_router, "get_user_real_subscription",
+                          new=AsyncMock(return_value=("url", [XHTTP, VLESS], {}))):
+            actual = await api_router.create_vpn_session(
+                api_router.SessionRequest(node_code="auto"), request("Android"), user_id=123
+            )
+        self.assertEqual(actual["transport"], "xhttp")
+        self.assertTrue(actual["hidden_from_country_list"])
+
     async def test_auto_skips_unsupported_hysteria_on_windows(self):
         with patch.object(api_router, "get_user_real_subscription",
                           new=AsyncMock(return_value=("url", [HY2, VLESS], {}))):
