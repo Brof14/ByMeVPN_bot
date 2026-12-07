@@ -549,6 +549,11 @@ async def process_provider_device_upgrade(
                     await delete_crypto_pending(str(invoice_id))
             except Exception:
                 logger.exception("Confirmed device-upgrade replay receipt cleanup failed")
+            from referral_system_new import award_referral_for_payment
+            await award_referral_for_payment(
+                user_id, str(invoice_id), amount=amount, bot=bot,
+                provider=provider, currency="RUB",
+            )
             return True
         return False
 
@@ -688,6 +693,11 @@ async def process_provider_device_upgrade(
         if not await finalize_device_upgrade_order(order, charge_id):
             raise RuntimeError("device upgrade database commit not confirmed")
         await update_payment_status(ledger_id, "success")
+        from referral_system_new import award_referral_for_payment
+        await award_referral_for_payment(
+            user_id, str(invoice_id), amount=amount, bot=bot,
+            provider=provider, currency="RUB",
+        )
         try:
             if provider == "yookassa":
                 await mark_yookassa_processed(str(invoice_id))
