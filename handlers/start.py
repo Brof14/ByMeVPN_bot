@@ -1179,10 +1179,23 @@ async def cb_channel_bonus_check(callback: CallbackQuery, bot: Bot):
         return
 
     try:
-        from channel_bonus import activate_channel_bonus_window
+        from channel_bonus import activate_channel_bonus_window, revoke_channel_bonus
         window_active = await activate_channel_bonus_window(user_id)
         if not window_active:
             raise RuntimeError("Channel bonus window could not be activated")
+        member_after = await bot.get_chat_member(CHANNEL_BONUS_CHAT_ID, user_id)
+        still_subscribed = member_after.status in {"creator", "administrator", "member"}
+        if member_after.status == "restricted":
+            still_subscribed = bool(getattr(member_after, "is_member", False))
+        if not still_subscribed:
+            await revoke_channel_bonus(user_id)
+            await safe_answer(
+                callback,
+                "Подписка уже не активна. Бонус отозван.",
+                alert=True,
+            )
+            await _render_free_vpn(callback, bot)
+            return
         recorded = await complete_channel_subscription_bonus(user_id)
     except Exception:
         logger.exception("Could not finalize channel bonus ledger for user %d", user_id)
