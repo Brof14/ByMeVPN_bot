@@ -1,6 +1,7 @@
 """Customer-facing referral program and manual referral payouts."""
 from urllib.parse import quote_plus
 import logging
+import logging
 
 from aiogram import Bot, F, Router
 from aiogram.types import (
@@ -19,6 +20,7 @@ from constants import format_timestamp
 from bot_style import themed_button as InlineKeyboardButton
 
 router = Router()
+logger = logging.getLogger(__name__)
 logger = logging.getLogger(__name__)
 
 
