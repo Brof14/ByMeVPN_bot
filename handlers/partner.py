@@ -301,12 +301,6 @@ async def partner_payout_confirm(callback: CallbackQuery, state: FSMContext, bot
         )
         return
     await state.clear()
-    await callback.message.answer(
-        f"<b>Заявка #{payout_id} принята</b>\n\n"
-        f"Сумма: <b>{int(data['amount'])} ₽</b>. Средства зарезервированы. "
-        "Перевод будет выполнен вручную. Бот сообщит вам после подтверждения выплаты.",
-        parse_mode="HTML",
-    )
     method_text = "СБП" if data["method"] == "sbp" else "Банковская карта"
     bank_text = f"\nБанк: <b>{escape(str(data.get('bank') or ''))}</b>" if data["method"] == "sbp" else ""
     admin_text = (
@@ -332,6 +326,13 @@ async def partner_payout_confirm(callback: CallbackQuery, state: FSMContext, bot
         await callback.message.answer(
             "Не удалось передать заявку администратору. Она отменена, средства возвращены на баланс. Попробуйте позже."
         )
+        return
+    await callback.message.answer(
+        f"<b>Заявка #{payout_id} принята</b>\n\n"
+        f"Сумма: <b>{int(data['amount'])} ₽</b>. Средства зарезервированы. "
+        "Перевод будет выполнен вручную. Бот сообщит вам после подтверждения выплаты.",
+        parse_mode="HTML",
+    )
 
 
 @router.callback_query(F.data.startswith("admin_ref_payout_paid:"))
