@@ -131,7 +131,7 @@ async def revoke_channel_bonus(user_id: int) -> bool:
         return False
     panel_expiry = int(panel.get("expiry_time") or 0) // 1000
     current_expiry = max(current_expiry, panel_expiry)
-    target_expiry = max(0, current_expiry - remaining)
+    target_expiry = max(1, current_expiry - remaining)
 
     updated = await update_xui_user(
         user_id,
