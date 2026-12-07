@@ -1052,7 +1052,7 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
             channel_note = "Бонус за канал начислен.\n\n"
     elif channel_status == "revoked":
         reward_rows = []
-        channel_note = "Бонус отозван после отписки от канала. Повторное начисление не предусмотрено.\\n\\n"
+        channel_note = "Бонус отозван после отписки от канала. Повторное начисление не предусмотрено.\n\n"
     elif channel_status == "reserved":
         reward_rows = [[
             InlineKeyboardButton(
