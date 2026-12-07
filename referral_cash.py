@@ -61,6 +61,13 @@ async def record_payment_commission(
     async with aiosqlite.connect(database.DB_FILE, timeout=30) as db:
         await db.execute("BEGIN IMMEDIATE")
         await _ensure_tables(db)
+        refunded = await (await db.execute(
+            "SELECT 1 FROM refunds WHERE original_payload=? AND currency='RUB' LIMIT 1",
+            (payment_ref,),
+        )).fetchone()
+        if refunded:
+            await db.rollback()
+            return 0
         cursor = await db.execute(
             """INSERT OR IGNORE INTO referral_commissions
                (referrer_id, referred_id, provider, payment_ref, gross_rub, commission_rub)
