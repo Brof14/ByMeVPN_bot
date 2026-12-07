@@ -4952,6 +4952,19 @@ async def get_referral_clicks_count(referrer_id: int) -> int:
 async def get_referral_stats_enhanced(referrer_id: int) -> dict:
     """Get enhanced referral statistics with detailed tracking"""
     db = await get_db()
+    await db.execute("""
+        CREATE TABLE IF NOT EXISTS referral_commissions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            referrer_id INTEGER NOT NULL,
+            referred_id INTEGER NOT NULL,
+            provider TEXT NOT NULL,
+            payment_ref TEXT NOT NULL,
+            gross_rub INTEGER NOT NULL,
+            commission_rub INTEGER NOT NULL,
+            created_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),
+            UNIQUE(provider, payment_ref)
+        )
+    """)
     current_time = int(time.time())
     
     # Total clicks on referral link
@@ -4983,15 +4996,13 @@ async def get_referral_stats_enhanced(referrer_id: int) -> dict:
     )
     active_clients = (await cur.fetchone())[0]
     
-    # Count referrals whose first qualifying paid subscription earned the reward.
+    # Count referred users who have generated at least one cash commission.
     cur = await db.execute(
         """
-        SELECT COUNT(DISTINCT r.referred_id)
-        FROM referrals r
-        INNER JOIN users u ON u.user_id=r.referred_id AND u.referrer_id=r.referrer_id
-        INNER JOIN referral_events e ON e.referrer_id=r.referrer_id
-            AND e.referred_id=r.referred_id AND e.event_type='payment_bonus'
-        WHERE r.referrer_id=?
+        SELECT COUNT(DISTINCT c.referred_id)
+        FROM referral_commissions c
+        JOIN users u ON u.user_id=c.referred_id AND u.referrer_id=c.referrer_id
+        WHERE c.referrer_id=?
         """,
         (referrer_id,)
     )
@@ -5025,16 +5036,31 @@ async def get_referral_stats_enhanced(referrer_id: int) -> dict:
 
 
 async def get_referred_users_list(referrer_id: int) -> list[dict]:
-    """Get list of referred users with their status"""
+    """Get list of referred users with their current subscription and cash rewards."""
     db = await get_db()
+    await db.execute("""
+        CREATE TABLE IF NOT EXISTS referral_commissions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            referrer_id INTEGER NOT NULL,
+            referred_id INTEGER NOT NULL,
+            provider TEXT NOT NULL,
+            payment_ref TEXT NOT NULL,
+            gross_rub INTEGER NOT NULL,
+            commission_rub INTEGER NOT NULL,
+            created_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),
+            UNIQUE(provider, payment_ref)
+        )
+    """)
     current_time = int(time.time())
     
     cur = await db.execute(
         """
         SELECT r.referred_id, r.created,
                (SELECT COUNT(*) FROM keys WHERE user_id=r.referred_id AND expiry > ?) as active_keys,
-               (SELECT COUNT(*) FROM referral_events WHERE referrer_id=? AND referred_id=r.referred_id AND event_type='payment_bonus') as payment_count,
-               (SELECT COALESCE(SUM(days_awarded), 0) FROM referral_events 
+               (SELECT COUNT(*) FROM referral_commissions WHERE referrer_id=? AND referred_id=r.referred_id) as payment_count,
+               (SELECT COALESCE(SUM(commission_rub), 0) FROM referral_commissions
+                WHERE referrer_id=? AND referred_id=r.referred_id) as cash_earned_rub,
+               (SELECT COALESCE(SUM(days_awarded), 0) FROM referral_events
                 WHERE referrer_id=? AND referred_id=r.referred_id) as bonus_days,
                (SELECT COUNT(*) FROM referral_events
                 WHERE referrer_id=? AND referred_id=r.referred_id
@@ -5044,7 +5070,7 @@ async def get_referred_users_list(referrer_id: int) -> list[dict]:
         WHERE r.referrer_id=?
         ORDER BY r.created DESC
         """,
-        (current_time, referrer_id, referrer_id, referrer_id, referrer_id)
+        (current_time, referrer_id, referrer_id, referrer_id, referrer_id, referrer_id)
     )
     
     rows = await cur.fetchall()
@@ -5054,8 +5080,9 @@ async def get_referred_users_list(referrer_id: int) -> list[dict]:
             "registration_date": row[1],
             "is_active": row[2] > 0,
             "has_paid": row[3] > 0,
-            "bonus_days_awarded": row[4],
-            "signup_bonus_awarded": row[5] > 0,
+            "cash_earned_rub": int(row[4] or 0),
+            "bonus_days_awarded": row[5],
+            "signup_bonus_awarded": row[6] > 0,
         }
         for row in rows
     ]
