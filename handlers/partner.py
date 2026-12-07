@@ -20,7 +20,6 @@ from bot_style import themed_button as InlineKeyboardButton
 
 router = Router()
 logger = logging.getLogger(__name__)
-logger = logging.getLogger(__name__)
 
 
 def referral_share_url(link: str) -> str:
