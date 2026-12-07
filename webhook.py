@@ -1158,6 +1158,7 @@ async def _process_payment(bot: Bot, payment_id: str, verified_payment: Optional
             from referral_system_new import award_referral_for_payment
             await award_referral_for_payment(
                 user_id, payment_id, amount=amount_rub, bot=bot,
+                provider="yookassa", currency="RUB",
             )
         else:
             await update_payment_status(pay_db_id, "failed")
@@ -1411,7 +1412,10 @@ async def _process_crypto_invoice(bot: Bot, invoice: dict) -> None:
 
             # Referral reward: single canonical path (mirrors YooKassa's rule).
             from referral_system_new import award_referral_for_payment
-            await award_referral_for_payment(user_id, str(invoice_id), amount=amount_rub, bot=bot)
+            await award_referral_for_payment(
+                user_id, str(invoice_id), amount=amount_rub, bot=bot,
+                provider="cryptobot", currency="RUB",
+            )
         else:
             await update_payment_status(pay_db_id, "failed")
             logger.error("CryptoBot invoice %s provisioning failed for user %d", invoice_id, user_id)
