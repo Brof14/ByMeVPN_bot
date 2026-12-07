@@ -1,7 +1,6 @@
 """Customer-facing referral program and manual referral payouts."""
 from urllib.parse import quote_plus
 import logging
-import logging
 
 from aiogram import Bot, F, Router
 from aiogram.types import (
@@ -29,7 +28,7 @@ def referral_share_url(link: str) -> str:
     text = (
         "Попробуй ByMeVPN — VPN для телефона и компьютера.\n\n"
         "3 дня бесплатно, без оплаты и привязки карты.\n\n"
-        "Если запустишь бота по моей ссылке, мне начислят бонус за регистрацию. За оплаченные подписки я получу партнёрское вознаграждение."
+        "Если запустишь бота по моей ссылке, мне начислят +15 дней за регистрацию. За оплаченные подписки я получу партнёрское вознаграждение."
     )
     return f"https://t.me/share/url?url={quote_plus(link)}&text={quote_plus(text)}"
 
