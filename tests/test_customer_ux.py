@@ -410,8 +410,12 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
         ):
             await _render_free_vpn(callback, None)
+        text = send.call_args.args[2]
         markup = send.call_args.args[3]
         buttons = [button for row in markup.inline_keyboard for button in row]
+        self.assertIn("Пригласивший получает <b>+15 дней</b>", text)
+        self.assertNotIn("друг получает +15 дней", text.casefold())
+        self.assertIn("вернитесь в главное меню", text)
         self.assertEqual(len(buttons), 4)
         self.assertTrue(buttons[0].url.startswith("https://t.me/"))
         self.assertEqual(callbacks(markup), ["partner", "ad_program", "back_to_menu"])
