@@ -127,7 +127,7 @@ class SemanticPremiumEmojiTests(unittest.TestCase):
             markup = app_open_kb("https://example.test/app", "happ://add/safe-short-link")
         copy_button = next(button for button in all_buttons(markup) if button.copy_text)
         self.assertEqual(copy_button.text, "Скопировать ссылку входа")
-        self.assertEqual(copy_button.icon_custom_emoji_id, ICON_IDS["copy"])
+        self.assertIsNone(copy_button.icon_custom_emoji_id)
 
     def test_banners_only_for_key_landmarks(self):
         active = {MENU, PLANS, KEY, CONNECTION, ABOUT, REFERRALS, AD_PROGRAM}
