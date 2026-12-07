@@ -59,6 +59,18 @@ class TestReferralCash(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(balance["balance"], -200)
         self.assertEqual(balance["total_earned"], 0)
 
+    async def test_already_refunded_payment_never_earns_commission(self):
+        await database.add_refund(
+            user_id=202, amount=199, currency="RUB", method="yookassa",
+            reason="test refund", original_payload="already-refunded",
+            refunded_by=101,
+        )
+        self.assertEqual(
+            await record_payment_commission(101, 202, "yookassa", "already-refunded", 199),
+            0,
+        )
+        self.assertEqual((await database.get_referral_balance(101))["balance"], 0)
+
     async def test_same_payment_reference_from_different_providers_is_distinct(self):
         self.assertEqual(await record_payment_commission(101, 202, "yookassa", "same-id", 200), 100)
         self.assertEqual(await record_payment_commission(101, 202, "cryptobot", "same-id", 200), 100)
