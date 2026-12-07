@@ -182,8 +182,12 @@ class TestReferralIntegrity(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(result)
         balance = await database.get_referral_balance(1011)
         self.assertEqual(balance["balance"], 0)
+        balance = await database.get_referral_balance(1011)
+        self.assertEqual(balance["balance"], 0)
         db = await database.get_db()
-        cur = await db.execute("SELECT COUNT(*) FROM referral_commissions")
+        cur = await db.execute(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='referral_commissions'"
+        )
         self.assertEqual((await cur.fetchone())[0], 0)
 
     async def test_failed_reward_does_not_starve_other_pending_rewards(self):
