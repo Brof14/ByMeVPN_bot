@@ -61,6 +61,10 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
     )
     balance_rub = int(stats.get("balance_rub", 0) or 0)
     total_earned_rub = int(stats.get("total_earned_rub", 0) or 0)
+    balance_note = (
+        "\\nБаланс отрицательный из-за возврата. Новые комиссии сначала погасят эту сумму."
+        if balance_rub < 0 else ""
+    )
     text = (
         "<b>Партнёрская программа</b>\n\n"
         "<b>50% с каждой оплаты в рублях</b> — подписки, продления и увеличение устройств. Telegram Stars пока не участвуют.\n"
@@ -71,6 +75,7 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
         f"Денежный баланс: <b>{balance_rub} ₽</b>\n"
         f"Всего заработано: <b>{total_earned_rub} ₽</b>\n"
         f"Бонусами начислено: <b>{bonus_days} дней</b>"
+        f"{balance_note}"
         f"{pending_note}"
     )
     await send_with_photo(bot, callback, text, partner_main_kb(link), photo=REFERRALS)
