@@ -19,6 +19,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import (
     Message,
     CallbackQuery,
+    ChatMemberUpdated,
     InlineKeyboardMarkup,
 )
 from aiogram.utils.keyboard import InlineKeyboardBuilder
@@ -1033,7 +1034,7 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
     if channel_status == "awarded":
         reward_rows = [[
             InlineKeyboardButton(
-                text="+10 дней начислены · моя подписка", callback_data="my_keys",
+                text="Бонус начислен · моя подписка", callback_data="my_keys",
             ),
         ]]
         try:
@@ -1049,10 +1050,13 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
                 channel_note = "Бонус за канал начислен.\n\n"
         except Exception:
             channel_note = "Бонус за канал начислен.\n\n"
+    elif channel_status == "revoked":
+        reward_rows = []
+        channel_note = "Бонус отозван после отписки от канала. Повторное начисление не предусмотрено.\n\n"
     elif channel_status == "reserved":
         reward_rows = [[
             InlineKeyboardButton(
-                text="Проверить начисление +10 дней", callback_data="channel_bonus_check",
+                text="Проверить начисление +15 дней", callback_data="channel_bonus_check",
             ),
         ]]
         channel_note = (
@@ -1061,19 +1065,22 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
     else:
         reward_rows = [
             [InlineKeyboardButton(
-                text="Подписаться на канал · +10 дней", url=CHANNEL_BONUS_URL,
+                text="Подписаться на канал · +15 дней", url=CHANNEL_BONUS_URL,
             )],
             [InlineKeyboardButton(
-                text="Проверить подписку · получить +10 дней",
+                text="Проверить подписку · получить +15 дней",
                 callback_data="channel_bonus_check", style="success",
             )],
         ]
         channel_note = ""
     text = (
         "<b>Бесплатные дни</b>\n\n"
-        "<b>+10 дней</b> — за подписку на канал.\n"
-        "<b>До +45 дней</b> — за приглашение друга.\n"
-        "<b>VPN за рекламу</b> — за пост в своём канале."
+        "<b>Быстрый бонус</b>\n"
+        "+15 дней за подписку на канал ByMeVPN. Подпишитесь и подтвердите участие; при отписке бонус отзывается.\n\n"
+        "<b>Приглашения</b>\n"
+        "+15 дней за регистрацию друга и 50% с каждой его оплаты.\n\n"
+        "<b>Реклама</b>\n"
+        "Разместите пост в своём канале — получите бонус VPN по условиям программы."
         + (f"\n\n{channel_note.strip()}" if channel_note else "")
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -1127,8 +1134,10 @@ async def cb_channel_bonus_check(callback: CallbackQuery, bot: Bot):
             logger.exception("Could not read channel reward state for user %d", user_id)
             status = None
         message = (
-            "Бонус +10 дней уже начислен."
+            "Бонус уже начислен."
             if status == "awarded" else
+            "Бонус отозван после отписки и повторно не начисляется."
+            if status == "revoked" else
             "Бонус уже проверяется. Повторите попытку позже; не нужно оформлять новый доступ."
         )
         await safe_answer(callback, message, alert=True)
@@ -1140,9 +1149,21 @@ async def cb_channel_bonus_check(callback: CallbackQuery, bot: Bot):
         from constants import DEFAULT_DEVICE_LIMIT
         keys = await get_user_keys(user_id)
         latest = max(keys, key=lambda item: int(item.get("expiry") or 0)) if keys else None
+        now = int(time.time())
+        baseline_expiry = int(latest.get("expiry") or 0) if latest else now
+        from channel_bonus import reserve_channel_bonus_window
+        window = await reserve_channel_bonus_window(
+            user_id,
+            baseline_expiry,
+            max(baseline_expiry, now) + 15 * 86400,
+        )
+        if not window:
+            await safe_answer(callback, "Не удалось подготовить бонус. Попробуйте ещё раз позже.", alert=True)
+            await _render_free_vpn(callback, bot)
+            return
         delivered = await deliver_key(
             bot=bot, user_id=user_id, chat_id=user_id,
-            config_name=f"ByMeVPN_{user_id}", days=10,
+            config_name=f"ByMeVPN_{user_id}", days=15,
             limit_ip=int(latest.get("limit_ip") or DEFAULT_DEVICE_LIMIT) if latest else DEFAULT_DEVICE_LIMIT,
             is_paid=False, amount=0, method="channel_bonus",
             payload=f"channel_bonus_{user_id}", extend_existing=True,
@@ -1158,6 +1179,23 @@ async def cb_channel_bonus_check(callback: CallbackQuery, bot: Bot):
         return
 
     try:
+        from channel_bonus import activate_channel_bonus_window, revoke_channel_bonus
+        window_active = await activate_channel_bonus_window(user_id)
+        if not window_active:
+            raise RuntimeError("Channel bonus window could not be activated")
+        member_after = await bot.get_chat_member(CHANNEL_BONUS_CHAT_ID, user_id)
+        still_subscribed = member_after.status in {"creator", "administrator", "member"}
+        if member_after.status == "restricted":
+            still_subscribed = bool(getattr(member_after, "is_member", False))
+        if not still_subscribed:
+            await revoke_channel_bonus(user_id)
+            await safe_answer(
+                callback,
+                "Подписка уже не активна. Бонус отозван.",
+                alert=True,
+            )
+            await _render_free_vpn(callback, bot)
+            return
         recorded = await complete_channel_subscription_bonus(user_id)
     except Exception:
         logger.exception("Could not finalize channel bonus ledger for user %d", user_id)
@@ -1176,5 +1214,39 @@ async def cb_channel_bonus_check(callback: CallbackQuery, bot: Bot):
         await log_analytics_event(user_id, "channel_bonus_awarded", source="telegram_channel")
     except Exception:
         logger.warning("Could not record channel bonus analytics for user %d", user_id)
-    await safe_answer(callback, "Готово: начислено +10 дней.")
+    await safe_answer(callback, "Готово: начислено +15 дней.")
     await _render_free_vpn(callback, bot)
+
+
+@router.chat_member()
+async def cb_channel_membership_changed(event: ChatMemberUpdated, bot: Bot):
+    """Revoke the unused channel reward as soon as Telegram reports an unsubscribe."""
+    expected = str(CHANNEL_BONUS_CHAT_ID).strip()
+    actual_id = str(getattr(event.chat, "id", ""))
+    actual_username = str(getattr(event.chat, "username", "") or "")
+    if actual_id != expected and actual_username.casefold() != expected.lstrip("@").casefold():
+        return
+
+    member = event.new_chat_member
+    is_member = member.status in {"creator", "administrator", "member"}
+    if member.status == "restricted":
+        is_member = bool(getattr(member, "is_member", False))
+    if is_member:
+        return
+
+    user_id = int(member.user.id)
+    try:
+        from channel_bonus import revoke_channel_bonus
+        revoked = await revoke_channel_bonus(user_id)
+    except Exception:
+        logger.exception("Channel reward revocation failed for user %d", user_id)
+        revoked = False
+    if revoked:
+        try:
+            await bot.send_message(
+                user_id,
+                "Бонус за подписку на канал отменён: вы отписались от @ByMeVPN. "
+                "Повторно начислить этот бонус нельзя.",
+            )
+        except Exception:
+            logger.info("Could not notify user %d about channel bonus revocation", user_id)

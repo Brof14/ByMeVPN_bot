@@ -73,6 +73,13 @@ class OrganicGrowthMetricsTests(unittest.IsolatedAsyncioTestCase):
             days_awarded=30,
         )
         rows = await self.db.get_referred_users_list(100)
+        self.assertFalse(rows[0]["has_paid"])
+        await self.db.record_payment_idempotent(
+            user_id=200, amount=89, currency="RUB", method="yookassa",
+            days=30, payload="success-200", status="success", tariff="test",
+            devices=2, provider="yookassa", provider_payment_id="success-200"
+        )
+        rows = await self.db.get_referred_users_list(100)
         self.assertTrue(rows[0]["has_paid"])
 
     async def test_cohort_counts_real_conversions_and_bonus_days(self):
@@ -86,11 +93,19 @@ class OrganicGrowthMetricsTests(unittest.IsolatedAsyncioTestCase):
         await self.db.add_referral_event(referrer_id=100, referred_id=200, event_type="payment_bonus", days_awarded=30)
         await self.db.add_referral_event(referrer_id=100, referred_id=300, event_type="registration_bonus", days_awarded=15)
         await self.db.add_referral_event(referrer_id=300, referred_id=400, event_type="registration_bonus", days_awarded=15)
+        await self.db.record_payment_idempotent(
+            user_id=200, amount=89, currency="RUB", method="yookassa",
+            days=30, payload="cohort-payment-200", status="success", tariff="test",
+            devices=2, provider="yookassa", provider_payment_id="cohort-payment-200"
+        )
+        from referral_cash import record_payment_commission
+        await record_payment_commission(100, 200, "yookassa", "cohort-payment-200", 89)
         report = await referral_growth_snapshot(days=30)
         self.assertEqual(report["invited"], 3)
         self.assertEqual(report["paying"], 1)
         self.assertEqual(report["advocates"], 2)
         self.assertEqual(report["bonus_days"], 75)
+        self.assertEqual(report["cash_commission_rub"], 44)
         self.assertAlmostEqual(report["conversion_pct"], 100/3)
         self.assertEqual(report["unconverted"], 2)
 

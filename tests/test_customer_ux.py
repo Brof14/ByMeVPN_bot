@@ -60,8 +60,9 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         share_text = query["text"][0]
         self.assertIn("3 дня бесплатно", share_text)
         self.assertIn("без оплаты и привязки карты", share_text)
-        self.assertIn("Если запустишь бота по моей ссылке, мне начислят 15 дней VPN.", share_text)
+        self.assertIn("За оплаченные подписки я получу партнёрское вознаграждение.", share_text)
         self.assertNotIn("5352436388", share_text)
+        self.assertIn("partner_withdraw", callbacks(partner_main_kb(link)))
 
 
     async def test_expired_precreated_panel_client_is_eligible_when_trial_is_unused(self):
@@ -513,8 +514,8 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         text = send.call_args.args[2]
         self.assertIn("<b>Пригласить друга</b>", text)
         self.assertIn("15 дней", text)
-        self.assertIn("+30 дней", text)
-        self.assertIn("Получено: <b>15 дней</b>", text)
+        self.assertIn("50% с каждой оплаты в рублях", text)
+        self.assertIn("Бонусами начислено: <b>15 дней</b>", text)
         self.assertIn("Приглашено: <b>1</b>\nОплатили: <b>1</b>", text)
         buttons = [b for row in send.call_args.args[3].inline_keyboard for b in row]
         copied = next(b for b in buttons if b.text == "Скопировать ссылку")

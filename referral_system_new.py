@@ -103,61 +103,57 @@ async def award_referral_for_payment(
     payment_ref: str,
     amount: int = 0,
     bot=None,
+    provider: str = "yookassa",
+    currency: str = "RUB",
 ) -> bool:
-    """
-    The ONE place where a payment may award a referral reward.
+    """Credit 50% of every verified RUB payment made by a referred customer.
 
-    Guarantees:
-    - any first verified successful subscription payment (>0)
-      creates at most one reward per referred customer;
-    - duplicate webhooks / retries / renewals → no second reward.
-    - callers must supply the settled positive provider amount.
-
-    All payment handlers (YooKassa webhook, CryptoBot monitor, Telegram Stars)
-    must call this instead of implementing their own bonus logic.
+    Payment providers call this only after successful provisioning/settlement.
+    The provider + payment reference pair is the idempotency key, so retries
+    and duplicate webhooks cannot credit the same payment twice.
+    Telegram Stars are excluded because they are not RUB and no conversion
+    policy is configured.
     """
-    if amount <= 0 or not payment_ref:
-        logger.warning("Ignoring unverified or zero-value referral payment for user %d", user_id)
+    if str(currency).upper() != "RUB":
+        logger.info(
+            "Referral cash commission skipped for non-RUB payment: user=%d provider=%s currency=%s",
+            user_id, provider, currency,
+        )
         return False
-
     try:
-        from database import get_referrer, record_referral_payment_reward
-        from constants import REFERRAL_FIRST_PAYMENT_BONUS_DAYS
+        from database import get_referrer
+        from referral_cash import record_payment_commission
 
-        referrer_id = await get_referrer(user_id)
+        referrer_id = await get_referrer(int(user_id))
         if not referrer_id:
             return False
-
-        bonus_added = await record_referral_payment_reward(referrer_id, user_id, payment_ref)
-        # Repair the reporting event on every retry: the reward insert and the
-        # event are separate commits, so a crash can occur between them.
-        from database import add_referral_event
-        await add_referral_event(
-            referrer_id=referrer_id,
-            referred_id=user_id,
-            event_type="payment_bonus",
-            days_awarded=REFERRAL_FIRST_PAYMENT_BONUS_DAYS,
-            description=f"First settled subscription payment; payment={payment_ref}",
+        commission = await record_payment_commission(
+            referrer_id=int(referrer_id),
+            referred_id=int(user_id),
+            provider=provider,
+            payment_ref=str(payment_ref),
+            amount_rub=int(amount),
         )
-        if not bonus_added:
-            logger.info(
-                "Referral reward already exists for referrer %d / referred %d (payment %s)",
-                referrer_id, user_id, payment_ref,
-            )
-            if bot is not None:
-                await process_pending_referral_payment_rewards(bot)
+        if commission <= 0:
             return False
-
         logger.info(
-            "Referral reward +%d days recorded: referrer=%d, referred=%d, payment=%s",
-            REFERRAL_FIRST_PAYMENT_BONUS_DAYS, referrer_id, user_id, payment_ref,
+            "Referral cash commission %d RUB credited: referrer=%d referred=%d provider=%s payment=%s",
+            commission, referrer_id, user_id, provider, payment_ref,
         )
-
         if bot is not None:
-            await process_pending_referral_payment_rewards(bot)
+            try:
+                await bot.send_message(
+                    int(referrer_id),
+                    "<b>Начислено партнёрское вознаграждение</b>\n\n"
+                    f"Ваш баланс увеличен на <b>{commission} ₽</b> — 50% от оплаты приглашённого пользователя.\n"
+                    "Вывести средства можно при балансе от 200 ₽ в разделе «Пригласить друга».",
+                    parse_mode="HTML",
+                )
+            except Exception:
+                logger.info("Commission credited but notification failed for referrer %s", referrer_id)
         return True
-    except Exception as e:
-        logger.error("Error awarding referral reward for user %d: %s", user_id, e)
+    except Exception:
+        logger.exception("Could not credit referral commission for user %d", user_id)
         return False
 
 

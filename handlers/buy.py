@@ -1090,7 +1090,10 @@ async def _process_successful_stars_payment(
 
         # Referral reward: single canonical path (idempotent, one per pair).
         from referral_system_new import award_referral_for_payment
-        await award_referral_for_payment(user_id, charge_id, amount=int(payment.total_amount), bot=bot)
+        await award_referral_for_payment(
+            user_id, charge_id, amount=int(payment.total_amount), bot=bot,
+            provider="stars", currency=currency,
+        )
     else:
         await update_payment_status(pay_db_id, "recovery_required")
         logger.error("Stars delivery failed for user %d, charge_id %s", user_id, charge_id)

@@ -200,5 +200,5 @@ class CustomerUxFollowthroughTests(unittest.IsolatedAsyncioTestCase):
             await cb_partner_referrals_list(self.callback("partner_referrals_list"), object())
         text = sent.await_args.args[2]
         self.assertIn("+15 дней начислены", text)
-        self.assertIn("Бонус за первую оплату ожидается", text)
+        self.assertIn("Оплат пока нет", text)
         self.assertIn("Регистрация учтена · начисление проверяется", text)

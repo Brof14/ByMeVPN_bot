@@ -574,10 +574,11 @@ async def cb_admin_referral_funnel(callback: CallbackQuery):
         f"С первой успешной оплатой: <b>{stats['paying']}</b>\n"
         f"Без подтверждённой оплаты: <b>{stats['unconverted']}</b>\n"
         f"Конверсия: <b>{stats['conversion_pct']:.1f}%</b>\n"
-        f"Начислено или ожидает начисления: <b>{stats['bonus_days']} бонусных дней</b>\n\n"
+        f"Начислено или ожидает начисления: <b>{stats['bonus_days']} бонусных дней</b>\n"
+        f"Денежные комиссии партнёрам: <b>{stats['cash_commission_rub']} ₽</b>\n\n"
         "Когорта — пользователи, приглашённые за 30 дней. "
         "Оплаты и бонусы учитываются на момент отчёта.\n"
-        "Бонусные дни — не денежная прибыль и не стоимость привлечения."
+        "Бонусные дни — не денежная прибыль и не стоимость привлечения. Комиссии указаны отдельно, без учёта возвратов и налогов."
     )
     await callback.message.edit_text(text, parse_mode="HTML", reply_markup=_growth_kb())
 
@@ -2458,7 +2459,7 @@ async def cb_refund_confirm(callback: CallbackQuery, bot: Bot):
         )
         return
 
-    await add_refund(
+    refund_id = await add_refund(
         user_id=payment["user_id"],
         amount=payment["amount"],
         currency=payment["currency"],
@@ -2467,6 +2468,25 @@ async def cb_refund_confirm(callback: CallbackQuery, bot: Bot):
         original_payload=refund_reference,
         refunded_by=callback.from_user.id,
     )
+    if str(payment.get("currency", "")).upper() == "RUB" and refund_reference:
+        try:
+            from referral_cash import reverse_payment_commission
+            provider = str(payment.get("provider") or payment.get("method") or "")
+            reversal = await reverse_payment_commission(provider, str(refund_reference))
+            if reversal:
+                try:
+                    await bot.send_message(
+                        reversal["referrer_id"],
+                        "<b>Комиссия скорректирована из-за возврата</b>\\n\\n"
+                        f"С баланса списано: <b>{reversal['reversed_rub']} ₽</b>.\\n"
+                        f"Текущий баланс: <b>{reversal['balance_rub']} ₽</b>.\\n"
+                        "Если баланс отрицательный, новые комиссии сначала погасят эту сумму.",
+                        parse_mode="HTML",
+                    )
+                except Exception:
+                    logger.exception("Could not notify referrer about refunded commission")
+        except Exception:
+            logger.exception("Could not reverse referral commission for refund %s", refund_id)
     try:
         await bot.send_message(
             payment["user_id"],
@@ -2703,7 +2723,8 @@ async def cb_admin_retry_payment(callback: CallbackQuery):
         if success:
             from referral_system_new import award_referral_for_payment
             await award_referral_for_payment(
-                payment["user_id"], str(provider_payment_id), amount=int(payment["amount"]), bot=callback.bot
+                payment["user_id"], str(provider_payment_id), amount=int(payment["amount"]),
+                bot=callback.bot, provider="stars", currency=str(payment["currency"]),
             )
         result_text = "Повторная выдача завершена. Проверьте статус платежа и ключ пользователя."
     await callback.message.answer(

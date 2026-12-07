@@ -73,24 +73,33 @@ class TestReferralIntegrity(unittest.IsolatedAsyncioTestCase):
         balance = await database.get_referral_balance(111)
         self.assertEqual(balance["balance"], 50, "balance must be credited exactly once")
 
-    async def test_02_award_helper_idempotent(self):
-        """award_referral_for_payment twice (duplicate webhook) → single reward."""
+    async def test_02_award_helper_credits_half_of_a_rub_payment_once(self):
         await self._seed_pair()
-        first = await award_referral_for_payment(222, "yk-payment-id-1", amount=89, bot=None)
-        second = await award_referral_for_payment(222, "yk-payment-id-1", amount=89, bot=None)
+        first = await award_referral_for_payment(
+            222, "yk-payment-id-1", amount=89, bot=None, provider="yookassa", currency="RUB",
+        )
+        second = await award_referral_for_payment(
+            222, "yk-payment-id-1", amount=89, bot=None, provider="yookassa", currency="RUB",
+        )
         self.assertTrue(first)
         self.assertFalse(second)
-        self.assertEqual(await self._payment_rewards_count(), 1)
-        self.assertEqual(await self._earnings_count(), 0, "new referral rewards must not create a cash ledger")
-        events = await database.get_referral_events(111)
-        self.assertTrue(any(event["event_type"] == "payment_bonus" and event["days_awarded"] == 30 for event in events))
+        db = await database.get_db()
+        cur = await db.execute("SELECT COUNT(*) FROM referral_commissions")
+        self.assertEqual((await cur.fetchone())[0], 1)
+        balance = await database.get_referral_balance(111)
+        self.assertEqual(balance["balance"], 44)
+        self.assertEqual(balance["total_earned"], 44)
 
-    async def test_04_renewal_yields_no_second_reward(self):
-        """Second (renewal) payment of the same referred user → no second reward."""
+    async def test_04_each_rub_renewal_earns_another_half_payment_commission(self):
         await self._seed_pair()
-        await award_referral_for_payment(222, "first-payment", amount=89, bot=None)
-        await award_referral_for_payment(222, "renewal-payment", amount=89, bot=None)
-        self.assertEqual(await self._payment_rewards_count(), 1)
+        await award_referral_for_payment(222, "first-payment", amount=89, bot=None, provider="yookassa")
+        await award_referral_for_payment(222, "renewal-payment", amount=199, bot=None, provider="cryptobot")
+        balance = await database.get_referral_balance(111)
+        self.assertEqual(balance["balance"], 143)
+        self.assertEqual(balance["total_earned"], 143)
+        db = await database.get_db()
+        cur = await db.execute("SELECT COUNT(*) FROM referral_commissions")
+        self.assertEqual((await cur.fetchone())[0], 2)
 
     async def test_05_no_referrer_no_reward(self):
         """Payment by a user without a referrer → nothing happens."""
@@ -165,16 +174,21 @@ class TestReferralIntegrity(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(delivery.await_args.kwargs["payload"], "ref_bonus_911_922")
         self.assertFalse(await database.get_pending_referral_payment_rewards())
 
-    async def test_09_retry_repairs_missing_payment_event(self):
-        """A crash after recording a reward must not permanently hide a conversion."""
-        from unittest.mock import AsyncMock, patch
+    async def test_09_non_rub_stars_payment_does_not_create_cash_commission(self):
         await self._seed_pair(referrer_id=1011, referred_id=1022)
-        with patch("database.add_referral_event", new=AsyncMock(side_effect=RuntimeError("db unavailable"))):
-            self.assertFalse(await award_referral_for_payment(1022, "payment-1022", amount=89, bot=None))
-        await award_referral_for_payment(1022, "payment-1022", amount=89, bot=None)
-        await award_referral_for_payment(1022, "payment-1022", amount=89, bot=None)
-        events = await database.get_referral_events(1011)
-        self.assertEqual(len([e for e in events if e["referred_id"] == 1022 and e["event_type"] == "payment_bonus"]), 1)
+        result = await award_referral_for_payment(
+            1022, "stars-charge", amount=100, bot=None, provider="stars", currency="XTR",
+        )
+        self.assertFalse(result)
+        balance = await database.get_referral_balance(1011)
+        self.assertEqual(balance["balance"], 0)
+        balance = await database.get_referral_balance(1011)
+        self.assertEqual(balance["balance"], 0)
+        db = await database.get_db()
+        cur = await db.execute(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='referral_commissions'"
+        )
+        self.assertEqual((await cur.fetchone())[0], 0)
 
     async def test_failed_reward_does_not_starve_other_pending_rewards(self):
         from unittest.mock import AsyncMock, patch

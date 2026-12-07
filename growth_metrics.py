@@ -1,8 +1,8 @@
 """Read-only, cohort-based referral analytics without schema migrations.
 
-A referral counts as paid once the canonical payment_bonus has been
-recorded for the first successful subscription payment, including the 1 RUB trial. We do not equate issued VPN days with
-cash or profitability.
+A referral counts as paid after any successful positive payment. Cash
+commission totals are reported separately and only include settled RUB
+transactions; they are not net profit.
 """
 import time
 
@@ -15,6 +15,20 @@ async def referral_growth_snapshot(*, days: int = 30, now: int | None = None) ->
     snapshot_time = int(time.time() if now is None else now)
     cutoff = snapshot_time - days * 86400
     db = await get_db()
+    await db.execute("""
+        CREATE TABLE IF NOT EXISTS referral_commissions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            referrer_id INTEGER NOT NULL,
+            referred_id INTEGER NOT NULL,
+            provider TEXT NOT NULL,
+            payment_ref TEXT NOT NULL,
+            gross_rub INTEGER NOT NULL,
+            commission_rub INTEGER NOT NULL,
+            reversed_rub INTEGER NOT NULL DEFAULT 0,
+            created_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),
+            UNIQUE(provider, payment_ref)
+        )
+    """)
     cur = await db.execute(
         "SELECT COUNT(*), COUNT(DISTINCT r.referrer_id) FROM referrals r "
         "JOIN users u ON u.user_id=r.referred_id AND u.referrer_id=r.referrer_id "
@@ -27,10 +41,9 @@ async def referral_growth_snapshot(*, days: int = 30, now: int | None = None) ->
         FROM referrals r
         JOIN users u ON u.user_id=r.referred_id AND u.referrer_id=r.referrer_id
         WHERE r.created >= ? AND r.created <= ? AND EXISTS (
-            SELECT 1 FROM referral_events e
-            WHERE e.referrer_id=r.referrer_id
-              AND e.referred_id=r.referred_id
-              AND e.event_type='payment_bonus' AND e.created <= ?
+            SELECT 1 FROM payments p
+            WHERE p.user_id=r.referred_id
+              AND p.status='success' AND p.amount>0 AND p.created <= ?
         )""",
         (cutoff, snapshot_time, snapshot_time),
     )
@@ -45,6 +58,15 @@ async def referral_growth_snapshot(*, days: int = 30, now: int | None = None) ->
         (cutoff, snapshot_time, snapshot_time),
     )
     bonus_days = int((await cur.fetchone())[0] or 0)
+    cur = await db.execute(
+        """SELECT COALESCE(SUM(c.commission_rub - c.reversed_rub), 0)
+        FROM referral_commissions c
+        JOIN referrals r ON r.referrer_id=c.referrer_id AND r.referred_id=c.referred_id
+        JOIN users u ON u.user_id=r.referred_id AND u.referrer_id=r.referrer_id
+        WHERE r.created >= ? AND r.created <= ? AND c.created_at <= ?""",
+        (cutoff, snapshot_time, snapshot_time),
+    )
+    cash_commission_rub = int((await cur.fetchone())[0] or 0)
     return {
         "days": days,
         "invited": invited,
@@ -53,6 +75,7 @@ async def referral_growth_snapshot(*, days: int = 30, now: int | None = None) ->
         "unconverted": invited - paying,
         "conversion_pct": 100 * paying / invited if invited else 0.0,
         "bonus_days": bonus_days,
+        "cash_commission_rub": cash_commission_rub,
     }
 
 
