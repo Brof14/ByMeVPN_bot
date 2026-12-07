@@ -1,0 +1,197 @@
+"""Cash commissions and manually approved referral payouts.
+
+All money movements are ledger-backed and idempotent. Only verified RUB
+payments are eligible for commission; non-RUB providers are intentionally
+excluded until a real conversion and settlement policy exists.
+"""
+from __future__ import annotations
+
+import time
+import aiosqlite
+
+from database import DB_FILE
+
+
+async def _ensure_tables(db: aiosqlite.Connection) -> None:
+    await db.execute("""
+        CREATE TABLE IF NOT EXISTS referral_commissions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            referrer_id INTEGER NOT NULL,
+            referred_id INTEGER NOT NULL,
+            provider TEXT NOT NULL,
+            payment_ref TEXT NOT NULL,
+            gross_rub INTEGER NOT NULL,
+            commission_rub INTEGER NOT NULL,
+            created_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),
+            UNIQUE(provider, payment_ref)
+        )
+    """)
+    await db.execute("""
+        CREATE TABLE IF NOT EXISTS referral_payout_details (
+            payout_id INTEGER PRIMARY KEY,
+            payout_method TEXT NOT NULL,
+            requisites TEXT NOT NULL,
+            bank_name TEXT,
+            FOREIGN KEY(payout_id) REFERENCES referral_payouts(id)
+        )
+    """)
+    await db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_referral_commissions_referrer "
+        "ON referral_commissions(referrer_id, created_at)"
+    )
+
+
+async def record_payment_commission(
+    referrer_id: int,
+    referred_id: int,
+    provider: str,
+    payment_ref: str,
+    amount_rub: int,
+) -> int:
+    """Credit 50% of one settled RUB payment, once per provider payment ID."""
+    referrer_id, referred_id, amount_rub = int(referrer_id), int(referred_id), int(amount_rub)
+    provider, payment_ref = str(provider).strip().lower(), str(payment_ref).strip()
+    if referrer_id <= 0 or referred_id <= 0 or amount_rub <= 0 or not provider or not payment_ref:
+        return 0
+    commission = amount_rub // 2
+    if commission <= 0:
+        return 0
+
+    async with aiosqlite.connect(DB_FILE, timeout=30) as db:
+        await db.execute("BEGIN IMMEDIATE")
+        await _ensure_tables(db)
+        cursor = await db.execute(
+            """INSERT OR IGNORE INTO referral_commissions
+               (referrer_id, referred_id, provider, payment_ref, gross_rub, commission_rub)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (referrer_id, referred_id, provider, payment_ref, amount_rub, commission),
+        )
+        if cursor.rowcount != 1:
+            await db.rollback()
+            return 0
+        await db.execute(
+            "INSERT OR IGNORE INTO referral_balance(user_id, balance, total_earned) VALUES(?, 0, 0)",
+            (referrer_id,),
+        )
+        await db.execute(
+            "UPDATE referral_balance SET balance=balance+?, total_earned=total_earned+? WHERE user_id=?",
+            (commission, commission, referrer_id),
+        )
+        await db.commit()
+    return commission
+
+
+async def create_payout_request(
+    user_id: int,
+    amount: int,
+    payout_method: str,
+    requisites: str,
+    bank_name: str = "",
+) -> int:
+    """Reserve balance and create one pending manual payout request."""
+    user_id, amount = int(user_id), int(amount)
+    payout_method = str(payout_method).strip().lower()
+    requisites, bank_name = str(requisites).strip(), str(bank_name).strip()
+    if user_id <= 0 or amount < 200 or payout_method not in {"sbp", "card"} or not requisites:
+        raise ValueError("Invalid payout request")
+
+    async with aiosqlite.connect(DB_FILE, timeout=30) as db:
+        await db.execute("BEGIN IMMEDIATE")
+        await _ensure_tables(db)
+        await db.execute(
+            "INSERT OR IGNORE INTO referral_balance(user_id, balance, total_earned) VALUES(?, 0, 0)",
+            (user_id,),
+        )
+        pending = await (await db.execute(
+            "SELECT 1 FROM referral_payouts WHERE user_id=? AND status='pending' LIMIT 1",
+            (user_id,),
+        )).fetchone()
+        if pending:
+            await db.rollback()
+            raise ValueError("Pending payout already exists")
+
+        debit = await db.execute(
+            "UPDATE referral_balance SET balance=balance-? WHERE user_id=? AND balance>=?",
+            (amount, user_id, amount),
+        )
+        if debit.rowcount != 1:
+            await db.rollback()
+            raise ValueError("Insufficient referral balance")
+
+        cursor = await db.execute(
+            "INSERT INTO referral_payouts(user_id, amount, status) VALUES(?, ?, 'pending')",
+            (user_id, amount),
+        )
+        payout_id = int(cursor.lastrowid)
+        await db.execute(
+            """INSERT INTO referral_payout_details(payout_id, payout_method, requisites, bank_name)
+               VALUES (?, ?, ?, ?)""",
+            (payout_id, payout_method, requisites, bank_name or None),
+        )
+        await db.commit()
+    return payout_id
+
+
+async def get_payout_request(payout_id: int) -> dict | None:
+    async with aiosqlite.connect(DB_FILE, timeout=30) as db:
+        await _ensure_tables(db)
+        row = await (await db.execute(
+            """SELECT p.id, p.user_id, p.amount, p.status, p.created,
+                      d.payout_method, d.requisites, d.bank_name
+               FROM referral_payouts p
+               LEFT JOIN referral_payout_details d ON d.payout_id=p.id
+               WHERE p.id=?""",
+            (int(payout_id),),
+        )).fetchone()
+    if not row:
+        return None
+    return {
+        "id": int(row[0]), "user_id": int(row[1]), "amount": int(row[2]),
+        "status": str(row[3]), "created": int(row[4]),
+        "method": str(row[5] or ""), "requisites": str(row[6] or ""),
+        "bank_name": str(row[7] or ""),
+    }
+
+
+async def mark_payout_paid(payout_id: int) -> dict | None:
+    async with aiosqlite.connect(DB_FILE, timeout=30) as db:
+        await db.execute("BEGIN IMMEDIATE")
+        await _ensure_tables(db)
+        cursor = await db.execute(
+            "UPDATE referral_payouts SET status='completed', processed=? "
+            "WHERE id=? AND status='pending'",
+            (int(time.time()), int(payout_id)),
+        )
+        if cursor.rowcount != 1:
+            await db.rollback()
+            return None
+        await db.commit()
+    return await get_payout_request(payout_id)
+
+
+async def cancel_payout_request(payout_id: int) -> dict | None:
+    async with aiosqlite.connect(DB_FILE, timeout=30) as db:
+        await db.execute("BEGIN IMMEDIATE")
+        await _ensure_tables(db)
+        row = await (await db.execute(
+            "SELECT user_id, amount FROM referral_payouts WHERE id=? AND status='pending'",
+            (int(payout_id),),
+        )).fetchone()
+        if not row:
+            await db.rollback()
+            return None
+        user_id, amount = int(row[0]), int(row[1])
+        cursor = await db.execute(
+            "UPDATE referral_payouts SET status='cancelled', processed=? "
+            "WHERE id=? AND status='pending'",
+            (int(time.time()), int(payout_id)),
+        )
+        if cursor.rowcount != 1:
+            await db.rollback()
+            return None
+        await db.execute(
+            "UPDATE referral_balance SET balance=balance+? WHERE user_id=?",
+            (amount, user_id),
+        )
+        await db.commit()
+    return await get_payout_request(payout_id)
