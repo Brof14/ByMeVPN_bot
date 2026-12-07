@@ -1146,7 +1146,11 @@ async def cb_channel_bonus_check(
         reserved = await reserve_channel_subscription_bonus(user_id)
     except Exception:
         logger.exception("Could not reserve channel reward for user %d", user_id)
-        await safe_answer(callback, "Не удалось проверить выдачу бонуса. Попробуйте позже.", alert=True)
+        if silent:
+            await safe_answer(callback)
+            await _render_free_vpn(callback, bot)
+        else:
+            await safe_answer(callback, "Не удалось проверить выдачу бонуса. Попробуйте позже.", alert=True)
         return
     if not reserved:
         try:
@@ -1182,7 +1186,10 @@ async def cb_channel_bonus_check(
             max(baseline_expiry, now) + 15 * 86400,
         )
         if not window:
-            await safe_answer(callback, "Не удалось подготовить бонус. Попробуйте ещё раз позже.", alert=True)
+            if silent:
+                await safe_answer(callback)
+            else:
+                await safe_answer(callback, "Не удалось подготовить бонус. Попробуйте ещё раз позже.", alert=True)
             await _render_free_vpn(callback, bot)
             return
         delivered = await deliver_key(
@@ -1198,7 +1205,10 @@ async def cb_channel_bonus_check(
 
     if not delivered:
         # Keep the reservation after an uncertain result to prevent duplicate grants.
-        await safe_answer(callback, "Запрос принят, выдача проверяется. Оплачивать доступ повторно не нужно.", alert=True)
+        if silent:
+            await safe_answer(callback)
+        else:
+            await safe_answer(callback, "Запрос принят, выдача проверяется. Оплачивать доступ повторно не нужно.", alert=True)
         await _render_free_vpn(callback, bot)
         return
 
@@ -1213,11 +1223,14 @@ async def cb_channel_bonus_check(
             still_subscribed = bool(getattr(member_after, "is_member", False))
         if not still_subscribed:
             await revoke_channel_bonus(user_id)
-            await safe_answer(
-                callback,
-                "Подписка уже не активна. Бонус отозван.",
-                alert=True,
-            )
+            if silent:
+                await safe_answer(callback)
+            else:
+                await safe_answer(
+                    callback,
+                    "Подписка уже не активна. Бонус отозван.",
+                    alert=True,
+                )
             await _render_free_vpn(callback, bot)
             return
         recorded = await complete_channel_subscription_bonus(user_id)
@@ -1227,18 +1240,24 @@ async def cb_channel_bonus_check(
     if not recorded:
         # Actual provisioning may have succeeded. Never mark the user as
         # definitively awarded until the durable ledger confirms it.
-        await safe_answer(
-            callback, "Доступ мог быть продлён, но подтверждение ещё проверяется. "
-            "Не нажимайте повторно; при необходимости обратитесь в поддержку.",
-            alert=True,
-        )
+        if silent:
+            await safe_answer(callback)
+        else:
+            await safe_answer(
+                callback, "Доступ мог быть продлён, но подтверждение ещё проверяется. "
+                "Не нажимайте повторно; при необходимости обратитесь в поддержку.",
+                alert=True,
+            )
         await _render_free_vpn(callback, bot)
         return
     try:
         await log_analytics_event(user_id, "channel_bonus_awarded", source="telegram_channel")
     except Exception:
         logger.warning("Could not record channel bonus analytics for user %d", user_id)
-    await safe_answer(callback, "Готово: начислено +15 дней.")
+    if silent:
+        await safe_answer(callback)
+    else:
+        await safe_answer(callback, "Готово: начислено +15 дней.")
     await _render_free_vpn(callback, bot)
 
 
