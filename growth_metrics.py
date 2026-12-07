@@ -24,6 +24,7 @@ async def referral_growth_snapshot(*, days: int = 30, now: int | None = None) ->
             payment_ref TEXT NOT NULL,
             gross_rub INTEGER NOT NULL,
             commission_rub INTEGER NOT NULL,
+            reversed_rub INTEGER NOT NULL DEFAULT 0,
             created_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),
             UNIQUE(provider, payment_ref)
         )
@@ -58,7 +59,7 @@ async def referral_growth_snapshot(*, days: int = 30, now: int | None = None) ->
     )
     bonus_days = int((await cur.fetchone())[0] or 0)
     cur = await db.execute(
-        """SELECT COALESCE(SUM(c.commission_rub), 0)
+        """SELECT COALESCE(SUM(c.commission_rub - c.reversed_rub), 0)
         FROM referral_commissions c
         JOIN referrals r ON r.referrer_id=c.referrer_id AND r.referred_id=c.referred_id
         JOIN users u ON u.user_id=r.referred_id AND u.referrer_id=r.referrer_id
