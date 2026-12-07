@@ -60,8 +60,9 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         share_text = query["text"][0]
         self.assertIn("3 дня бесплатно", share_text)
         self.assertIn("без оплаты и привязки карты", share_text)
-        self.assertIn("Если запустишь бота по моей ссылке, мне начислят 15 дней VPN.", share_text)
+        self.assertIn("За оплаченные подписки я получу партнёрское вознаграждение.", share_text)
         self.assertNotIn("5352436388", share_text)
+        self.assertIn("partner_withdraw", callbacks(partner_main_kb(link)))
 
 
     async def test_expired_precreated_panel_client_is_eligible_when_trial_is_unused(self):
