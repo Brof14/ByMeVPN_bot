@@ -165,6 +165,7 @@ async def mark_payout_paid(payout_id: int) -> dict | None:
         if cursor.rowcount != 1:
             await db.rollback()
             return None
+        await db.execute("DELETE FROM referral_payout_details WHERE payout_id=?", (int(payout_id),))
         await db.commit()
     return await get_payout_request(payout_id)
 
@@ -193,5 +194,6 @@ async def cancel_payout_request(payout_id: int) -> dict | None:
             "UPDATE referral_balance SET balance=balance+? WHERE user_id=?",
             (amount, user_id),
         )
+        await db.execute("DELETE FROM referral_payout_details WHERE payout_id=?", (int(payout_id),))
         await db.commit()
     return await get_payout_request(payout_id)
