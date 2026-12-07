@@ -546,10 +546,11 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
 
         text = send.call_args.args[2]
         self.assertIn("<b>Пригласить друга</b>", text)
-        self.assertIn("15 дней", text)
-        self.assertIn("50% с каждой оплаты в рублях", text)
-        self.assertIn("Бонусами начислено: <b>15 дней</b>", text)
-        self.assertIn("Приглашено: <b>1</b>\nОплатили: <b>1</b>", text)
+        self.assertIn("+15 дней", text)
+        self.assertIn("50% от каждой его оплаты в рублях", text)
+        self.assertNotIn("Бонусами начислено:", text)
+        self.assertIn("Приглашено: <b>1</b> · оплатили: <b>1</b>", text)
+        self.assertIn("Доступно к выводу: <b>0 ₽</b>", text)
         buttons = [b for row in send.call_args.args[3].inline_keyboard for b in row]
         copied = next(b for b in buttons if b.text == "Скопировать ссылку")
         self.assertEqual(copied.copy_text.text, "https://t.me/ByMeVPNbot?start=123")
