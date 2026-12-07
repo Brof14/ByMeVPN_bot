@@ -1071,14 +1071,14 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
         ]
         channel_note = ""
     text = (
-        "<b>Бесплатные дни</b>\\n\\n"
-        "<b>Быстрый бонус</b>\\n"
-        "+15 дней за подписку на канал ByMeVPN. Подпишитесь и подтвердите участие.\\n\\n"
-        "<b>Приглашения</b>\\n"
-        "+15 дней за регистрацию друга и 50% с каждой его оплаты.\\n\\n"
-        "<b>Реклама</b>\\n"
+        "<b>Бесплатные дни</b>\n\n"
+        "<b>Быстрый бонус</b>\n"
+        "+15 дней за подписку на канал ByMeVPN. Подпишитесь и подтвердите участие.\n\n"
+        "<b>Приглашения</b>\n"
+        "+15 дней за регистрацию друга и 50% с каждой его оплаты.\n\n"
+        "<b>Реклама</b>\n"
         "Разместите пост в своём канале — получите бонус VPN по условиям программы."
-        + (f"\\n\\n{channel_note.strip()}" if channel_note else "")
+        + (f"\n\n{channel_note.strip()}" if channel_note else "")
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         *reward_rows,
