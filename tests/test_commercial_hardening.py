@@ -135,15 +135,14 @@ class FreeRewardAtomicityTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("Готово", answer.await_args.args[1])
 
     async def test_earned_channel_reward_is_not_offered_twice(self):
-        from handlers.start import cb_free_vpn
+        from handlers.start import _render_free_vpn
         callback = SimpleNamespace(from_user=SimpleNamespace(id=1001))
         with (
-            patch("handlers.start.safe_answer", new=AsyncMock()),
             patch("database.log_analytics_event", new=AsyncMock()),
             patch("database.get_channel_subscription_bonus_status", new=AsyncMock(return_value="awarded")),
             patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
         ):
-            await cb_free_vpn(callback, object())
+            await _render_free_vpn(callback, object())
         actions = callbacks(send.await_args.args[3])
         self.assertNotIn("channel_bonus_check", actions)
         self.assertIn("partner", actions)
