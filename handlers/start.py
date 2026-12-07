@@ -1039,7 +1039,7 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
         reward_rows = [[
             InlineKeyboardButton(text="Бонус начислен · моя подписка", callback_data="my_keys"),
         ]]
-        channel_note = "Подписка подтверждена — <b>+15 дней начислены</b>."
+        channel_note = "Бонус начислен: <b>+15 дней</b>."
         try:
             current_keys = await get_user_keys(user_id)
             latest = max(
