@@ -1076,7 +1076,7 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
     text = (
         "<b>Бесплатные дни</b>\n\n"
         "<b>Быстрый бонус</b>\n"
-        "+15 дней за подписку на канал ByMeVPN. Подпишитесь и подтвердите участие.\n\n"
+        "+15 дней за подписку на канал ByMeVPN. Подпишитесь и подтвердите участие; при отписке бонус отзывается.\n\n"
         "<b>Приглашения</b>\n"
         "+15 дней за регистрацию друга и 50% с каждой его оплаты.\n\n"
         "<b>Реклама</b>\n"
@@ -1233,7 +1233,7 @@ async def cb_channel_membership_changed(event: ChatMemberUpdated, bot: Bot):
             await bot.send_message(
                 user_id,
                 "Бонус за подписку на канал отменён: вы отписались от @ByMeVPN. "
-                "Если подпишетесь снова, бонус можно будет получить повторно только по правилам программы.",
+                "Повторно начислить этот бонус нельзя.",
             )
         except Exception:
             logger.info("Could not notify user %d about channel bonus revocation", user_id)
