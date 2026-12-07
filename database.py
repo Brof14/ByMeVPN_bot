@@ -4961,6 +4961,7 @@ async def get_referral_stats_enhanced(referrer_id: int) -> dict:
             payment_ref TEXT NOT NULL,
             gross_rub INTEGER NOT NULL,
             commission_rub INTEGER NOT NULL,
+            reversed_rub INTEGER NOT NULL DEFAULT 0,
             created_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),
             UNIQUE(provider, payment_ref)
         )
@@ -5049,6 +5050,7 @@ async def get_referred_users_list(referrer_id: int) -> list[dict]:
             payment_ref TEXT NOT NULL,
             gross_rub INTEGER NOT NULL,
             commission_rub INTEGER NOT NULL,
+            reversed_rub INTEGER NOT NULL DEFAULT 0,
             created_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),
             UNIQUE(provider, payment_ref)
         )
@@ -5061,7 +5063,7 @@ async def get_referred_users_list(referrer_id: int) -> list[dict]:
                (SELECT COUNT(*) FROM keys WHERE user_id=r.referred_id AND expiry > ?) as active_keys,
                (SELECT COUNT(*) FROM payments WHERE user_id=r.referred_id
                 AND status='success' AND amount>0) as payment_count,
-               (SELECT COALESCE(SUM(commission_rub), 0) FROM referral_commissions
+               (SELECT COALESCE(SUM(commission_rub - reversed_rub), 0) FROM referral_commissions
                 WHERE referrer_id=? AND referred_id=r.referred_id) as cash_earned_rub,
                (SELECT COALESCE(SUM(days_awarded), 0) FROM referral_events
                 WHERE referrer_id=? AND referred_id=r.referred_id) as bonus_days,
