@@ -9,7 +9,7 @@ from __future__ import annotations
 import time
 import aiosqlite
 
-from database import DB_FILE
+import database
 
 
 async def _ensure_tables(db: aiosqlite.Connection) -> None:
@@ -57,7 +57,7 @@ async def record_payment_commission(
     if commission <= 0:
         return 0
 
-    async with aiosqlite.connect(DB_FILE, timeout=30) as db:
+    async with aiosqlite.connect(database.DB_FILE, timeout=30) as db:
         await db.execute("BEGIN IMMEDIATE")
         await _ensure_tables(db)
         cursor = await db.execute(
@@ -95,7 +95,7 @@ async def create_payout_request(
     if user_id <= 0 or amount < 200 or payout_method not in {"sbp", "card"} or not requisites:
         raise ValueError("Invalid payout request")
 
-    async with aiosqlite.connect(DB_FILE, timeout=30) as db:
+    async with aiosqlite.connect(database.DB_FILE, timeout=30) as db:
         await db.execute("BEGIN IMMEDIATE")
         await _ensure_tables(db)
         await db.execute(
@@ -133,7 +133,7 @@ async def create_payout_request(
 
 
 async def get_payout_request(payout_id: int) -> dict | None:
-    async with aiosqlite.connect(DB_FILE, timeout=30) as db:
+    async with aiosqlite.connect(database.DB_FILE, timeout=30) as db:
         await _ensure_tables(db)
         row = await (await db.execute(
             """SELECT p.id, p.user_id, p.amount, p.status, p.created,
@@ -154,7 +154,7 @@ async def get_payout_request(payout_id: int) -> dict | None:
 
 
 async def mark_payout_paid(payout_id: int) -> dict | None:
-    async with aiosqlite.connect(DB_FILE, timeout=30) as db:
+    async with aiosqlite.connect(database.DB_FILE, timeout=30) as db:
         await db.execute("BEGIN IMMEDIATE")
         await _ensure_tables(db)
         cursor = await db.execute(
@@ -171,7 +171,7 @@ async def mark_payout_paid(payout_id: int) -> dict | None:
 
 
 async def cancel_payout_request(payout_id: int) -> dict | None:
-    async with aiosqlite.connect(DB_FILE, timeout=30) as db:
+    async with aiosqlite.connect(database.DB_FILE, timeout=30) as db:
         await db.execute("BEGIN IMMEDIATE")
         await _ensure_tables(db)
         row = await (await db.execute(
