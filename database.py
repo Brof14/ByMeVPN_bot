@@ -4859,8 +4859,8 @@ async def update_referral_payment_status(earning_id: int, status: str) -> bool:
         return False
 
 async def can_claim_payout(user_id: int, amount: int) -> bool:
-    """Проверить можно ли вывести указанную сумму (минимум 400₽, кратно 80₽)"""
-    if amount < 400 or amount % 80 != 0:
+    """Проверить доступность вывода: минимум 200 ₽, без искусственного шага суммы."""
+    if amount < 200:
         return False
     
     balance_info = await get_referral_balance(user_id)
@@ -4924,7 +4924,7 @@ async def get_referral_stats(user_id: int) -> dict:
         "paid_referrals": paid_referrals,
         "balance": balance_info["balance"],
         "total_earned": total_earned,
-        "can_withdraw": balance_info["balance"] >= 400
+        "can_withdraw": balance_info["balance"] >= 200
     }
 
 
