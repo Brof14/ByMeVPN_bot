@@ -5,7 +5,7 @@ import logging
 import time
 import aiosqlite
 
-from database import DB_FILE
+import database
 
 logger = logging.getLogger(__name__)
 BONUS_DAYS = 15
@@ -30,7 +30,7 @@ async def record_channel_bonus_window(
 ) -> bool:
     if int(user_id) <= 0 or int(granted_expiry) <= int(baseline_expiry):
         return False
-    async with aiosqlite.connect(DB_FILE, timeout=30) as db:
+    async with aiosqlite.connect(database.DB_FILE, timeout=30) as db:
         await _ensure_table(db)
         cursor = await db.execute(
             """INSERT INTO channel_bonus_windows
@@ -39,15 +39,38 @@ async def record_channel_bonus_window(
                ON CONFLICT(user_id) DO NOTHING""",
             (int(user_id), int(baseline_expiry), int(granted_expiry)),
         )
+        existing = await (await db.execute(
+            "SELECT baseline_expiry, granted_expiry, status FROM channel_bonus_windows WHERE user_id=?",
+            (int(user_id),),
+        )).fetchone()
         await db.commit()
-        return cursor.rowcount == 1
+        return bool(
+            cursor.rowcount == 1
+            or (existing and str(existing[2]) == "active"
+                and int(existing[0]) == int(baseline_expiry)
+                and int(existing[1]) == int(granted_expiry))
+        )
+
+
+async def _mark_channel_bonus_revoked(db: aiosqlite.Connection, user_id: int, now: int) -> bool:
+    cursor = await db.execute(
+        "UPDATE channel_bonus_windows SET status='revoked', revoked_at=? "
+        "WHERE user_id=? AND status='active'",
+        (now, int(user_id)),
+    )
+    await db.execute(
+        "UPDATE channel_subscription_bonus SET status='revoked' "
+        "WHERE user_id=? AND status='awarded'",
+        (int(user_id),),
+    )
+    return cursor.rowcount == 1
 
 
 async def revoke_channel_bonus(user_id: int) -> bool:
     """Remove only the unconsumed portion of the channel reward from access."""
     user_id = int(user_id)
     now = int(time.time())
-    async with aiosqlite.connect(DB_FILE, timeout=30) as db:
+    async with aiosqlite.connect(database.DB_FILE, timeout=30) as db:
         await _ensure_table(db)
         row = await (await db.execute(
             "SELECT baseline_expiry, granted_expiry, status "
@@ -60,13 +83,9 @@ async def revoke_channel_bonus(user_id: int) -> bool:
     baseline_expiry, granted_expiry = int(row[0]), int(row[1])
     remaining = max(0, min(BONUS_DAYS * DAY_SECONDS, granted_expiry - max(now, baseline_expiry)))
     if remaining <= 0:
-        async with aiosqlite.connect(DB_FILE, timeout=30) as db:
+        async with aiosqlite.connect(database.DB_FILE, timeout=30) as db:
             await _ensure_table(db)
-            await db.execute(
-                "UPDATE channel_bonus_windows SET status='revoked', revoked_at=? "
-                "WHERE user_id=? AND status='active'",
-                (now, user_id),
-            )
+            await _mark_channel_bonus_revoked(db, user_id, now)
             await db.commit()
         return True
 
@@ -102,12 +121,8 @@ async def revoke_channel_bonus(user_id: int) -> bool:
         logger.error("Local expiry update failed after panel revocation for user %d", user_id)
         return False
 
-    async with aiosqlite.connect(DB_FILE, timeout=30) as db:
+    async with aiosqlite.connect(database.DB_FILE, timeout=30) as db:
         await _ensure_table(db)
-        cursor = await db.execute(
-            "UPDATE channel_bonus_windows SET status='revoked', revoked_at=? "
-            "WHERE user_id=? AND status='active'",
-            (now, user_id),
-        )
+        revoked = await _mark_channel_bonus_revoked(db, user_id, now)
         await db.commit()
-        return cursor.rowcount == 1
+        return revoked
