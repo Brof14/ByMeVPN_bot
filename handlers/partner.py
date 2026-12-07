@@ -10,7 +10,7 @@ from aiogram.types import (
 )
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from config import ADMIN_IDS
+from config import ADMIN_ID
 
 from database import get_referral_stats_enhanced, get_referred_users_list
 from utils import send_with_photo, safe_answer, get_cached_bot_info
@@ -283,7 +283,7 @@ async def partner_payout_confirm(callback: CallbackQuery, state: FSMContext, bot
         await state.clear()
         await callback.message.answer("Данные заявки устарели. Начните оформление вывода заново.")
         return
-    admins = [int(admin_id) for admin_id in ADMIN_IDS if int(admin_id) > 0]
+    admins = [int(ADMIN_ID)] if int(ADMIN_ID) > 0 else []
     if not admins:
         await state.clear()
         await callback.message.answer("Вывод временно недоступен: не настроен получатель заявок.")
@@ -340,7 +340,7 @@ async def partner_payout_confirm(callback: CallbackQuery, state: FSMContext, bot
 
 @router.callback_query(F.data.startswith("admin_ref_payout_paid:"))
 async def admin_referral_payout_paid(callback: CallbackQuery, bot: Bot):
-    if callback.from_user.id not in ADMIN_IDS:
+    if callback.from_user.id != ADMIN_ID:
         await safe_answer(callback, "Нет доступа.", alert=True)
         return
     await safe_answer(callback)
