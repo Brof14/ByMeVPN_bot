@@ -169,7 +169,9 @@ class PremiumEmojiRequestMiddleware(BaseRequestMiddleware):
             for row in markup.inline_keyboard:
                 new_row = []
                 for button in row:
-                    if button.icon_custom_emoji_id:
+                    # CopyTextButton already has Telegram's native copy glyph.
+                    # Adding a custom emoji here would display two icons.
+                    if button.icon_custom_emoji_id or button.copy_text is not None:
                         new_row.append(button)
                         continue
                     icon = next((PREMIUM_EMOJI_IDS[g] for g in sorted(PREMIUM_EMOJI_IDS, key=len, reverse=True) if g in button.text), None)
@@ -234,6 +236,7 @@ _ACTION_ICONS = {
     "about": "about",
     "trouble": "support",
     "partner": "referrals",
+    "partner_withdraw": "wallet",
     "partner_referrals_list": "history",
     "ad_program": "ads",
     "ad_check_channel": "check",
@@ -275,6 +278,7 @@ _PREFIX_ICONS = (
 
 # A fallback for external URLs and copy buttons without callback data.
 _LABEL_ICONS = (
+    ("пригласить друга", "referrals"),
     ("поделиться", "share"),
     ("сообщить об ошибке", "feedback"),
     ("предложить улучшение", "feedback"),
@@ -386,6 +390,7 @@ def themed_button(*args, **kwargs) -> TelegramInlineKeyboardButton:
 
     if (
         "icon_custom_emoji_id" not in kwargs
+        and kwargs.get("copy_text") is None
         and os.getenv("BOT_PREMIUM_BUTTON_ICONS", "0").strip().lower() in {"1", "true", "yes", "on"}
     ):
         icon = _icon_for(
