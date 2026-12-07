@@ -140,14 +140,16 @@ class FreeRewardAtomicityTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch("database.log_analytics_event", new=AsyncMock()),
             patch("database.get_channel_subscription_bonus_status", new=AsyncMock(return_value="awarded")),
+            patch("handlers.start.get_user_keys", new=AsyncMock(return_value=[])),
             patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
         ):
             await _render_free_vpn(callback, object())
         actions = callbacks(send.await_args.args[3])
         self.assertNotIn("channel_bonus_check", actions)
+        self.assertNotIn("my_keys", actions)
         self.assertIn("partner", actions)
         self.assertIn("ad_program", actions)
-        self.assertIn("my_keys", actions)
+        self.assertEqual(len([b for row in send.await_args.args[3].inline_keyboard for b in row]), 3)
 
     async def test_panel_recovery_is_read_only_and_duplicate_safe(self):
         from panel_recovery import restore_panel_only_subscription
