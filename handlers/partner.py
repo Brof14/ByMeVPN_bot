@@ -66,7 +66,7 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
         if balance_rub < 0 else ""
     )
     text = (
-        "<b>Партнёрская программа</b>\n\n"
+        "<b>Пригласить друга</b>\n\n"
         "<b>50% с каждой оплаты в рублях</b> — подписки, продления и увеличение устройств. Telegram Stars пока не участвуют.\n"
         "<b>+15 дней</b> — за его регистрацию по вашей ссылке.\n\n"
         "<b>Ваша статистика</b>\n"
@@ -121,10 +121,10 @@ async def cb_partner_referrals_list(callback: CallbackQuery, bot: Bot):
                 else "Оплат пока нет"
             )
             lines.append(
-                f"\\n#{index} · {format_timestamp(user['registration_date'])[:10]}"
-                f"\\n{signup_status}"
-                f"\\n{payment_status}"
-                f"\\nБонусные дни: <b>+{days}</b>"
+                f"\n#{index} · {format_timestamp(user['registration_date'])[:10]}"
+                f"\n{signup_status}"
+                f"\n{payment_status}"
+                f"\nБонусные дни: <b>+{days}</b>"
             )
         text = "\n".join(lines)
     rows = []
