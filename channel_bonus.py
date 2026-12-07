@@ -1,0 +1,113 @@
+"""Temporary Telegram-channel reward windows and safe revocation."""
+from __future__ import annotations
+
+import logging
+import time
+import aiosqlite
+
+from database import DB_FILE
+
+logger = logging.getLogger(__name__)
+BONUS_DAYS = 15
+DAY_SECONDS = 86400
+
+
+async def _ensure_table(db: aiosqlite.Connection) -> None:
+    await db.execute("""
+        CREATE TABLE IF NOT EXISTS channel_bonus_windows (
+            user_id INTEGER PRIMARY KEY,
+            baseline_expiry INTEGER NOT NULL,
+            granted_expiry INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'active',
+            created_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),
+            revoked_at INTEGER
+        )
+    """)
+
+
+async def record_channel_bonus_window(
+    user_id: int, baseline_expiry: int, granted_expiry: int,
+) -> bool:
+    if int(user_id) <= 0 or int(granted_expiry) <= int(baseline_expiry):
+        return False
+    async with aiosqlite.connect(DB_FILE, timeout=30) as db:
+        await _ensure_table(db)
+        cursor = await db.execute(
+            """INSERT INTO channel_bonus_windows
+               (user_id, baseline_expiry, granted_expiry, status)
+               VALUES (?, ?, ?, 'active')
+               ON CONFLICT(user_id) DO NOTHING""",
+            (int(user_id), int(baseline_expiry), int(granted_expiry)),
+        )
+        await db.commit()
+        return cursor.rowcount == 1
+
+
+async def revoke_channel_bonus(user_id: int) -> bool:
+    """Remove only the unconsumed portion of the channel reward from access."""
+    user_id = int(user_id)
+    now = int(time.time())
+    async with aiosqlite.connect(DB_FILE, timeout=30) as db:
+        await _ensure_table(db)
+        row = await (await db.execute(
+            "SELECT baseline_expiry, granted_expiry, status "
+            "FROM channel_bonus_windows WHERE user_id=?",
+            (user_id,),
+        )).fetchone()
+    if not row or str(row[2]) != "active":
+        return False
+
+    baseline_expiry, granted_expiry = int(row[0]), int(row[1])
+    remaining = max(0, min(BONUS_DAYS * DAY_SECONDS, granted_expiry - max(now, baseline_expiry)))
+    if remaining <= 0:
+        async with aiosqlite.connect(DB_FILE, timeout=30) as db:
+            await _ensure_table(db)
+            await db.execute(
+                "UPDATE channel_bonus_windows SET status='revoked', revoked_at=? "
+                "WHERE user_id=? AND status='active'",
+                (now, user_id),
+            )
+            await db.commit()
+        return True
+
+    from database import get_user_keys, set_key_expiry
+    from xui_client import get_xui_client_details, update_xui_user
+
+    keys = await get_user_keys(user_id)
+    if not keys:
+        logger.warning("Cannot revoke channel bonus: no local key for user %d", user_id)
+        return False
+    latest = max(keys, key=lambda item: int(item.get("expiry") or 0))
+    key_id = int(latest["id"])
+    current_expiry = int(latest.get("expiry") or 0)
+
+    panel = await get_xui_client_details(user_id, strict=True)
+    if not panel:
+        logger.warning("Cannot revoke channel bonus: panel client unavailable for user %d", user_id)
+        return False
+    panel_expiry = int(panel.get("expiry_time") or 0) // 1000
+    current_expiry = max(current_expiry, panel_expiry)
+    target_expiry = max(0, current_expiry - remaining)
+
+    updated = await update_xui_user(
+        user_id,
+        new_expiry_ms=target_expiry * 1000,
+        limit_ip=0,
+        limit_hwid=int(latest.get("limit_ip") or 2),
+    )
+    if not updated:
+        logger.error("Panel rejected channel bonus revocation for user %d", user_id)
+        return False
+    if not await set_key_expiry(key_id, target_expiry):
+        logger.error("Local expiry update failed after panel revocation for user %d", user_id)
+        return False
+
+    async with aiosqlite.connect(DB_FILE, timeout=30) as db:
+        await _ensure_table(db)
+        cursor = await db.execute(
+            "UPDATE channel_bonus_windows SET status='revoked', revoked_at=? "
+            "WHERE user_id=? AND status='active'",
+            (now, user_id),
+        )
+        await db.commit()
+        return cursor.rowcount == 1
