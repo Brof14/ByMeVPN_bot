@@ -4996,13 +4996,15 @@ async def get_referral_stats_enhanced(referrer_id: int) -> dict:
     )
     active_clients = (await cur.fetchone())[0]
     
-    # Count referred users who have generated at least one cash commission.
+    # Count referred users with at least one successful payment, regardless of currency.
     cur = await db.execute(
         """
-        SELECT COUNT(DISTINCT c.referred_id)
-        FROM referral_commissions c
-        JOIN users u ON u.user_id=c.referred_id AND u.referrer_id=c.referrer_id
-        WHERE c.referrer_id=?
+        SELECT COUNT(DISTINCT r.referred_id)
+        FROM referrals r
+        JOIN users u ON u.user_id=r.referred_id AND u.referrer_id=r.referrer_id
+        JOIN payments p ON p.user_id=r.referred_id
+            AND p.status='success' AND p.amount>0
+        WHERE r.referrer_id=?
         """,
         (referrer_id,)
     )
@@ -5057,7 +5059,8 @@ async def get_referred_users_list(referrer_id: int) -> list[dict]:
         """
         SELECT r.referred_id, r.created,
                (SELECT COUNT(*) FROM keys WHERE user_id=r.referred_id AND expiry > ?) as active_keys,
-               (SELECT COUNT(*) FROM referral_commissions WHERE referrer_id=? AND referred_id=r.referred_id) as payment_count,
+               (SELECT COUNT(*) FROM payments WHERE user_id=r.referred_id
+                AND status='success' AND amount>0) as payment_count,
                (SELECT COALESCE(SUM(commission_rub), 0) FROM referral_commissions
                 WHERE referrer_id=? AND referred_id=r.referred_id) as cash_earned_rub,
                (SELECT COALESCE(SUM(days_awarded), 0) FROM referral_events
@@ -5070,7 +5073,7 @@ async def get_referred_users_list(referrer_id: int) -> list[dict]:
         WHERE r.referrer_id=?
         ORDER BY r.created DESC
         """,
-        (current_time, referrer_id, referrer_id, referrer_id, referrer_id, referrer_id)
+        (current_time, referrer_id, referrer_id, referrer_id, referrer_id)
     )
     
     rows = await cur.fetchall()
