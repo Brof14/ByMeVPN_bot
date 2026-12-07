@@ -1071,11 +1071,14 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
         ]
         channel_note = ""
     text = (
-        "<b>Бесплатные дни</b>\n\n"
-        "<b>+15 дней</b> — за подписку на канал.\n"
-        "<b>До +45 дней</b> — за приглашение друга.\n"
-        "<b>VPN за рекламу</b> — за пост в своём канале."
-        + (f"\n\n{channel_note.strip()}" if channel_note else "")
+        "<b>Бесплатные дни</b>\\n\\n"
+        "<b>Быстрый бонус</b>\\n"
+        "+15 дней за подписку на канал ByMeVPN. Подпишитесь и подтвердите участие.\\n\\n"
+        "<b>Приглашения</b>\\n"
+        "+15 дней за регистрацию друга и 50% с каждой его оплаты.\\n\\n"
+        "<b>Реклама</b>\\n"
+        "Разместите пост в своём канале — получите бонус VPN по условиям программы."
+        + (f"\\n\\n{channel_note.strip()}" if channel_note else "")
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         *reward_rows,
@@ -1207,7 +1210,7 @@ async def cb_channel_membership_changed(event: ChatMemberUpdated, bot: Bot):
     if is_member:
         return
 
-    user_id = int(event.from_user.id)
+    user_id = int(member.user.id)
     try:
         from channel_bonus import revoke_channel_bonus
         revoked = await revoke_channel_bonus(user_id)
