@@ -130,8 +130,13 @@ async def revoke_channel_bonus(user_id: int) -> bool:
         logger.warning("Cannot revoke channel bonus: panel client unavailable for user %d", user_id)
         return False
     panel_expiry = int(panel.get("expiry_time") or 0) // 1000
-    current_expiry = max(current_expiry, panel_expiry)
-    target_expiry = max(1, current_expiry - remaining)
+    if abs(current_expiry - panel_expiry) > 2:
+        logger.error(
+            "Cannot safely revoke channel bonus for user %d: local expiry=%d panel expiry=%d",
+            user_id, current_expiry, panel_expiry,
+        )
+        return False
+    target_expiry = max(1, panel_expiry - remaining)
 
     updated = await update_xui_user(
         user_id,
