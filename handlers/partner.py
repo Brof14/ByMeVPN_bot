@@ -203,12 +203,25 @@ async def _edit_payout_prompt(
         return sent
 
 
-async def _edit_payout_status_message(bot: Bot, refs: dict | None, text: str) -> None:
-    """Update the stored user message; only legacy requests need a new notification."""
-    if refs and refs.get("user_chat_id") and refs.get("user_message_id"):
+async def _edit_payout_status_message(
+    bot: Bot,
+    refs: dict | None,
+    text: str,
+    *,
+    fallback_chat_id: int | None = None,
+) -> None:
+    """Edit the stored user message; notify legacy requests without message refs."""
+    chat_id = (
+        int(refs["user_chat_id"])
+        if refs and refs.get("user_chat_id")
+        else int(fallback_chat_id) if fallback_chat_id else None
+    )
+    if not chat_id:
+        return
+    if refs and refs.get("user_message_id"):
         try:
             await bot.edit_message_text(
-                chat_id=int(refs["user_chat_id"]),
+                chat_id=chat_id,
                 message_id=int(refs["user_message_id"]),
                 text=text,
                 parse_mode="HTML",
@@ -217,10 +230,7 @@ async def _edit_payout_status_message(bot: Bot, refs: dict | None, text: str) ->
             return
         except Exception as exc:
             logger.warning("Could not edit payout status message (%s)", type(exc).__name__)
-    if refs and refs.get("user_chat_id"):
-        await bot.send_message(
-            int(refs["user_chat_id"]), text, parse_mode="HTML",
-        )
+    await bot.send_message(chat_id, text, parse_mode="HTML")
 
 
 @router.callback_query(F.data == "partner_withdraw")
@@ -526,6 +536,7 @@ async def admin_referral_payout_paid(callback: CallbackQuery, bot: Bot):
         "<b>Выплата подтверждена</b>\n\n"
         f"На ваш счёт перечислено <b>{payout['amount']} ₽</b>. "
         "Спасибо за участие в партнёрской программе ByMeVPN.",
+        fallback_chat_id=int(payout["user_id"]),
     )
 
 
@@ -564,4 +575,5 @@ async def admin_referral_payout_cancel(callback: CallbackQuery, bot: Bot):
         "<b>Заявка отклонена</b>\n\n"
         f"{payout['amount']} ₽ возвращены на ваш доступный баланс. "
         "При необходимости можно подать новую заявку.",
+        fallback_chat_id=int(payout["user_id"]),
     )
