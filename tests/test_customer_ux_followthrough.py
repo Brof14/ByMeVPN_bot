@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, patch
 
 from handlers.buy import _activate_promo_code, _tariff_intro
 from handlers.partner import cb_partner_referrals_list
-from handlers.start import cb_free_vpn
+from handlers.start import _render_free_vpn
 from keyboards import main_menu_active
 
 
@@ -96,20 +96,21 @@ class CustomerUxFollowthroughTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("120 дней", text)
         state.update_data.assert_awaited_once()
 
-    async def test_free_bonus_shows_reserved_without_claiming_award(self):
+    async def test_free_bonus_reserved_state_has_no_manual_check_action(self):
         with (
-            patch("handlers.start.safe_answer", new=AsyncMock()),
             patch("database.log_analytics_event", new=AsyncMock()),
             patch("database.get_channel_subscription_bonus_status", new=AsyncMock(return_value="reserved")),
             patch("handlers.start.send_with_photo", new=AsyncMock()) as sent,
         ):
-            await cb_free_vpn(self.callback(), object())
-        self.assertIn("Бонус за канал проверяется", sent.await_args.args[2])
-        self.assertIn("channel_bonus_check", button_actions(sent.await_args.args[3]))
+            await _render_free_vpn(self.callback(), object())
+        self.assertIn("начисление проверяется", sent.await_args.args[2])
+        self.assertNotIn("channel_bonus_check", button_actions(sent.await_args.args[3]))
+        self.assertNotIn("Подписаться на канал", [
+            button.text for row in sent.await_args.args[3].inline_keyboard for button in row
+        ])
 
-    async def test_earned_bonus_shows_expiry_and_no_repeat_button(self):
+    async def test_earned_bonus_shows_expiry_and_removes_subscribe_button(self):
         with (
-            patch("handlers.start.safe_answer", new=AsyncMock()),
             patch("database.log_analytics_event", new=AsyncMock()),
             patch("database.get_channel_subscription_bonus_status", new=AsyncMock(return_value="awarded")),
             patch("handlers.start.get_user_keys", new=AsyncMock(return_value=[{
@@ -117,8 +118,11 @@ class CustomerUxFollowthroughTests(unittest.IsolatedAsyncioTestCase):
             }])),
             patch("handlers.start.send_with_photo", new=AsyncMock()) as sent,
         ):
-            await cb_free_vpn(self.callback(), object())
-        self.assertIn("Бонус за подписку на канал начислен", sent.await_args.args[2])
+            await _render_free_vpn(self.callback(), object())
+        text = sent.await_args.args[2]
+        buttons = [button for row in sent.await_args.args[3].inline_keyboard for button in row]
+        self.assertIn("Бонус начислен", text)
+        self.assertFalse(any(button.text == "Подписаться на канал" for button in buttons))
         self.assertNotIn("channel_bonus_check", button_actions(sent.await_args.args[3]))
 
     async def test_subscription_diagnostics_use_the_selected_key_not_another_key(self):
