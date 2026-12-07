@@ -18,38 +18,63 @@ async def _ensure_table(db: aiosqlite.Connection) -> None:
             user_id INTEGER PRIMARY KEY,
             baseline_expiry INTEGER NOT NULL,
             granted_expiry INTEGER NOT NULL,
-            status TEXT NOT NULL DEFAULT 'active',
+            status TEXT NOT NULL DEFAULT 'pending',
             created_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),
             revoked_at INTEGER
         )
     """)
 
 
-async def record_channel_bonus_window(
+async def reserve_channel_bonus_window(
     user_id: int, baseline_expiry: int, granted_expiry: int,
-) -> bool:
-    if int(user_id) <= 0 or int(granted_expiry) <= int(baseline_expiry):
-        return False
+) -> dict | None:
+    """Persist the original bonus interval before provisioning starts.
+
+    This keeps retries anchored to the same expiry window if a worker crashes
+    after the panel accepted the grant but before the bonus ledger finalized.
+    """
+    user_id = int(user_id)
+    baseline_expiry, granted_expiry = int(baseline_expiry), int(granted_expiry)
+    if user_id <= 0 or granted_expiry <= baseline_expiry:
+        return None
     async with aiosqlite.connect(database.DB_FILE, timeout=30) as db:
         await _ensure_table(db)
-        cursor = await db.execute(
+        await db.execute(
             """INSERT INTO channel_bonus_windows
                (user_id, baseline_expiry, granted_expiry, status)
-               VALUES (?, ?, ?, 'active')
+               VALUES (?, ?, ?, 'pending')
                ON CONFLICT(user_id) DO NOTHING""",
-            (int(user_id), int(baseline_expiry), int(granted_expiry)),
+            (user_id, baseline_expiry, granted_expiry),
         )
-        existing = await (await db.execute(
-            "SELECT baseline_expiry, granted_expiry, status FROM channel_bonus_windows WHERE user_id=?",
+        row = await (await db.execute(
+            "SELECT baseline_expiry, granted_expiry, status "
+            "FROM channel_bonus_windows WHERE user_id=?",
+            (user_id,),
+        )).fetchone()
+        await db.commit()
+    if not row or str(row[2]) not in {"pending", "active"}:
+        return None
+    return {
+        "baseline_expiry": int(row[0]),
+        "granted_expiry": int(row[1]),
+        "status": str(row[2]),
+    }
+
+
+async def activate_channel_bonus_window(user_id: int) -> bool:
+    async with aiosqlite.connect(database.DB_FILE, timeout=30) as db:
+        await _ensure_table(db)
+        await db.execute(
+            "UPDATE channel_bonus_windows SET status='active' "
+            "WHERE user_id=? AND status='pending'",
+            (int(user_id),),
+        )
+        row = await (await db.execute(
+            "SELECT status FROM channel_bonus_windows WHERE user_id=?",
             (int(user_id),),
         )).fetchone()
         await db.commit()
-        return bool(
-            cursor.rowcount == 1
-            or (existing and str(existing[2]) == "active"
-                and int(existing[0]) == int(baseline_expiry)
-                and int(existing[1]) == int(granted_expiry))
-        )
+    return bool(row and str(row[0]) == "active")
 
 
 async def _mark_channel_bonus_revoked(db: aiosqlite.Connection, user_id: int, now: int) -> bool:
@@ -60,7 +85,7 @@ async def _mark_channel_bonus_revoked(db: aiosqlite.Connection, user_id: int, no
     )
     await db.execute(
         "UPDATE channel_subscription_bonus SET status='revoked' "
-        "WHERE user_id=? AND status='awarded'",
+        "WHERE user_id=? AND status IN ('reserved', 'awarded')",
         (int(user_id),),
     )
     return cursor.rowcount == 1
