@@ -108,15 +108,18 @@ async def cb_partner_referrals_list(callback: CallbackQuery, bot: Bot):
                 if user.get("signup_bonus_awarded")
                 else "Регистрация учтена · начисление проверяется"
             )
+            payment_count = int(user.get("payment_count") or 0)
+            cash_earned = int(user.get("cash_earned_rub") or 0)
             payment_status = (
-                "Бонус за первую оплату начислен"
+                f"Оплат: <b>{payment_count}</b> · заработано: <b>{cash_earned} ₽</b>"
                 if user.get("has_paid")
-                else "Бонус за первую оплату ожидается"
+                else "Оплат пока нет"
             )
             lines.append(
-                f"\n#{index} · {format_timestamp(user['registration_date'])[:10]}"
-                f"\n{signup_status} · {payment_status}"
-                f" · <b>+{days} дней</b>"
+                f"\\n#{index} · {format_timestamp(user['registration_date'])[:10]}"
+                f"\\n{signup_status}"
+                f"\\n{payment_status}"
+                f"\\nБонусные дни: <b>+{days}</b>"
             )
         text = "\n".join(lines)
     rows = []
