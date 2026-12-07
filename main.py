@@ -326,7 +326,11 @@ async def main() -> None:
 
     # Keep the bot running (polling mode)
     try:
-        await dp.start_polling(bot, handle_signals=True)
+        await dp.start_polling(
+            bot,
+            handle_signals=True,
+            allowed_updates=dp.resolve_used_update_types(),
+        )
     finally:
         # Graceful shutdown
         await cancel_background_tasks()
