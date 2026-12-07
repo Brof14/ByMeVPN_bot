@@ -722,6 +722,7 @@ async def fetch_and_parse_real_nodes(
         key=lambda s: (
             0 if s.get("config", {}).get("security") == "reality" else 1,
             _auto_transport_rank(s),
+            str(s.get("country_code") or ""),
         )
     )
     return servers
@@ -751,6 +752,7 @@ async def _panel_share_links_as_nodes(
         key=lambda s: (
             0 if s.get("config", {}).get("security") == "reality" else 1,
             _auto_transport_rank(s),
+            str(s.get("country_code") or ""),
         )
     )
     return nodes

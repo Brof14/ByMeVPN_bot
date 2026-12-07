@@ -443,12 +443,17 @@ def _fallback_tag(nodes: List[Dict[str, Any]]) -> str:
     """Prefer a stable XHTTP/CDN node for the balancer fallback.
 
     XHTTP sessions survive network changes better than raw TCP Reality, so if
-    the pool contains one, use it; otherwise keep the first node.
+    the pool contains one, use the first by country code (a deterministic,
+    region-stable choice); otherwise keep the first node.
     """
-    for index, node in enumerate(nodes):
-        config = node.get("config") or {}
-        if str(config.get("network") or "").lower() == "xhttp":
-            return f"node-{index}"
+    candidates = [
+        (str(node.get("country_code") or ""), index)
+        for index, node in enumerate(nodes)
+        if str((node.get("config") or {}).get("network") or "").lower() == "xhttp"
+    ]
+    if candidates:
+        _, index = min(candidates, key=lambda item: (item[0] or "zzz", item[1]))
+        return f"node-{index}"
     return "node-0"
 
 
