@@ -52,6 +52,19 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         bot.me.assert_awaited_once_with()
         bot.get_me.assert_not_awaited()
 
+    def test_referral_buttons_use_one_copy_icon_and_premium_action_icons(self):
+        from bot_style import ICON_IDS
+        link = "https://t.me/ByMeVPNbot?start=987654321"
+        with patch.dict(os.environ, {"BOT_PREMIUM_BUTTON_ICONS": "1"}):
+            markup = partner_main_kb(link)
+        buttons = [button for row in markup.inline_keyboard for button in row]
+        invite = buttons[0]
+        copy = buttons[1]
+        withdraw = buttons[2]
+        self.assertEqual(invite.icon_custom_emoji_id, ICON_IDS["referrals"])
+        self.assertIsNone(copy.icon_custom_emoji_id)
+        self.assertEqual(withdraw.icon_custom_emoji_id, ICON_IDS["wallet"])
+
     def test_referral_share_copy_uses_dynamic_link_and_requested_message(self):
         link = "https://t.me/ByMeVPNbot?start=987654321"
         button = partner_main_kb(link).inline_keyboard[0][0]
@@ -60,7 +73,9 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         share_text = query["text"][0]
         self.assertIn("3 дня бесплатно", share_text)
         self.assertIn("без оплаты и привязки карты", share_text)
-        self.assertIn("За оплаченные подписки я получу партнёрское вознаграждение.", share_text)
+        self.assertIn("мне начислят +15 дней", share_text)
+        self.assertIn("50% от твоих оплат в рублях", share_text)
+        self.assertNotIn("тебе начислят +15 дней", share_text)
         self.assertNotIn("5352436388", share_text)
         self.assertIn("partner_withdraw", callbacks(partner_main_kb(link)))
 
@@ -385,17 +400,35 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertIn("free_vpn", actions)
         self.assertNotIn("ad_program", actions)
 
-    async def test_free_vpn_hub_keeps_referrals_and_ads_separate(self):
+    async def test_free_vpn_hub_has_four_actions_and_no_manual_check_button(self):
+        from types import SimpleNamespace
+        from handlers.start import _render_free_vpn
+        callback = SimpleNamespace(from_user=SimpleNamespace(id=123))
+        with (
+            patch("database.log_analytics_event", new=AsyncMock()),
+            patch("database.get_channel_subscription_bonus_status", new=AsyncMock(return_value=None)),
+            patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
+        ):
+            await _render_free_vpn(callback, None)
+        text = send.call_args.args[2]
+        markup = send.call_args.args[3]
+        buttons = [button for row in markup.inline_keyboard for button in row]
+        self.assertIn("Пригласивший получает <b>+15 дней</b>", text)
+        self.assertNotIn("друг получает +15 дней", text.casefold())
+        self.assertIn("вернитесь в главное меню", text)
+        self.assertEqual(len(buttons), 4)
+        self.assertTrue(buttons[0].url.startswith("https://t.me/"))
+        self.assertEqual(callbacks(markup), ["partner", "ad_program", "back_to_menu"])
+        self.assertNotIn("channel_bonus_check", callbacks(markup))
+
+    async def test_opening_free_days_checks_membership_without_a_check_button(self):
         from types import SimpleNamespace
         from handlers.start import cb_free_vpn
         callback = SimpleNamespace(from_user=SimpleNamespace(id=123))
-        with (
-            patch("handlers.start.safe_answer", new=AsyncMock()),
-            patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
-        ):
-            await cb_free_vpn(callback, None)
-        actions = callbacks(send.call_args.args[3])
-        self.assertEqual(actions, ["channel_bonus_check", "partner", "ad_program", "back_to_menu"])
+        bot = object()
+        with patch("handlers.start.cb_channel_bonus_check", new=AsyncMock()) as check:
+            await cb_free_vpn(callback, bot)
+        check.assert_awaited_once_with(callback, bot, silent=True)
 
     async def test_ad_bonus_retry_uses_same_idempotent_grant_and_keeps_application_open(self):
         from types import SimpleNamespace
@@ -513,10 +546,11 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
 
         text = send.call_args.args[2]
         self.assertIn("<b>Пригласить друга</b>", text)
-        self.assertIn("15 дней", text)
-        self.assertIn("50% с каждой оплаты в рублях", text)
-        self.assertIn("Бонусами начислено: <b>15 дней</b>", text)
-        self.assertIn("Приглашено: <b>1</b>\nОплатили: <b>1</b>", text)
+        self.assertIn("+15 дней", text)
+        self.assertIn("50% от каждой его оплаты в рублях", text)
+        self.assertNotIn("Бонусами начислено:", text)
+        self.assertIn("Приглашено: <b>1</b> · оплатили: <b>1</b>", text)
+        self.assertIn("Доступно к выводу: <b>0 ₽</b>", text)
         buttons = [b for row in send.call_args.args[3].inline_keyboard for b in row]
         copied = next(b for b in buttons if b.text == "Скопировать ссылку")
         self.assertEqual(copied.copy_text.text, "https://t.me/ByMeVPNbot?start=123")

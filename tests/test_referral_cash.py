@@ -15,6 +15,8 @@ from referral_cash import (  # noqa: E402
     record_payment_commission,
     create_payout_request,
     get_payout_request,
+    set_payout_message_refs,
+    get_payout_message_refs,
     mark_payout_paid,
     cancel_payout_request,
     reverse_payment_commission,
@@ -110,8 +112,20 @@ class TestReferralCash(unittest.IsolatedAsyncioTestCase):
         await db.execute("UPDATE referral_balance SET balance=350 WHERE user_id=101")
         await db.commit()
         payout_id = await create_payout_request(101, 200, "card", "4111111111111111")
+        await set_payout_message_refs(
+            payout_id, user_chat_id=101, user_message_id=501,
+            admin_chat_id=999, admin_message_id=601,
+        )
+        self.assertEqual(await get_payout_message_refs(payout_id), {
+            "user_chat_id": 101, "user_message_id": 501,
+            "admin_chat_id": 999, "admin_message_id": 601,
+        })
         paid = await mark_payout_paid(payout_id)
         self.assertEqual(paid["status"], "completed")
+        # Message references survive deletion of private payout requisites.
+        self.assertEqual(
+            (await get_payout_message_refs(payout_id))["user_message_id"], 501,
+        )
         self.assertEqual((await database.get_referral_balance(101))["balance"], 150)
         self.assertIsNone(await cancel_payout_request(payout_id))
 

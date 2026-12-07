@@ -26,8 +26,9 @@ def referral_share_url(link: str) -> str:
     """One consistent, editable friend-to-friend invitation everywhere."""
     text = (
         "Попробуй ByMeVPN — VPN для телефона и компьютера.\n\n"
-        "3 дня бесплатно, без оплаты и привязки карты.\n\n"
-        "Если запустишь бота по моей ссылке, мне начислят +15 дней за регистрацию. За оплаченные подписки я получу партнёрское вознаграждение."
+        "Тебе доступны 3 дня бесплатно, без оплаты и привязки карты.\n\n"
+        "Когда ты впервые запустишь бота по моей ссылке, мне начислят +15 дней. "
+        "Также я получаю 50% от твоих оплат в рублях."
     )
     return f"https://t.me/share/url?url={quote_plus(link)}&text={quote_plus(text)}"
 
@@ -51,30 +52,30 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
     from referral_system_new import retry_pending_signup_bonuses
     pending_rewards = await retry_pending_signup_bonuses(bot, user_id)
     stats = await get_referral_stats_enhanced(user_id)
+
     registrations = int(stats.get("total_registrations", 0))
     paid_referrals = int(stats.get("paid_clients", 0))
-    bonus_days = int(stats.get("total_bonus_days", 0))
-    pending_note = (
-        f"\n\nБонус за {pending_rewards} приглашённого пока не начислен. "
-        "Начисление сохранено — откройте этот раздел позже, и мы повторим попытку."
-        if pending_rewards else ""
-    )
     balance_rub = int(stats.get("balance_rub", 0) or 0)
     total_earned_rub = int(stats.get("total_earned_rub", 0) or 0)
+
     balance_note = (
-        "\\nБаланс отрицательный из-за возврата. Новые комиссии сначала погасят эту сумму."
+        "\nБаланс отрицательный из-за возврата. Новые комиссии сначала погасят эту сумму."
         if balance_rub < 0 else ""
+    )
+    pending_note = (
+        f"\n\nНачисление бонуса за {pending_rewards} приглашённого ещё проверяется. "
+        "Мы повторим попытку автоматически."
+        if pending_rewards else ""
     )
     text = (
         "<b>Пригласить друга</b>\n\n"
-        "<b>50% с каждой оплаты в рублях</b> — подписки, продления и увеличение устройств. Telegram Stars пока не участвуют.\n"
-        "<b>+15 дней</b> — за его регистрацию по вашей ссылке.\n\n"
+        "Вы получаете <b>+15 дней</b>, когда приглашённый друг впервые запускает бота "
+        "по вашей ссылке. Другу доступны 3 дня бесплатно.\n"
+        "Дополнительно — <b>50% от каждой его оплаты в рублях</b>. Telegram Stars не учитываются.\n\n"
         "<b>Ваша статистика</b>\n"
-        f"Приглашено: <b>{registrations}</b>\n"
-        f"Оплатили: <b>{paid_referrals}</b>\n"
-        f"Денежный баланс: <b>{balance_rub} ₽</b>\n"
-        f"Всего заработано: <b>{total_earned_rub} ₽</b>\n"
-        f"Бонусами начислено: <b>{bonus_days} дней</b>"
+        f"Приглашено: <b>{registrations}</b> · оплатили: <b>{paid_referrals}</b>\n"
+        f"Доступно к выводу: <b>{balance_rub} ₽</b>\n"
+        f"Всего заработано: <b>{total_earned_rub} ₽</b>"
         f"{balance_note}"
         f"{pending_note}"
     )
@@ -164,6 +165,74 @@ def _payout_confirm_kb() -> InlineKeyboardMarkup:
     ])
 
 
+def _payout_cancel_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Отмена", callback_data="ref_payout_cancel")],
+    ])
+
+
+async def _edit_payout_prompt(
+    event: CallbackQuery | Message,
+    state: FSMContext,
+    text: str,
+    *,
+    reply_markup: InlineKeyboardMarkup | None = None,
+) -> Message | None:
+    """Edit the single bot-owned message used throughout a payout request."""
+    data = await state.get_data()
+    message = event.message if isinstance(event, CallbackQuery) else event
+    chat_id = int(data.get("payout_prompt_chat_id") or message.chat.id)
+    message_id = int(data.get("payout_prompt_message_id") or message.message_id)
+    try:
+        return await message.bot.edit_message_text(
+            chat_id=chat_id,
+            message_id=message_id,
+            text=text,
+            parse_mode="HTML",
+            reply_markup=reply_markup,
+        )
+    except Exception as exc:
+        if "message is not modified" in str(exc).casefold():
+            return None
+        logger.warning("Could not edit payout prompt; creating a replacement (%s)", type(exc).__name__)
+        sent = await message.answer(text, parse_mode="HTML", reply_markup=reply_markup)
+        await state.update_data(
+            payout_prompt_chat_id=sent.chat.id,
+            payout_prompt_message_id=sent.message_id,
+        )
+        return sent
+
+
+async def _edit_payout_status_message(
+    bot: Bot,
+    refs: dict | None,
+    text: str,
+    *,
+    fallback_chat_id: int | None = None,
+) -> None:
+    """Edit the stored user message; notify legacy requests without message refs."""
+    chat_id = (
+        int(refs["user_chat_id"])
+        if refs and refs.get("user_chat_id")
+        else int(fallback_chat_id) if fallback_chat_id else None
+    )
+    if not chat_id:
+        return
+    if refs and refs.get("user_message_id"):
+        try:
+            await bot.edit_message_text(
+                chat_id=chat_id,
+                message_id=int(refs["user_message_id"]),
+                text=text,
+                parse_mode="HTML",
+                reply_markup=None,
+            )
+            return
+        except Exception as exc:
+            logger.warning("Could not edit payout status message (%s)", type(exc).__name__)
+    await bot.send_message(chat_id, text, parse_mode="HTML")
+
+
 @router.callback_query(F.data == "partner_withdraw")
 async def cb_partner_withdraw(callback: CallbackQuery, state: FSMContext):
     await safe_answer(callback)
@@ -172,16 +241,24 @@ async def cb_partner_withdraw(callback: CallbackQuery, state: FSMContext):
     available = int(balance.get("balance", 0) or 0)
     if available < 200:
         await callback.message.answer(
-            f"<b>Баланс: {available} ₽</b>\n\nМинимальная сумма вывода — <b>200 ₽</b>. "
+            f"<b>Баланс: {available} ₽</b>\n\n"
+            "Минимальная сумма вывода — <b>200 ₽</b>. "
             "Когда накопите нужную сумму, здесь можно будет оставить реквизиты.",
             parse_mode="HTML",
         )
         return
+
+    await state.clear()
     await state.set_state(ReferralPayoutStates.amount)
-    await callback.message.answer(
+    prompt = await callback.message.answer(
         f"<b>Вывод средств</b>\n\nДоступно: <b>{available} ₽</b>\n"
-        "Введите сумму вывода от 200 ₽. Можно указать весь доступный баланс.",
+        "Введите сумму от 200 ₽. Можно указать весь доступный баланс.",
         parse_mode="HTML",
+        reply_markup=_payout_cancel_kb(),
+    )
+    await state.update_data(
+        payout_prompt_chat_id=prompt.chat.id,
+        payout_prompt_message_id=prompt.message_id,
     )
 
 
@@ -190,17 +267,31 @@ async def partner_payout_amount(message: Message, state: FSMContext):
     from database import get_referral_balance
     raw = (message.text or "").strip().replace(" ", "").replace(",", ".")
     if not raw.isdigit():
-        await message.answer("Введите целую сумму в рублях, например 500.")
+        await _edit_payout_prompt(
+            message, state,
+            "<b>Вывод средств</b>\n\nВведите целую сумму в рублях, например 500.",
+            reply_markup=_payout_cancel_kb(),
+        )
         return
+
     amount = int(raw)
     balance = await get_referral_balance(message.from_user.id)
     available = int(balance.get("balance", 0) or 0)
     if amount < 200 or amount > available:
-        await message.answer(f"Сумма должна быть от 200 до {available} ₽.")
+        await _edit_payout_prompt(
+            message, state,
+            f"<b>Вывод средств</b>\n\nСумма должна быть от 200 до {available} ₽. Введите сумму ещё раз.",
+            reply_markup=_payout_cancel_kb(),
+        )
         return
+
     await state.update_data(amount=amount)
     await state.set_state(None)
-    await message.answer("Выберите способ получения выплаты:", reply_markup=_payout_method_kb())
+    await _edit_payout_prompt(
+        message, state,
+        f"<b>Вывод средств</b>\n\nСумма: <b>{amount} ₽</b>\nВыберите способ получения выплаты:",
+        reply_markup=_payout_method_kb(),
+    )
 
 
 @router.callback_query(F.data.startswith("ref_payout_method:"))
@@ -213,22 +304,35 @@ async def partner_payout_method(callback: CallbackQuery, state: FSMContext):
     if not data.get("amount"):
         await safe_answer(callback, "Начните заявку заново.", alert=True)
         return
+
     await safe_answer(callback)
     await state.update_data(method=method)
     if method == "sbp":
         await state.set_state(ReferralPayoutStates.sbp_details)
-        await callback.message.answer(
+        prompt_text = (
+            "<b>Реквизиты для СБП</b>\n\n"
             "Отправьте одним сообщением номер телефона и название банка через запятую.\n"
-            "Пример: <code>+79991234567, Сбербанк</code>", parse_mode="HTML",
+            "Пример: <code>+79991234567, Сбербанк</code>"
         )
     else:
         await state.set_state(ReferralPayoutStates.card_details)
-        await callback.message.answer(
+        prompt_text = (
+            "<b>Реквизиты для выплаты</b>\n\n"
             "Отправьте номер банковской карты (13–19 цифр). Пробелы и дефисы допустимы."
         )
+    await _edit_payout_prompt(
+        callback, state, prompt_text, reply_markup=_payout_cancel_kb(),
+    )
 
 
-async def _show_payout_confirmation(message: Message, state: FSMContext, *, method: str, requisites: str, bank: str = ""):
+async def _show_payout_confirmation(
+    message: Message,
+    state: FSMContext,
+    *,
+    method: str,
+    requisites: str,
+    bank: str = "",
+):
     from html import escape
     await state.update_data(method=method, requisites=requisites, bank=bank)
     data = await state.get_data()
@@ -237,13 +341,15 @@ async def _show_payout_confirmation(message: Message, state: FSMContext, *, meth
         f"СБП · <code>{escape(requisites)}</code> · {escape(bank)}"
         if method == "sbp" else f"Карта · <code>{escape(requisites)}</code>"
     )
-    await message.answer(
+    await _edit_payout_prompt(
+        message,
+        state,
         "<b>Проверьте заявку</b>\n\n"
         f"Сумма: <b>{int(data['amount'])} ₽</b>\n"
         f"Реквизиты: {details}\n\n"
-        "После отправки заявки сумма будет временно зарезервирована. "
-        "Перевод выполняется вручную; бот сообщит, когда администратор подтвердит выплату.",
-        parse_mode="HTML", reply_markup=_payout_confirm_kb(),
+        "После отправки сумма будет зарезервирована. Перевод выполняется вручную; "
+        "статус обновится в этом сообщении.",
+        reply_markup=_payout_confirm_kb(),
     )
 
 
@@ -253,13 +359,26 @@ async def partner_payout_sbp_details(message: Message, state: FSMContext):
     raw = (message.text or "").strip()
     parts = [part.strip() for part in raw.split(",", 1)]
     if len(parts) != 2 or not parts[1]:
-        await message.answer("Укажите номер телефона и банк через запятую. Например: +79991234567, Сбербанк.")
+        await _edit_payout_prompt(
+            message, state,
+            "<b>Реквизиты для СБП</b>\n\n"
+            "Укажите номер телефона и банк через запятую. Пример: "
+            "<code>+79991234567, Сбербанк</code>",
+            reply_markup=_payout_cancel_kb(),
+        )
         return
     phone = re.sub(r"\D", "", parts[0])
     if not 10 <= len(phone) <= 15:
-        await message.answer("Проверьте номер телефона: нужно от 10 до 15 цифр.")
+        await _edit_payout_prompt(
+            message, state,
+            "<b>Реквизиты для СБП</b>\n\n"
+            "Проверьте номер телефона: нужно от 10 до 15 цифр. Отправьте ещё раз.",
+            reply_markup=_payout_cancel_kb(),
+        )
         return
-    await _show_payout_confirmation(message, state, method="sbp", requisites=phone, bank=parts[1][:80])
+    await _show_payout_confirmation(
+        message, state, method="sbp", requisites=phone, bank=parts[1][:80],
+    )
 
 
 @router.message(ReferralPayoutStates.card_details)
@@ -267,16 +386,23 @@ async def partner_payout_card_details(message: Message, state: FSMContext):
     import re
     card = re.sub(r"\D", "", (message.text or ""))
     if not 13 <= len(card) <= 19:
-        await message.answer("Номер карты должен содержать от 13 до 19 цифр. Проверьте и отправьте ещё раз.")
+        await _edit_payout_prompt(
+            message, state,
+            "<b>Реквизиты для выплаты</b>\n\n"
+            "Номер карты должен содержать от 13 до 19 цифр. Отправьте ещё раз.",
+            reply_markup=_payout_cancel_kb(),
+        )
         return
     await _show_payout_confirmation(message, state, method="card", requisites=card)
 
 
 @router.callback_query(F.data == "ref_payout_cancel")
 async def partner_payout_cancel(callback: CallbackQuery, state: FSMContext):
-    await state.clear()
     await safe_answer(callback, "Заявка отменена.")
-    await callback.message.answer("Заявка на вывод не создана. Баланс не изменён.")
+    await _edit_payout_prompt(
+        callback, state, "Заявка на вывод отменена. Баланс не изменён.",
+    )
+    await state.clear()
 
 
 @router.callback_query(F.data == "ref_payout_confirm")
@@ -285,30 +411,41 @@ async def partner_payout_confirm(callback: CallbackQuery, state: FSMContext, bot
     await safe_answer(callback)
     data = await state.get_data()
     if not data.get("amount") or data.get("method") not in {"sbp", "card"} or not data.get("requisites"):
+        await _edit_payout_prompt(
+            callback, state,
+            "Данные заявки устарели. Начните оформление вывода заново.",
+        )
         await state.clear()
-        await callback.message.answer("Данные заявки устарели. Начните оформление вывода заново.")
         return
+
     admins = [int(ADMIN_ID)] if int(ADMIN_ID) > 0 else []
     if not admins:
+        await _edit_payout_prompt(
+            callback, state,
+            "Вывод временно недоступен: не настроен получатель заявок.",
+        )
         await state.clear()
-        await callback.message.answer("Вывод временно недоступен: не настроен получатель заявок.")
         return
-    from referral_cash import create_payout_request, cancel_payout_request
+
+    from referral_cash import (
+        create_payout_request, cancel_payout_request, set_payout_message_refs,
+    )
     try:
         payout_id = await create_payout_request(
             callback.from_user.id, int(data["amount"]), str(data["method"]),
             str(data["requisites"]), str(data.get("bank") or ""),
         )
     except ValueError as exc:
-        await state.clear()
-        await callback.message.answer(
+        await _edit_payout_prompt(
+            callback, state,
             "Не удалось создать заявку: " + (
                 "уже есть незавершённая заявка." if "Pending" in str(exc)
                 else "недостаточно средств или данные устарели."
-            )
+            ) + " Начните оформление заново.",
         )
+        await state.clear()
         return
-    await state.clear()
+
     method_text = "СБП" if data["method"] == "sbp" else "Банковская карта"
     bank_text = f"\nБанк: <b>{escape(str(data.get('bank') or ''))}</b>" if data["method"] == "sbp" else ""
     admin_text = (
@@ -322,25 +459,46 @@ async def partner_payout_confirm(callback: CallbackQuery, state: FSMContext, bot
         InlineKeyboardButton(text="Подтвердить перевод", callback_data=f"admin_ref_payout_paid:{payout_id}"),
         InlineKeyboardButton(text="Отклонить", callback_data=f"admin_ref_payout_cancel:{payout_id}"),
     ]])
-    notified_admins = 0
+
+    notified_admin = None
     for admin_id in admins:
         try:
-            await bot.send_message(admin_id, admin_text, parse_mode="HTML", reply_markup=admin_kb)
-            notified_admins += 1
+            notified_admin = await bot.send_message(
+                admin_id, admin_text, parse_mode="HTML", reply_markup=admin_kb,
+            )
+            break
         except Exception:
             logger.exception("Could not send referral payout request %d to admin %s", payout_id, admin_id)
-    if not notified_admins:
+
+    if not notified_admin:
         await cancel_payout_request(payout_id)
-        await callback.message.answer(
-            "Не удалось передать заявку администратору. Она отменена, средства возвращены на баланс. Попробуйте позже."
+        await _edit_payout_prompt(
+            callback, state,
+            "Не удалось передать заявку администратору. Она отменена, "
+            "средства возвращены на баланс. Попробуйте позже.",
         )
+        await state.clear()
         return
-    await callback.message.answer(
+
+    prompt_data = await state.get_data()
+    try:
+        await set_payout_message_refs(
+            payout_id,
+            int(prompt_data.get("payout_prompt_chat_id") or callback.message.chat.id),
+            int(prompt_data.get("payout_prompt_message_id") or callback.message.message_id),
+            int(notified_admin.chat.id),
+            int(notified_admin.message_id),
+        )
+    except Exception:
+        logger.exception("Could not store editable messages for payout %d", payout_id)
+
+    await _edit_payout_prompt(
+        callback, state,
         f"<b>Заявка #{payout_id} принята</b>\n\n"
         f"Сумма: <b>{int(data['amount'])} ₽</b>. Средства зарезервированы. "
-        "Перевод будет выполнен вручную. Бот сообщит вам после подтверждения выплаты.",
-        parse_mode="HTML",
+        "Перевод выполняется вручную; после проверки статус обновится здесь.",
     )
+    await state.clear()
 
 
 @router.callback_query(F.data.startswith("admin_ref_payout_paid:"))
@@ -354,27 +512,37 @@ async def admin_referral_payout_paid(callback: CallbackQuery, bot: Bot):
     except (ValueError, IndexError):
         await callback.message.answer("Некорректный номер заявки.")
         return
-    from referral_cash import mark_payout_paid
+
+    from referral_cash import mark_payout_paid, get_payout_message_refs
     payout = await mark_payout_paid(payout_id)
     if not payout:
-        await callback.message.answer("Заявка уже обработана или не найдена.")
+        await safe_answer(callback, "Заявка уже обработана или не найдена.", alert=True)
         return
-    await callback.message.edit_reply_markup(reply_markup=None)
-    await callback.message.answer(f"Выплата #{payout_id} отмечена как перечисленная.")
+
+    admin_status = (
+        f"<b>Заявка #{payout_id} · выплачена</b>\n\n"
+        f"Пользователь: <code>{payout['user_id']}</code>\n"
+        f"Сумма: <b>{payout['amount']} ₽</b>\n"
+        "<b>Статус: перевод подтверждён</b>"
+    )
     try:
-        await bot.send_message(
-            payout["user_id"],
-            f"<b>Выплата подтверждена</b>\n\nНа ваш счёт перечислено <b>{payout['amount']} ₽</b>. "
-            "Спасибо за участие в партнёрской программе ByMeVPN.",
-            parse_mode="HTML",
-        )
+        await callback.message.edit_text(admin_status, parse_mode="HTML", reply_markup=None)
     except Exception:
-        logger.exception("Could not notify user about completed payout %d", payout_id)
+        logger.exception("Could not update admin payout message %d", payout_id)
+
+    refs = await get_payout_message_refs(payout_id)
+    await _edit_payout_status_message(
+        bot, refs,
+        "<b>Выплата подтверждена</b>\n\n"
+        f"На ваш счёт перечислено <b>{payout['amount']} ₽</b>. "
+        "Спасибо за участие в партнёрской программе ByMeVPN.",
+        fallback_chat_id=int(payout["user_id"]),
+    )
 
 
 @router.callback_query(F.data.startswith("admin_ref_payout_cancel:"))
 async def admin_referral_payout_cancel(callback: CallbackQuery, bot: Bot):
-    if callback.from_user.id not in ADMIN_IDS:
+    if callback.from_user.id != ADMIN_ID:
         await safe_answer(callback, "Нет доступа.", alert=True)
         return
     await safe_answer(callback)
@@ -383,18 +551,29 @@ async def admin_referral_payout_cancel(callback: CallbackQuery, bot: Bot):
     except (ValueError, IndexError):
         await callback.message.answer("Некорректный номер заявки.")
         return
-    from referral_cash import cancel_payout_request
+
+    from referral_cash import cancel_payout_request, get_payout_message_refs
     payout = await cancel_payout_request(payout_id)
     if not payout:
-        await callback.message.answer("Заявка уже обработана или не найдена.")
+        await safe_answer(callback, "Заявка уже обработана или не найдена.", alert=True)
         return
-    await callback.message.edit_reply_markup(reply_markup=None)
-    await callback.message.answer(f"Заявка #{payout_id} отменена. Баланс пользователя восстановлен.")
+
+    admin_status = (
+        f"<b>Заявка #{payout_id} · отклонена</b>\n\n"
+        f"Пользователь: <code>{payout['user_id']}</code>\n"
+        f"Сумма: <b>{payout['amount']} ₽</b>\n"
+        "<b>Статус: средства возвращены на баланс</b>"
+    )
     try:
-        await bot.send_message(
-            payout["user_id"],
-            f"Заявка на вывод #{payout_id} отклонена. <b>{payout['amount']} ₽</b> возвращены на ваш баланс.",
-            parse_mode="HTML",
-        )
+        await callback.message.edit_text(admin_status, parse_mode="HTML", reply_markup=None)
     except Exception:
-        logger.exception("Could not notify user about cancelled payout %d", payout_id)
+        logger.exception("Could not update admin payout message %d", payout_id)
+
+    refs = await get_payout_message_refs(payout_id)
+    await _edit_payout_status_message(
+        bot, refs,
+        "<b>Заявка отклонена</b>\n\n"
+        f"{payout['amount']} ₽ возвращены на ваш доступный баланс. "
+        "При необходимости можно подать новую заявку.",
+        fallback_chat_id=int(payout["user_id"]),
+    )

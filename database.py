@@ -7615,7 +7615,7 @@ async def get_pending_channel_bonus_retries(limit: int = 20) -> list[int]:
     """Only retry leases that expired after an uncertain provisioning result.
 
     The immutable provisioning_intent for channel_bonus_<id> ensures that a
-    crashed successful attempt cannot add the 10-day reward twice.
+    crashed successful attempt cannot add the 15-day reward twice.
     """
     db = await get_db()
     present = await (await db.execute(
@@ -7648,7 +7648,7 @@ async def reserve_channel_subscription_bonus(user_id: int) -> bool:
     """Lease an unawarded reward atomically across all bot workers.
 
     A crashed/uncertain attempt can retry after the lease expires. Its target
-    expiry remains immutable in provisioning_intents, so it cannot add 10 days
+    expiry remains immutable in provisioning_intents, so it cannot add 15 days
     twice. Other callbacks must not run provisioning while the lease is live.
     """
     user_id = int(user_id)

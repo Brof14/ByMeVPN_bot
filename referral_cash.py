@@ -36,6 +36,20 @@ async def _ensure_tables(db: aiosqlite.Connection) -> None:
             FOREIGN KEY(payout_id) REFERENCES referral_payouts(id)
         )
     """)
+    # Keep message references separately from sensitive payout requisites.
+    # This lets the bot update the same user/admin messages after moderation
+    # without retaining bank details after a payout is processed.
+    await db.execute("""
+        CREATE TABLE IF NOT EXISTS referral_payout_messages (
+            payout_id INTEGER PRIMARY KEY,
+            user_chat_id INTEGER NOT NULL,
+            user_message_id INTEGER NOT NULL,
+            admin_chat_id INTEGER,
+            admin_message_id INTEGER,
+            updated_at INTEGER NOT NULL,
+            FOREIGN KEY(payout_id) REFERENCES referral_payouts(id)
+        )
+    """)
     await db.execute(
         "CREATE INDEX IF NOT EXISTS idx_referral_commissions_referrer "
         "ON referral_commissions(referrer_id, created_at)"
@@ -211,6 +225,57 @@ async def get_payout_request(payout_id: int) -> dict | None:
         "status": str(row[3]), "created": int(row[4]),
         "method": str(row[5] or ""), "requisites": str(row[6] or ""),
         "bank_name": str(row[7] or ""),
+    }
+
+
+async def set_payout_message_refs(
+    payout_id: int,
+    user_chat_id: int,
+    user_message_id: int,
+    admin_chat_id: int | None = None,
+    admin_message_id: int | None = None,
+) -> None:
+    """Persist editable status-message references for a payout request."""
+    if int(payout_id) <= 0 or int(user_chat_id) <= 0 or int(user_message_id) <= 0:
+        raise ValueError("Invalid payout message reference")
+    async with aiosqlite.connect(database.DB_FILE, timeout=30) as db:
+        await _ensure_tables(db)
+        await db.execute(
+            """INSERT INTO referral_payout_messages
+               (payout_id, user_chat_id, user_message_id, admin_chat_id, admin_message_id, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT(payout_id) DO UPDATE SET
+                   user_chat_id=excluded.user_chat_id,
+                   user_message_id=excluded.user_message_id,
+                   admin_chat_id=excluded.admin_chat_id,
+                   admin_message_id=excluded.admin_message_id,
+                   updated_at=excluded.updated_at""",
+            (
+                int(payout_id), int(user_chat_id), int(user_message_id),
+                int(admin_chat_id) if admin_chat_id else None,
+                int(admin_message_id) if admin_message_id else None,
+                int(time.time()),
+            ),
+        )
+        await db.commit()
+
+
+async def get_payout_message_refs(payout_id: int) -> dict | None:
+    """Return user/admin message IDs without touching the payout's private details."""
+    async with aiosqlite.connect(database.DB_FILE, timeout=30) as db:
+        await _ensure_tables(db)
+        row = await (await db.execute(
+            """SELECT user_chat_id, user_message_id, admin_chat_id, admin_message_id
+               FROM referral_payout_messages WHERE payout_id=?""",
+            (int(payout_id),),
+        )).fetchone()
+    if not row:
+        return None
+    return {
+        "user_chat_id": int(row[0]),
+        "user_message_id": int(row[1]),
+        "admin_chat_id": int(row[2]) if row[2] is not None else None,
+        "admin_message_id": int(row[3]) if row[3] is not None else None,
     }
 
 
