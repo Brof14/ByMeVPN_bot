@@ -1,11 +1,16 @@
-"""Customer-facing referral program. Rewards are VPN days only."""
+"""Customer-facing referral program and manual referral payouts."""
 from urllib.parse import quote_plus
+import logging
 
 from aiogram import Bot, F, Router
 from aiogram.types import (
     CallbackQuery,
     InlineKeyboardMarkup,
+    Message,
 )
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State, StatesGroup
+from config import ADMIN_IDS
 
 from database import get_referral_stats_enhanced, get_referred_users_list
 from utils import send_with_photo, safe_answer, get_cached_bot_info
@@ -14,6 +19,7 @@ from constants import format_timestamp
 from bot_style import themed_button as InlineKeyboardButton
 
 router = Router()
+logger = logging.getLogger(__name__)
 
 
 def referral_share_url(link: str) -> str:
