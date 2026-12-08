@@ -84,7 +84,7 @@ QUIC_BLOCK_RULE = {
 }
 ADBLOCK_RULE = {
     "type": "field",
-    "domain": ["geosite:category-ads-all"],
+    "domain": ["domain:" + domain for domain in json_subscription.ADBLOCK_DOMAINS],
     "outboundTag": "block",
 }
 META_BALANCER_RULE = {
@@ -100,7 +100,7 @@ META_PROXY_RULE = {
 DNS_DIRECT_RULE = {
     "type": "field",
     "inboundTag": ["dns-in"],
-    "ip": ["geoip:ru", "geoip:private"],
+    "ip": [json_subscription.RU_DNS_NETWORK] + list(json_subscription.PRIVATE_IPS),
     "outboundTag": "direct",
 }
 DNS_BALANCER_RULE = {
@@ -115,21 +115,12 @@ DNS_PROXY_RULE = {
 }
 RU_DOMAIN_RULE = {
     "type": "field",
-    "domain": [
-        "geosite:category-ru",
-        "geosite:private",
-        "domain:ru",
-        "domain:su",
-        "domain:xn--p1ai",
-        "regexp:.*\\.ru$",
-        "regexp:.*\\.su$",
-        "regexp:.*\\.xn--p1ai$",
-    ],
+    "domain": list(json_subscription.RU_DNS_DOMAINS),
     "outboundTag": "direct",
 }
 RU_IP_RULE = {
     "type": "field",
-    "ip": ["geoip:ru", "geoip:private"],
+    "ip": list(json_subscription.PRIVATE_IPS) + list(json_subscription.RU_IPS),
     "outboundTag": "direct",
 }
 PROXY_RULE = {
@@ -142,13 +133,7 @@ DNS = {
     "servers": [
         {
             "address": "77.88.8.8",
-            "domains": [
-                "geosite:category-ru",
-                "geosite:private",
-                "domain:ru",
-                "domain:su",
-                "domain:xn--p1ai",
-            ],
+            "domains": list(json_subscription.RU_DNS_DOMAINS),
             "skipFallback": True,
         },
         {
@@ -326,9 +311,37 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
             routing = json.dumps(profile["routing"], ensure_ascii=False)
             dns = json.dumps(profile.get("dns", {}), ensure_ascii=False)
             self.assertNotIn("!geoip", routing)
-            self.assertNotIn("localhost", dns)
+            for server in profile["dns"]["servers"]:
+                self.assertNotIn("localhost", server["address"])
             self.assertIn("77.88.8.8", dns)
             self.assertIn("UseIPv4", dns)
+
+    def test_profiles_do_not_require_geosite_or_geoip_sections(self):
+        """Happ's trimmed dat bundles abort Xray on unknown sections."""
+        profiles = json_subscription.build_profiles(self.nodes)
+        for profile in profiles:
+            blob = json.dumps(profile, ensure_ascii=False)
+            self.assertNotIn("geosite:", blob)
+            self.assertNotIn("geoip:", blob)
+        rules = profiles[0]["routing"]["rules"]
+        adblock = next(
+            rule for rule in rules
+            if rule.get("outboundTag") == "block" and rule.get("domain")
+        )
+        self.assertIn("domain:doubleclick.net", adblock["domain"])
+        self.assertNotIn("geosite:category-ads-all", adblock["domain"])
+        ru_domain = next(
+            rule for rule in rules
+            if rule.get("outboundTag") == "direct" and rule.get("domain")
+        )
+        for value in ("domain:ru", "domain:su", "domain:xn--p1ai", "domain:yandex"):
+            self.assertIn(value, ru_domain["domain"])
+        ru_ip = next(
+            rule for rule in rules
+            if rule.get("outboundTag") == "direct" and rule.get("ip")
+        )
+        for value in ("10.0.0.0/8", "192.168.0.0/16"):
+            self.assertIn(value, ru_ip["ip"])
 
     def test_mobile_profile_uses_only_xhttp_nodes(self):
         profiles = json_subscription.build_profiles(self.nodes)

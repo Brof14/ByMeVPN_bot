@@ -12,8 +12,9 @@ from the raw 3x-ui feed:
 The subscription exposes exactly two automatic profiles (fast mixed TCP
 Reality + XHTTP and mobile XHTTP) plus one single-node profile per country from
 the TCP Reality pool. All profiles share clean remote DNS for foreign domains,
-local DNS for Russian domains, explicit Meta/Instagram plus QUIC handling, and
-permanent ad-blocking for desktop and mobile clients.
+local DNS for Russian domains, explicit Meta/Instagram plus QUIC handling,
+inlined Russian/private routing data (no client geosite/geoip sections are
+required) and permanent ad-blocking for desktop and mobile clients.
 """
 from __future__ import annotations
 
@@ -28,6 +29,13 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 
 from config import XUI_SUB_PATH, XUI_URL
+from routing_data import (
+    PRIVATE_DOMAINS,
+    PRIVATE_IPS,
+    RU_DOMAINS,
+    RU_DOMAIN_SUFFIXES,
+    RU_IPS,
+)
 
 AUTO_REMARKS = "🇪🇺Авто · Самый быстрый"
 MOBILE_REMARKS = "🇪🇺Авто · Мобильный интернет"
@@ -38,10 +46,160 @@ PROBE_TIMEOUT = "3s"
 PROBE_SAMPLING = 2
 PROBE_METHOD = "GET"
 DOMAIN_STRATEGY = "IPIfNonMatch"
-ADBLOCK_DOMAINS = ["geosite:category-ads-all"]
+# Happ ships a trimmed ``geosite.dat`` with a few hundred brand sections only;
+# ``geosite:category-ads-all`` is absent there and a missing section aborts the
+# Xray core at startup.  The full category has ~205k domains, so it cannot be
+# inlined: keep a curated list of the networks that serve ads and trackers.
+ADBLOCK_DOMAINS = [
+    # Google ads / analytics / tag manager
+    "doubleclick.net",
+    "googleadservices.com",
+    "googlesyndication.com",
+    "google-analytics.com",
+    "googletagmanager.com",
+    "googletagservices.com",
+    "adservice.google.com",
+    "2mdn.net",
+    "admob.com",
+    "app-measurement.com",
+    # Amazon / Microsoft
+    "amazon-adsystem.com",
+    "assoc-amazon.com",
+    "ads.msn.com",
+    "ads1.msn.com",
+    "adsymptotic.com",
+    "bat.bing.com",
+    "clarity.ms",
+    # Ad exchanges, SSP/DSP and verification
+    "adnxs.com",
+    "adform.net",
+    "adloox.com",
+    "adroll.com",
+    "adsafeprotected.com",
+    "adsrvr.org",
+    "adtech.de",
+    "advertising.com",
+    "casalemedia.com",
+    "criteo.com",
+    "criteo.net",
+    "demdex.net",
+    "dotomi.com",
+    "doubleverify.com",
+    "equativ.com",
+    "exelator.com",
+    "eyeota.net",
+    "flashtalking.com",
+    "iasds01.com",
+    "indexww.com",
+    "innovid.com",
+    "integralads.com",
+    "krxd.net",
+    "lijit.com",
+    "mathtag.com",
+    "media.net",
+    "moatads.com",
+    "mookie1.com",
+    "openx.net",
+    "pubmatic.com",
+    "quantserve.com",
+    "rubiconproject.com",
+    "scorecardresearch.com",
+    "serving-sys.com",
+    "sharethrough.com",
+    "sizmek.com",
+    "smartadserver.com",
+    "spotxchange.com",
+    "teads.tv",
+    "tremorhub.com",
+    "triplelift.com",
+    "turn.com",
+    "undertone.com",
+    "vidazoo.com",
+    "yieldlab.net",
+    "yieldmo.com",
+    "zedo.com",
+    "zemanta.com",
+    # Native / pop / push ad networks
+    "adcash.com",
+    "adnium.com",
+    "adskeeper.com",
+    "clickadu.com",
+    "content.ad",
+    "exoclick.com",
+    "hilltopads.net",
+    "juicyads.com",
+    "mgid.com",
+    "outbrain.com",
+    "plista.com",
+    "popads.net",
+    "propellerads.com",
+    "revcontent.com",
+    "taboola.com",
+    "trafficjunky.com",
+    "zergnet.com",
+    # Mobile ad SDKs
+    "adcolony.com",
+    "applovin.com",
+    "chartboost.com",
+    "fyber.com",
+    "inmobi.com",
+    "ironsrc.com",
+    "mintegral.com",
+    "mopub.com",
+    "pangle.io",
+    "startapp.com",
+    "supersonicads.com",
+    "tapjoy.com",
+    "unityads.unity3d.com",
+    "vungle.com",
+    # Product analytics and session replay
+    "amplitude.com",
+    "appsflyer.com",
+    "chartbeat.com",
+    "crazyegg.com",
+    "fullstory.com",
+    "go-mpulse.net",
+    "heap.io",
+    "hotjar.com",
+    "inspectlet.com",
+    "kissmetrics.com",
+    "mixpanel.com",
+    "mouseflow.com",
+    "nr-data.net",
+    "optimizely.com",
+    "parsely.com",
+    "segment.com",
+    "segment.io",
+    "smartlook.com",
+    "vwo.com",
+    # Russian ad networks and counters
+    "adfox.ru",
+    "adfox.yandex.ru",
+    "adriver.ru",
+    "ads.vk.com",
+    "ad.mail.ru",
+    "advmaker.net",
+    "an.yandex.ru",
+    "begun.ru",
+    "buzzoola.com",
+    "gdeslon.ru",
+    "kadam.net",
+    "lentainform.com",
+    "luxup.ru",
+    "marketgid.com",
+    "mediasniper.ru",
+    "mytracker.com",
+    "relap.io",
+    "smi2.net",
+    "smi2.ru",
+    "target.my.com",
+    "top-fwz1.mail.ru",
+    "yandexadexchange.net",
+]
 ADBLOCK_RULE = {
     "type": "field",
-    "domain": list(ADBLOCK_DOMAINS),
+    # Bare host names expand to ``domain:`` suffix matches in the rule below.
+    "domain": ["domain:" + domain for domain in ADBLOCK_DOMAINS],
     "outboundTag": "block",
 }
 FOREIGN_DNS = "https://1.1.1.1/dns-query"
@@ -49,13 +207,10 @@ FOREIGN_DNS = "https://1.1.1.1/dns-query"
 # ``direct``. ``localhost`` is not usable on iOS/Android, where no local
 # resolver listens on 127.0.0.1:53 inside the tunnel.
 RU_DNS = "77.88.8.8"
-RU_DNS_DOMAINS = [
-    "geosite:category-ru",
-    "geosite:private",
-    "domain:ru",
-    "domain:su",
-    "domain:xn--p1ai",
-]
+RU_DNS_NETWORK = "77.88.8.0/24"
+# Russian and private domains are inlined from routing_data.py because Happ's
+# trimmed geosite.dat has no ``category-ru``/``private`` sections.
+RU_DNS_DOMAINS = list(RU_DOMAIN_SUFFIXES) + list(PRIVATE_DOMAINS) + list(RU_DOMAINS)
 DNS_QUERY_STRATEGY = "UseIPv4"
 # Static address for the probe host so burstObservatory does not need a DoH
 # round-trip during a cold start (iOS PacketTunnelProvider has a 50 MB limit).
@@ -367,12 +522,13 @@ def auto_nodes(nodes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 def _dns_config() -> Dict[str, Any]:
     """Split DNS between a Russian resolver and clean remote DoH.
 
-    Two flat servers only: no heavy ``geolocation-!cn`` geosite (it is costly
-    on iOS and misclassifies some Russian services) and no ``localhost`` (not
-    available on phones). ``77.88.8.8`` matches the first routing rule by
-    ``geoip:ru`` and goes ``direct``; the DoH endpoint is contacted by IP so it
-    needs no bootstrap and follows the proxy/balancer rule. IPv4-only
-    resolution avoids broken mobile IPv6 and Happy Eyeballs delays.
+    Two flat servers only: no heavy ``geolocation-!cn`` list (it is costly on
+    iOS and misclassifies some Russian services) and no ``localhost`` (not
+    available on phones). ``77.88.8.8`` matches the first routing rule by its
+    explicit ``77.88.8.0/24`` network and goes ``direct``; the DoH endpoint is
+    contacted by IP so it needs no bootstrap and follows the proxy/balancer
+    rule. IPv4-only resolution avoids broken mobile IPv6 and Happy Eyeballs
+    delays.
     """
     return {
         "servers": [
@@ -393,25 +549,24 @@ def _dns_config() -> Dict[str, Any]:
 
 
 def _ru_rules() -> List[Dict[str, Any]]:
-    """Direct routing for Russian domains/IPs and private networks."""
+    """Direct routing for Russian domains/IPs and private networks.
+
+    Everything is inlined from ``routing_data.py``: a client geosite/geoip
+    bundle with trimmed sections (Happ) must never be required to start Xray.
+    """
     return [
         {
             "type": "field",
-            "domain": [
-                "geosite:category-ru",
-                "geosite:private",
-                "domain:ru",
-                "domain:su",
-                "domain:xn--p1ai",
-                "regexp:.*\\.ru$",
-                "regexp:.*\\.su$",
-                "regexp:.*\\.xn--p1ai$",
-            ],
+            "domain": (
+                list(RU_DOMAIN_SUFFIXES)
+                + list(PRIVATE_DOMAINS)
+                + list(RU_DOMAINS)
+            ),
             "outboundTag": "direct",
         },
         {
             "type": "field",
-            "ip": ["geoip:ru", "geoip:private"],
+            "ip": list(PRIVATE_IPS) + list(RU_IPS),
             "outboundTag": "direct",
         },
     ]
@@ -422,11 +577,11 @@ def _edge_rules(*, use_balancer: bool) -> List[Dict[str, Any]]:
 
     QUIC is blocked first so desktop browsers stop waiting for HTTP/3 and fall
     back to TCP immediately. Meta domains are then pinned to the proxy before
-    any ``geoip:ru`` rule can accidentally capture a CDN IP. For DNS the first
-    rule matches RU/private IPs (including the Yandex resolver) and sends them
+    any Russian-domain rule can accidentally capture a CDN. For DNS the first
+    rule matches the Yandex resolver and private destinations and sends them
     ``direct``; the second catches every remaining DNS query, i.e. DoH. Xray
-    does not support ``!geoip`` negation, so the second rule relies on the
-    first one already having consumed RU/private destinations.
+    does not support negation in IP rules, so the second rule relies on the
+    first one already having consumed those destinations.
     """
     target = (
         {"balancerTag": "least-ping"}
@@ -443,7 +598,7 @@ def _edge_rules(*, use_balancer: bool) -> List[Dict[str, Any]]:
         {
             "type": "field",
             "inboundTag": [DNS_TAG],
-            "ip": ["geoip:ru", "geoip:private"],
+            "ip": [RU_DNS_NETWORK] + list(PRIVATE_IPS),
             "outboundTag": "direct",
         },
         {
