@@ -109,8 +109,8 @@ if (
     )
 
 # Inbound set is configurable for controlled panel migrations; production defaults
-# to the currently used client subscription set (verified 2026-12-07).
-_DEFAULT_XUI_INBOUND_IDS = "85,102,104,106,108,109,111"
+# to the currently used client subscription set (verified 2026-12-08).
+_DEFAULT_XUI_INBOUND_IDS = "85,106,108,109,111,113,115"
 
 
 def _parse_xui_inbound_ids(value: str | None) -> list[int]:
@@ -147,7 +147,7 @@ if _legacy_inbound_id:
             ",".join(map(str, XUI_INBOUND_IDS)),
         )
 XUI_INBOUND_ID = XUI_INBOUND_IDS[0]  # primary (обратная совместимость)
-# Current panel remarks, verified against the live inbounds on 2026-12-07.
+# Current panel remarks, verified against the live inbounds on 2026-12-08.
 # The panel remark is preferred at runtime; these labels are a safe fallback.
 XUI_INBOUND_NAMES = {
     12: "🇩🇪Germany-1",
@@ -158,12 +158,12 @@ XUI_INBOUND_NAMES = {
     # Current panel inbounds. Live remarks still take priority; these labels
     # keep client remarks readable if the remark lookup is skipped.
     85: "🇩🇪Germany Резерв",
-    102: "🇩🇪Germany",
-    104: "🇩🇪Germany",
     106: "🇵🇱Poland",
     108: "🇵🇱Poland",
     109: "🇪🇸Spain",
     111: "🇪🇸Spain",
+    113: "🇩🇪Germany",
+    115: "🇩🇪Germany",
 }
 XUI_SUB_PATH = os.getenv("XUI_SUB_PATH", "sub")
 
