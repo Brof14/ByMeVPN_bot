@@ -1334,6 +1334,58 @@ async def get_user_subscription_links(user_id: int) -> Optional[List[str]]:
         return None
 
 
+async def _fetch_sub_links(client_api, sub_id: str) -> List[str]:
+    """Fetch panel-generated share links for a subscription id.
+
+    ``subLinks`` mirrors the subscription view: it contains only inbounds that
+    are currently enabled, so disabled standbys are not advertised.  The call
+    takes the authenticated panel API and is therefore not subject to the
+    public subscription listener's HWID gate.
+    """
+    async def request(path: str) -> List[str]:
+        url = client_api._url(path)
+        response = await client_api._get(url, {"Accept": "application/json"})
+        response.raise_for_status()
+        payload = response.json()
+        if not isinstance(payload, dict) or not payload.get("success"):
+            raise RuntimeError("3x-ui links API returned an unsuccessful response")
+        raw = payload.get("obj")
+        if not isinstance(raw, list):
+            return []
+        return [
+            item.strip()
+            for item in raw
+            if isinstance(item, str) and "://" in item
+        ]
+
+    return await _api_call_with_retry(
+        request,
+        f"panel/api/clients/subLinks/{quote(sub_id, safe='')}",
+    )
+
+
+async def get_sub_server_links(sub_id: str) -> Optional[List[str]]:
+    """Return share links for a subscription id without the HWID gate.
+
+    Callers use this as a fallback when the public feed answers ``404`` with
+    ``X-Hwid-Not-Supported`` because the importing client did not send an
+    HWID yet.  ``None`` means the panel API itself failed; an empty list means
+    the panel confirmed that the subscription currently has no links.
+    """
+    clean_id = str(sub_id or "").strip()
+    if not clean_id:
+        return []
+    try:
+        api = await _get_api()
+        return await _fetch_sub_links(api.client, clean_id)
+    except Exception as e:
+        logger.warning(
+            "get_sub_server_links failed for sub=%s (%s)",
+            clean_id[:4], type(e).__name__,
+        )
+        return None
+
+
 async def get_user_server_links(user_id: int) -> Optional[List[str]]:
     """Return panel-generated share links for one client.
 
@@ -1357,6 +1409,17 @@ async def get_user_server_links(user_id: int) -> Optional[List[str]]:
                 email, type(e).__name__,
             )
 
+        # subLinks mirrors the subscription view: it contains only inbounds
+        # that are currently enabled, so disabled standbys are not advertised.
+        if sub_id:
+            try:
+                return await _fetch_sub_links(client_api, sub_id)
+            except Exception as e:
+                logger.debug(
+                    "get_user_server_links: subLinks failed for %s (%s)",
+                    email, type(e).__name__,
+                )
+
         async def request(path: str) -> List[str]:
             url = client_api._url(path)
             response = await client_api._get(url, {"Accept": "application/json"})
@@ -1372,20 +1435,6 @@ async def get_user_server_links(user_id: int) -> Optional[List[str]]:
                 for item in raw
                 if isinstance(item, str) and "://" in item
             ]
-
-        # subLinks mirrors the subscription view: it contains only inbounds
-        # that are currently enabled, so disabled standbys are not advertised.
-        if sub_id:
-            try:
-                return await _api_call_with_retry(
-                    request,
-                    f"panel/api/clients/subLinks/{quote(sub_id, safe='')}",
-                )
-            except Exception as e:
-                logger.debug(
-                    "get_user_server_links: subLinks failed for %s (%s)",
-                    email, type(e).__name__,
-                )
 
         return await _api_call_with_retry(
             request, f"panel/api/clients/links/{quote(email, safe='')}",

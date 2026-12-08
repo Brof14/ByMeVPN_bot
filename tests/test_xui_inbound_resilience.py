@@ -128,6 +128,45 @@ class TestPanelShareLinks(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(links, ["vless://example@host:443?type=grpc#Germany"])
         self.assertEqual(requested, ["panel/api/clients/subLinks/abc123"])
 
+    async def test_sub_links_by_sub_id_skips_client_lookup(self):
+        requested = []
+        api = SimpleNamespace(client=SimpleNamespace(_url=lambda path: path))
+
+        class Response:
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return {
+                    "success": True,
+                    "obj": ["vless://example@host:443?type=grpc#Germany"],
+                }
+
+        async def get(url, headers):
+            requested.append(url)
+            return Response()
+
+        api.client._get = get
+
+        async def call(func, *args, **kwargs):
+            return await func(*args, **kwargs)
+
+        with (
+            patch("xui_client._get_api", new=AsyncMock(return_value=api)),
+            patch("xui_client._api_call_with_retry", new=call),
+        ):
+            links = await xui_client.get_sub_server_links("abc123")
+
+        self.assertEqual(links, ["vless://example@host:443?type=grpc#Germany"])
+        self.assertEqual(requested, ["panel/api/clients/subLinks/abc123"])
+
+    async def test_sub_links_by_sub_id_reports_api_failure(self):
+        with (
+            patch("xui_client._get_api", new=AsyncMock(side_effect=RuntimeError("down"))),
+        ):
+            self.assertIsNone(await xui_client.get_sub_server_links("abc123"))
+        self.assertEqual(await xui_client.get_sub_server_links(""), [])
+
 
 class TestRecoveryInboundScan(unittest.IsolatedAsyncioTestCase):
     async def test_missing_inbounds_are_excluded_from_recovery_scan(self):

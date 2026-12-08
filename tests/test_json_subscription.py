@@ -6,7 +6,7 @@ import secrets
 import sys
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 ROOT = str(Path(__file__).resolve().parent.parent)
 if ROOT not in sys.path:
@@ -593,6 +593,93 @@ class JsonSubscriptionEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.headers["x-hwid-limit"], "true")
         self.assertEqual(result.headers["x-hwid-max-devices-reached"], "true")
         self.assertEqual(result.body, b"")
+
+    async def test_missing_hwid_falls_back_to_authenticated_links(self):
+        calls = []
+        response = FakeResponse(
+            status_code=404,
+            headers={
+                "X-Hwid-Active": "true",
+                "X-Hwid-Not-Supported": "true",
+            },
+        )
+        links = [
+            _link("pl.example.com", "🇵🇱Poland"),
+            _link("nl.example.com", "🇳🇱Netherlands", network="xhttp"),
+        ]
+        request = _request({"User-Agent": "INCY/2.1.0/Android"})
+
+        fallback = AsyncMock(return_value=links)
+        with patch.object(json_subscription.httpx, "AsyncClient",
+                          return_value=FakeClient(response, calls)), \
+                patch("xui_client.get_sub_server_links", new=fallback):
+            result = await json_subscription.json_subscription(SUB_ID, request)
+
+        self.assertEqual(result.status_code, 200)
+        self.assertTrue(result.headers["content-type"].startswith("application/json"))
+        self.assertEqual(
+            result.headers["cache-control"], "no-cache, no-store, must-revalidate",
+        )
+        profiles = json.loads(result.body)
+        self.assertEqual(
+            [profile["remarks"] for profile in profiles],
+            ["🇪🇺Авто · Самый быстрый", "🇪🇺Авто · Мобильный интернет", "🇵🇱Poland"],
+        )
+        fallback.assert_awaited_once_with(SUB_ID)
+
+    async def test_missing_hwid_fallback_failure_is_retryable(self):
+        calls = []
+        response = FakeResponse(
+            status_code=404,
+            headers={"X-Hwid-Not-Supported": "true"},
+        )
+        request = _request({"User-Agent": "INCY/2.1.0/Android"})
+
+        with patch.object(json_subscription.httpx, "AsyncClient",
+                          return_value=FakeClient(response, calls)), \
+                patch("xui_client.get_sub_server_links",
+                      new=AsyncMock(return_value=None)):
+            result = await json_subscription.json_subscription(SUB_ID, request)
+
+        self.assertEqual(result.status_code, 502)
+        self.assertEqual(json.loads(result.body), {"error": "panel_unavailable"})
+
+    async def test_blocked_hwid_is_not_bypassed_by_fallback(self):
+        calls = []
+        response = FakeResponse(
+            status_code=404,
+            headers={"X-Hwid-Active": "true", "X-Hwid-Blocked": "true"},
+        )
+        request = _request({"X-HWID": "known-blocked-device"})
+
+        fallback = AsyncMock()
+        with patch.object(json_subscription.httpx, "AsyncClient",
+                          return_value=FakeClient(response, calls)), \
+                patch("xui_client.get_sub_server_links", new=fallback):
+            result = await json_subscription.json_subscription(SUB_ID, request)
+
+        self.assertEqual(result.status_code, 404)
+        self.assertEqual(result.headers["x-hwid-blocked"], "true")
+        fallback.assert_not_awaited()
+
+    async def test_device_id_alias_is_forwarded_as_hwid(self):
+        calls = []
+        response = FakeResponse(
+            status_code=200,
+            text=_base64_body(_link("pl.example.com", "🇵🇱Poland")),
+        )
+        request = _request({
+            "X-Device-ID": "incy-android-device",
+            "User-Agent": "INCY/2.1.0/Android",
+        })
+
+        with patch.object(json_subscription.httpx, "AsyncClient",
+                          return_value=FakeClient(response, calls)):
+            result = await json_subscription.json_subscription(SUB_ID, request)
+
+        self.assertEqual(result.status_code, 200)
+        _, upstream_headers = calls[0]
+        self.assertEqual(upstream_headers["X-HWID"], "incy-android-device")
 
     async def test_rejects_malformed_sub_id_without_calling_panel(self):
         calls = []

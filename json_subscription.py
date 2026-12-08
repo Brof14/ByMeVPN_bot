@@ -5,7 +5,9 @@ from the raw 3x-ui feed:
 
 * ``GET /sub/{sub_id}`` fetches the raw panel feed from loopback, forwards the
   device headers required by the 3x-ui HWID gate, and returns Xray JSON
-  profiles (one least-ping balancer profile plus one profile per node).
+  profiles (one least-ping balancer profile plus one profile per node).  If
+  the client sends no HWID at all, the same links are read through the
+  authenticated panel API so a first import never fails with a bare 404.
 * ``/api/v1/servers`` and ``/api/v1/vpn/session`` keep using the raw feed and
   the existing parser, so native clients are unchanged.
 
@@ -256,7 +258,14 @@ SOCKS_PORT = 10808
 HTTP_PORT = 10809
 
 _SUB_ID_RE = re.compile(r"^[A-Za-z0-9]{8,64}$")
-_FORWARD_HEADERS = ("X-HWID", "X-Device-OS", "X-Ver-OS", "X-Device-Model", "User-Agent")
+_FORWARD_HEADERS = (
+    "X-HWID",
+    "X-Device-ID",
+    "X-Device-OS",
+    "X-Ver-OS",
+    "X-Device-Model",
+    "User-Agent",
+)
 _PASSTHROUGH_HEADERS = (
     "Subscription-Userinfo",
     "Profile-Title",
@@ -297,11 +306,16 @@ def panel_feed_url(sub_id: str) -> str:
 
 
 def _forward_headers(request: Request) -> Dict[str, str]:
-    return {
+    headers = {
         name: value
         for name in _FORWARD_HEADERS
         if (value := request.headers.get(name))
     }
+    # INCY documents X-Device-ID as an Android alias for x-hwid. 3x-ui only
+    # reads X-HWID, so map the alias when the canonical header is absent.
+    if not headers.get("X-HWID") and headers.get("X-Device-ID"):
+        headers["X-HWID"] = headers["X-Device-ID"]
+    return headers
 
 
 async def fetch_panel_feed(sub_id: str, request: Request) -> httpx.Response:
@@ -337,13 +351,16 @@ def decode_subscription_links(raw: str) -> List[str]:
     ]
 
 
-def parse_supported_nodes(raw: str) -> List[Dict[str, Any]]:
-    """Parse all VLESS nodes from the feed; Xray JSON cannot express Hysteria2."""
+def nodes_from_links(links: List[str]) -> List[Dict[str, Any]]:
+    """Parse VLESS share links into node dicts, Reality entries first."""
     from api_router import parse_single_node_line
 
     nodes: List[Dict[str, Any]] = []
-    for index, line in enumerate(decode_subscription_links(raw)):
-        node = parse_single_node_line(line, index)
+    for index, line in enumerate(links):
+        clean = (line or "").strip()
+        if not clean or clean.startswith("#"):
+            continue
+        node = parse_single_node_line(clean, index)
         if not node:
             continue
         if (node.get("config") or {}).get("protocol") != "vless":
@@ -355,6 +372,11 @@ def parse_supported_nodes(raw: str) -> List[Dict[str, Any]]:
         else 1
     )
     return nodes
+
+
+def parse_supported_nodes(raw: str) -> List[Dict[str, Any]]:
+    """Parse all VLESS nodes from the feed; Xray JSON cannot express Hysteria2."""
+    return nodes_from_links(decode_subscription_links(raw))
 
 
 # ---------------------------------------------------------------------------
@@ -755,6 +777,45 @@ def build_profiles(nodes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 # Route
 # ---------------------------------------------------------------------------
 
+def _hwid_rejection_headers(response: httpx.Response) -> Dict[str, str]:
+    return {
+        name: response.headers[name]
+        for name in _HWID_HEADERS
+        if name in response.headers
+    }
+
+
+def _missing_hwid_rejection(response: httpx.Response) -> bool:
+    """True when 3x-ui refused only because the client sent no usable HWID.
+
+    A blocked device or an exhausted device limit is intentionally excluded:
+    those rejections must stay visible to the client instead of being bypassed.
+    """
+    if response.status_code != 404:
+        return False
+    if response.headers.get("X-Hwid-Not-Supported", "").lower() != "true":
+        return False
+    return not (
+        response.headers.get("X-Hwid-Blocked")
+        or response.headers.get("X-Hwid-Max-Devices-Reached")
+    )
+
+
+async def _fallback_nodes(sub_id: str) -> Optional[List[Dict[str, Any]]]:
+    """Read the same links through the authenticated panel API.
+
+    Used only when the public feed refused the request for a missing HWID.
+    ``None`` means the panel API failed; an empty list means there are no
+    enabled links for this subscription.
+    """
+    from xui_client import get_sub_server_links
+
+    links = await get_sub_server_links(sub_id)
+    if links is None:
+        return None
+    return nodes_from_links(links)
+
+
 @router.get("/sub/{sub_id}", include_in_schema=False)
 async def json_subscription(sub_id: str, request: Request):
     """Return Xray JSON profiles for a subscription without Bearer auth."""
@@ -766,16 +827,28 @@ async def json_subscription(sub_id: str, request: Request):
     except httpx.HTTPError:
         return JSONResponse({"error": "panel_unavailable"}, status_code=502)
 
-    # HWID-gated feeds return 404 (or another non-200) without a registered
-    # device. Proxy the status and the HWID headers unchanged so the client
-    # can show the same "device limit" state as the raw subscription.
+    # HWID-gated feeds return 404 without a registered device. Clients that
+    # leave HWID sending off (INCY defaults to opt-in) treat any 404 as
+    # "provider deleted the subscription", so a first import would fail.
+    # Fall back to the authenticated panel API for that one case; device
+    # limits still apply to clients that send an HWID.
+    if _missing_hwid_rejection(response):
+        nodes = await _fallback_nodes(sub_id)
+        if nodes:
+            return JSONResponse(
+                content=build_profiles(nodes),
+                headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+            )
+        if nodes is None:
+            return JSONResponse({"error": "panel_unavailable"}, status_code=502)
+
+    # Proxy other rejections and the HWID headers unchanged so the client can
+    # show the same "device limit" state as the raw subscription.
     if response.status_code != 200:
-        headers = {
-            name: response.headers[name]
-            for name in _HWID_HEADERS
-            if name in response.headers
-        }
-        return Response(status_code=response.status_code, headers=headers)
+        return Response(
+            status_code=response.status_code,
+            headers=_hwid_rejection_headers(response),
+        )
 
     headers = {
         name: response.headers[name]
