@@ -577,11 +577,12 @@ def _edge_rules(*, use_balancer: bool) -> List[Dict[str, Any]]:
 
     QUIC is blocked first so desktop browsers stop waiting for HTTP/3 and fall
     back to TCP immediately. Meta domains are then pinned to the proxy before
-    any Russian-domain rule can accidentally capture a CDN. For DNS the first
-    rule matches the Yandex resolver and private destinations and sends them
-    ``direct``; the second catches every remaining DNS query, i.e. DoH. Xray
-    does not support negation in IP rules, so the second rule relies on the
-    first one already having consumed those destinations.
+    any Russian-domain rule can accidentally capture a CDN. Ads are blocked
+    next, so a Russian ad domain cannot win the ``direct`` rule. For DNS the
+    first rule matches the Yandex resolver and private destinations and sends
+    them ``direct``; the second catches every remaining DNS query, i.e. DoH.
+    Xray does not support negation in IP rules, so the second rule relies on
+    the first one already having consumed those destinations.
     """
     target = (
         {"balancerTag": "least-ping"}
@@ -595,6 +596,7 @@ def _edge_rules(*, use_balancer: bool) -> List[Dict[str, Any]]:
             "domain": list(META_DOMAINS),
             **target,
         },
+        dict(ADBLOCK_RULE),
         {
             "type": "field",
             "inboundTag": [DNS_TAG],
@@ -668,7 +670,6 @@ def _balanced_config(
     rules = list(prefix_rules or [])
     rules.extend(_edge_rules(use_balancer=True))
     rules.extend(_ru_rules())
-    rules.append(dict(ADBLOCK_RULE))
     rules.append({
         "type": "field",
         "network": "tcp,udp",
@@ -719,7 +720,6 @@ def build_single_config(node: Dict[str, Any]) -> Dict[str, Any]:
     config["routing"] = {
         "domainStrategy": DOMAIN_STRATEGY,
         "rules": _edge_rules(use_balancer=False) + _ru_rules() + [
-            dict(ADBLOCK_RULE),
             {
                 "type": "field",
                 "network": "tcp,udp",

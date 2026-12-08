@@ -148,21 +148,21 @@ DNS = {
 BALANCED_RULES = [
     QUIC_BLOCK_RULE,
     META_BALANCER_RULE,
+    ADBLOCK_RULE,
     DNS_DIRECT_RULE,
     DNS_BALANCER_RULE,
     RU_DOMAIN_RULE,
     RU_IP_RULE,
-    ADBLOCK_RULE,
     BALANCER_RULE,
 ]
 SINGLE_RULES = [
     QUIC_BLOCK_RULE,
     META_PROXY_RULE,
+    ADBLOCK_RULE,
     DNS_DIRECT_RULE,
     DNS_PROXY_RULE,
     RU_DOMAIN_RULE,
     RU_IP_RULE,
-    ADBLOCK_RULE,
     PROXY_RULE,
 ]
 
@@ -338,7 +338,9 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
             self.assertIn(value, ru_domain["domain"])
         ru_ip = next(
             rule for rule in rules
-            if rule.get("outboundTag") == "direct" and rule.get("ip")
+            if rule.get("outboundTag") == "direct"
+            and rule.get("ip")
+            and "inboundTag" not in rule
         )
         for value in ("10.0.0.0/8", "192.168.0.0/16"):
             self.assertIn(value, ru_ip["ip"])
@@ -412,8 +414,10 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
         for profile in profiles:
             rules = profile["routing"]["rules"]
             self.assertIn(ADBLOCK_RULE, rules)
-            # Ad blocking must run before the final catch-all rule.
-            self.assertEqual(rules.index(ADBLOCK_RULE), len(rules) - 2)
+            # Ads must be blocked before the Russian ``direct`` rule and the
+            # final catch-all, otherwise a Russian ad domain goes direct.
+            self.assertEqual(rules.index(ADBLOCK_RULE), 2)
+            self.assertLess(rules.index(ADBLOCK_RULE), rules.index(RU_DOMAIN_RULE))
         self.assertEqual(profiles[0]["routing"]["rules"], BALANCED_RULES)
         self.assertEqual(profiles[2]["routing"]["rules"], SINGLE_RULES)
 
