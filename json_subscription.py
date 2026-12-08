@@ -63,13 +63,28 @@ GSTATIC_HOST = "www.gstatic.com"
 GSTATIC_IP = "142.250.74.195"
 DNS_TAG = "dns-in"
 # Meta properties have their own domains/CDNs that are not always covered by
-# the generic non-CN list, so route them explicitly before any IP rule. The
-# concrete instagram/fbcdn domains are already inside the geosite categories.
+# the generic non-CN list, so route them explicitly before any IP rule. Use
+# concrete domains instead of ``geosite:instagram`` and friends: Happ ships a
+# trimmed geosite.dat without brand sections, and a missing section aborts the
+# whole Xray core at startup.
 META_DOMAINS = [
-    "geosite:instagram",
-    "geosite:facebook",
-    "geosite:threads",
-    "geosite:whatsapp",
+    "domain:instagram.com",
+    "domain:cdninstagram.com",
+    "domain:instagr.am",
+    "domain:facebook.com",
+    "domain:facebook.net",
+    "domain:fb.com",
+    "domain:fb.gg",
+    "domain:fbcdn.net",
+    "domain:fbsbx.com",
+    "domain:messenger.com",
+    "domain:m.me",
+    "domain:threads.net",
+    "domain:threads.com",
+    "domain:whatsapp.com",
+    "domain:whatsapp.net",
+    "domain:whatsappbrand.com",
+    "domain:wa.me",
 ]
 QUIC_BLOCK_RULE = {
     "type": "field",

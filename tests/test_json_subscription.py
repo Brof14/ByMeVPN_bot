@@ -58,10 +58,23 @@ BALANCER_RULE = {
     "balancerTag": "least-ping",
 }
 META_DOMAINS = [
-    "geosite:instagram",
-    "geosite:facebook",
-    "geosite:threads",
-    "geosite:whatsapp",
+    "domain:instagram.com",
+    "domain:cdninstagram.com",
+    "domain:instagr.am",
+    "domain:facebook.com",
+    "domain:facebook.net",
+    "domain:fb.com",
+    "domain:fb.gg",
+    "domain:fbcdn.net",
+    "domain:fbsbx.com",
+    "domain:messenger.com",
+    "domain:m.me",
+    "domain:threads.net",
+    "domain:threads.com",
+    "domain:whatsapp.com",
+    "domain:whatsapp.net",
+    "domain:whatsappbrand.com",
+    "domain:wa.me",
 ]
 QUIC_BLOCK_RULE = {
     "type": "field",
