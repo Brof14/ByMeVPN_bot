@@ -128,6 +128,7 @@ async def create_yookassa_payment(
     }
 
     metadata = {
+        "service": "bymevpn",
         "user_id": str(user_id),
         "days": str(days),
         "devices": str(devices),
@@ -274,6 +275,7 @@ async def charge_yookassa_recurrent(
     }
 
     metadata = {
+        "service": "bymevpn",
         "user_id": str(user_id),
         "days": str(days),
         "devices": str(devices),

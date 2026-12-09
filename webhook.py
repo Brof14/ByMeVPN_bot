@@ -805,6 +805,28 @@ def _recurring_terms_for_saved_method(metadata: dict, paid_amount: int, paid_day
         return None
 
 
+def _is_bymevpn_payment_metadata(metadata) -> bool:
+    """Return True only for invoices created by this bot.
+
+    The merchant account can also receive invoices from other services that
+    share the same YooKassa shop. Those are not ours to fulfil: they carry
+    another CMS's metadata and must be skipped quietly instead of being
+    reported as broken ByMeVPN payments.
+
+    New invoices carry ``metadata["service"] == "bymevpn"``. Legacy invoices
+    created before that marker existed always carry ``days`` (see
+    ``payments.create_yookassa_payment`` / ``charge_yookassa_recurrent``).
+    """
+    if not isinstance(metadata, dict):
+        return False
+    if metadata.get("service") == "bymevpn":
+        return True
+    # Explicit markers written by the other CMS using the shared shop.
+    if metadata.get("cms_name") or metadata.get("tariff_key"):
+        return False
+    return "days" in metadata
+
+
 async def _process_payment(bot: Bot, payment_id: str, verified_payment: Optional[dict] = None) -> None:
     """
     Verify and process a succeeded YooKassa payment.
@@ -850,6 +872,17 @@ async def _process_payment(bot: Bot, payment_id: str, verified_payment: Optional
         # Provider metadata can contain PII and user-controlled text.
         # Only payment IDs and explicit validation outcomes belong in logs.
         logger.info("Webhook: verifying payment_id=%s", payment_id)
+
+        # A shared merchant account may also receive invoices from another
+        # service. They have no ByMeVPN fulfillment fields, so silently skip
+        # them instead of alerting the owner on every monitor retry.
+        if not _is_bymevpn_payment_metadata(metadata):
+            logger.info(
+                "Webhook: skipping foreign YooKassa payment %s (not created by ByMeVPN)",
+                payment_id,
+            )
+            return
+
         try:
             user_id = int(metadata["user_id"])
             raw_days = int(metadata["days"])
