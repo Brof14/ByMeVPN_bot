@@ -77,7 +77,9 @@ def _assert_same_origin(request: Request) -> None:
         raise HTTPException(status_code=403, detail="Запрос отклонён")
 
 
-async def get_web_user_id(request: Request) -> int:
+async def get_web_user_id(request: Request, response: Response) -> int:
+    response.headers["Cache-Control"] = "no-store, private"
+    response.headers["Pragma"] = "no-cache"
     token = request.cookies.get(ACCESS_COOKIE, "")
     if not token:
         raise HTTPException(status_code=401, detail="Войдите в аккаунт")
@@ -101,6 +103,7 @@ def _safe_auth_result(result: dict, response: Response) -> dict:
 
 @router.post("/auth/login")
 async def web_login(req: core.LoginRequest, request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store"
     _assert_same_origin(request)
     result = await core.login(req, request)
     return _safe_auth_result(result, response)
@@ -108,6 +111,7 @@ async def web_login(req: core.LoginRequest, request: Request, response: Response
 
 @router.post("/auth/register")
 async def web_register(req: core.RegisterRequest, request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store"
     _assert_same_origin(request)
     result = await core.register(req, request)
     return _safe_auth_result(result, response)
@@ -115,6 +119,7 @@ async def web_register(req: core.RegisterRequest, request: Request, response: Re
 
 @router.post("/auth/telegram/create-session")
 async def web_create_telegram_session(request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store"
     _assert_same_origin(request)
     return await core.create_telegram_session(response, request)
 
@@ -126,6 +131,7 @@ async def web_check_telegram_session(
     response: Response,
 ):
     _assert_same_origin(request)
+    response.headers["Cache-Control"] = "no-store"
     result = await core.check_telegram_session_body(req, request, response)
     if hasattr(result, "model_dump"):
         payload = result.model_dump(exclude_none=True)
