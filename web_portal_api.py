@@ -238,7 +238,8 @@ async def web_bootstrap(
     payments = await core.database.get_user_payments(user_id)
     referrals = await core.database.get_referral_stats_enhanced(user_id)
     active = subscription.get("status") in {"active", "trial", "grace"}
-    max_devices = int(subscription.get("max_devices") or 2)
+    from constants import validate_device_limit
+    max_devices = validate_device_limit(subscription.get("max_devices") or 2)
     plans = await core.get_plans(max_devices)
     seconds = max(0, int(subscription.get("seconds_remaining") or 0))
     days_left = (seconds + 86399) // 86400
