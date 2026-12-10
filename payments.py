@@ -148,7 +148,7 @@ async def create_yookassa_payment(
         "amount": {"value": f"{amount_rub}.00", "currency": "RUB"},
         "confirmation": {
             "type": "redirect",
-            "return_url": return_url or "https://t.me/ByMeVPN_bot",
+            "return_url": return_url or "https://t.me/ByMeVPNbot",
         },
         "capture": True,
         "description": description,
@@ -420,7 +420,7 @@ async def create_crypto_payment(
         "accepted_assets": "USDT,TON,BTC",
         "description": description,
         "paid_btn_name": "openBot",
-        "paid_btn_url": "https://t.me/ByMeVPN_bot",
+        "paid_btn_url": "https://t.me/ByMeVPNbot",
         "expires_in": 3600,
         "hidden_message": (
             "Оплата подписки ByMeVPN"

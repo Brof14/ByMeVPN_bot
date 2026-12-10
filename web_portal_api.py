@@ -1,0 +1,565 @@
+"""Same-origin browser session adapter for the ByMeVPN web cabinet.
+
+The native API continues to use Bearer tokens. This router keeps those tokens
+inside Secure, HttpOnly cookies for browser sessions and exposes only the
+small set of account operations needed by the public cabinet.
+"""
+from __future__ import annotations
+
+import os
+import re
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+
+import api_router as core
+
+router = APIRouter(prefix="/web", tags=["web-portal"])
+
+ACCESS_COOKIE = "bymevpn_web_access"
+REFRESH_COOKIE = "bymevpn_web_refresh"
+COOKIE_PATH = "/api/v1/web"
+# Share the session with my.<base-domain>; email verification may open on the base host.
+COOKIE_DOMAIN = os.getenv("WEB_PORTAL_COOKIE_DOMAIN", "").strip().lstrip(".")
+ACCESS_MAX_AGE = 30 * 24 * 60 * 60
+REFRESH_MAX_AGE = 90 * 24 * 60 * 60
+
+
+def _set_session_cookies(response: Response, tokens: dict[str, str]) -> None:
+    common = {
+        "path": COOKIE_PATH,
+        **({"domain": COOKIE_DOMAIN} if COOKIE_DOMAIN else {}),
+        "secure": True,
+        "httponly": True,
+        "samesite": "lax",
+    }
+    response.set_cookie(
+        ACCESS_COOKIE, tokens["access"], max_age=ACCESS_MAX_AGE, **common,
+    )
+    response.set_cookie(
+        REFRESH_COOKIE, tokens["refresh"], max_age=REFRESH_MAX_AGE, **common,
+    )
+    response.headers["Cache-Control"] = "no-store"
+
+
+def _clear_session_cookies(response: Response) -> None:
+    common = {
+        "path": COOKIE_PATH,
+        **({"domain": COOKIE_DOMAIN} if COOKIE_DOMAIN else {}),
+        "secure": True,
+        "httponly": True,
+        "samesite": "lax",
+    }
+    response.delete_cookie(ACCESS_COOKIE, **common)
+    response.delete_cookie(REFRESH_COOKIE, **common)
+    response.headers["Cache-Control"] = "no-store"
+
+
+def _assert_same_origin(request: Request) -> None:
+    """Reject cross-origin browser mutations; SameSite=Lax is a second layer."""
+    origin = request.headers.get("origin")
+    if not origin:
+        # Non-browser clients and same-origin form submissions may omit Origin.
+        # The cookie is HttpOnly and SameSite=Lax; browser cross-site fetches
+        # are additionally rejected by Sec-Fetch-Site below.
+        fetch_site = request.headers.get("sec-fetch-site", "").casefold()
+        if fetch_site in {"cross-site", "same-site"}:
+            raise HTTPException(status_code=403, detail="Запрос отклонён")
+        return
+    from urllib.parse import urlsplit
+
+    parsed = urlsplit(origin)
+    if (
+        parsed.scheme != request.url.scheme
+        or parsed.scheme not in {"https", "http"}
+        or parsed.hostname != request.url.hostname
+        or parsed.port != request.url.port
+        or parsed.username
+        or parsed.password
+    ):
+        raise HTTPException(status_code=403, detail="Запрос отклонён")
+
+
+async def get_web_user_id(request: Request, response: Response) -> int:
+    response.headers["Cache-Control"] = "no-store, private"
+    response.headers["Pragma"] = "no-cache"
+    token = request.cookies.get(ACCESS_COOKIE, "")
+    if not token:
+        raise HTTPException(status_code=401, detail="Войдите в аккаунт")
+    try:
+        return await core.get_current_user_id(f"Bearer {token}")
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=503, detail="Не удалось проверить сессию") from None
+
+
+def _safe_auth_result(result: dict, response: Response) -> dict:
+    access = result.get("access") or result.get("access_token")
+    refresh = result.get("refresh") or result.get("refresh_token")
+    if access and refresh:
+        _set_session_cookies(response, {"access": access, "refresh": refresh})
+    # Never expose credentials to JavaScript.
+    return {key: value for key, value in result.items()
+            if key not in {"access", "refresh", "access_token", "refresh_token"}}
+
+
+@router.post("/auth/login")
+async def web_login(req: core.LoginRequest, request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    _assert_same_origin(request)
+    result = await core.login(req, request)
+    return _safe_auth_result(result, response)
+
+
+@router.post("/auth/register")
+async def web_register(req: core.RegisterRequest, request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    _assert_same_origin(request)
+    result = await core.register(req, request)
+    return _safe_auth_result(result, response)
+
+
+@router.post("/auth/telegram/create-session")
+async def web_create_telegram_session(request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    _assert_same_origin(request)
+    return await core.create_telegram_session(response, request)
+
+
+@router.post("/auth/telegram/check-session")
+async def web_check_telegram_session(
+    req: core.TelegramSessionCheckRequest,
+    request: Request,
+    response: Response,
+):
+    _assert_same_origin(request)
+    response.headers["Cache-Control"] = "no-store"
+    result = await core.check_telegram_session_body(req, request, response)
+    if hasattr(result, "model_dump"):
+        payload = result.model_dump(exclude_none=True)
+    elif hasattr(result, "dict"):
+        payload = result.dict(exclude_none=True)
+    else:
+        payload = dict(result)
+    if payload.get("status") == "authenticated":
+        _set_session_cookies(response, {
+            "access": payload.pop("access_token"),
+            "refresh": payload.pop("refresh_token"),
+        })
+    return payload
+
+
+@router.post("/auth/telegram/qr")
+async def web_telegram_qr(
+    req: core.TelegramSessionCheckRequest,
+    request: Request,
+    response: Response,
+):
+    _assert_same_origin(request)
+    response.headers["Cache-Control"] = "no-store"
+    await core.require_auth_quota(request, "telegram_qr_ip", limit=30, window_seconds=600)
+    token = str(req.token or "")
+    if not re.fullmatch(r"auth_[A-Za-z0-9_-]{32,64}", token):
+        raise HTTPException(status_code=422, detail="Некорректная сессия Telegram")
+    try:
+        import qrcode
+        from qrcode.image.svg import SvgPathImage
+
+        qr = qrcode.QRCode(
+            box_size=7,
+            border=2,
+            error_correction=qrcode.constants.ERROR_CORRECT_M,
+        )
+        qr.add_data(f"https://t.me/ByMeVPNbot?start={token}")
+        qr.make(fit=True)
+        svg = qr.make_image(image_factory=SvgPathImage).to_string().decode("utf-8")
+    except Exception:
+        raise HTTPException(status_code=503, detail="Не удалось сформировать QR-код") from None
+    return {"qr_svg": svg}
+
+
+@router.post("/auth/refresh")
+async def web_refresh(request: Request, response: Response):
+    _assert_same_origin(request)
+    refresh = request.cookies.get(REFRESH_COOKIE, "")
+    if not refresh:
+        _clear_session_cookies(response)
+        response.status_code = 401
+        return {"detail": "Сессия истекла"}
+    try:
+        result = await core.refresh_token(core.RefreshRequest(refresh=refresh))
+    except HTTPException as exc:
+        if exc.status_code == 401:
+            _clear_session_cookies(response)
+        response.status_code = exc.status_code
+        return {"detail": exc.detail}
+    access = result.get("access") or result.get("access_token")
+    rotated_refresh = result.get("refresh") or result.get("refresh_token")
+    if not access or not rotated_refresh:
+        _clear_session_cookies(response)
+        response.status_code = 503
+        return {"detail": "Не удалось обновить сессию"}
+    _set_session_cookies(response, {"access": access, "refresh": rotated_refresh})
+    return {"status": "ok"}
+
+
+@router.post("/auth/logout")
+async def web_logout(
+    request: Request,
+    response: Response,
+    user_id: int = Depends(get_web_user_id),
+):
+    _assert_same_origin(request)
+    token = request.cookies.get(ACCESS_COOKIE, "")
+    await core.logout(f"Bearer {token}", user_id)
+    _clear_session_cookies(response)
+    return {"status": "ok"}
+
+
+@router.post("/auth/password-reset/request")
+async def web_password_reset_request(req: core.EmailActionRequest, request: Request):
+    _assert_same_origin(request)
+    return await core.request_password_reset(req, request)
+
+
+@router.post("/auth/password-reset/confirm")
+async def web_password_reset_confirm(req: core.EmailResetConfirmRequest, request: Request):
+    _assert_same_origin(request)
+    return await core.confirm_password_reset(req, request)
+
+
+@router.post("/auth/email/verify")
+async def web_email_verify(
+    req: core.EmailTokenRequest, request: Request, response: Response,
+):
+    _assert_same_origin(request)
+    result = await core.complete_email_verification(req, request)
+    return _safe_auth_result(result, response)
+
+
+@router.get("/me")
+async def web_me(user_id: int = Depends(get_web_user_id)):
+    return await core.get_me(user_id)
+
+
+@router.get("/profile")
+async def web_profile(user_id: int = Depends(get_web_user_id)):
+    """Legacy cabinet profile fields, sourced only from real account records."""
+    db = await core.database.get_db()
+    email = ""
+    has_password = False
+    for table in ("app_users", "google_accounts"):
+        try:
+            row = await (await db.execute(
+                f"SELECT email,name FROM {table} WHERE user_id=? LIMIT 1", (user_id,),
+            )).fetchone()
+        except Exception:
+            row = None
+        if row:
+            email = str(row[0] or "")
+            has_password = table == "app_users"
+            break
+    telegram_user = await core.database.find_user_by_id(user_id)
+    telegram = None
+    # Email/Google accounts use random 62-bit IDs; Telegram users retain their
+    # Telegram numeric ID. Do not treat every generic users row as a Telegram link.
+    if telegram_user and user_id < 1_000_000_000_000:
+        telegram = {
+            "id": user_id,
+            "username": str(telegram_user.get("username") or ""),
+            "first_name": str(telegram_user.get("first_name") or telegram_user.get("full_name") or ""),
+        }
+    return {"email": email, "telegram": telegram, "password": has_password}
+
+
+@router.get("/bootstrap")
+async def web_bootstrap(
+    request: Request,
+    response: Response,
+    user_id: int = Depends(get_web_user_id),
+):
+    """Build the cabinet home view from verified subscription and ledger data."""
+    subscription = await core.get_subscription_status(request, response, user_id)
+    payments = await core.database.get_user_payments(user_id)
+    telegram_identity = user_id < 1_000_000_000_000
+    referrals = await core.database.get_referral_stats_enhanced(user_id) if telegram_identity else None
+    active = subscription.get("status") in {"active", "trial", "grace"}
+    from constants import validate_device_limit
+    max_devices = validate_device_limit(subscription.get("max_devices") or 2)
+    plans = await core.get_plans(max_devices)
+    seconds = max(0, int(subscription.get("seconds_remaining") or 0))
+    days_left = (seconds + 86399) // 86400
+    plan_code = str(subscription.get("plan_code") or "")
+    period = plan_code.split("_d", 1)[0]
+    plan_titles = {
+        "1m": "1 месяц",
+        "3m": "4 месяца (3+1)",
+        "6m": "8 месяцев (6+2)",
+        "12m": "15 месяцев (12+3)",
+    }
+    title = "Пробный период" if subscription.get("status") == "trial" else plan_titles.get(period, "Подписка")
+    plan = next((item for item in plans["plans"] if item["code"] == period), None)
+    mapped_sub = None
+    if active:
+        mapped_sub = {
+            "status": "active",
+            "is_trial": subscription.get("status") == "trial",
+            "expire_at": subscription.get("expires_at_utc") or subscription.get("expires_at"),
+            "days_left": days_left,
+            "devices": None,
+            "devices_limit": max_devices,
+            "renew_soon": bool(active and days_left <= 3),
+            "tier": {2: "green", 5: "silver", 10: "gold"}.get(max_devices, "green"),
+            "last_plan": ({"code": period, "title": title, "rub": int(plan["price_rub"])} if plan and active else None),
+            "url": subscription.get("subscription_url"),
+        }
+    successful = sum(1 for item in payments if item.get("status") == "success" and int(item.get("amount") or 0) > 0)
+    invited = int((referrals or {}).get("total_registrations") or 0)
+    earned_kop = int((referrals or {}).get("balance_rub") or 0) * 100
+    from constants import get_price_for_months
+    monthly_price, _ = get_price_for_months(1, max_devices)
+    return {
+        "balance_kop": 0,
+        "paid_count": successful,
+        "trial_available": bool(subscription.get("trial_available")),
+        "month_rub": monthly_price,
+        "friends": ({"invited": invited, "earned_kop": earned_kop} if referrals is not None else None),
+        "subscription": mapped_sub,
+    }
+
+
+@router.get("/partner")
+async def web_partner(user_id: int = Depends(get_web_user_id)):
+    if user_id >= 1_000_000_000_000:
+        return {
+            "available": False,
+            "reason": "Партнёрская программа доступна для аккаунтов, созданных через Telegram. Привязка Telegram к email-аккаунту пока не поддерживается.",
+        }
+    stats = await core.database.get_referral_stats_enhanced(user_id)
+    return {
+        "available": True,
+        "link": f"https://t.me/ByMeVPNbot?start=ref_{user_id}",
+        "invited": int(stats.get("total_registrations") or 0),
+        "paying": int(stats.get("paid_clients") or 0),
+        "partner_kop": int(stats.get("balance_rub") or 0) * 100,
+        "hold_kop": 0,
+        "percent": 50,
+        "hold_days": 0,
+        "min_withdraw_kop": 20000,
+    }
+
+
+@router.get("/subscription/status")
+async def web_subscription_status(
+    request: Request,
+    response: Response,
+    user_id: int = Depends(get_web_user_id),
+):
+    return await core.get_subscription_status(request, response, user_id)
+
+
+@router.get("/plans")
+async def web_plans(devices: int = 2):
+    from constants import get_price_for_months
+    if devices not in (2, 5, 10):
+        raise HTTPException(status_code=422, detail="Выберите 2, 5 или 10 устройств")
+    catalog = await core.get_plans(devices)
+    periods = {
+        "1m": ("month", 1, "green"),
+        "3m": ("m3", 3, "green"),
+        "6m": ("m6", 6, "silver"),
+        "12m": ("m12", 12, "gold"),
+    }
+    tariffs = []
+    for item in catalog["plans"]:
+        code, paid_months, tier = periods[item["code"]]
+        included_months = max(1, round(int(item["days"]) / 30))
+        tariffs.append({
+            "code": code,
+            "title": item["name"],
+            "months": paid_months,
+            "days": int(item["days"]),
+            "rub": int(item["price_rub"]),
+            "per_month": round(int(item["price_rub"]) / included_months),
+            "save": int(item["discount_percent"]),
+            "tier": tier,
+            "gift_rub": int(item["price_rub"]),
+        })
+    base_price, _ = get_price_for_months(1, devices)
+    return {
+        "tariffs": tariffs,
+        "devices": {
+            "base": 2, "extra": 0, "available": False,
+            "reason": None,
+            "month_rub": 0, "rub": 0,
+        },
+        "topup": {"amounts": [], "min": 0, "max": 0},
+        "balance_kop": 0,
+        "discount": 0,
+        "methods": {"yookassa": True, "crypto": True, "test": False},
+        "fees": {"yookassa": 0, "crypto": 0},
+        "month_rub": base_price,
+    }
+
+
+@router.post("/quote")
+async def web_quote(payload: dict):
+    code = str(payload.get("code") or "")
+    if code.startswith(("gift:", "topup:")) or code == "device":
+        raise HTTPException(status_code=501, detail="Этот тип покупки пока недоступен в кабинете")
+    aliases = {"month": "1m", "m3": "3m", "m6": "6m", "m12": "12m"}
+    period = aliases.get(code, code)
+    devices = payload.get("devices")
+    if devices is None:
+        devices = 2
+    if devices not in (2, 5, 10):
+        raise HTTPException(status_code=422, detail="Выберите 2, 5 или 10 устройств")
+    catalog = await core.get_plans(int(devices))
+    selected = next((item for item in catalog["plans"] if item["code"] == period), None)
+    if not selected:
+        raise HTTPException(status_code=400, detail="Неизвестный тариф")
+    amount = int(selected["price_rub"])
+    total_kop = amount * 100
+    return {
+        "code": code,
+        "lines": [{"title": selected["name"], "rub": amount}],
+        "total": amount,
+        "rub": amount,
+        "discount": 0,
+        "note": "",
+        "methods": {"yookassa": True, "crypto": True},
+        "fees": {"yookassa": 0, "crypto": 0},
+        "pay": {
+            "yookassa": {"fee_kop": 0, "total_kop": total_kop},
+            "crypto": {"fee_kop": 0, "total_kop": total_kop},
+        },
+        "devices": {
+            "base": 2, "extra": 0, "available": True, "reason": None,
+            "month_rub": 0, "rub": 0, "value": int(devices),
+            "min": 2, "max": 10, "total": int(devices),
+            "options": [2, 5, 10],
+        },
+        "tariff": selected,
+    }
+
+
+@router.post("/subscription/trial")
+async def web_trial(
+    req: core.TrialRequest,
+    request: Request,
+    response: Response,
+    user_id: int = Depends(get_web_user_id),
+):
+    _assert_same_origin(request)
+    return await core.activate_trial(req, request, response, user_id)
+
+
+@router.get("/devices")
+async def web_devices(
+    request: Request,
+    response: Response,
+    user_id: int = Depends(get_web_user_id),
+):
+    result = await core.get_devices(request, response, user_id)
+    return {
+        "devices": [
+            {
+                "key": item["id"],
+                "name": item["device_model"],
+                "platform": item["platform"],
+                "seen_at": item["last_active"],
+                "added_at": None,
+                "is_current": item["is_current"],
+            }
+            for item in result["devices"]
+        ],
+        "limit": result["device_limit"],
+    }
+
+
+@router.post("/devices/{device_id}/unlink")
+async def web_unlink_device(
+    device_id: str,
+    request: Request,
+    user_id: int = Depends(get_web_user_id),
+):
+    _assert_same_origin(request)
+    return await core.delete_device(device_id, user_id)
+
+
+@router.post("/payment/create")
+async def web_create_payment(
+    payload: dict,
+    request: Request,
+    user_id: int = Depends(get_web_user_id),
+):
+    _assert_same_origin(request)
+    code = str(payload.get("code") or "")
+    provider = str(payload.get("provider") or "yookassa")
+    if code.startswith("gift:") or code.startswith("topup:") or code == "device":
+        raise HTTPException(status_code=501, detail="Этот тип покупки пока недоступен в кабинете")
+    plan_aliases = {"month": "1m", "m3": "3m", "m6": "6m", "m12": "12m"}
+    period = plan_aliases.get(code, code)
+    devices = payload.get("devices", 2)
+    if devices not in (2, 5, 10):
+        raise HTTPException(status_code=422, detail="Выберите 2, 5 или 10 устройств")
+    request_id = str(payload.get("request_id") or "")
+    if not request_id:
+        raise HTTPException(status_code=400, detail="Не удалось создать запрос на оплату. Повторите попытку")
+    plan_code = f"{period}_d{devices}"
+    result = await core.api_create_payment(
+        core.PaymentCreateRequest(
+            plan_code=plan_code,
+            request_id=request_id,
+            provider=provider,
+        ),
+        user_id,
+    )
+    return {
+        "payment_url": result["payment_url"],
+        "invoice_id": result["invoice_id"],
+        "provider": result["provider"],
+    }
+
+
+@router.get("/payment/check")
+async def web_check_payment(
+    request: Request,
+    invoice_id: str,
+    provider: str,
+    user_id: int = Depends(get_web_user_id),
+):
+    return await core.api_check_payment(request, invoice_id, provider, user_id)
+
+
+@router.get("/payment/history")
+async def web_payment_history(
+    response: Response,
+    limit: int = 50,
+    user_id: int = Depends(get_web_user_id),
+):
+    result = await core.miniapp_payment_history(response, limit, user_id)
+    return {
+        "items": [
+            {
+                "id": item["id"],
+                "title": item.get("tariff") or "Покупка ByMeVPN",
+                "method": item.get("method") or "—",
+                "amount": f'{item.get("amount", 0)} {item.get("currency", "RUB")}',
+                "created_at": datetime.fromtimestamp(int(item.get("created") or 0), timezone.utc).isoformat(),
+                "refunded": item.get("status") == "refunded",
+                "status": item.get("status"),
+            }
+            for item in result["items"]
+        ],
+    }
+
+
+@router.get("/connection")
+async def web_connection(
+    request: Request,
+    response: Response,
+    user_id: int = Depends(get_web_user_id),
+):
+    return await core.miniapp_connection(request, response, user_id)
