@@ -136,6 +136,27 @@ class WebPortalSessionTests(unittest.TestCase):
         self.assertEqual(response.status_code, 401)
         self.assertEqual(len(response.headers.get_list("set-cookie")), 2)
 
+    def test_initial_quote_defaults_to_two_devices_and_server_price(self):
+        catalog = {
+            "plans": [{
+                "code": "1m",
+                "name": "1 месяц",
+                "price_rub": 89,
+                "days": 30,
+                "devices": 2,
+                "discount_percent": 0,
+            }],
+        }
+        with patch.object(api_router, "get_plans", new=AsyncMock(return_value=catalog)) as get_plans:
+            response = self.client.post(
+                "/api/v1/web/quote",
+                json={"code": "month", "devices": None},
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["rub"], 89)
+        self.assertEqual(response.json()["devices"]["value"], 2)
+        get_plans.assert_awaited_once_with(2)
+
     def test_missing_session_is_rejected(self):
         response = self.client.get("/api/v1/web/me")
         self.assertEqual(response.status_code, 401)
