@@ -9,7 +9,6 @@ from __future__ import annotations
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from fastapi.responses import RedirectResponse
 
 import api_router as core
 
@@ -171,16 +170,13 @@ async def web_password_reset_confirm(req: core.EmailResetConfirmRequest, request
     return await core.confirm_password_reset(req, request)
 
 
-@router.get("/auth/email/verify")
-async def web_email_verify(token: str, request: Request, response: Response):
-    result = await core.complete_email_verification(core.EmailTokenRequest(token=token), request)
-    _safe_auth_result(result, response)
-    from config import APP_PUBLIC_URL
-    return RedirectResponse(
-        url=f"{APP_PUBLIC_URL.rstrip('/')}/my/",
-        status_code=303,
-        headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
-    )
+@router.post("/auth/email/verify")
+async def web_email_verify(
+    req: core.EmailTokenRequest, request: Request, response: Response,
+):
+    _assert_same_origin(request)
+    result = await core.complete_email_verification(req, request)
+    return _safe_auth_result(result, response)
 
 
 @router.get("/me")
