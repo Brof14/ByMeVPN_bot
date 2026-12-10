@@ -304,7 +304,83 @@ async def web_subscription_status(
 
 @router.get("/plans")
 async def web_plans(devices: int = 2):
-    return await core.get_plans(devices)
+    from constants import get_price_for_months
+    catalog = await core.get_plans(2)
+    periods = {
+        "1m": ("month", 1, "green"),
+        "3m": ("m3", 3, "green"),
+        "6m": ("m6", 6, "silver"),
+        "12m": ("m12", 12, "gold"),
+    }
+    tariffs = []
+    for item in catalog["plans"]:
+        code, paid_months, tier = periods[item["code"]]
+        included_months = max(1, round(int(item["days"]) / 30))
+        tariffs.append({
+            "code": code,
+            "title": item["name"],
+            "months": paid_months,
+            "days": int(item["days"]),
+            "rub": int(item["price_rub"]),
+            "per_month": round(int(item["price_rub"]) / included_months),
+            "save": int(item["discount_percent"]),
+            "tier": tier,
+            "gift_rub": int(item["price_rub"]),
+        })
+    base_price, _ = get_price_for_months(1, 2)
+    return {
+        "tariffs": tariffs,
+        "devices": {
+            "base": 2, "extra": 0, "available": False,
+            "reason": "Выберите лимит устройств в карточке тарифа.",
+            "month_rub": 0, "rub": 0,
+        },
+        "topup": {"amounts": [], "min": 0, "max": 0},
+        "balance_kop": 0,
+        "discount": 0,
+        "methods": {"yookassa": True, "crypto": True, "test": False},
+        "fees": {"yookassa": 0, "crypto": 0},
+        "month_rub": base_price,
+    }
+
+
+@router.post("/quote")
+async def web_quote(payload: dict):
+    code = str(payload.get("code") or "")
+    if code.startswith(("gift:", "topup:")) or code == "device":
+        raise HTTPException(status_code=501, detail="Этот тип покупки пока недоступен в кабинете")
+    aliases = {"month": "1m", "m3": "3m", "m6": "6m", "m12": "12m"}
+    period = aliases.get(code, code)
+    devices = payload.get("devices", 2)
+    if devices not in (2, 5, 10):
+        raise HTTPException(status_code=422, detail="Выберите 2, 5 или 10 устройств")
+    catalog = await core.get_plans(int(devices))
+    selected = next((item for item in catalog["plans"] if item["code"] == period), None)
+    if not selected:
+        raise HTTPException(status_code=400, detail="Неизвестный тариф")
+    amount = int(selected["price_rub"])
+    total_kop = amount * 100
+    return {
+        "code": code,
+        "lines": [{"title": selected["name"], "rub": amount}],
+        "total": amount,
+        "rub": amount,
+        "discount": 0,
+        "note": "",
+        "methods": {"yookassa": True, "crypto": True},
+        "fees": {"yookassa": 0, "crypto": 0},
+        "pay": {
+            "yookassa": {"fee_kop": 0, "total_kop": total_kop},
+            "crypto": {"fee_kop": 0, "total_kop": total_kop},
+        },
+        "devices": {
+            "base": 2, "extra": 0, "available": True, "reason": None,
+            "month_rub": 0, "rub": 0, "value": int(devices),
+            "min": 2, "max": 10, "total": int(devices),
+            "options": [2, 5, 10],
+        },
+        "tariff": selected,
+    }
 
 
 @router.post("/subscription/trial")
@@ -410,7 +486,7 @@ async def web_payment_history(
                 "title": item.get("tariff") or "Покупка ByMeVPN",
                 "method": item.get("method") or "—",
                 "amount": f'{item.get("amount", 0)} {item.get("currency", "RUB")}',
-                "created_at": item.get("created"),
+                "created_at": __import__("datetime").datetime.fromtimestamp(int(item.get("created") or 0), __import__("datetime").timezone.utc).isoformat(),
                 "refunded": item.get("status") == "refunded",
                 "status": item.get("status"),
             }
