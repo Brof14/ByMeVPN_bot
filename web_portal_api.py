@@ -7,6 +7,7 @@ small set of account operations needed by the public cabinet.
 from __future__ import annotations
 
 import os
+import re
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -158,7 +159,7 @@ async def web_telegram_qr(
     _assert_same_origin(request)
     response.headers["Cache-Control"] = "no-store"
     token = str(req.token or "")
-    if not token.startswith("auth_") or len(token) > 80:
+    if not re.fullmatch(r"auth_[A-Za-z0-9_-]{32,64}", token):
         raise HTTPException(status_code=422, detail="Некорректная сессия Telegram")
     try:
         import qrcode
