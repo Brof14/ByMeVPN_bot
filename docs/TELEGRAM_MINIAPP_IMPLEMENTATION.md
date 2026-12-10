@@ -13,18 +13,19 @@
 - Reference-recreated responsive frontend based on all 26 Tamaev VPN screenshots: account overview, subscription, tariff selection, payment provider sheet, payment status, gift-period selection, devices and device details, purchase history, giveaway, backup email, support, platform/client selection, installation and QR connection flows. Only the visible brand name is ByMeVPN; tariff values are read from the existing ByMeVPN API catalog and are not hardcoded.
 - Platform setup includes Apple/iPhone/iPad/macOS, Android, Windows, Linux, Apple TV and Android TV. HAPP and INCY are offered where supported; TV flows are HAPP-only.
 - Connection API returns owner-scoped HAPP/INCY deep links and locally generated SVG QR codes. The raw subscription URL is returned only to an authenticated account owner and is never placed in the general bootstrap response.
-- Heavy device and history data load on demand to keep the first screen lean.
+- The home screen loads a compact device preview asynchronously; the full device list and purchase history are loaded on demand.
 - Added tests for Telegram initData authentication, connection-link/QR contracts, and isolated static routes/cache behavior.
 - Added a persistent Telegram Web App menu button without changing legacy inline keyboards.
 
 ## Pricing and payments
-- Do not change production bot prices, trial rules, YooKassa, Stars or CryptoBot as part of this Mini App branch.
-- Per the latest product decision, tariff prices and checkout are intentionally not shown in the Mini App yet.
-- YooKassa is the planned first Mini App payment provider once the product catalogue and prices are added. Existing Stars and CryptoBot flows remain unchanged in the bot. No payment is initiated by the current Mini App.
-- Pavel Durov publicly stated a narrow exception for VPN bots in authoritarian countries. This is the context for the planned YooKassa path; do not generalize it into a blanket exception for every VPN service or jurisdiction.
+- Production bot prices, trial rules and existing payment flows are unchanged by this branch.
+- The Mini App displays the current ByMeVPN catalogue from `/api/v1/mobile/v2/plans`; prices, periods and device tiers are supplied by the backend and are not hardcoded in the frontend.
+- The payment-provider screen is part of the recreated UI. Payment actions remain disabled unless the existing server-side `MOBILE_V2_WEBHOOK_GUARD_ENABLED=1` flag is enabled.
+- When enabled, checkout uses the existing guarded `/api/v1/mobile/v2/payment/create` and `/api/v1/mobile/v2/payment/check` endpoints. No payment-provider configuration, webhook logic or bot checkout code is changed in this branch.
+- Existing Telegram Stars and CryptoBot bot flows remain unchanged. The Mini App payment adapter supports only the providers already accepted by the mobile API.
 
 ## Deferred by current scope
-- The Mini App reads current prices from `/api/v1/mobile/v2/plans`; it does not define or modify prices. Checkout uses the existing guarded `/api/v1/mobile/v2/payment/create` and `/payment/check` endpoints only when `MOBILE_V2_WEBHOOK_GUARD_ENABLED=1`. Gift checkout and card replacement remain unavailable because there is no corresponding safe gift/card API.
+- Gift checkout and saved-card replacement remain unavailable because the current backend does not expose corresponding safe Mini App APIs. The UI shows these states without simulating a successful operation.
 - Permanent device blocking and a 15-minute re-registration cooldown are not exposed because the current backend does not provide a reliable HWID-level block primitive. Device removal uses the existing safe device-delete API.
 - Live Telegram WebView validation across physical platforms, payment-provider sandbox verification, staging data verification and performance measurements are still required before merge/deployment.
 
