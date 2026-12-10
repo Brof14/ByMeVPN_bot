@@ -184,6 +184,113 @@ async def web_me(user_id: int = Depends(get_web_user_id)):
     return await core.get_me(user_id)
 
 
+@router.get("/profile")
+async def web_profile(user_id: int = Depends(get_web_user_id)):
+    """Legacy cabinet profile fields, sourced only from real account records."""
+    db = await core.database.get_db()
+    email = ""
+    has_password = False
+    identity = None
+    for table in ("app_users", "google_accounts"):
+        try:
+            row = await (await db.execute(
+                f"SELECT email,name FROM {table} WHERE user_id=? LIMIT 1", (user_id,),
+            )).fetchone()
+        except Exception:
+            row = None
+        if row:
+            identity = row
+            email = str(row[0] or "")
+            has_password = table == "app_users"
+            break
+    telegram_user = await core.database.find_user_by_id(user_id)
+    telegram = None
+    if telegram_user:
+        telegram = {
+            "id": user_id,
+            "username": str(telegram_user.get("username") or ""),
+            "first_name": str(telegram_user.get("first_name") or telegram_user.get("full_name") or ""),
+        }
+    return {"email": email, "telegram": telegram, "password": has_password}
+
+
+@router.get("/bootstrap")
+async def web_bootstrap(
+    request: Request,
+    response: Response,
+    user_id: int = Depends(get_web_user_id),
+):
+    """Build the cabinet home view from verified subscription and ledger data."""
+    subscription = await core.get_subscription_status(request, response, user_id)
+    plans = await core.get_plans(2)
+    payments = await core.database.get_user_payments(user_id)
+    referrals = await core.database.get_referral_stats_enhanced(user_id)
+    active = subscription.get("status") in {"active", "trial", "grace"}
+    seconds = max(0, int(subscription.get("seconds_remaining") or 0))
+    days_left = (seconds + 86399) // 86400
+    plan_code = str(subscription.get("plan_code") or "")
+    period = plan_code.split("_d", 1)[0]
+    plan_by_period = {
+        "1m": (1, "1 месяц"),
+        "3m": (4, "4 месяца (3+1)"),
+        "6m": (8, "8 месяцев (6+2)"),
+        "12m": (15, "15 месяцев (12+3)"),
+    }
+    months, title = plan_by_period.get(period, (0, "Подписка"))
+    plan = next((item for item in plans["plans"] if item["code"] == period), None)
+    if subscription.get("status") == "trial":
+        months, title = 0, "Пробный период"
+    max_devices = int(subscription.get("max_devices") or 2)
+    mapped_sub = None
+    if active or subscription.get("status") == "none":
+        mapped_sub = {
+            "status": "active" if active else "inactive",
+            "expire_at": subscription.get("expires_at_utc") or subscription.get("expires_at"),
+            "days_left": days_left,
+            "devices": int(subscription.get("active_devices") or 0),
+            "devices_limit": max_devices,
+            "platforms": [],
+            "renew_soon": bool(active and days_left <= 3),
+            "period_days": 3 if subscription.get("status") == "trial" else int(subscription.get("seconds_remaining") or 0) // 86400,
+            "tier": {2: "green", 5: "silver", 10: "gold"}.get(max_devices, "green"),
+            "last_plan": ({"code": period, "title": title, "rub": int(plan["price_rub"])} if plan and active else None),
+            "days_with_us": 0,
+            "since": None,
+            "url": subscription.get("subscription_url"),
+        }
+    successful = sum(1 for item in payments if item.get("status") == "success" and int(item.get("amount") or 0) > 0)
+    invited = int(referrals.get("total_registrations") or 0)
+    earned_kop = int(referrals.get("balance_rub") or 0) * 100
+    return {
+        "bot": "bymevpnbot",
+        "balance_kop": 0,
+        "paid_count": successful,
+        "trial_available": bool(subscription.get("trial_available")),
+        "unread": 0,
+        "month_rub": 89,
+        "friends": {"invited": invited, "earned_kop": earned_kop},
+        "settings": {"reminders": "all", "tz_offset": 0},
+        "subscription": mapped_sub,
+    }
+
+
+@router.get("/partner")
+async def web_partner(user_id: int = Depends(get_web_user_id)):
+    stats = await core.database.get_referral_stats_enhanced(user_id)
+    return {
+        "link": f"https://t.me/ByMeVPNbot?start=ref_{user_id}",
+        "invited": int(stats.get("total_registrations") or 0),
+        "paying": int(stats.get("paid_clients") or 0),
+        "partner_kop": int(stats.get("balance_rub") or 0) * 100,
+        "hold_kop": 0,
+        "percent": 50,
+        "hold_days": 0,
+        "min_stars": 0,
+        "min_withdraw_kop": 20000,
+        "partner_stars": 0,
+    }
+
+
 @router.get("/subscription/status")
 async def web_subscription_status(
     request: Request,
