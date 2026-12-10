@@ -139,12 +139,15 @@ async def web_refresh(request: Request, response: Response):
     refresh = request.cookies.get(REFRESH_COOKIE, "")
     if not refresh:
         _clear_session_cookies(response)
-        raise HTTPException(status_code=401, detail="Сессия истекла")
+        response.status_code = 401
+        return {"detail": "Сессия истекла"}
     try:
         result = await core.refresh_token(core.RefreshRequest(refresh=refresh))
-    except HTTPException:
-        _clear_session_cookies(response)
-        raise
+    except HTTPException as exc:
+        if exc.status_code == 401:
+            _clear_session_cookies(response)
+        response.status_code = exc.status_code
+        return {"detail": exc.detail}
     access = result.get("access") or result.get("access_token")
     rotated_refresh = result.get("refresh") or result.get("refresh_token")
     if not access or not rotated_refresh:
