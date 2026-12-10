@@ -6,7 +6,7 @@
   const cacheKey = "bymevpn-miniapp-session-v1";
   const state = {
     access: "", refresh: "", user: null, subscription: null, devices: [], payments: [],
-    giveaway: null, renewal: null, paymentMethodData: null, screen: "home", previous: "home", selectedDevices: 2, planCatalog: null, selectedPlan: null, giftCatalog: null, purchaseCompleted: false, paymentOrder: null, paymentProvider: "yookassa",
+    giveaway: null, renewal: null, paymentMethodData: null, screen: "home", previous: "home", selectedDevices: 2, planCatalog: null, selectedPlan: null, giftCatalog: null, purchaseCompleted: false, paymentOrder: null, paymentRequestId: null, paymentProvider: "yookassa",
     selectedPlatform: "android", selectedClient: "happ", selectedDevice: null,
     connection: null, busy: false, error: "", notice: "", confirmDevice: null, emailPending: false, emailCandidate: "", emailLoginPending: false, emailLoginCandidate: "", giftPeriod: "1m"
   };
@@ -327,7 +327,7 @@
   function payment(){
     const p=state.selectedPlan||{};
     const enabled=!!(state.planCatalog&&state.planCatalog.purchase_enabled);
-    return page("ОПЛАТА",'<section class="tm-pay-sheet"><div class="tm-grabber"></div><div class="tm-pay-head"><strong>BYMEVPN</strong><span>RUB</span></div><div class="tm-pay-summary"><span>'+esc(p.name||"Подписка")+'</span><strong>'+money(p.price_rub,"RUB")+'</strong><small>'+esc(p.days||"")+' дней · '+esc(p.devices||"")+' устройств</small></div><button class="tm-pay-option" data-action="pay" data-provider="yookassa" '+(enabled?"":"disabled")+'><span class="tm-pay-logo">Ю</span><span><strong>Банковская карта</strong><small>Оплата через ЮKassa</small></span><b>›</b></button><button class="tm-pay-option" data-action="pay" data-provider="crypto" '+(enabled?"":"disabled")+'><span class="tm-pay-logo crypto">₿</span><span><strong>CryptoBot</strong><small>Оплата криптовалютой</small></span><b>›</b></button><p class="tm-pay-legal">Оплачивая подписку, ты соглашаешься с условиями сервиса. Уже действующие способы оплаты в боте не меняются.</p></section>');
+    return page("ОПЛАТА",'<section class="tm-pay-sheet"><div class="tm-grabber"></div><div class="tm-pay-head"><strong>BYMEVPN</strong><span>RUB</span></div><div class="tm-pay-summary"><span>'+esc(p.name||"Подписка")+'</span><strong>'+money(p.price_rub,"RUB")+'</strong><small>'+esc(p.days||"")+' дней · '+esc(p.devices||"")+' устройств</small></div><button class="tm-pay-option" data-action="pay" data-provider="yookassa" '+(enabled&&!state.busy?"":"disabled")+'><span class="tm-pay-logo">Ю</span><span><strong>Банковская карта</strong><small>Оплата через ЮKassa</small></span><b>›</b></button><button class="tm-pay-option" data-action="pay" data-provider="crypto" '+(enabled&&!state.busy?"":"disabled")+'><span class="tm-pay-logo crypto">₿</span><span><strong>CryptoBot</strong><small>Оплата криптовалютой</small></span><b>›</b></button><p class="tm-pay-legal">Оплачивая подписку, ты соглашаешься с условиями сервиса. Уже действующие способы оплаты в боте не меняются.</p></section>');
   }
   function paymentPending(){
     const p=state.selectedPlan||{};
@@ -479,6 +479,7 @@
   async function onAction(event){
     const el=event.currentTarget,action=el.dataset.action;
     if(!action)return;
+    if(state.busy&&action==="pay")return;
     if(state.busy&&["cancel-renewal","enable-renewal","remove-device","join-giveaway","logout","trial"].includes(action))return;
     try{
       switch(action){
@@ -487,7 +488,7 @@
         case "subscription":go("subscription");api("/miniapp/payment-method").then(data=>{state.paymentMethodData=data;if(state.screen==="subscription")render();}).catch(()=>{});break;
         case "plans":{
           state.selectedDevices=Number(state.subscription&&state.subscription.max_devices||state.deviceLimit||state.selectedDevices||2);
-          go("plans");state.planCatalog=null;render();
+          go("plans");state.planCatalog=null;state.selectedPlan=null;render();
           try{state.planCatalog=await api("/mobile/v2/plans?devices="+state.selectedDevices);render();}
           catch(error){toast(error.message||"Не удалось загрузить тарифы","error");}
           break;
@@ -507,10 +508,11 @@
         case "pay":{
           if(!state.selectedPlan||!state.planCatalog||!state.planCatalog.purchase_enabled){toast("Оплата в Mini App пока недоступна","error");return;}
           const provider=el.dataset.provider||"yookassa";
-          const requestId="miniapp_"+Date.now()+"_"+Math.random().toString(36).slice(2,12);
+          if(!state.paymentRequestId||state.paymentProvider!==provider)state.paymentRequestId="miniapp_"+Date.now()+"_"+Math.random().toString(36).slice(2,12);
+          const requestId=state.paymentRequestId;state.paymentProvider=provider;
           state.busy=true;render();
           const order=await api("/mobile/v2/payment/create",{method:"POST",body:JSON.stringify({plan_code:state.selectedPlan.code,request_id:requestId,provider})});
-          state.busy=false;state.paymentOrder=order;state.paymentProvider=provider;go("payment-pending");
+          state.busy=false;state.paymentRequestId=null;state.paymentOrder=order;go("payment-pending");
           if(tg&&tg.openLink)tg.openLink(order.payment_url);else window.location.href=order.payment_url;
           break;
         }
