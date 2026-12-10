@@ -35,7 +35,7 @@ import database
 import email_identity
 from auth_rate_limits import require_auth_quota
 from entitlements import EntitlementSigningError, create_entitlement, device_binding, load_private_key
-from config import PUBLIC_SUB_BASE_URL, XUI_SUB_PATH, XUI_URL
+from config import BOT_TOKEN, PUBLIC_SUB_BASE_URL, XUI_SUB_PATH, XUI_URL
 from telegram_post_compat import TelegramSessionTokenBody, register_telegram_check_post
 from telegram_auth_storage_compat import install_telegram_auth_storage_compat
 from mobile_refresh_compat import install_mobile_refresh_storage_compat
@@ -831,6 +831,7 @@ async def get_user_real_subscription(
     user_id: int,
     request_headers: Optional[Dict[str, str]] = None,
     include_device_count: bool = False,
+    include_servers: bool = True,
 ) -> Tuple[Optional[str], List[Dict[str, Any]], Dict[str, Any]]:
     """
     Looks up user's active keys from DB or 3x-ui, fetches the real subscription,
@@ -997,9 +998,11 @@ async def get_user_real_subscription(
             "subscription_url": None,
         }
 
-    servers = await fetch_and_parse_real_nodes(sub_url, sub_uuid, request_headers)
-    if not servers:
-        servers = await _panel_share_links_as_nodes(user_id, sub_uuid)
+    servers: List[Dict[str, Any]] = []
+    if include_servers:
+        servers = await fetch_and_parse_real_nodes(sub_url, sub_uuid, request_headers)
+        if not servers:
+            servers = await _panel_share_links_as_nodes(user_id, sub_uuid)
 
     seconds_remaining = max(0, expiry_ts - now)
     # Preserve the legacy display string for released clients.
@@ -1036,8 +1039,8 @@ async def get_user_real_subscription(
         "trial_available": False,
         "subscription_url": sub_url,
         # Entitlement and ability to obtain a usable VPN configuration differ.
-        "config_status": "ready" if servers else "unavailable",
-        "access_ready": bool(servers),
+        "config_status": ("ready" if servers else "unavailable") if include_servers else "not_checked",
+        "access_ready": bool(servers) if include_servers else None,
     }
     if active_devices is not None:
         sub_dict["active_devices"] = active_devices
@@ -1464,6 +1467,13 @@ class CreateTelegramSessionResponse(BaseModel):
     bot_url: str
 
 
+class TelegramWebAppAuthRequest(BaseModel):
+    init_data: str
+
+    class Config:
+        extra = "forbid"
+
+
 class TelegramCheckResponse(BaseModel):
     status: str
     access_token: Optional[str] = None
@@ -1561,6 +1571,62 @@ class SessionRequest(BaseModel):
 # ---------------------------------------------------------------------------
 # 1. TELEGRAM 1-TAP AUTH (Zero Link Copying)
 # ---------------------------------------------------------------------------
+
+@auth_api.post("/telegram/webapp")
+async def authenticate_telegram_webapp(req: TelegramWebAppAuthRequest, request: Request):
+    """Validate Telegram Mini App initData and issue the standard ByMeVPN session."""
+    await require_auth_quota(request, "telegram_webapp_auth_ip", limit=30, window_seconds=600)
+    if not BOT_TOKEN:
+        raise HTTPException(status_code=503, detail="Авторизация Telegram временно недоступна")
+    if not isinstance(req.init_data, str) or not req.init_data or len(req.init_data) > 8192:
+        raise HTTPException(status_code=400, detail="Некорректные данные Telegram")
+
+    try:
+        fields = parse_qs(req.init_data, keep_blank_values=True, strict_parsing=True)
+        if any(len(values) != 1 for values in fields.values()):
+            raise ValueError("duplicate_field")
+        supplied_hash = fields.pop("hash")[0]
+        if not re.fullmatch(r"[a-f0-9]{64}", supplied_hash):
+            raise ValueError("invalid_hash")
+        auth_date = int(fields["auth_date"][0])
+        now = int(time.time())
+        if auth_date > now + 30 or now - auth_date > 300:
+            raise ValueError("stale_auth")
+        check_string = "\n".join(f"{key}={fields[key][0]}" for key in sorted(fields))
+        secret_key = hmac.new(b"WebAppData", BOT_TOKEN.encode("utf-8"), hashlib.sha256).digest()
+        expected_hash = hmac.new(secret_key, check_string.encode("utf-8"), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(expected_hash, supplied_hash):
+            raise ValueError("signature_mismatch")
+        user_payload = json.loads(fields["user"][0])
+        telegram_id = int(user_payload["id"])
+        if telegram_id <= 0:
+            raise ValueError("invalid_user")
+    except (KeyError, IndexError, TypeError, ValueError, json.JSONDecodeError):
+        logger.warning("Telegram Mini App auth rejected code=invalid_init_data")
+        raise HTTPException(status_code=401, detail="Не удалось подтвердить аккаунт Telegram") from None
+
+    first_name = str(user_payload.get("first_name") or "").strip()
+    last_name = str(user_payload.get("last_name") or "").strip()
+    display_name = " ".join(part for part in (first_name, last_name) if part)[:160] or "Telegram User"
+    username = str(user_payload.get("username") or "")[:64]
+    try:
+        tokens = await issue_session_tokens(telegram_id, f"{telegram_id}@telegram.bymevpn")
+    except Exception as exc:
+        logger.error("Telegram Mini App auth token issue failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Не удалось открыть аккаунт. Попробуйте позже") from None
+
+    logger.info("Telegram Mini App auth completed")
+    return {
+        "access_token": tokens["access"],
+        "refresh_token": tokens["refresh"],
+        "user": {
+            "id": str(telegram_id),
+            "name": display_name,
+            "username": username,
+            "is_telegram": True,
+        },
+    }
+
 
 @auth_api.post("/telegram/create-session", response_model=CreateTelegramSessionResponse)
 async def create_telegram_session(response: Response, request: Request = None):
@@ -3578,6 +3644,444 @@ async def delete_device(device_id: str, user_id: int = Depends(get_current_user_
     return {"status": "ok"}
 
 
+# ---------------------------------------------------------------------------
+# Telegram Mini App read models and owner-scoped connection handoff
+# ---------------------------------------------------------------------------
+
+miniapp_api = APIRouter(prefix="/miniapp", tags=["telegram-miniapp"])
+
+
+@miniapp_api.get("/bootstrap")
+async def miniapp_bootstrap(
+    request: Request,
+    response: Response,
+    user_id: int = Depends(get_current_user_id),
+):
+    """Return only the critical home-screen data; heavy panels load on demand."""
+    response.headers["Cache-Control"] = "no-store, private"
+    response.headers["Pragma"] = "no-cache"
+    try:
+        user = await database.find_user_by_id(user_id) or {}
+        _, _, subscription = await get_user_real_subscription(
+            user_id, _subscription_headers_from_request(request), include_device_count=False, include_servers=False,
+        )
+        subscription = dict(subscription or {})
+        subscription["subscription_url"] = None
+
+        db = await database.get_db()
+        identity = None
+        email = ""
+        try:
+            cursor = await db.execute("SELECT email FROM users WHERE user_id=?", (user_id,))
+            email_row = await cursor.fetchone()
+            email = str(email_row[0] or "")[:254] if email_row else ""
+        except Exception:
+            email = ""
+        try:
+            cursor = await db.execute("SELECT email,name FROM google_accounts WHERE user_id=?", (user_id,))
+            identity = await cursor.fetchone()
+            if not identity:
+                cursor = await db.execute("SELECT email,name FROM app_users WHERE user_id=?", (user_id,))
+                identity = await cursor.fetchone()
+        except Exception:
+            identity = None
+
+        name = ""
+        if identity:
+            email = email or str(identity[0] or "")[:254]
+            name = str(identity[1] or "")[:160]
+        name = name or str(user.get("full_name") or user.get("first_name") or user.get("username") or "")[:160]
+        return {
+            "user": {"id": str(user_id), "name": name or f"Пользователь {user_id}", "email": email},
+            "subscription": subscription,
+            "device_limit": int(subscription.get("max_devices") or 0),
+        }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("Mini App bootstrap failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Не удалось загрузить данные аккаунта") from None
+
+
+@miniapp_api.get("/payment-method")
+async def miniapp_payment_method(
+    response: Response,
+    user_id: int = Depends(get_current_user_id),
+):
+    """Expose only the masked saved-method label, never its provider token."""
+    response.headers["Cache-Control"] = "no-store, private"
+    try:
+        row = await database.get_auto_renew_subscription(user_id, include_legacy=True)
+        has_method = bool(row and str(row.get("payment_method_id") or "").strip())
+        return {
+            "has_payment_method": has_method,
+            "payment_method_title": str((row or {}).get("payment_method_title") or "")[:80],
+            "auto_renew": bool(row and row.get("status") == "active" and has_method),
+        }
+    except Exception as exc:
+        logger.error("Mini App payment method lookup failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Способ оплаты временно недоступен") from None
+
+
+@miniapp_api.get("/connection")
+async def miniapp_connection(
+    request: Request,
+    response: Response,
+    user_id: int = Depends(get_current_user_id),
+):
+    """Return a short-lived HAPP import link and an owner-scoped secure page URL."""
+    response.headers["Cache-Control"] = "no-store, private"
+    response.headers["Pragma"] = "no-cache"
+    try:
+        sub_url, _, subscription = await get_user_real_subscription(
+            user_id, _subscription_headers_from_request(request), include_device_count=False, include_servers=False,
+        )
+        if not sub_url or subscription.get("status") not in ("active", "trial", "grace"):
+            raise HTTPException(status_code=409, detail="Для подключения нужна активная подписка")
+        from urllib.parse import urlsplit
+        parsed = urlsplit(sub_url)
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+            raise HTTPException(status_code=503, detail="Ссылка подписки временно недоступна")
+
+        happ_link = "happ://add/" + sub_url
+        incy_link = "incy://import/" + sub_url
+        try:
+            from app_links import build_user_connect_page_url
+            connect_page_url = build_user_connect_page_url(
+                sub_url, user_name="", user_id=user_id,
+            )
+        except Exception as exc:
+            logger.warning("Mini App secure connect page unavailable (%s)", type(exc).__name__)
+            connect_page_url = None
+
+        try:
+            import qrcode
+            from qrcode.image.svg import SvgPathImage
+            def _make_qr_svg(value: str) -> str:
+                qr = qrcode.QRCode(box_size=7, border=2, error_correction=qrcode.constants.ERROR_CORRECT_M)
+                qr.add_data(value)
+                qr.make(fit=True)
+                return qr.make_image(image_factory=SvgPathImage).to_string().decode("utf-8")
+
+            qr_svg = _make_qr_svg(happ_link)
+            qr_incy_svg = _make_qr_svg(incy_link)
+        except Exception as exc:
+            logger.error("Mini App QR generation unavailable (%s)", type(exc).__name__)
+            raise HTTPException(status_code=503, detail="Не удалось сформировать QR-код") from None
+
+        return {
+            "platform": "happ",
+            "happ_link": happ_link,
+            "incy_link": incy_link,
+            "connect_page_url": connect_page_url,
+            "qr_svg": qr_svg,
+            "qr_incy_svg": qr_incy_svg,
+            "subscription_url": sub_url,
+            "expires_at": subscription.get("expires_at"),
+        }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("Mini App connection handoff failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Не удалось подготовить подключение") from None
+
+
+class MiniAppEmailLoginRequest(BaseModel):
+    email: str
+
+    class Config:
+        extra = "forbid"
+
+
+class MiniAppEmailLoginVerifyRequest(BaseModel):
+    email: str
+    code: str
+
+    class Config:
+        extra = "forbid"
+
+
+async def _miniapp_find_user_by_email(email: str) -> Optional[Dict[str, Any]]:
+    """Resolve an already-linked backup email across legacy account stores."""
+    matches = set()
+    user = await database.get_user_by_email(email)
+    if user:
+        try:
+            matches.add(int(user.get("user_id") or 0))
+        except (TypeError, ValueError):
+            pass
+    db = await database.get_db()
+    async with database._db_semaphore:
+        for table in ("app_users", "google_accounts"):
+            try:
+                cursor = await db.execute(
+                    f"SELECT user_id FROM {table} WHERE lower(email)=? LIMIT 3",
+                    (email,),
+                )
+                for row in await cursor.fetchall():
+                    try:
+                        matches.add(int(row[0]))
+                    except (TypeError, ValueError):
+                        continue
+            except Exception:
+                continue
+    matches.discard(0)
+    if len(matches) != 1:
+        return None
+    return {"user_id": next(iter(matches))}
+
+
+@miniapp_api.post("/email/login/request")
+async def miniapp_email_login_request(req: MiniAppEmailLoginRequest, request: Request):
+    email = str(req.email or "").strip().lower()
+    if len(email) > 254 or not re.fullmatch(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,63}", email) or ".." in email:
+        raise HTTPException(status_code=422, detail="Проверьте адрес электронной почты")
+    await require_auth_quota(request, "miniapp_email_login_request", limit=5, window_seconds=3600)
+    user = await _miniapp_find_user_by_email(email)
+    if user:
+        user_id = int(user.get("user_id") or 0)
+        if user_id > 0:
+            code = f"{secrets.randbelow(1_000_000):06d}"
+            try:
+                await database.save_email_auth_code(user_id, email, code, int(time.time()) + 300)
+                from handlers.auth import send_auth_email
+                if not await send_auth_email(email, code):
+                    raise HTTPException(status_code=503, detail="Не удалось отправить письмо. Попробуйте позже")
+            except HTTPException:
+                raise
+            except Exception as exc:
+                logger.error("Mini App email login send failed (%s)", type(exc).__name__)
+                raise HTTPException(status_code=503, detail="Не удалось отправить письмо. Попробуйте позже") from None
+    # Keep account existence private; an unknown email receives the same response.
+    return {"status": "sent", "expires_in": 300}
+
+
+@miniapp_api.post("/email/login/verify")
+async def miniapp_email_login_verify(req: MiniAppEmailLoginVerifyRequest, request: Request):
+    email = str(req.email or "").strip().lower()
+    code = str(req.code or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,63}", email) or not re.fullmatch(r"\d{6}", code):
+        raise HTTPException(status_code=422, detail="Проверьте email и шестизначный код")
+    await require_auth_quota(request, "miniapp_email_login_verify", limit=8, window_seconds=900)
+    user = await _miniapp_find_user_by_email(email)
+    user_id = int((user or {}).get("user_id") or 0)
+    if user_id <= 0:
+        raise HTTPException(status_code=401, detail="Неверный код или email не привязан к аккаунту")
+    db = await database.get_db()
+    try:
+        async with database._db_semaphore:
+            cursor = await db.execute(
+                "SELECT id FROM email_auth WHERE user_id=? AND lower(email)=? AND code=? AND expires_at>? AND used=0 ORDER BY created_at DESC LIMIT 1",
+                (user_id, email, code, int(time.time())),
+            )
+            row = await cursor.fetchone()
+            if not row:
+                raise HTTPException(status_code=401, detail="Неверный код или срок его действия истёк")
+            await db.execute("UPDATE email_auth SET used=1 WHERE id=?", (row[0],))
+            await db.commit()
+    except HTTPException:
+        raise
+    except Exception as exc:
+        await db.rollback()
+        logger.error("Mini App email login verification failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Не удалось выполнить вход. Попробуйте позже") from None
+
+    try:
+        tokens = await issue_session_tokens(user_id, email)
+        profile = await database.find_user_by_id(user_id) or {}
+    except Exception as exc:
+        logger.error("Mini App email login token issue failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Не удалось выполнить вход. Попробуйте позже") from None
+    name = str(profile.get("full_name") or profile.get("first_name") or profile.get("username") or "")[:160]
+    return {
+        "access_token": tokens["access"],
+        "refresh_token": tokens["refresh"],
+        "user": {"id": str(user_id), "name": name or "Пользователь", "email": email},
+    }
+
+
+class MiniAppEmailRequest(BaseModel):
+    email: str
+
+    class Config:
+        extra = "forbid"
+
+
+class MiniAppEmailVerifyRequest(BaseModel):
+    email: str
+    code: str
+
+    class Config:
+        extra = "forbid"
+
+
+@miniapp_api.post("/email/request")
+async def miniapp_email_request(
+    req: MiniAppEmailRequest,
+    request: Request,
+    user_id: int = Depends(get_current_user_id),
+):
+    email = str(req.email or "").strip().lower()
+    if len(email) > 254 or not re.fullmatch(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,63}", email) or ".." in email:
+        raise HTTPException(status_code=422, detail="Проверьте адрес электронной почты")
+    await require_auth_quota(request, "miniapp_email_request", limit=3, window_seconds=3600, subject=str(user_id))
+    existing = await database.get_user_by_email(email)
+    if existing and int(existing.get("user_id") or 0) != user_id:
+        raise HTTPException(status_code=409, detail="Этот email уже привязан к другому аккаунту")
+    db = await database.get_db()
+    for table in ("app_users", "google_accounts"):
+        try:
+            cursor = await db.execute(
+                f"SELECT user_id FROM {table} WHERE lower(email)=? AND user_id!=? LIMIT 1",
+                (email, user_id),
+            )
+            row = await cursor.fetchone()
+        except Exception:
+            row = None
+        if row:
+            raise HTTPException(status_code=409, detail="Этот email уже привязан к другому аккаунту")
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    try:
+        await database.save_email_auth_code(user_id, email, code, int(time.time()) + 300)
+        from handlers.auth import send_auth_email
+        if not await send_auth_email(email, code):
+            raise HTTPException(status_code=503, detail="Не удалось отправить письмо. Попробуйте позже")
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("Mini App email verification send failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Не удалось отправить письмо. Попробуйте позже") from None
+    return {"status": "sent", "email": email, "expires_in": 300}
+
+
+@miniapp_api.post("/email/verify")
+async def miniapp_email_verify(
+    req: MiniAppEmailVerifyRequest,
+    request: Request,
+    user_id: int = Depends(get_current_user_id),
+):
+    email = str(req.email or "").strip().lower()
+    code = str(req.code or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,63}", email) or not re.fullmatch(r"\d{6}", code):
+        raise HTTPException(status_code=422, detail="Проверьте email и шестизначный код")
+    await require_auth_quota(request, "miniapp_email_verify", limit=8, window_seconds=900, subject=str(user_id))
+    db = await database.get_db()
+    try:
+        async with database._db_semaphore:
+            cursor = await db.execute(
+                "SELECT id FROM email_auth WHERE user_id=? AND lower(email)=? AND code=? AND expires_at>? AND used=0 ORDER BY created_at DESC LIMIT 1",
+                (user_id, email, code, int(time.time())),
+            )
+            row = await cursor.fetchone()
+            if not row:
+                raise HTTPException(status_code=400, detail="Код неверный или срок его действия истёк")
+            await db.execute("UPDATE email_auth SET used=1 WHERE id=?", (row[0],))
+            update_cursor = await db.execute("UPDATE users SET email=? WHERE user_id=?", (email, user_id))
+            if update_cursor.rowcount != 1:
+                raise HTTPException(status_code=404, detail="Аккаунт не найден")
+            await db.commit()
+            database.invalidate_user_cache(user_id)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        await db.rollback()
+        logger.error("Mini App email verification commit failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=409, detail="Не удалось привязать email. Возможно, он уже используется") from None
+    return {"status": "verified", "email": email}
+
+
+@miniapp_api.get("/giveaway")
+async def miniapp_giveaway(
+    response: Response,
+    user_id: int = Depends(get_current_user_id),
+):
+    response.headers["Cache-Control"] = "no-store, private"
+    try:
+        giveaway = await database.get_active_automated_giveaway()
+        if not giveaway:
+            return {"active": False, "campaign": None}
+        status = await database.get_giveaway_entry_status(int(giveaway["id"]), user_id)
+        participants = await database.get_giveaway_participants_count(int(giveaway["id"]))
+        return {
+            "active": bool(status and status.get("is_open")),
+            "campaign": {
+                "id": int(giveaway["id"]),
+                "title": str(giveaway.get("title") or "Розыгрыш ByMeVPN")[:120],
+                "description": str(giveaway.get("description") or "")[:1000],
+                "prize_days": int(giveaway.get("prize_days") or 0),
+                "winners_count": int(giveaway.get("winners_count") or 0),
+                "end_date": int(giveaway.get("end_date") or 0),
+                "participants": participants,
+                "joined": bool(status and status.get("joined")),
+                "referral_count": int((status or {}).get("referral_count") or 0),
+                "qualified": bool((status or {}).get("qualified")),
+                "share_url": f"https://t.me/ByMeVPNbot?start=gw_{int(giveaway['id'])}",
+            },
+        }
+    except Exception as exc:
+        logger.error("Mini App giveaway lookup failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Информация о розыгрыше временно недоступна") from None
+
+
+class MiniAppGiveawayJoinRequest(BaseModel):
+    giveaway_id: int
+
+    class Config:
+        extra = "forbid"
+
+
+@miniapp_api.post("/giveaway/join")
+async def miniapp_join_giveaway(
+    req: MiniAppGiveawayJoinRequest,
+    response: Response,
+    user_id: int = Depends(get_current_user_id),
+):
+    response.headers["Cache-Control"] = "no-store, private"
+    if req.giveaway_id <= 0:
+        raise HTTPException(status_code=422, detail="Некорректный розыгрыш")
+    try:
+        joined = await database.join_giveaway(req.giveaway_id, user_id)
+        status = await database.get_giveaway_entry_status(req.giveaway_id, user_id)
+        if not status or not status.get("is_open"):
+            raise HTTPException(status_code=409, detail="Розыгрыш уже завершён")
+        if not joined and not status.get("joined"):
+            raise HTTPException(status_code=409, detail="Не удалось зарегистрировать участие")
+        return {"joined": bool(status.get("joined")), "referral_count": int(status.get("referral_count") or 0)}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("Mini App giveaway join failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Не удалось присоединиться к розыгрышу") from None
+
+
+@miniapp_api.get("/history")
+async def miniapp_payment_history(
+    response: Response,
+    limit: int = 50,
+    user_id: int = Depends(get_current_user_id),
+):
+    """Bounded payment history; payloads and provider IDs are never exposed."""
+    response.headers["Cache-Control"] = "no-store, private"
+    limit = max(1, min(int(limit), 100))
+    try:
+        payments = await database.get_user_payments(user_id)
+        items = [{
+            "id": int(item.get("id") or 0),
+            "amount": int(item.get("amount") or 0),
+            "currency": str(item.get("currency") or "RUB")[:8],
+            "method": str(item.get("method") or "")[:32],
+            "days": int(item.get("days") or 0),
+            "created": int(item.get("created") or 0),
+            "status": str(item.get("status") or "")[:24],
+            "tariff": str(item.get("tariff") or "")[:80],
+            "devices": int(item.get("devices") or 0),
+        } for item in payments[:limit]]
+        return {"items": items, "has_more": len(payments) > limit}
+    except Exception as exc:
+        logger.error("Mini App payment history failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="История покупок временно недоступна") from None
+
+
 # Assemble the versioned API at one mount point; route groups above keep
 # authentication, billing, subscription, account, and VPN access boundaries
 # explicit and independently reviewable.
@@ -3586,4 +4090,5 @@ api_router.include_router(account_api)
 api_router.include_router(subscription_api)
 api_router.include_router(billing_api)
 api_router.include_router(vpn_access_api)
+api_router.include_router(miniapp_api)
 api_router.include_router(mobile_v2_router, prefix="/mobile/v2", tags=["mobile-v2"])

@@ -128,6 +128,43 @@ app.include_router(json_subscription_router)
 
 
 
+@app.get("/miniapp", include_in_schema=False)
+async def telegram_miniapp_entry():
+    """Serve the isolated Telegram Mini App without touching the native app page."""
+    from pathlib import Path
+    from fastapi import HTTPException
+    from fastapi.responses import FileResponse
+
+    path = Path(__file__).resolve().parent / "static" / "miniapp" / "index.html"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Mini App не найдена")
+    return FileResponse(path, media_type="text/html; charset=utf-8", headers={
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+        "X-Robots-Tag": "noindex, nofollow",
+    })
+
+
+@app.get("/miniapp/assets/{asset_name}", include_in_schema=False)
+async def telegram_miniapp_asset(asset_name: str):
+    """Serve only the two first-party Mini App assets."""
+    from pathlib import Path
+    from fastapi import HTTPException
+    from fastapi.responses import FileResponse
+
+    allowed = {"app.js", "app.css"}
+    root = (Path(__file__).resolve().parent / "static" / "miniapp" / "assets").resolve()
+    path = (root / asset_name).resolve()
+    if asset_name not in allowed or path.parent != root or not path.is_file():
+        raise HTTPException(status_code=404, detail="Файл не найден")
+    media_type = "text/javascript" if asset_name.endswith(".js") else "text/css"
+    return FileResponse(path, media_type=media_type, headers={
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "X-Content-Type-Options": "nosniff",
+    })
+
+
 @app.get("/healthz")
 async def health_check():
     """Backward-compatible health endpoint; now also checks Redis readiness."""

@@ -24,6 +24,11 @@ jobs:
         run: |
           python -m pip install pip-audit
           pip-audit -r requirements.txt --strict
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check Telegram Mini App JavaScript syntax
+        run: node --check static/miniapp/assets/app.js
       - name: Compile all Python files
         run: python -m compileall -q .
       - name: Run regression tests
