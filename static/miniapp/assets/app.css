@@ -129,3 +129,9 @@ button,a,input{font:inherit}button{color:inherit;cursor:pointer}button:focus-vis
 .tm-brand-mark img{width:100%;height:100%;object-fit:contain}
 .tm-install-logo{padding:14px}
 .tm-install-logo img{width:100%;height:100%;object-fit:contain}
+
+.tm-plan-headline{font-size:32px;line-height:1.0;letter-spacing:-.9px;margin:18px 6px 8px;font-weight:850}
+.tm-plan-headline em{font-style:normal;color:var(--tm-cyan)}
+.tm-plans-page .tm-small-lead,.tm-gift-page .tm-small-lead{margin:0 6px 18px}
+.tm-plans-page .tm-plans-brand{margin:12px 0 22px}
+.tm-gift-page .tm-gift-how{margin-top:24px}
