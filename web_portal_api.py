@@ -7,6 +7,7 @@ small set of account operations needed by the public cabinet.
 from __future__ import annotations
 
 import os
+from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -232,10 +233,11 @@ async def web_bootstrap(
 ):
     """Build the cabinet home view from verified subscription and ledger data."""
     subscription = await core.get_subscription_status(request, response, user_id)
-    plans = await core.get_plans(2)
     payments = await core.database.get_user_payments(user_id)
     referrals = await core.database.get_referral_stats_enhanced(user_id)
     active = subscription.get("status") in {"active", "trial", "grace"}
+    max_devices = int(subscription.get("max_devices") or 2)
+    plans = await core.get_plans(max_devices)
     seconds = max(0, int(subscription.get("seconds_remaining") or 0))
     days_left = (seconds + 86399) // 86400
     plan_code = str(subscription.get("plan_code") or "")
@@ -250,7 +252,6 @@ async def web_bootstrap(
     plan = next((item for item in plans["plans"] if item["code"] == period), None)
     if subscription.get("status") == "trial":
         months, title = 0, "Пробный период"
-    max_devices = int(subscription.get("max_devices") or 2)
     mapped_sub = None
     if active:
         mapped_sub = {
@@ -272,7 +273,7 @@ async def web_bootstrap(
     invited = int(referrals.get("total_registrations") or 0)
     earned_kop = int(referrals.get("balance_rub") or 0) * 100
     from constants import get_price_for_months
-    monthly_price, _ = get_price_for_months(1, 2)
+    monthly_price, _ = get_price_for_months(1, max_devices)
     return {
         "bot": "bymevpnbot",
         "balance_kop": 0,
@@ -315,7 +316,9 @@ async def web_subscription_status(
 @router.get("/plans")
 async def web_plans(devices: int = 2):
     from constants import get_price_for_months
-    catalog = await core.get_plans(2)
+    if devices not in (2, 5, 10):
+        raise HTTPException(status_code=422, detail="Выберите 2, 5 или 10 устройств")
+    catalog = await core.get_plans(devices)
     periods = {
         "1m": ("month", 1, "green"),
         "3m": ("m3", 3, "green"),
@@ -337,12 +340,12 @@ async def web_plans(devices: int = 2):
             "tier": tier,
             "gift_rub": int(item["price_rub"]),
         })
-    base_price, _ = get_price_for_months(1, 2)
+    base_price, _ = get_price_for_months(1, devices)
     return {
         "tariffs": tariffs,
         "devices": {
             "base": 2, "extra": 0, "available": False,
-            "reason": "Выберите лимит устройств в карточке тарифа.",
+            "reason": "Лимит: 2, 5 или 10 устройств. Выберите значение кнопками ниже.",
             "month_rub": 0, "rub": 0,
         },
         "topup": {"amounts": [], "min": 0, "max": 0},
@@ -496,7 +499,7 @@ async def web_payment_history(
                 "title": item.get("tariff") or "Покупка ByMeVPN",
                 "method": item.get("method") or "—",
                 "amount": f'{item.get("amount", 0)} {item.get("currency", "RUB")}',
-                "created_at": __import__("datetime").datetime.fromtimestamp(int(item.get("created") or 0), __import__("datetime").timezone.utc).isoformat(),
+                "created_at": datetime.fromtimestamp(int(item.get("created") or 0), timezone.utc).isoformat(),
                 "refunded": item.get("status") == "refunded",
                 "status": item.get("status"),
             }
