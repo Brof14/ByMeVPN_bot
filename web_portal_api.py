@@ -251,7 +251,8 @@ async def web_bootstrap(
     """Build the cabinet home view from verified subscription and ledger data."""
     subscription = await core.get_subscription_status(request, response, user_id)
     payments = await core.database.get_user_payments(user_id)
-    referrals = await core.database.get_referral_stats_enhanced(user_id)
+    telegram_identity = user_id < 1_000_000_000_000
+    referrals = await core.database.get_referral_stats_enhanced(user_id) if telegram_identity else None
     active = subscription.get("status") in {"active", "trial", "grace"}
     from constants import validate_device_limit
     max_devices = validate_device_limit(subscription.get("max_devices") or 2)
@@ -283,8 +284,8 @@ async def web_bootstrap(
             "url": subscription.get("subscription_url"),
         }
     successful = sum(1 for item in payments if item.get("status") == "success" and int(item.get("amount") or 0) > 0)
-    invited = int(referrals.get("total_registrations") or 0)
-    earned_kop = int(referrals.get("balance_rub") or 0) * 100
+    invited = int((referrals or {}).get("total_registrations") or 0)
+    earned_kop = int((referrals or {}).get("balance_rub") or 0) * 100
     from constants import get_price_for_months
     monthly_price, _ = get_price_for_months(1, max_devices)
     return {
@@ -292,15 +293,21 @@ async def web_bootstrap(
         "paid_count": successful,
         "trial_available": bool(subscription.get("trial_available")),
         "month_rub": monthly_price,
-        "friends": {"invited": invited, "earned_kop": earned_kop},
+        "friends": ({"invited": invited, "earned_kop": earned_kop} if referrals is not None else None),
         "subscription": mapped_sub,
     }
 
 
 @router.get("/partner")
 async def web_partner(user_id: int = Depends(get_web_user_id)):
+    if user_id >= 1_000_000_000_000:
+        return {
+            "available": False,
+            "reason": "Партнёрская программа доступна для аккаунтов, созданных через Telegram. Привязка Telegram к email-аккаунту пока не поддерживается.",
+        }
     stats = await core.database.get_referral_stats_enhanced(user_id)
     return {
+        "available": True,
         "link": f"https://t.me/ByMeVPNbot?start=ref_{user_id}",
         "invited": int(stats.get("total_registrations") or 0),
         "paying": int(stats.get("paid_clients") or 0),
