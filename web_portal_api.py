@@ -217,7 +217,6 @@ async def web_profile(user_id: int = Depends(get_web_user_id)):
     db = await core.database.get_db()
     email = ""
     has_password = False
-    identity = None
     for table in ("app_users", "google_accounts"):
         try:
             row = await (await db.execute(
@@ -226,7 +225,6 @@ async def web_profile(user_id: int = Depends(get_web_user_id)):
         except Exception:
             row = None
         if row:
-            identity = row
             email = str(row[0] or "")
             has_password = table == "app_users"
             break
