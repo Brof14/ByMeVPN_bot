@@ -2904,7 +2904,20 @@ async def get_plans(devices: int = 2):
 
 # ---------------------------------------------------------------------------
 @billing_api.post("/payment/create")
-async def api_create_payment(req: PaymentCreateRequest, user_id: int = Depends(get_current_user_id)):
+async def api_create_payment_route(
+    req: PaymentCreateRequest,
+    user_id: int = Depends(get_current_user_id),
+):
+    """HTTP entry point; keeps provider return URLs server-controlled."""
+    return await api_create_payment(req, user_id)
+
+
+async def api_create_payment(
+    req: PaymentCreateRequest,
+    user_id: int = Depends(get_current_user_id),
+    *,
+    return_url: Optional[str] = None,
+):
     """Create an owned, idempotent checkout from the server-owned tariff catalog."""
     from billing_incidents import has_unresolved_access_delivery
     try:
@@ -3134,6 +3147,7 @@ async def api_create_payment(req: PaymentCreateRequest, user_id: int = Depends(g
         idempotency_key=stable_key,
         return_payment_details=True,
         save_payment_method=False,
+        return_url=return_url,
     )
     if not isinstance(result, dict) or not result.get("payment_url") or not result.get("payment_id"):
         raise HTTPException(status_code=502, detail="Не удалось создать платёж. Попробуйте позже")

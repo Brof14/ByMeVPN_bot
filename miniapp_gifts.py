@@ -58,9 +58,22 @@ async def ensure_miniapp_gift_schema(db) -> None:
             paid_at INTEGER,
             redeemed_by INTEGER,
             redeemed_at INTEGER,
+            design TEXT NOT NULL DEFAULT 'largo',
+            message TEXT NOT NULL DEFAULT '',
             UNIQUE(code)
         )"""
     )
+    # Existing installations predate the personalisation columns. SQLite has
+    # no IF NOT EXISTS for ADD COLUMN, so apply each migration once.
+    for column in (
+        "design TEXT NOT NULL DEFAULT 'largo'",
+        "message TEXT NOT NULL DEFAULT ''",
+    ):
+        try:
+            await db.execute(f"ALTER TABLE miniapp_gift_orders ADD COLUMN {column}")
+        except Exception as exc:
+            if "duplicate column name" not in str(exc).lower():
+                raise
     await db.execute(
         """CREATE TABLE IF NOT EXISTS miniapp_blocked_devices (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -106,6 +119,8 @@ async def create_gift_order(
     devices: int,
     amount_rub: int,
     code: str,
+    design: str = "largo",
+    message: str = "",
 ) -> dict:
     from database import get_db
 
@@ -113,9 +128,11 @@ async def create_gift_order(
     db = await get_db()
     await db.execute(
         """INSERT INTO miniapp_gift_orders
-               (buyer_user_id, plan_code, months, days, devices, amount_rub, code, status, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)""",
-        (user_id, plan_code, months, days, devices, amount_rub, code, _now()),
+               (buyer_user_id, plan_code, months, days, devices, amount_rub, code,
+                status, created_at, design, message)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)""",
+        (user_id, plan_code, months, days, devices, amount_rub, code,
+         _now(), design, message),
     )
     await db.commit()
     return await get_gift_by_code(code)
@@ -141,7 +158,8 @@ async def get_gift_by_code(code: str) -> Optional[dict]:
     db = await get_db()
     cursor = await db.execute(
         """SELECT id, buyer_user_id, invoice_id, plan_code, months, days, devices,
-                  amount_rub, code, status, created_at, paid_at, redeemed_by, redeemed_at
+                  amount_rub, code, status, created_at, paid_at, redeemed_by, redeemed_at,
+                  design, message
            FROM miniapp_gift_orders WHERE code = ?""",
         (canonical,),
     )
@@ -157,7 +175,8 @@ async def get_gift_by_invoice(invoice_id: str) -> Optional[dict]:
     db = await get_db()
     cursor = await db.execute(
         """SELECT id, buyer_user_id, invoice_id, plan_code, months, days, devices,
-                  amount_rub, code, status, created_at, paid_at, redeemed_by, redeemed_at
+                  amount_rub, code, status, created_at, paid_at, redeemed_by, redeemed_at,
+                  design, message
            FROM miniapp_gift_orders WHERE invoice_id = ?""",
         (invoice_id,),
     )
@@ -171,7 +190,8 @@ async def list_gift_orders(user_id: int, limit: int = 20) -> list[dict]:
     db = await get_db()
     cursor = await db.execute(
         """SELECT id, buyer_user_id, invoice_id, plan_code, months, days, devices,
-                  amount_rub, code, status, created_at, paid_at, redeemed_by, redeemed_at
+                  amount_rub, code, status, created_at, paid_at, redeemed_by, redeemed_at,
+                  design, message
            FROM miniapp_gift_orders WHERE buyer_user_id = ? ORDER BY created_at DESC LIMIT ?""",
         (user_id, max(1, min(int(limit or 20), 50))),
     )
@@ -197,6 +217,8 @@ def _gift_row_to_dict(row) -> Optional[dict]:
         "paid_at": row[11],
         "redeemed_by": row[12],
         "redeemed_at": row[13],
+        "design": row[14] if len(row) > 14 else "largo",
+        "message": row[15] if len(row) > 15 else "",
     }
 
 

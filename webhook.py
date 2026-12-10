@@ -40,6 +40,7 @@ from bot_style import themed_button as InlineKeyboardButton
 from fastapi import FastAPI, Request, Response
 
 from config import (
+    BOT_TOKEN,
     YOOKASSA_SHOP_ID, YOOKASSA_SECRET_KEY,
     WEBHOOK_HOST, WEBHOOK_PORT, ADMIN_ID, REDIS_URL, YOOKASSA_WEBHOOK_ALLOWED_IPS,
     TELEGRAM_WEBHOOK_SECRET,
@@ -87,6 +88,38 @@ def _is_allowed_yookassa_source(source_ip: str | None) -> bool:
 # Disable the schema endpoint as well as the interactive documentation pages.
 # Setting only docs_url/redoc_url to None still leaves /openapi.json public.
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+
+@app.on_event("startup")
+async def _ensure_delivery_bot() -> None:
+    """Give the API-only process a Bot client for access delivery.
+
+    The web cabinet runs as ``uvicorn webhook:app`` without aiogram polling.
+    Gift redemption still needs an authorized Bot instance to notify the
+    customer, so create one lazily. The polling process installs its own bot
+    before serving, and this handler leaves it untouched.
+    """
+    if getattr(app.state, "bot", None) is not None:
+        return
+    if not BOT_TOKEN:
+        logger.warning("Delivery bot is unavailable: BOT_TOKEN is not configured")
+        return
+    app.state.bot = Bot(BOT_TOKEN)
+    app.state.api_owned_bot = True
+    logger.info("API delivery bot initialized")
+
+
+@app.on_event("shutdown")
+async def _close_delivery_bot() -> None:
+    if not getattr(app.state, "api_owned_bot", False):
+        return
+    try:
+        await app.state.bot.session.close()
+    except Exception:
+        logger.exception("Could not close the API delivery bot session")
+    finally:
+        app.state.bot = None
+        app.state.api_owned_bot = False
 
 
 async def collect_connection_page_metrics(request: Request) -> Response:
@@ -883,6 +916,26 @@ async def _process_miniapp_gift_payment(
         amount = int(gift["amount_rub"])
     except (TypeError, ValueError):
         logger.error("Gift invoice %s has invalid order data", payment_id)
+        return
+    # Bind the verified provider payment to the order it claims to pay. The
+    # invoice id already links them, but a mismatched amount or gift code means
+    # the order was tampered with and must be reconciled by hand.
+    metadata = payment.get("metadata") if isinstance(payment, dict) else None
+    metadata = metadata if isinstance(metadata, dict) else {}
+    expected_code = str(metadata.get("gift_code") or "")
+    try:
+        paid_kop = int(round(float((payment.get("amount") or {}).get("value") or 0) * 100))
+    except (TypeError, ValueError, AttributeError):
+        paid_kop = 0
+    if (expected_code and expected_code != str(gift["code"])) or paid_kop != amount * 100:
+        logger.error(
+            "Gift invoice %s does not match its verified payment (paid_kop=%s expected_kop=%s)",
+            payment_id, paid_kop, amount * 100,
+        )
+        await _notify_admin(
+            bot,
+            f"⚠️ Платёж подарка {payment_id}: сумма или код не совпадают с заказом. Требуется сверка.",
+        )
         return
     await mark_gift_paid(payment_id, gift["code"])
     try:

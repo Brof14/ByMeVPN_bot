@@ -6,6 +6,7 @@ small set of account operations needed by the public cabinet.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 from datetime import datetime, timezone
@@ -23,6 +24,19 @@ COOKIE_PATH = "/api/v1/web"
 COOKIE_DOMAIN = os.getenv("WEB_PORTAL_COOKIE_DOMAIN", "").strip().lstrip(".")
 ACCESS_MAX_AGE = 30 * 24 * 60 * 60
 REFRESH_MAX_AGE = 90 * 24 * 60 * 60
+
+PLAN_ALIASES = {"month": "1m", "m3": "3m", "m6": "6m", "m12": "12m"}
+GIFT_PERIODS = {"1m": 1, "3m": 3, "6m": 6, "12m": 12}
+GIFT_DESIGNS = {"largo", "birthday", "thanks", "friend"}
+
+
+def _site_url(path: str) -> str:
+    from config import APP_PUBLIC_URL
+
+    base = str(APP_PUBLIC_URL or "").rstrip("/")
+    if not base.startswith("https://"):
+        return ""
+    return f"{base}{path}"
 
 
 def _set_session_cookies(response: Response, tokens: dict[str, str]) -> None:
@@ -406,10 +420,35 @@ async def web_plans(devices: int = 2):
 @router.post("/quote")
 async def web_quote(payload: dict):
     code = str(payload.get("code") or "")
-    if code.startswith(("gift:", "topup:")) or code == "device":
+    if code.startswith("gift:"):
+        period = PLAN_ALIASES.get(code.split(":", 1)[1], code.split(":", 1)[1])
+        months = GIFT_PERIODS.get(period)
+        if not months:
+            raise HTTPException(status_code=400, detail="Неизвестный период подарка")
+        catalog = await core.get_plans(2)
+        selected = next((item for item in catalog["plans"] if item["code"] == period), None)
+        if not selected:
+            raise HTTPException(status_code=400, detail="Неизвестный тариф")
+        amount = int(selected["price_rub"])
+        total_kop = amount * 100
+        return {
+            "code": code,
+            "lines": [{"title": f"Подарок: {selected['name']}", "rub": amount}],
+            "total": amount,
+            "rub": amount,
+            "discount": 0,
+            "note": "Подарочная карта на 2 устройства",
+            "methods": {"yookassa": True, "crypto": False},
+            "fees": {"yookassa": 0, "crypto": 0},
+            "pay": {
+                "yookassa": {"fee_kop": 0, "total_kop": total_kop},
+            },
+            "devices": None,
+            "tariff": selected,
+        }
+    if code.startswith("topup:") or code == "device":
         raise HTTPException(status_code=501, detail="Этот тип покупки пока недоступен в кабинете")
-    aliases = {"month": "1m", "m3": "3m", "m6": "6m", "m12": "12m"}
-    period = aliases.get(code, code)
+    period = PLAN_ALIASES.get(code, code)
     devices = payload.get("devices")
     if devices is None:
         devices = 2
@@ -488,6 +527,69 @@ async def web_unlink_device(
     return await core.delete_device(device_id, user_id)
 
 
+async def _create_web_gift(period: str, payload: dict, user_id: int) -> dict:
+    """Create a real YooKassa gift invoice owned by the signed-in customer."""
+    if os.getenv("MOBILE_V2_WEBHOOK_GUARD_ENABLED") != "1":
+        raise HTTPException(status_code=503, detail="Покупка подарков временно недоступна")
+    months = GIFT_PERIODS.get(period)
+    if not months:
+        raise HTTPException(status_code=400, detail="Неизвестный период подарка")
+    catalog = await core.get_plans(2)
+    selected = next((item for item in catalog["plans"] if item["code"] == period), None)
+    if not selected:
+        raise HTTPException(status_code=400, detail="Неизвестный тариф")
+    amount_rub = int(selected["price_rub"])
+    days = int(selected["days"])
+    design = str(payload.get("design") or "largo").strip().lower()
+    if design not in GIFT_DESIGNS:
+        design = "largo"
+    message = str(payload.get("message") or "").strip()[:200]
+
+    from miniapp_gifts import attach_gift_invoice, create_gift_order, new_gift_code
+    from payments import create_yookassa_payment
+
+    code = new_gift_code()
+    await create_gift_order(
+        user_id, period, months, days, 2, amount_rub, code, design, message,
+    )
+    stable_key = hashlib.sha256(
+        f"bymevpn-web-gift:{user_id}:{code}".encode()
+    ).hexdigest()
+    created = await create_yookassa_payment(
+        amount_rub=amount_rub,
+        description=f"ByMeVPN — подарок {days} дней",
+        user_id=user_id,
+        days=days,
+        devices=2,
+        months=months,
+        extra_metadata={
+            "app_payment": "1",
+            "purpose": "gift",
+            "gift_code": code,
+            "gift_days": str(days),
+            "gift_devices": "2",
+            "plan_code": f"{period}_d2",
+        },
+        idempotency_key=stable_key,
+        return_payment_details=True,
+        save_payment_method=False,
+        return_url=_site_url("/my/gifts?paid=1") or None,
+    )
+    if not isinstance(created, dict) or not created.get("payment_url") or not created.get("payment_id"):
+        raise HTTPException(status_code=502, detail="Не удалось создать платёж. Попробуйте позже")
+    await attach_gift_invoice(code, str(created["payment_id"]))
+    return {
+        "payment_url": created["payment_url"],
+        "invoice_id": str(created["payment_id"]),
+        "provider": "yookassa",
+        "code": code,
+        "days": days,
+        "devices": 2,
+        "amount_rub": amount_rub,
+        "months": months,
+    }
+
+
 @router.post("/payment/create")
 async def web_create_payment(
     payload: dict,
@@ -497,10 +599,12 @@ async def web_create_payment(
     _assert_same_origin(request)
     code = str(payload.get("code") or "")
     provider = str(payload.get("provider") or "yookassa")
-    if code.startswith("gift:") or code.startswith("topup:") or code == "device":
+    if code.startswith("gift:"):
+        period = PLAN_ALIASES.get(code.split(":", 1)[1], code.split(":", 1)[1])
+        return await _create_web_gift(period, payload, user_id)
+    if code.startswith("topup:") or code == "device":
         raise HTTPException(status_code=501, detail="Этот тип покупки пока недоступен в кабинете")
-    plan_aliases = {"month": "1m", "m3": "3m", "m6": "6m", "m12": "12m"}
-    period = plan_aliases.get(code, code)
+    period = PLAN_ALIASES.get(code, code)
     devices = payload.get("devices", 2)
     if devices not in (2, 5, 10):
         raise HTTPException(status_code=422, detail="Выберите 2, 5 или 10 устройств")
@@ -515,6 +619,7 @@ async def web_create_payment(
             provider=provider,
         ),
         user_id,
+        return_url=_site_url("/my/pay?paid=1") or None,
     )
     return {
         "payment_url": result["payment_url"],
@@ -554,6 +659,74 @@ async def web_payment_history(
             for item in result["items"]
         ],
     }
+
+
+def _gift_status(value: str | None) -> str:
+    if value == "paid":
+        return "active"
+    return value or "pending"
+
+
+async def _gift_titles() -> dict[str, str]:
+    catalog = await core.get_plans(2)
+    return {item["code"]: item["name"] for item in catalog["plans"]}
+
+
+@router.get("/gifts")
+async def web_gifts(user_id: int = Depends(get_web_user_id)):
+    from miniapp_gifts import list_gift_orders
+
+    orders = await list_gift_orders(user_id)
+    titles = await _gift_titles()
+    return {
+        "gifts": [
+            {
+                "code": item["code"],
+                "title": titles.get(item["plan_code"], item["plan_code"]),
+                "design": item.get("design") or "largo",
+                "message": item.get("message") or "",
+                "status": _gift_status(item.get("status")),
+                "days": int(item.get("days") or 0),
+                "created_at": int(item.get("created_at") or 0),
+                "link": _site_url(f"/my/gift#{item['code']}"),
+            }
+            for item in orders
+        ],
+    }
+
+
+@router.get("/gift/{code}")
+async def web_gift_detail(
+    code: str,
+    user_id: int = Depends(get_web_user_id),
+):
+    from miniapp_gifts import get_gift_by_code
+
+    gift = await get_gift_by_code(code)
+    if not gift:
+        raise HTTPException(status_code=404, detail="Подарочный код не найден")
+    titles = await _gift_titles()
+    return {
+        "code": gift["code"],
+        "title": titles.get(gift["plan_code"], gift["plan_code"]),
+        "design": gift.get("design") or "largo",
+        "message": gift.get("message") or "",
+        "status": _gift_status(gift.get("status")),
+        "days": int(gift.get("days") or 0),
+        "mine": int(gift["buyer_user_id"]) == int(user_id),
+    }
+
+
+@router.post("/gift/{code}/redeem")
+async def web_gift_redeem(
+    code: str,
+    request: Request,
+    user_id: int = Depends(get_web_user_id),
+):
+    _assert_same_origin(request)
+    return await core.miniapp_gift_redeem(
+        core.MiniAppGiftRedeemRequest(code=code), request, user_id,
+    )
 
 
 @router.get("/connection")

@@ -290,6 +290,32 @@ class TestMiniAppGiftWebhookBranch(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(gift["status"], "paid")
         self.assertTrue(bot.send_message.await_count >= 1)
 
+    async def test_tampered_amount_never_marks_the_gift_as_paid(self):
+        db = await aiosqlite.connect(":memory:")
+        await miniapp_gifts.ensure_miniapp_gift_schema(db)
+        patcher = patch.object(database, "get_db", new=AsyncMock(return_value=db))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.addCleanup(db.close)
+        await miniapp_gifts.create_gift_order(100, "6m", 6, 240, 2, 552, "LLLLL-MMMMM")
+        await miniapp_gifts.attach_gift_invoice("LLLLL-MMMMM", "pay-gift-10")
+        bot = MagicMock()
+        bot.send_message = AsyncMock()
+        from webhook import _process_miniapp_gift_payment
+
+        payment = {
+            "id": "pay-gift-10",
+            "status": "succeeded",
+            # A one-ruble invoice cannot pay a 552-ruble gift.
+            "amount": {"value": "1.00", "currency": "RUB"},
+            "metadata": {"purpose": "gift", "gift_code": "LLLLL-MMMMM"},
+        }
+        with patch("database.record_payment_idempotent", new=AsyncMock()) as ledger:
+            await _process_miniapp_gift_payment(bot, "pay-gift-10", payment)
+        gift = await miniapp_gifts.get_gift_by_code("LLLLL-MMMMM")
+        self.assertEqual(gift["status"], "pending")
+        ledger.assert_not_awaited()
+
 
 if __name__ == "__main__":
     unittest.main()
