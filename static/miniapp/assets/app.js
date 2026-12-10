@@ -555,7 +555,7 @@
         case "payment-method":go("payment-method");state.paymentMethodData=await api("/miniapp/payment-method");render();break;
         case "support":go("support");break;
         case "copy-device-id":await copyText(state.selectedDevice&&state.selectedDevice.id,"ID устройства скопирован");break;
-        case "connect":go("connect");break;
+        case "connect":state.purchaseCompleted=false;go("connect");break;
         case "platform":state.selectedPlatform=el.dataset.platform;state.selectedClient="happ";go("client-choice");break;
         case "client":state.selectedClient=el.dataset.client;state.connection=null;go("install-guide");break;
         case "install-guide":state.connection=null;go("install-guide");break;
