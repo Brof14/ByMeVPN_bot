@@ -6,7 +6,7 @@
   const cacheKey = "bymevpn-miniapp-session-v1";
   const state = {
     access: "", refresh: "", user: null, subscription: null, devices: [], payments: [],
-    giveaway: null, renewal: null, paymentMethodData: null, screen: "home", previous: "home",
+    giveaway: null, renewal: null, paymentMethodData: null, screen: "home", previous: "home", selectedDevices: 2, planCatalog: null, selectedPlan: null, paymentOrder: null, paymentProvider: "yookassa",
     selectedPlatform: "android", selectedClient: "happ", selectedDevice: null,
     connection: null, busy: false, error: "", notice: "", confirmDevice: null, emailPending: false, emailCandidate: "", emailLoginPending: false, emailLoginCandidate: "", giftPeriod: "1m"
   };
@@ -92,6 +92,11 @@
     state.deviceLimit=data.device_limit||state.subscription.max_devices||0;
     state.payments=[];state.historyLoaded=false;
     state.giveaway=null;state.renewal=null;
+    api("/devices").then(data=>{
+      state.devices=(data.devices||data.items||[]).map(d=>({id:d.id,name:d.name||d.device_model||d.model||"Устройство",platform:d.platform||d.os||"Неизвестная система",last_seen:d.last_seen||d.last_active||"",is_current:!!d.is_current}));
+      state.deviceLimit=data.device_limit||state.deviceLimit;state.devicesLoaded=true;
+      if(state.screen==="home")render();
+    }).catch(()=>{});
     api("/miniapp/giveaway").then(giveaway=>{
       state.giveaway=giveaway.active?giveaway.campaign:null;
       if(["home","bonus"].includes(state.screen))render();
@@ -251,6 +256,157 @@
     const device=state.selectedDevice;
     return page("Поддержка",'<div class="empty-state"><div class="empty-symbol">?</div><h2>Нужна помощь?</h2><p>Напиши в поддержку ByMeVPN. Приложи описание проблемы и устройство, на котором она возникла.</p>'+(device?'<p class="muted small">Устройство: '+esc(device.name)+' · ID '+esc(device.id)+'</p><button class="button secondary full" data-action="copy-device-id">Скопировать ID устройства</button>':'')+'<a class="button primary full section-block" href="https://t.me/ByMeVPNSupportBot" target="_blank" rel="noopener">Написать в поддержку</a></div>');
   }
+
+  // Tamaev VPN reference recreation: presentation layer only; existing ByMeVPN APIs remain authoritative.
+  function shell(content){
+    return '<main class="tm-main">'+content+'</main><footer class="tm-footer">@ByMeVPNbot</footer>';
+  }
+  function page(title,body){
+    return shell('<section class="tm-page"><div class="tm-page-head"><button class="tm-back" data-action="back" aria-label="Назад">‹</button><h1>'+title+'</h1></div>'+body+'</section>');
+  }
+  function menuItem(symbol,title,description,action){
+    return '<button class="tm-row" data-action="'+action+'"><span class="tm-row-icon">'+symbol+'</span><span class="tm-row-copy"><strong>'+title+'</strong><small>'+description+'</small></span><span class="tm-arrow">›</span></button>';
+  }
+  function askConfirm(message){
+    return new Promise(resolve=>{
+      const old=document.getElementById("tm-confirm");if(old)old.remove();
+      const wrap=document.createElement("div");wrap.id="tm-confirm";wrap.className="tm-overlay";
+      wrap.innerHTML='<div class="tm-sheet"><div class="tm-grabber"></div><div class="tm-sheet-title">ПОДТВЕРЖДЕНИЕ</div><div class="tm-confirm-copy">'+esc(message)+'</div><button class="tm-button tm-button-white" data-choice="yes">Подтвердить</button><button class="tm-button tm-button-glass" data-choice="no">Отмена</button></div>';
+      wrap.addEventListener("click",event=>{
+        const choice=event.target.closest("[data-choice]");if(!choice&&event.target===wrap){wrap.remove();resolve(false);return;}
+        if(choice){const yes=choice.dataset.choice==="yes";wrap.remove();resolve(yes);}
+      });
+      document.body.appendChild(wrap);
+    });
+  }
+  function home(){
+    const sub=state.subscription||{},isActive=active(sub),days=daysLeft(sub);
+    const renewal=state.renewal||{};
+    const status=isActive?(sub.status==="trial"?"Пробная версия":"Подписка активна"):"Подписка не активна";
+    const expires=date(sub.expires_at_unix);
+    const devices=state.devicesLoaded?state.devices:[];
+    const deviceRows=devices.slice(0,2).map(d=>'<button class="tm-device-line" data-action="device-detail" data-id="'+esc(d.id)+'"><span>'+esc(d.name||"Устройство")+'</span><b>›</b></button>').join("");
+    const devicePanel='<section class="tm-devices-panel"><div class="tm-device-caption">Устройств подключено '+(state.devicesLoaded?devices.length:"—")+' из '+esc(state.deviceLimit||sub.max_devices||"—")+'</div>'+(deviceRows||'<div class="tm-device-empty">'+(state.devicesLoaded?"Пока нет подключённых устройств":"Загружаем устройства…")+'</div>')+'<button class="tm-device-manage" data-action="devices">Все устройства <span>›</span></button></section>';
+    const raffle=state.giveaway?'<button class="tm-raffle" data-action="bonus"><span class="tm-raffle-icon">✦</span><span><strong>'+esc(state.giveaway.title||"Розыгрыш")+'</strong><small>Мои билеты · '+esc(state.giveaway.referral_count||0)+'<br>Открыть розыгрыш</small></span><b>›</b></button>':'';
+    return shell('<section class="tm-home">'+
+      '<div class="tm-brandline">BYMEVPN</div>'+
+      '<h1 class="tm-home-title">Мой аккаунт</h1>'+
+      '<div class="tm-account-stats"><div><strong>'+esc(status)+'</strong><small>'+(isActive?(days===null?"Доступ активен":"Осталось "+days+" дня"):"Нужна подписка")+'</small></div><i></i><div><strong>Продление</strong><small>'+(isActive?esc(expires):"Не активировано")+'</small></div></div>'+
+      '<button class="tm-manage-sub" data-action="subscription"><span>♙</span> Управлять подпиской <b>›</b></button>'+
+      devicePanel+raffle+
+      '<button class="tm-gift-banner" data-action="gift"><span>ПОДАРИТЬ<br>VPN</span><b>✧</b></button>'+
+      '<div class="tm-home-actions"><button data-action="support">ⓘ Поддержка <b>›</b></button><button data-action="share-bot">↗ Поделиться <b>›</b></button></div>'+
+      '<div class="tm-home-bottom">'+menuItem("✉","Резервный вход","Восстановление доступа по email","backup")+'</div>'+
+    '</section>');
+  }
+  function subscription(){
+    const sub=state.subscription||{},isActive=active(sub),days=daysLeft(sub),renewal=state.renewal||{};
+    const method=state.paymentMethodData||{};
+    return page("ПОДПИСКА",
+      '<section class="tm-sub-section"><h2>Текущий план</h2><strong class="tm-current-plan">'+esc(sub.plan_name||(isActive?"Активная подписка":"Нет активной подписки"))+'</strong><p>'+(isActive?esc(days===null?"Доступ активен":"Осталось "+days+" дней"):"Подписка не активна")+'</p><button class="tm-glass-row" data-action="plans">◉ Сменить план <b>›</b></button></section>'+
+      '<section class="tm-sub-section"><h2>Способ оплаты</h2><div class="tm-payment-method">▰ &nbsp; '+esc(method.payment_method_title||"Способ оплаты не привязан")+'</div><button class="tm-glass-row" data-action="payment-method">✎ Изменить карту <b>›</b></button></section>'+
+      '<section class="tm-sub-section"><h2>Резервный вход</h2><button class="tm-glass-row" data-action="backup">⚿ Резервный вход <b>›</b></button></section>'+
+      '<section class="tm-sub-section tm-sub-cancel">'+(renewal.auto_renew?'<button class="tm-glass-row tm-cancel" data-action="cancel-renewal">Отменить автопродление</button>':renewal.can_enable?'<button class="tm-glass-row" data-action="enable-renewal">Включить автопродление</button>':'<p class="tm-sub-note">Автопродление не подключено.</p>')+'</section>');
+  }
+  function planPlaceholder(){
+    const catalog=state.planCatalog;
+    if(!catalog)return page("Выбери новый тариф",'<div class="tm-loading">Загружаем актуальные тарифы…</div>');
+    const periods=[["12m","12 месяцев"],["6m","6 месяцев"],["1m","1 месяц"]];
+    const cards=periods.map(([prefix,label])=>{
+      const p=(catalog.plans||[]).find(x=>String(x.code||"").startsWith(prefix+"_d"+state.selectedDevices));
+      if(!p)return "";
+      const months=Number(prefix.replace("m",""))||1;
+      const duration=Math.max(months,Math.round(Number(p.days||months*30)/30));
+      const bonus=Math.max(0,duration-months);
+      return '<button class="tm-plan-card '+(state.selectedPlan&&state.selectedPlan.code===p.code?"selected":"")+'" data-action="plan-select" data-code="'+esc(p.code)+'"><span class="tm-plan-period">'+label+'</span>'+(bonus?'<span class="tm-plan-bonus">+'+bonus+' мес.</span>':'')+'<span class="tm-plan-total">'+money(p.price_rub,"RUB")+'</span><span class="tm-plan-month">'+Math.round(Number(p.price_rub||0)/duration)+' ₽ / месяц</span><span class="tm-plan-days">'+esc(p.days)+' дней доступа</span></button>';
+    }).join("");
+    return page("Выбери новый тариф",'<div class="tm-plans-brand"><span class="tm-brand-mark">B</span><div><strong>ByMeVPN</strong><small>Все тарифы · '+state.selectedDevices+' устройства</small></div></div><div class="tm-device-tiers">'+[2,5,10].map(n=>'<button class="'+(state.selectedDevices===n?"active":"")+'" data-action="plan-device" data-devices="'+n+'">'+n+' устройств</button>').join("")+'</div><div class="tm-plan-list">'+cards+'</div><div class="tm-plan-note">Оплата за весь период. Доступ и цены загружаются из действующего каталога ByMeVPN.</div>'+(catalog.purchase_enabled?'<button class="tm-button tm-button-white tm-plan-continue" data-action="plan-continue" '+(state.selectedPlan?"":"disabled")+'>'+(state.selectedPlan?"Продолжить за "+money(state.selectedPlan.price_rub,"RUB"):"Выбери период")+'</button>':'<button class="tm-button tm-button-white tm-plan-continue" disabled>Оплата в Mini App временно недоступна</button>'));
+  }
+  function payment(){
+    const p=state.selectedPlan||{};
+    const enabled=!!(state.planCatalog&&state.planCatalog.purchase_enabled);
+    return page("ОПЛАТА",'<section class="tm-pay-sheet"><div class="tm-grabber"></div><div class="tm-pay-head"><strong>BYMEVPN</strong><span>RUB</span></div><div class="tm-pay-summary"><span>'+esc(p.name||"Подписка")+'</span><strong>'+money(p.price_rub,"RUB")+'</strong><small>'+esc(p.days||"")+' дней · '+esc(p.devices||"")+' устройств</small></div><button class="tm-pay-option" data-action="pay" data-provider="yookassa" '+(enabled?"":"disabled")+'><span class="tm-pay-logo">Ю</span><span><strong>Банковская карта</strong><small>Оплата через ЮKassa</small></span><b>›</b></button><button class="tm-pay-option" data-action="pay" data-provider="crypto" '+(enabled?"":"disabled")+'><span class="tm-pay-logo crypto">₿</span><span><strong>CryptoBot</strong><small>Оплата криптовалютой</small></span><b>›</b></button><p class="tm-pay-legal">Оплачивая подписку, ты соглашаешься с условиями сервиса. Уже действующие способы оплаты в боте не меняются.</p></section>');
+  }
+  function paymentPending(){
+    const p=state.selectedPlan||{};
+    return page("ОЖИДАНИЕ ОПЛАТЫ",'<div class="tm-success"><div class="tm-success-icon">◷</div><h2>Заверши оплату</h2><p>После подтверждения платежа подписка активируется автоматически.</p><button class="tm-button tm-button-white" data-action="check-payment">Проверить оплату</button><button class="tm-button tm-button-glass" data-action="back">Назад</button></div>');
+  }
+  function devices(){
+    const rows=state.devices.map(d=>'<button class="tm-device-item" data-action="device-detail" data-id="'+esc(d.id)+'"><span class="tm-device-symbol">▣</span><span><strong>'+esc(d.name||"Устройство")+'</strong><small>'+esc(d.platform||"")+' · '+esc(d.last_seen||"")+'</small></span><b>›</b></button>').join("");
+    return page("Устройства",'<div class="tm-device-count">'+state.devices.length+' <small>из '+esc(state.deviceLimit||"—")+' устройств</small></div>'+(rows?'<div class="tm-device-list">'+rows+'</div>':'<div class="tm-empty">Пока нет подключённых устройств.</div>')+'<button class="tm-button tm-button-white" data-action="connect">Подключить устройство</button>');
+  }
+  function deviceDetail(){
+    const d=state.selectedDevice||{};
+    return page("УСТРОЙСТВО",'<div class="tm-device-hero"><div class="tm-device-large">▱</div><h2>'+esc(d.name||"Устройство")+'</h2><p>Подключено '+esc(d.last_seen||"недавно")+'</p></div><button class="tm-button tm-button-white" data-action="reconnect">Переподключить</button><p class="tm-center-note">Заново добавит VPN в приложение</p><div class="tm-detail-separator"></div><button class="tm-button tm-button-remove" data-action="remove-device">Убрать устройство</button><p class="tm-center-note">VPN отключится — сможешь подключить другое устройство.</p><p class="tm-block-note">Устройство потеряно или у другого человека? <a href="https://t.me/ByMeVPNSupportBot" target="_blank" rel="noopener">Написать в поддержку</a></p>');
+  }
+  function connect(){
+    const options=[
+      ["ios","●","Apple","iPhone, iPad, Mac"],
+      ["android","◈","Android","Телефоны, планшеты"],
+      ["windows","▦","Windows","ПК, ноутбуки"]
+    ];
+    const rows=options.map(([id,ico,name,desc])=>'<button class="tm-platform" data-action="platform" data-platform="'+id+'"><span>'+ico+'</span><div><strong>'+name+'</strong><small>'+desc+'</small></div><b>›</b></button>').join("");
+    return page("Выбери устройство",'<div class="tm-platform-list">'+rows+'<button class="tm-platform" data-action="tv-platforms"><span>▰</span><div><strong>ТВ</strong><small>Apple TV, Android TV</small></div><b>›</b></button></div><div class="tm-sub-link" data-action="copy-picker">'+(state.connection&&state.connection.subscription_url?esc(state.connection.subscription_url):"Скопировать ссылку подписки")+'　▢</div><p class="tm-center-note">Другое устройство — <a href="https://t.me/ByMeVPNSupportBot">напиши в поддержку →</a></p>');
+  }
+  function tvPlatforms(){
+    return page("Выбери ТВ",'<div class="tm-platform-list"><button class="tm-platform" data-action="platform" data-platform="appletv"><span>●</span><div><strong>Apple TV</strong><small>HAPP для tvOS</small></div><b>›</b></button><button class="tm-platform" data-action="platform" data-platform="androidtv"><span>◈</span><div><strong>Android TV</strong><small>HAPP для Android TV</small></div><b>›</b></button></div>');
+  }
+  function clientChoice(){
+    const p=platforms[state.selectedPlatform]||platforms.android;
+    const options=p.clients.map(id=>'<button class="tm-choice" data-action="client" data-client="'+id+'"><span class="tm-client-logo"><img src="/app/assets/'+id+'.png" alt="'+clientNames[id]+'"></span><strong>Да, установлен '+clientNames[id]+'</strong></button>').join("");
+    return page("Какое приложение установлено?",'<div class="tm-client-heading"><div class="tm-client-mark">H</div><h2>У тебя установлен<br><em>HAPP или INCY?</em></h2><p>Проверь, есть ли одно из этих приложений на устройстве.</p></div><div class="tm-choice-list">'+options+'<button class="tm-button tm-button-glass" data-action="install-guide">Нет этих приложений</button></div>');
+  }
+  function installGuide(){
+    const p=platforms[state.selectedPlatform]||platforms.android;
+    const client=clientNames[state.selectedClient]||"HAPP";
+    const download=clientDownload(state.selectedPlatform,state.selectedClient);
+    const tv=state.selectedPlatform==="appletv"||state.selectedPlatform==="androidtv";
+    return page("Установка "+client,'<div class="tm-install-logo">'+(state.selectedClient==="happ"?"H":"I")+'</div><h2 class="tm-big-heading">ByMeVPN работает через приложение <em>'+client+'.</em></h2><p class="tm-lead">Установи его по кнопке внизу и вернись сюда, чтобы завершить настройку.</p>'+(tv?'<p class="tm-lead">Установи HAPP на телевизор через магазин приложений.</p>':'')+'<a class="tm-button tm-button-white" href="'+esc(download)+'" target="_blank" rel="noopener">Скачать '+client+'</a><button class="tm-button tm-button-glass tm-installed" data-action="app-installed">Уже установил '+client+'</button>');
+  }
+  function connectionSetup(){
+    const data=state.connection||{};
+    const qr=state.selectedClient==="incy"?data.qr_incy_svg:data.qr_svg;
+    const client=clientNames[state.selectedClient]||"HAPP";
+    const tv=state.selectedPlatform==="appletv"||state.selectedPlatform==="androidtv";
+    return page("Последний шаг — подключение.",'<p class="tm-lead">Нажми кнопку снизу — '+client+' откроется и добавит VPN автоматически.</p><p class="tm-lead">Тебе останется только включить VPN и дать все разрешения.</p>'+(qr?'<div class="tm-qr">'+qr+'</div>':'<div class="tm-qr tm-qr-loading">Готовим QR-код…</div>')+'<button class="tm-button tm-button-white" data-action="open-client">Подключиться</button><button class="tm-button tm-button-glass" data-action="confirm-connected">Готово, всё работает</button><button class="tm-sub-link" data-action="copy-sub">Скопировать ссылку подписки　▢</button><p class="tm-center-note">Или нажми на поле, чтобы скопировать ключ</p><a class="tm-help-link" href="https://t.me/ByMeVPNSupportBot" target="_blank" rel="noopener">Нужна помощь?</a>');
+  }
+  function success(){
+    return page("ГОТОВО",'<div class="tm-success"><div class="tm-success-icon">✓</div><h2>Устройство<br><em>подключено.</em></h2><p>Включи VPN на новом устройстве — теперь подписка добавлена.</p><button class="tm-button tm-button-white" data-action="home">Готово</button></div>');
+  }
+  function history(){
+    const items=state.payments.map(p=>'<div class="tm-history-item"><strong>'+esc(date(p.created))+'</strong><span>'+esc(p.tariff||((p.days||0)+" дней"))+' — '+money(p.amount,p.currency)+'</span><small>'+esc(p.method||"Оплата")+' · '+(p.status==="success"?"Успешно":esc(p.status||"В обработке"))+'</small></div>').join("");
+    return page("ПОКУПКИ",'<h2 class="tm-history-title">История</h2><div class="tm-history-label">Платежи</div>'+(items||'<p class="tm-muted">Покупок пока нет.</p>'));
+  }
+  function bonus(){
+    const g=state.giveaway;
+    if(!g)return page("МОИ БИЛЕТЫ",'<div class="tm-empty">Сейчас нет активного розыгрыша.</div>');
+    return page("МОИ БИЛЕТЫ",'<section class="tm-raffle-detail"><h2>'+esc(g.title)+'</h2><p>'+esc(g.description||"Участвуй в розыгрыше ByMeVPN.")+'</p><div><strong>'+esc(g.referral_count||0)+'</strong><small>приглашено</small><strong>'+esc(g.participants||0)+'</strong><small>участников</small></div>'+(g.joined?'<p>Ты участвуешь в розыгрыше.</p>':'<button class="tm-button tm-button-white" data-action="join-giveaway" data-id="'+esc(g.id)+'">Участвовать</button>')+'<button class="tm-button tm-button-glass" data-action="share-giveaway">Пригласить друзей</button></section>');
+  }
+  function gift(){
+    const periods=[["12m","12 месяцев"],["6m","6 месяцев"],["1m","1 месяц"]];
+    return page("Выбери период подарка",'<p class="tm-small-lead">Все тарифы = 2 устройства.</p><div class="tm-plan-list">'+periods.map(([code,label])=>'<button class="tm-plan-card '+(state.giftPeriod===code?"selected":"")+'" data-action="gift-period" data-period="'+code+'"><span class="tm-plan-period">'+label+'</span><span class="tm-plan-total">Подарочная подписка</span><span class="tm-plan-month">Разовый платёж</span></button>').join("")+'</div><div class="tm-gift-how"><h3>Как это работает</h3><p>1. Выбери период и оплати<br>2. Получи ссылку<br>3. Отправь другу в Telegram<br>4. Билеты начислятся после активации подарка.</p></div><button class="tm-button tm-button-white" disabled>Подарить — оформление недоступно</button>');
+  }
+  function paymentMethod(){
+    const method=state.paymentMethodData||{};
+    return page("Способ оплаты",'<section class="tm-sub-section"><h2>Способ оплаты</h2><div class="tm-payment-method">'+esc(method.payment_method_title||"Карта не привязана")+'</div><p class="tm-muted">'+(method.has_payment_method?"Сохранённый способ оплаты":"Способ оплаты не сохранён")+'</p><button class="tm-button tm-button-white" disabled>Изменить карту</button></section>');
+  }
+  function profile(){
+    return page("Мой аккаунт",'<div class="tm-profile"><div class="tm-profile-avatar">'+esc(((state.user&&state.user.name)||"B")[0].toUpperCase())+'</div><h2>'+esc(state.user&&state.user.name||"Пользователь ByMeVPN")+'</h2><p>'+esc(state.user&&state.user.email||"Telegram-аккаунт")+'</p></div><button class="tm-glass-row" data-action="backup">Резервный вход <b>›</b></button><a class="tm-button tm-button-white" href="https://t.me/ByMeVPNSupportBot" target="_blank" rel="noopener">Поддержка</a><button class="tm-button tm-button-glass" data-action="logout">Выйти из аккаунта</button>');
+  }
+  function backup(){
+    const email=state.user&&state.user.email||"";
+    if(email)return page("РЕЗЕРВНЫЙ ВХОД",'<div class="tm-reserve"><div class="tm-reserve-icon">⚿</div><h2><em>Резервный</em> вход</h2><p>Привязанный email</p><div class="tm-email-value">'+esc(email)+'</div><p class="tm-muted">Сможешь входить в аккаунт, даже когда Telegram недоступен.</p></div>');
+    if(state.emailPending)return page("ПОДТВЕРЖДЕНИЕ EMAIL",'<div class="tm-reserve"><h2>Введи код</h2><p>Мы отправили код на '+esc(state.emailCandidate)+'</p><input class="tm-input" id="backup-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"><button class="tm-button tm-button-white" data-action="email-verify">Получить доступ</button><button class="tm-button tm-button-glass" data-action="email-back">Назад</button></div>');
+    return page("РЕЗЕРВНЫЙ ВХОД",'<div class="tm-reserve"><div class="tm-reserve-icon">⚿</div><h2><em>Резервный</em> вход</h2><p>Привяжи email — сможешь входить и оплачивать на сайте, даже когда Telegram недоступен.</p><input class="tm-input" id="backup-email" type="email" autocomplete="email" placeholder="Введи свой E-mail"><button class="tm-button tm-button-white tm-reserve-submit" data-action="email-request">Получить код</button><button class="tm-text-link" data-action="skip-backup">Пропустить</button></div>');
+  }
+  function support(){
+    const device=state.selectedDevice;
+    return page("ПОДДЕРЖКА",'<div class="tm-reserve"><div class="tm-reserve-icon">?</div><h2>Нужна помощь?</h2><p>Напиши в поддержку ByMeVPN. Поможем с подключением и аккаунтом.</p>'+(device?'<p class="tm-muted">Устройство: '+esc(device.name)+' · ID '+esc(device.id)+'</p><button class="tm-button tm-button-glass" data-action="copy-device-id">Скопировать ID</button>':'')+'<a class="tm-button tm-button-white" href="https://t.me/ByMeVPNSupportBot" target="_blank" rel="noopener">Написать в поддержку</a></div>');
+  }
+  function loginScreen(){
+    return '<main class="tm-main"><section class="tm-page"><div class="tm-brandline">BYMEVPN</div><div class="tm-reserve"><div class="tm-reserve-icon">⚿</div><h2><em>Резервный</em> вход</h2><p>Привяжи email — сможешь входить в аккаунт, даже когда Telegram недоступен.</p>'+(state.emailLoginPending?'<input class="tm-input" id="login-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Введи код из письма"><button class="tm-button tm-button-white" data-action="email-login-verify">Войти</button><button class="tm-text-link" data-action="email-login-back">Изменить email</button>':'<input class="tm-input" id="login-email" type="email" autocomplete="email" placeholder="Введи свой E-mail"><button class="tm-button tm-button-white" data-action="email-login-request">Получить код</button>')+'</div></section></main><footer class="tm-footer">@ByMeVPNbot</footer>';
+  }
+
   function screenContent(){
     switch(state.screen){
       case "login":return loginScreen();
@@ -264,6 +420,9 @@
       case "install-guide":return installGuide();
       case "connection":return connectionSetup();
       case "success":return success();
+      case "tv-platforms":return tvPlatforms();
+      case "payment":return payment();
+      case "payment-pending":return paymentPending();
       case "history":return history();
       case "bonus":return bonus();
       case "gift":return gift();
@@ -285,7 +444,7 @@
     if(tg&&tg.HapticFeedback)tg.HapticFeedback.selectionChanged();
   }
   function goBack(){
-    const map={"device-detail":"devices","client-choice":"connect","install-guide":"client-choice","connection":"client-choice","success":"devices"};
+    const map={"device-detail":"devices","client-choice":"connect","tv-platforms":"connect","install-guide":"client-choice","connection":"install-guide","payment":"plans","payment-pending":"payment","success":"devices"};
     go(map[state.screen]||state.previous||"home");
   }
   async function refreshData(){
@@ -318,7 +477,42 @@
         case "home":state.screen="home";await refreshData();break;
         case "back":goBack();break;
         case "subscription":go("subscription");break;
-        case "plans":go("plans");break;
+        case "plans":{
+          go("plans");state.planCatalog=null;render();
+          try{state.planCatalog=await api("/mobile/v2/plans?devices="+state.selectedDevices);render();}
+          catch(error){toast(error.message||"Не удалось загрузить тарифы","error");}
+          break;
+        }
+        case "tv-platforms":go("tv-platforms");break;
+        case "app-installed":await loadConnection();break;
+        case "plan-device":{
+          state.selectedDevices=Number(el.dataset.devices)||2;state.planCatalog=null;render();
+          state.planCatalog=await api("/mobile/v2/plans?devices="+state.selectedDevices);render();break;
+        }
+        case "plan-select":{
+          const code=el.dataset.code;state.selectedPlan=(state.planCatalog&&state.planCatalog.plans||[]).find(p=>p.code===code)||null;
+          if(!state.selectedPlan){toast("Тариф недоступен","error");return;}
+          go("payment");break;
+        }
+        case "plan-continue":if(state.selectedPlan)go("payment");else toast("Сначала выбери тариф","error");break;
+        case "pay":{
+          if(!state.selectedPlan||!state.planCatalog||!state.planCatalog.purchase_enabled){toast("Оплата в Mini App пока недоступна","error");return;}
+          const provider=el.dataset.provider||"yookassa";
+          const requestId="miniapp_"+Date.now()+"_"+Math.random().toString(36).slice(2,12);
+          state.busy=true;render();
+          const order=await api("/mobile/v2/payment/create",{method:"POST",body:JSON.stringify({plan_code:state.selectedPlan.code,request_id:requestId,provider})});
+          state.busy=false;state.paymentOrder=order;state.paymentProvider=provider;go("payment-pending");
+          if(tg&&tg.openLink)tg.openLink(order.payment_url);else window.location.href=order.payment_url;
+          break;
+        }
+        case "check-payment":{
+          if(!state.paymentOrder)return;
+          const query="?invoice_id="+encodeURIComponent(state.paymentOrder.invoice_id)+"&provider="+encodeURIComponent(state.paymentProvider);
+          const result=await api("/mobile/v2/payment/check"+query);
+          if(result.status==="succeeded"||result.is_active){await refreshData();go("success");toast("Оплата подтверждена");}
+          else toast("Платёж ещё обрабатывается","error");
+          break;
+        }
         case "devices":go("devices");await loadDevices();break;
         case "device-detail":state.selectedDevice=state.devices.find(d=>String(d.id)===String(el.dataset.id))||null;go("device-detail");break;
         case "history":go("history");if(!state.historyLoaded)await loadHistory();break;
@@ -357,11 +551,8 @@
         case "copy-device-id":await copyText(state.selectedDevice&&state.selectedDevice.id,"ID устройства скопирован");break;
         case "connect":go("connect");break;
         case "platform":state.selectedPlatform=el.dataset.platform;state.selectedClient="happ";go("client-choice");break;
-        case "client":state.selectedClient=el.dataset.client;await loadConnection();break;
-        case "install-guide":
-          state.connection=null;go("install-guide");
-          api("/miniapp/connection").then(data=>{state.connection=data;render();}).catch(()=>{});
-          break;
+        case "client":state.selectedClient=el.dataset.client;state.connection=null;go("install-guide");break;
+        case "install-guide":state.connection=null;go("install-guide");break;
         case "show-qr":await loadConnection();break;
         case "open-client":
           if(state.connection){const link=state.selectedClient==="incy"?state.connection.incy_link:state.connection.happ_link;if(link)window.location.href=link;else toast("Ссылка приложения недоступна","error");}else toast("Сначала обнови данные подключения","error");
@@ -410,7 +601,7 @@
   }
   async function start(){
     root.innerHTML='<div class="loading-screen"><img src="/app/assets/bymevpn-logo.png" width="48" height="48" alt=""><strong>ByMeVPN</strong><span class="spinner"></span></div>';
-    if(tg){tg.ready();tg.expand();if(tg.setHeaderColor)tg.setHeaderColor("#080d18");if(tg.setBackgroundColor)tg.setBackgroundColor("#080d18");}
+    if(tg){tg.ready();tg.expand();if(tg.setHeaderColor)tg.setHeaderColor("#020b1b");if(tg.setBackgroundColor)tg.setBackgroundColor("#020b1b");}
     readSession();
     try{const authenticated=await authenticate();if(!authenticated){state.screen="login";render();return;}await loadBootstrap();state.screen="home";render();}
     catch(error){
