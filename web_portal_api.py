@@ -243,16 +243,14 @@ async def web_bootstrap(
     days_left = (seconds + 86399) // 86400
     plan_code = str(subscription.get("plan_code") or "")
     period = plan_code.split("_d", 1)[0]
-    plan_by_period = {
-        "1m": (1, "1 месяц"),
-        "3m": (4, "4 месяца (3+1)"),
-        "6m": (8, "8 месяцев (6+2)"),
-        "12m": (15, "15 месяцев (12+3)"),
+    plan_titles = {
+        "1m": "1 месяц",
+        "3m": "4 месяца (3+1)",
+        "6m": "8 месяцев (6+2)",
+        "12m": "15 месяцев (12+3)",
     }
-    months, title = plan_by_period.get(period, (0, "Подписка"))
+    title = "Пробный период" if subscription.get("status") == "trial" else plan_titles.get(period, "Подписка")
     plan = next((item for item in plans["plans"] if item["code"] == period), None)
-    if subscription.get("status") == "trial":
-        months, title = 0, "Пробный период"
     mapped_sub = None
     if active:
         mapped_sub = {
@@ -262,13 +260,9 @@ async def web_bootstrap(
             "days_left": days_left,
             "devices": None,
             "devices_limit": max_devices,
-            "platforms": [],
             "renew_soon": bool(active and days_left <= 3),
-            "period_days": 3 if subscription.get("status") == "trial" else int((plan or {}).get("days") or 0),
             "tier": {2: "green", 5: "silver", 10: "gold"}.get(max_devices, "green"),
             "last_plan": ({"code": period, "title": title, "rub": int(plan["price_rub"])} if plan and active else None),
-            "days_with_us": 0,
-            "since": None,
             "url": subscription.get("subscription_url"),
         }
     successful = sum(1 for item in payments if item.get("status") == "success" and int(item.get("amount") or 0) > 0)
@@ -277,14 +271,11 @@ async def web_bootstrap(
     from constants import get_price_for_months
     monthly_price, _ = get_price_for_months(1, max_devices)
     return {
-        "bot": "bymevpnbot",
         "balance_kop": 0,
         "paid_count": successful,
         "trial_available": bool(subscription.get("trial_available")),
-        "unread": 0,
         "month_rub": monthly_price,
         "friends": {"invited": invited, "earned_kop": earned_kop},
-        "settings": {"reminders": "all", "tz_offset": 0},
         "subscription": mapped_sub,
     }
 
