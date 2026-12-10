@@ -77,8 +77,8 @@ class WebPortalSessionTests(unittest.TestCase):
 
     def test_refresh_rotates_cookies_and_does_not_return_tokens(self):
         refresh = AsyncMock(return_value={
-            "access": "rotated-access",
-            "refresh": "rotated-refresh",
+            "access_token": "rotated-access",
+            "refresh_token": "rotated-refresh",
         })
         with patch.object(api_router, "refresh_token", new=refresh):
             response = self.client.post(
