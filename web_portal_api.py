@@ -256,7 +256,8 @@ async def web_bootstrap(
     mapped_sub = None
     if active:
         mapped_sub = {
-            "status": "active" if active else "inactive",
+            "status": "active",
+            "is_trial": subscription.get("status") == "trial",
             "expire_at": subscription.get("expires_at_utc") or subscription.get("expires_at"),
             "days_left": days_left,
             "devices": None,
