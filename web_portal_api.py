@@ -393,7 +393,7 @@ async def web_plans(devices: int = 2):
         "tariffs": tariffs,
         "devices": {
             "base": 2, "extra": 0, "available": False,
-            "reason": "Лимит: 2, 5 или 10 устройств. Выберите значение кнопками ниже.",
+            "reason": None,
             "month_rub": 0, "rub": 0,
         },
         "topup": {"amounts": [], "min": 0, "max": 0},
