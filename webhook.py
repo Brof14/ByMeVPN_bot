@@ -91,6 +91,24 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
 
 @app.on_event("startup")
+async def _ensure_miniapp_schema() -> None:
+    """Create the additive Mini App tables before the first request.
+
+    Device-ban checks run on every subscription feed and fail open when their
+    table is missing, so an untouched installation must not wait for the first
+    gift purchase to create it. The statements are idempotent and only add
+    tables/columns; existing rows are never rewritten.
+    """
+    try:
+        from database import get_db
+        from miniapp_gifts import ensure_miniapp_gift_schema
+
+        await ensure_miniapp_gift_schema(await get_db())
+    except Exception:
+        logger.exception("Could not ensure the Mini App gift schema")
+
+
+@app.on_event("startup")
 async def _ensure_delivery_bot() -> None:
     """Give the API-only process a Bot client for access delivery.
 
