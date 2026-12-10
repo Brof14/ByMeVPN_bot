@@ -25,9 +25,9 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.storage.redis import RedisStorage
-from aiogram.types import ErrorEvent, MenuButtonWebApp, WebAppInfo
+from aiogram.types import ErrorEvent, MenuButtonDefault
 
-from config import BOT_TOKEN, BOT_INSTANCE_MODE, ADMIN_ID, REDIS_URL, APP_PUBLIC_URL
+from config import BOT_TOKEN, BOT_INSTANCE_MODE, ADMIN_ID, REDIS_URL
 from database import init_db, close_db
 from notifications import start_notification_scheduler
 from device_monitor import start_device_monitor
@@ -257,18 +257,13 @@ async def main() -> None:
 
     # Create bot instance with HTML parse mode
     bot = Bot(token=BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
-    miniapp_url = f"{APP_PUBLIC_URL.rstrip('/')}/miniapp"
-    if miniapp_url.startswith("https://"):
-        try:
-            await bot.set_chat_menu_button(
-                menu_button=MenuButtonWebApp(
-                    text="ByMeVPN",
-                    web_app=WebAppInfo(url=miniapp_url),
-                )
-            )
-            logger.info("Telegram Mini App menu button configured")
-        except Exception as exc:
-            logger.warning("Telegram Mini App menu button setup unavailable (%s)", type(exc).__name__)
+    # Remove the persistent Telegram Mini App menu button for all private chats.
+    # Telegram keeps a previously configured menu button until it is explicitly reset.
+    try:
+        await bot.set_chat_menu_button(menu_button=MenuButtonDefault())
+        logger.info("Telegram Mini App menu button disabled")
+    except Exception as exc:
+        logger.warning("Telegram menu button reset unavailable (%s)", type(exc).__name__)
     from bot_style import PremiumEmojiRequestMiddleware
     bot.session.middleware.register(PremiumEmojiRequestMiddleware())
     dp = Dispatcher(storage=RedisStorage.from_url(REDIS_URL))
