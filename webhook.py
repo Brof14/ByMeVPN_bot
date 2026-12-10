@@ -116,6 +116,8 @@ app.add_api_route("/connect/metrics", collect_connection_page_metrics, methods=[
 try:
     from api_router import api_router
     app.include_router(api_router, prefix="/api/v1")
+    from web_portal_api import router as web_portal_router
+    app.include_router(web_portal_router, prefix="/api/v1")
 except Exception as _router_err:
     raise RuntimeError("Required ByMeVPN API failed to initialize; check server configuration") from _router_err
 
