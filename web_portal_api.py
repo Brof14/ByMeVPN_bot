@@ -44,6 +44,7 @@ def _set_session_cookies(response: Response, tokens: dict[str, str]) -> None:
 def _clear_session_cookies(response: Response) -> None:
     common = {
         "path": COOKIE_PATH,
+        **({"domain": COOKIE_DOMAIN} if COOKIE_DOMAIN else {}),
         "secure": True,
         "httponly": True,
         "samesite": "lax",
