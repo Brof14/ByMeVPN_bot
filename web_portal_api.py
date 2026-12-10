@@ -346,9 +346,7 @@ async def web_partner(user_id: int = Depends(get_web_user_id)):
         "hold_kop": 0,
         "percent": 50,
         "hold_days": 0,
-        "min_stars": 0,
         "min_withdraw_kop": 20000,
-        "partner_stars": 0,
     }
 
 
