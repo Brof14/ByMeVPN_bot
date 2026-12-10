@@ -4902,9 +4902,9 @@ async def handle_gw_duration(message: Message, bot: Bot, state: FSMContext):
 
     try:
         bot_info = await bot.get_me()
-        bot_username = bot_info.username or "ByMeVPN_bot"
+        bot_username = bot_info.username or "ByMeVPNbot"
     except Exception:
-        bot_username = "ByMeVPN_bot"
+        bot_username = "ByMeVPNbot"
 
     deep_link = f"https://t.me/{bot_username}?start=gw_{gw_id}"
 
