@@ -127,7 +127,12 @@ async def web_check_telegram_session(
 ):
     _assert_same_origin(request)
     result = await core.check_telegram_session_body(req, request, response)
-    payload = result.model_dump() if hasattr(result, "model_dump") else dict(result)
+    if hasattr(result, "model_dump"):
+        payload = result.model_dump(exclude_none=True)
+    elif hasattr(result, "dict"):
+        payload = result.dict(exclude_none=True)
+    else:
+        payload = dict(result)
     if payload.get("status") == "authenticated":
         _set_session_cookies(response, {
             "access": payload.pop("access_token"),
