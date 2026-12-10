@@ -476,7 +476,7 @@
       switch(action){
         case "home":state.screen="home";await refreshData();break;
         case "back":goBack();break;
-        case "subscription":go("subscription");break;
+        case "subscription":go("subscription");api("/miniapp/payment-method").then(data=>{state.paymentMethodData=data;if(state.screen==="subscription")render();}).catch(()=>{});break;
         case "plans":{
           go("plans");state.planCatalog=null;render();
           try{state.planCatalog=await api("/mobile/v2/plans?devices="+state.selectedDevices);render();}
@@ -492,7 +492,7 @@
         case "plan-select":{
           const code=el.dataset.code;state.selectedPlan=(state.planCatalog&&state.planCatalog.plans||[]).find(p=>p.code===code)||null;
           if(!state.selectedPlan){toast("Тариф недоступен","error");return;}
-          go("payment");break;
+          render();break;
         }
         case "plan-continue":if(state.selectedPlan)go("payment");else toast("Сначала выбери тариф","error");break;
         case "pay":{
