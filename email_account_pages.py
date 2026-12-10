@@ -22,7 +22,7 @@ def render_email_action_page(token: str, purpose: str) -> HTMLResponse:
     verify = purpose == "verify"
     title = "Подтверждение email" if verify else "Восстановление пароля"
     button = "Подтвердить email" if verify else "Изменить пароль"
-    endpoint = "/api/v1/auth/email/verify" if verify else "/api/v1/auth/password-reset/confirm"
+    endpoint = "/api/v1/web/auth/email/verify" if verify else "/api/v1/auth/password-reset/confirm"
     password_input = (
         '' if verify else
         '<label for="password">Новый пароль (10–128 символов)</label>'
@@ -62,12 +62,12 @@ form.addEventListener('submit',async(e)=>{
  try{
   const response=await fetch(endpoint,{method:'POST',
    headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
-   credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});
+   credentials:purpose==='verify'?'include':'omit',cache:'no-store',referrerPolicy:'no-referrer'});
   if(!response.ok)throw new Error('expired');
   form.hidden=true;
   status.textContent=purpose==='reset'
     ?'Пароль изменён. Все прежние сессии завершены. Войдите в приложение заново.'
-    :'Email подтверждён. Вернитесь в приложение и войдите в свой аккаунт.';
+     :'Email подтверждён. Вернитесь в кабинет ByMeVPN и войдите, если потребуется.';
  }catch(_){
   status.textContent='Не удалось подтвердить действие. Запросите новую ссылку в приложении.';
   button.disabled=false;
