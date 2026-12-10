@@ -374,7 +374,9 @@ async def web_quote(payload: dict):
         raise HTTPException(status_code=501, detail="Этот тип покупки пока недоступен в кабинете")
     aliases = {"month": "1m", "m3": "3m", "m6": "6m", "m12": "12m"}
     period = aliases.get(code, code)
-    devices = payload.get("devices", 2)
+    devices = payload.get("devices")
+    if devices is None:
+        devices = 2
     if devices not in (2, 5, 10):
         raise HTTPException(status_code=422, detail="Выберите 2, 5 или 10 устройств")
     catalog = await core.get_plans(int(devices))
