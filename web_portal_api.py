@@ -242,7 +242,7 @@ async def web_bootstrap(
         months, title = 0, "Пробный период"
     max_devices = int(subscription.get("max_devices") or 2)
     mapped_sub = None
-    if active or subscription.get("status") == "none":
+    if active:
         mapped_sub = {
             "status": "active" if active else "inactive",
             "expire_at": subscription.get("expires_at_utc") or subscription.get("expires_at"),
@@ -261,13 +261,15 @@ async def web_bootstrap(
     successful = sum(1 for item in payments if item.get("status") == "success" and int(item.get("amount") or 0) > 0)
     invited = int(referrals.get("total_registrations") or 0)
     earned_kop = int(referrals.get("balance_rub") or 0) * 100
+    from constants import get_price_for_months
+    monthly_price, _ = get_price_for_months(1, 2)
     return {
         "bot": "bymevpnbot",
         "balance_kop": 0,
         "paid_count": successful,
         "trial_available": bool(subscription.get("trial_available")),
         "unread": 0,
-        "month_rub": 89,
+        "month_rub": monthly_price,
         "friends": {"invited": invited, "earned_kop": earned_kop},
         "settings": {"reminders": "all", "tz_offset": 0},
         "subscription": mapped_sub,
@@ -367,8 +369,7 @@ async def web_create_payment(
         raise HTTPException(status_code=422, detail="Выберите 2, 5 или 10 устройств")
     request_id = str(payload.get("request_id") or "")
     if not request_id:
-        import secrets
-        request_id = "web_" + secrets.token_urlsafe(18)
+        raise HTTPException(status_code=400, detail="Не удалось создать запрос на оплату. Повторите попытку")
     plan_code = f"{period}_d{devices}"
     result = await core.api_create_payment(
         core.PaymentCreateRequest(
