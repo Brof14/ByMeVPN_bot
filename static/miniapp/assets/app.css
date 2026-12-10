@@ -124,3 +124,8 @@ button,a,input{font:inherit}button{color:inherit;cursor:pointer}button:focus-vis
 .tm-home-title-row .tm-home-title{margin:0}
 .tm-refresh{width:44px;height:44px;border:0;border-radius:50%;background:rgba(0,20,58,.65);color:#eaf7ff;font-size:23px}
 .tm-page-head h1{padding-right:0}
+
+.tm-brand-mark{overflow:hidden;padding:5px}
+.tm-brand-mark img{width:100%;height:100%;object-fit:contain}
+.tm-install-logo{padding:14px}
+.tm-install-logo img{width:100%;height:100%;object-fit:contain}
