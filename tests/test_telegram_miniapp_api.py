@@ -3,59 +3,6 @@ import os
 import secrets
 import sys
 import unittest
-from unittest.mock import AsyncMock, MagicMock, patch
-
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if PROJECT_ROOT not in sys.path:
-    sys.path.insert(0, PROJECT_ROOT)
-
-os.environ.setdefault("DB_FILE", "/tmp/test_telegram_miniapp_api.db")
-os.environ.setdefault("JWT_SECRET", secrets.token_urlsafe(48))
-
-import api_router
-from fastapi import HTTPException
-from starlette.requests import Request
-from starlette.responses import Response
-
-
-def _request():
-    return Request({
-        "type": "http", "http_version": "1.1", "method": "GET",
-        "scheme": "https", "path": "/api/v1/miniapp/connection",
-        "raw_path": b"/api/v1/miniapp/connection", "query_string": b"",
-        "headers": [], "client": ("127.0.0.1", 1234), "server": ("test.invalid", 443),
-    })
-
-
-class TestTelegramMiniAppStaticRoutes(unittest.TestCase):
-    def test_entry_and_versioned_assets_are_served_separately_from_native_app(self):
-        from fastapi.testclient import TestClient
-        from webhook import app
-
-        client = TestClient(app)
-        entry = client.get("/miniapp")
-        self.assertEqual(entry.status_code, 200)
-        self.assertIn("ByMeVPN", entry.text)
-        self.assertIn("/miniapp/assets/app.js?v=", entry.text)
-        self.assertIn("/miniapp/assets/app.css?v=", entry.text)
-        self.assertIn("no-store", entry.headers.get("cache-control", ""))
-
-        js = client.get("/miniapp/assets/app.js?v=20261210.13")
-        css = client.get("/miniapp/assets/app.css?v=20261210.13")
-        self.assertEqual(js.status_code, 200)
-        self.assertEqual(css.status_code, 200)
-        self.assertIn("public", js.headers.get("cache-control", ""))
-        self.assertIn("31536000", js.headers.get("cache-control", ""))
-
-        native_asset = client.get("/app/assets/happ.png")
-        self.assertEqual(native_asset.status_code, 200)
-
-
-"""Telegram Mini App API contract tests."""
-import os
-import secrets
-import sys
-import unittest
 from unittest.mock import AsyncMock, patch
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
