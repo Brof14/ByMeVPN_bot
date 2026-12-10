@@ -3713,10 +3713,15 @@ async def miniapp_payment_method(
     try:
         row = await database.get_auto_renew_subscription(user_id, include_legacy=True)
         has_method = bool(row and str(row.get("payment_method_id") or "").strip())
+        try:
+            card_verify_amount = max(1, min(int(os.getenv("MINIAPP_CARD_VERIFY_AMOUNT_RUB", "10")), 100))
+        except (TypeError, ValueError):
+            card_verify_amount = 10
         return {
             "has_payment_method": has_method,
             "payment_method_title": str((row or {}).get("payment_method_title") or "")[:80],
             "auto_renew": bool(row and row.get("status") == "active" and has_method),
+            "card_verify_amount_rub": card_verify_amount,
         }
     except Exception as exc:
         logger.error("Mini App payment method lookup failed (%s)", type(exc).__name__)
@@ -4080,6 +4085,368 @@ async def miniapp_payment_history(
     except Exception as exc:
         logger.error("Mini App payment history failed (%s)", type(exc).__name__)
         raise HTTPException(status_code=503, detail="История покупок временно недоступна") from None
+
+
+# --------------------------------------------------------------------- gifts
+
+class MiniAppGiftCheckoutRequest(BaseModel):
+    plan_code: str
+
+    class Config:
+        extra = "forbid"
+
+
+class MiniAppGiftInvoiceRequest(BaseModel):
+    invoice_id: str
+
+    class Config:
+        extra = "forbid"
+
+
+class MiniAppGiftRedeemRequest(BaseModel):
+    code: str
+
+    class Config:
+        extra = "forbid"
+
+
+class MiniAppCardLinkRequest(BaseModel):
+    request_id: str
+
+    class Config:
+        extra = "forbid"
+
+
+class MiniAppDeviceBlockRequest(BaseModel):
+    device_id: str
+
+    class Config:
+        extra = "forbid"
+
+
+_GIFT_MONTHS = {"1m": 1, "3m": 3, "6m": 6, "12m": 12}
+
+
+def _miniapp_public_url(suffix: str = "") -> str:
+    """Absolute HTTPS address of the Mini App, used as a provider return URL."""
+    from config import APP_PUBLIC_URL
+
+    base = str(APP_PUBLIC_URL or "").rstrip("/")
+    if not base.startswith("https://"):
+        return ""
+    return f"{base}/miniapp{suffix}"
+
+
+def _gift_public(gift: dict) -> dict:
+    return {
+        "status": gift.get("status") or "pending",
+        "code": gift.get("code") or "",
+        "days": int(gift.get("days") or 0),
+        "devices": int(gift.get("devices") or 2),
+        "amount_rub": int(gift.get("amount_rub") or 0),
+        "months": int(gift.get("months") or 1),
+        "redeemed": bool(gift.get("redeemed_by")),
+    }
+
+
+@miniapp_api.post("/gift/checkout")
+async def miniapp_gift_checkout(
+    req: MiniAppGiftCheckoutRequest,
+    user_id: int = Depends(get_current_user_id),
+):
+    """Create a real paid gift order for the signed-in customer."""
+    if os.getenv("MOBILE_V2_WEBHOOK_GUARD_ENABLED") != "1":
+        raise HTTPException(status_code=503, detail="Покупка подарков временно недоступна")
+    plan_code = str(req.plan_code or "").strip()
+    months = _GIFT_MONTHS.get(plan_code)
+    if not months:
+        raise HTTPException(status_code=400, detail="Неизвестный период подарка")
+    from constants import get_price_for_months
+    from miniapp_gifts import attach_gift_invoice, create_gift_order, new_gift_code
+
+    amount_rub, days = get_price_for_months(months, 2)
+    code = new_gift_code()
+    await create_gift_order(user_id, plan_code, months, days, 2, amount_rub, code)
+
+    from payments import create_yookassa_payment
+
+    stable_key = hashlib.sha256(f"bymevpn-gift:{user_id}:{code}".encode()).hexdigest()
+    created = await create_yookassa_payment(
+        amount_rub=amount_rub,
+        description=f"ByMeVPN — подарок {days} дней",
+        user_id=user_id,
+        days=days,
+        devices=2,
+        months=months,
+        extra_metadata={
+            "app_payment": "1",
+            "purpose": "gift",
+            "gift_code": code,
+            "gift_days": str(days),
+            "gift_devices": "2",
+            "plan_code": f"{plan_code}_d2",
+        },
+        idempotency_key=stable_key,
+        return_payment_details=True,
+        save_payment_method=False,
+        return_url=_miniapp_public_url("?gift=PAID") or None,
+    )
+    if not isinstance(created, dict) or not created.get("payment_url") or not created.get("payment_id"):
+        raise HTTPException(status_code=502, detail="Не удалось создать платёж. Попробуйте позже")
+    await attach_gift_invoice(code, str(created["payment_id"]))
+    return {
+        "payment_url": created["payment_url"],
+        "invoice_id": str(created["payment_id"]),
+        "provider": "yookassa",
+        "code": code,
+        "days": days,
+        "devices": 2,
+        "amount_rub": amount_rub,
+        "months": months,
+    }
+
+
+@miniapp_api.post("/gift/check")
+async def miniapp_gift_check(
+    req: MiniAppGiftInvoiceRequest,
+    user_id: int = Depends(get_current_user_id),
+):
+    """Confirm a gift invoice against the provider before the code is usable."""
+    from miniapp_gifts import get_gift_by_invoice, mark_gift_paid
+
+    gift = await get_gift_by_invoice(str(req.invoice_id or "").strip())
+    if not gift or int(gift["buyer_user_id"]) != int(user_id):
+        raise HTTPException(status_code=404, detail="Платёж не найден")
+    if gift["status"] in ("paid", "redeemed"):
+        return _gift_public(gift)
+
+    from payments import get_yookassa_payment_status
+
+    provider_status = await get_yookassa_payment_status(str(gift["invoice_id"] or ""))
+    if provider_status == "succeeded":
+        updated = await mark_gift_paid(str(gift["invoice_id"] or ""), gift["code"])
+        return _gift_public(updated or gift)
+    if provider_status in ("canceled", "expired"):
+        return {"status": "failed", "code": gift["code"]}
+    return {"status": "processing", "code": gift["code"]}
+
+
+@miniapp_api.post("/gift/redeem")
+async def miniapp_gift_redeem(
+    req: MiniAppGiftRedeemRequest,
+    request: Request,
+    user_id: int = Depends(get_current_user_id),
+):
+    """Activate a paid gift for the signed-in customer."""
+    from miniapp_gifts import (
+        get_gift_by_code, mark_gift_redeemed, normalize_gift_code, release_gift_claim,
+    )
+
+    code = normalize_gift_code(req.code)
+    if not code:
+        raise HTTPException(status_code=400, detail="Введи код подарка")
+    gift = await get_gift_by_code(code)
+    if not gift:
+        raise HTTPException(status_code=404, detail="Подарочный код не найден")
+    if gift["status"] == "pending":
+        raise HTTPException(status_code=409, detail="Оплата подарка ещё не подтверждена")
+    if gift["status"] == "redeemed":
+        raise HTTPException(status_code=409, detail="Этот подарок уже активирован")
+    if int(gift["buyer_user_id"]) == int(user_id):
+        raise HTTPException(status_code=409, detail="Подарок нельзя активировать самому себе")
+    if not await mark_gift_redeemed(code, user_id):
+        raise HTTPException(status_code=409, detail="Этот подарок уже активирован")
+
+    bot = getattr(request.app.state, "bot", None)
+    if bot is None:
+        await release_gift_claim(code)
+        raise HTTPException(status_code=503, detail="Активация подарка временно недоступна")
+    from subscription import deliver_key
+
+    delivered = await deliver_key(
+        bot=bot, user_id=user_id, chat_id=user_id,
+        config_name=f"ByMeVPN_{user_id}",
+        days=int(gift["days"]), limit_ip=int(gift["devices"]),
+        is_paid=True, amount=int(gift["amount_rub"]),
+        method="gift", payload=f"gift:{code}",
+        extend_existing=True, skip_referral_bonus=True,
+    )
+    if not delivered:
+        await release_gift_claim(code)
+        raise HTTPException(status_code=503, detail="Не удалось активировать подарок. Попробуйте позже")
+    return {
+        "status": "redeemed",
+        "days": int(gift["days"]),
+        "devices": int(gift["devices"]),
+        "amount_rub": int(gift["amount_rub"]),
+    }
+
+
+# --------------------------------------------------- saved card replacement
+
+@miniapp_api.post("/payment-method/link")
+async def miniapp_payment_method_link(
+    req: MiniAppCardLinkRequest,
+    user_id: int = Depends(get_current_user_id),
+):
+    """Start a real card check so a new card can replace the saved one."""
+    if os.getenv("MOBILE_V2_WEBHOOK_GUARD_ENABLED") != "1":
+        raise HTTPException(status_code=503, detail="Привязка карты временно недоступна")
+    from miniapp_cards import attach_card_invoice, reserve_card_link, valid_request_id
+
+    request_id = valid_request_id(req.request_id)
+    if not request_id:
+        raise HTTPException(status_code=400, detail="Создайте новый запрос на оплату")
+    try:
+        amount = int(os.getenv("MINIAPP_CARD_VERIFY_AMOUNT_RUB", "10"))
+    except (TypeError, ValueError):
+        amount = 10
+    amount = max(1, min(amount, 100))
+
+    link = await reserve_card_link(user_id, request_id, amount)
+    if link and link.get("invoice_id"):
+        return {
+            "payment_url": link.get("payment_url") or "",
+            "invoice_id": str(link["invoice_id"]),
+            "amount_rub": int(link["amount_rub"]),
+            "status": link.get("status") or "created",
+        }
+
+    from payments import create_yookassa_payment
+
+    stable_key = hashlib.sha256(f"bymevpn-card:{user_id}:{request_id}".encode()).hexdigest()
+    created = await create_yookassa_payment(
+        amount_rub=amount,
+        description=f"ByMeVPN — проверка карты {amount} ₽ (возврат)",
+        user_id=user_id,
+        days=0,
+        devices=2,
+        months=1,
+        extra_metadata={
+            "app_payment": "1",
+            "purpose": "card_verify",
+            "card_verify_amount_rub": str(amount),
+        },
+        idempotency_key=stable_key,
+        return_payment_details=True,
+        save_payment_method=True,
+        return_url=_miniapp_public_url("?card=1") or None,
+    )
+    if not isinstance(created, dict) or not created.get("payment_url") or not created.get("payment_id"):
+        raise HTTPException(status_code=502, detail="Не удалось открыть оплату. Попробуйте позже")
+    if not created.get("recurring_requested"):
+        raise HTTPException(
+            status_code=503,
+            detail="Магазин не поддерживает привязку карты. Оплата подписки работает как раньше.",
+        )
+    await attach_card_invoice(user_id, request_id, str(created["payment_id"]), str(created["payment_url"]))
+    return {
+        "payment_url": created["payment_url"],
+        "invoice_id": str(created["payment_id"]),
+        "amount_rub": amount,
+        "status": "created",
+    }
+
+
+@miniapp_api.post("/payment-method/link/check")
+async def miniapp_payment_method_link_check(
+    req: MiniAppGiftInvoiceRequest,
+    user_id: int = Depends(get_current_user_id),
+):
+    """Confirm the card-check invoice and store the new card for its owner."""
+    from miniapp_cards import get_card_link_by_invoice
+
+    invoice_id = str(req.invoice_id or "").strip()
+    link = await get_card_link_by_invoice(invoice_id)
+    if not link or int(link["user_id"]) != int(user_id):
+        raise HTTPException(status_code=404, detail="Платёж не найден")
+    if link.get("status") == "linked":
+        return {"status": "linked", "payment_method_title": link.get("payment_method_id") or ""}
+
+    from payments import get_yookassa_payment
+
+    payment = await get_yookassa_payment(invoice_id)
+    if not payment:
+        raise HTTPException(status_code=503, detail="Не удалось проверить платёж. Попробуйте позже")
+    status = str(payment.get("status") or "")
+    if status in ("canceled", "expired"):
+        return {"status": "failed"}
+    if status != "succeeded":
+        return {"status": "processing"}
+
+    from miniapp_cards import fulfil_card_verification
+
+    linked = await fulfil_card_verification(payment)
+    if not linked:
+        raise HTTPException(status_code=503, detail="Не удалось сохранить карту. Попробуйте позже")
+    payment_method = payment.get("payment_method") or {}
+    return {
+        "status": "linked",
+        "payment_method_title": str(payment_method.get("title") or ""),
+    }
+
+
+# ----------------------------------------------------------- device blocking
+
+@miniapp_api.post("/devices/block")
+async def miniapp_block_device(
+    req: MiniAppDeviceBlockRequest,
+    user_id: int = Depends(get_current_user_id),
+):
+    """Ban one device of the signed-in customer from reconnecting."""
+    device_id = str(req.device_id or "").strip()
+    if not device_id.isascii() or not device_id.isdecimal() or len(device_id) > 12:
+        raise HTTPException(status_code=400, detail="Некорректный идентификатор устройства")
+    parsed_id = int(device_id)
+    if parsed_id <= 0:
+        raise HTTPException(status_code=400, detail="Некорректный идентификатор устройства")
+
+    from xui_client import delete_xui_hwid_device, get_xui_devices
+
+    try:
+        result = await get_xui_devices(user_id)
+    except Exception as exc:
+        logger.warning("Device block lookup unavailable (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Устройства временно недоступны") from None
+    target = None
+    for item in result.get("devices", []):
+        if int(item.get("id") or 0) == parsed_id:
+            target = item
+            break
+    if not target:
+        raise HTTPException(status_code=404, detail="Устройство не найдено")
+
+    fingerprint = str(target.get("fingerprint") or "").strip()
+    if not fingerprint:
+        raise HTTPException(status_code=503, detail="Не удалось определить устройство")
+
+    from miniapp_gifts import block_device
+
+    await block_device(user_id, fingerprint, device_id, str(target.get("model") or ""))
+    try:
+        await delete_xui_hwid_device(user_id, parsed_id)
+    except Exception as exc:
+        logger.warning("Device block removal failed for user %s (%s)", user_id, type(exc).__name__)
+
+    rotated = False
+    try:
+        from subscription_reissue import reissue_user_subscription
+
+        keys = await database.get_user_keys(user_id)
+        active = [k for k in keys if int(k.get("expiry") or 0) > int(time.time())]
+        if active:
+            expected = str(active[0].get("uuid") or "")
+            if expected:
+                result = await reissue_user_subscription(user_id, expected_uuid=expected)
+                rotated = bool(result and result.get("updated"))
+    except Exception as exc:
+        logger.warning("Device block rotation failed for user %s (%s)", user_id, type(exc).__name__)
+
+    return {
+        "status": "blocked",
+        "device_id": device_id,
+        "subscription_rotated": rotated,
+    }
 
 
 # Assemble the versioned API at one mount point; route groups above keep
