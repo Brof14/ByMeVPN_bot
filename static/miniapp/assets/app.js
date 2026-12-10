@@ -312,7 +312,8 @@
   }
   function planPlaceholder(){
     const catalog=state.planCatalog;
-    if(!catalog)return page("Выбери новый тариф",'<div class="tm-loading">Загружаем актуальные тарифы…</div>');
+    const headline='<h1 class="tm-plan-headline"><em>VPN,</em> который<br>не придётся<br>менять.</h1>';
+    if(!catalog)return shell('<section class="tm-page tm-plans-page">'+headline+'<p class="tm-small-lead">Все тарифы = '+state.selectedDevices+' устройства.</p><div class="tm-loading">Загружаем актуальные тарифы…</div></section>');
     const periods=[["12m","12 месяцев"],["6m","6 месяцев"],["1m","1 месяц"]];
     const cards=periods.map(([prefix,label])=>{
       const p=(catalog.plans||[]).find(x=>String(x.code||"").startsWith(prefix+"_d"+state.selectedDevices));
@@ -322,7 +323,7 @@
       const bonus=Math.max(0,duration-months);
       return '<button class="tm-plan-card '+(state.selectedPlan&&state.selectedPlan.code===p.code?"selected":"")+'" data-action="plan-select" data-code="'+esc(p.code)+'"><span class="tm-plan-period">'+label+'</span>'+(bonus?'<span class="tm-plan-bonus">+'+bonus+' мес.</span>':'')+'<span class="tm-plan-total">'+money(p.price_rub,"RUB")+'</span><span class="tm-plan-month">'+Math.round(Number(p.price_rub||0)/duration)+' ₽ / месяц</span><span class="tm-plan-days">'+esc(p.days)+' дней доступа</span></button>';
     }).join("");
-    return page("Выбери новый тариф",'<div class="tm-plans-brand"><span class="tm-brand-mark">B</span><div><strong>ByMeVPN</strong><small>Все тарифы · '+state.selectedDevices+' устройства</small></div></div><div class="tm-device-tiers">'+[2,5,10].map(n=>'<button class="'+(state.selectedDevices===n?"active":"")+'" data-action="plan-device" data-devices="'+n+'">'+n+' устройств</button>').join("")+'</div><div class="tm-plan-list">'+cards+'</div><div class="tm-plan-note">Оплата за весь период. Доступ и цены загружаются из действующего каталога ByMeVPN.</div>'+'<button class="tm-button tm-button-white tm-plan-continue" data-action="plan-continue" '+(state.selectedPlan?"":"disabled")+'>'+(state.selectedPlan?"Продолжить за "+money(state.selectedPlan.price_rub,"RUB"):"Выбери период")+'</button>');
+    return shell('<section class="tm-page tm-plans-page">'+headline+'<p class="tm-small-lead">Все тарифы = '+state.selectedDevices+' устройства.</p><div class="tm-plans-brand"><span class="tm-brand-mark"><img src="/app/assets/bymevpn-logo.png" alt=""></span></div><div class="tm-device-tiers">'+[2,5,10].map(n=>'<button class="'+(state.selectedDevices===n?"active":"")+'" data-action="plan-device" data-devices="'+n+'">'+n+' устройств</button>').join("")+'</div><div class="tm-plan-list">'+cards+'</div><div class="tm-plan-note">Оплата за весь период. Цены загружаются из действующего каталога ByMeVPN.</div><button class="tm-button tm-button-white tm-plan-continue" data-action="plan-continue" '+(state.selectedPlan?"":"disabled")+'>'+(state.selectedPlan?"Продолжить за "+money(state.selectedPlan.price_rub,"RUB"):"Выбери период")+'</button></section>');
   }
   function payment(){
     const p=state.selectedPlan||{};
@@ -392,7 +393,7 @@
       const p=catalog&&(catalog.plans||[]).find(x=>String(x.code||"").startsWith(code+"_d2"));
       return '<button class="tm-plan-card '+(state.giftPeriod===code?"selected":"")+'" data-action="gift-period" data-period="'+code+'"><span class="tm-plan-period">'+label+'</span><span class="tm-plan-total">'+(p?money(p.price_rub,"RUB"):"—")+'</span><span class="tm-plan-month">'+(p?esc(p.days)+" дней":"Загружаем цену")+'</span></button>';
     }).join("");
-    return page("Выбери период подарка",'<p class="tm-small-lead">Все тарифы = 2 устройства.</p><div class="tm-plan-list">'+cards+'</div><div class="tm-gift-how"><h3>Как это работает</h3><p>1. Выбери период и оплати<br>2. Получи ссылку<br>3. Отправь другу в Telegram<br>4. Билеты начислятся после активации подарка.</p></div><button class="tm-button tm-button-white" disabled>Подарить — оформление пока не подключено</button>');
+    return shell('<section class="tm-page tm-gift-page"><h1 class="tm-plan-headline">Выбери период<br><em>подарка.</em></h1><p class="tm-small-lead">Все тарифы = 2 устройства.</p><div class="tm-plan-list">'+cards+'</div><div class="tm-gift-how"><h3>Как это работает</h3><p>1. Выбери период и оплати<br>2. Получи ссылку<br>3. Отправь другу в Telegram<br>4. Билеты начислятся после активации подарка.</p></div><button class="tm-button tm-button-white" disabled>Подарить — оформление пока не подключено</button></section>');
   }
   function paymentMethod(){
     const method=state.paymentMethodData||{};
