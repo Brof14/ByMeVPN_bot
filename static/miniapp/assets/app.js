@@ -322,7 +322,7 @@
       const bonus=Math.max(0,duration-months);
       return '<button class="tm-plan-card '+(state.selectedPlan&&state.selectedPlan.code===p.code?"selected":"")+'" data-action="plan-select" data-code="'+esc(p.code)+'"><span class="tm-plan-period">'+label+'</span>'+(bonus?'<span class="tm-plan-bonus">+'+bonus+' мес.</span>':'')+'<span class="tm-plan-total">'+money(p.price_rub,"RUB")+'</span><span class="tm-plan-month">'+Math.round(Number(p.price_rub||0)/duration)+' ₽ / месяц</span><span class="tm-plan-days">'+esc(p.days)+' дней доступа</span></button>';
     }).join("");
-    return page("Выбери новый тариф",'<div class="tm-plans-brand"><span class="tm-brand-mark">B</span><div><strong>ByMeVPN</strong><small>Все тарифы · '+state.selectedDevices+' устройства</small></div></div><div class="tm-device-tiers">'+[2,5,10].map(n=>'<button class="'+(state.selectedDevices===n?"active":"")+'" data-action="plan-device" data-devices="'+n+'">'+n+' устройств</button>').join("")+'</div><div class="tm-plan-list">'+cards+'</div><div class="tm-plan-note">Оплата за весь период. Доступ и цены загружаются из действующего каталога ByMeVPN.</div>'+(catalog.purchase_enabled?'<button class="tm-button tm-button-white tm-plan-continue" data-action="plan-continue" '+(state.selectedPlan?"":"disabled")+'>'+(state.selectedPlan?"Продолжить за "+money(state.selectedPlan.price_rub,"RUB"):"Выбери период")+'</button>':'<button class="tm-button tm-button-white tm-plan-continue" disabled>Оплата в Mini App временно недоступна</button>'));
+    return page("Выбери новый тариф",'<div class="tm-plans-brand"><span class="tm-brand-mark">B</span><div><strong>ByMeVPN</strong><small>Все тарифы · '+state.selectedDevices+' устройства</small></div></div><div class="tm-device-tiers">'+[2,5,10].map(n=>'<button class="'+(state.selectedDevices===n?"active":"")+'" data-action="plan-device" data-devices="'+n+'">'+n+' устройств</button>').join("")+'</div><div class="tm-plan-list">'+cards+'</div><div class="tm-plan-note">Оплата за весь период. Доступ и цены загружаются из действующего каталога ByMeVPN.</div>'+'<button class="tm-button tm-button-white tm-plan-continue" data-action="plan-continue" '+(state.selectedPlan?"":"disabled")+'>'+(state.selectedPlan?"Продолжить за "+money(state.selectedPlan.price_rub,"RUB"):"Выбери период")+'</button>');
   }
   function payment(){
     const p=state.selectedPlan||{};
@@ -486,6 +486,7 @@
         case "back":goBack();break;
         case "subscription":go("subscription");api("/miniapp/payment-method").then(data=>{state.paymentMethodData=data;if(state.screen==="subscription")render();}).catch(()=>{});break;
         case "plans":{
+          state.selectedDevices=Number(state.subscription&&state.subscription.max_devices||state.deviceLimit||state.selectedDevices||2);
           go("plans");state.planCatalog=null;render();
           try{state.planCatalog=await api("/mobile/v2/plans?devices="+state.selectedDevices);render();}
           catch(error){toast(error.message||"Не удалось загрузить тарифы","error");}
