@@ -10,7 +10,7 @@
 ## Implemented
 - Telegram Web App authentication validates raw `initData` using Telegram's HMAC algorithm, rejects malformed or stale payloads, and issues existing ByMeVPN access/refresh tokens.
 - Separate, allowlisted FastAPI routes serve the Mini App HTML, CSS and JavaScript. Versioned assets use immutable cache headers; the HTML is not cached.
-- Lightweight first-party responsive frontend (no UI framework): account overview, current subscription, trial activation when eligible, subscription management, saved payment method label, auto-renew controls, device list/details/removal, purchase history, giveaway participation, backup email linking and passwordless login outside Telegram, support, platform selection and connection setup.
+- Reference-recreated responsive frontend based on all 26 Tamaev VPN screenshots: account overview, subscription, tariff selection, payment provider sheet, payment status, gift-period selection, devices and device details, purchase history, giveaway, backup email, support, platform/client selection, installation and QR connection flows. Only the visible brand name is ByMeVPN; tariff values are read from the existing ByMeVPN API catalog and are not hardcoded.
 - Platform setup includes Apple/iPhone/iPad/macOS, Android, Windows, Linux, Apple TV and Android TV. HAPP and INCY are offered where supported; TV flows are HAPP-only.
 - Connection API returns owner-scoped HAPP/INCY deep links and locally generated SVG QR codes. The raw subscription URL is returned only to an authenticated account owner and is never placed in the general bootstrap response.
 - Heavy device and history data load on demand to keep the first screen lean.
@@ -24,9 +24,9 @@
 - Pavel Durov publicly stated a narrow exception for VPN bots in authoritarian countries. This is the context for the planned YooKassa path; do not generalize it into a blanket exception for every VPN service or jurisdiction.
 
 ## Deferred by current scope
-- Mini App tariff catalogue, price display, YooKassa checkout, gift purchase and card replacement are deferred until the user adds/approves Mini App prices.
+- The Mini App reads current prices from `/api/v1/mobile/v2/plans`; it does not define or modify prices. Checkout uses the existing guarded `/api/v1/mobile/v2/payment/create` and `/payment/check` endpoints only when `MOBILE_V2_WEBHOOK_GUARD_ENABLED=1`. Gift checkout and card replacement remain unavailable because there is no corresponding safe gift/card API.
 - Permanent device blocking and a 15-minute re-registration cooldown are not exposed because the current backend does not provide a reliable HWID-level block primitive. Device removal uses the existing safe device-delete API.
-- Live Telegram WebView validation across physical platforms, staging data verification and performance measurements are still required before merge/deployment.
+- Live Telegram WebView validation across physical platforms, payment-provider sandbox verification, staging data verification and performance measurements are still required before merge/deployment.
 
 ## Performance and release gates
 - No large UI framework; first-party JS/CSS only.
