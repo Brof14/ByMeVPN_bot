@@ -67,7 +67,7 @@ form.addEventListener('submit',async(e)=>{
   form.hidden=true;
   status.textContent=purpose==='reset'
     ?'Пароль изменён. Все прежние сессии завершены. Войдите в приложение заново.'
-     :'Email подтверждён. Теперь можно вернуться в кабинет ByMeVPN.';
+     :'Email подтверждён. Вернитесь в кабинет ByMeVPN и войдите, если потребуется.';
  }catch(_){
   status.textContent='Не удалось подтвердить действие. Запросите новую ссылку в приложении.';
   button.disabled=false;
