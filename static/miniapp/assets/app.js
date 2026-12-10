@@ -392,7 +392,7 @@
       const p=catalog&&(catalog.plans||[]).find(x=>String(x.code||"").startsWith(code+"_d2"));
       return '<button class="tm-plan-card '+(state.giftPeriod===code?"selected":"")+'" data-action="gift-period" data-period="'+code+'"><span class="tm-plan-period">'+label+'</span><span class="tm-plan-total">'+(p?money(p.price_rub,"RUB"):"—")+'</span><span class="tm-plan-month">'+(p?esc(p.days)+" дней":"Загружаем цену")+'</span></button>';
     }).join("");
-    return page("Выбери период подарка",'<p class="tm-small-lead">Все тарифы = 2 устройства.</p><div class="tm-plan-list">'+cards+'</div><div class="tm-gift-how"><h3>Как это работает</h3><p>1. Выбери период и оплати<br>2. Получи ссылку<br>3. Отправь другу в Telegram<br>4. Билеты начислятся после активации подарка.</p></div><button class="tm-button tm-button-white" disabled>Подарить — оформление недоступно</button>');
+    return page("Выбери период подарка",'<p class="tm-small-lead">Все тарифы = 2 устройства.</p><div class="tm-plan-list">'+cards+'</div><div class="tm-gift-how"><h3>Как это работает</h3><p>1. Выбери период и оплати<br>2. Получи ссылку<br>3. Отправь другу в Telegram<br>4. Билеты начислятся после активации подарка.</p></div><button class="tm-button tm-button-white" disabled>Подарить — оформление пока не подключено</button>');
   }
   function paymentMethod(){
     const method=state.paymentMethodData||{};
