@@ -258,7 +258,7 @@ async def web_bootstrap(
             "status": "active" if active else "inactive",
             "expire_at": subscription.get("expires_at_utc") or subscription.get("expires_at"),
             "days_left": days_left,
-            "devices": int(subscription.get("active_devices") or 0),
+            "devices": None,
             "devices_limit": max_devices,
             "platforms": [],
             "renew_soon": bool(active and days_left <= 3),
