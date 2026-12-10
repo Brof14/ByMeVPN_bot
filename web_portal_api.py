@@ -69,7 +69,8 @@ def _assert_same_origin(request: Request) -> None:
 
     parsed = urlsplit(origin)
     if (
-        parsed.scheme not in {"https", "http"}
+        parsed.scheme != request.url.scheme
+        or parsed.scheme not in {"https", "http"}
         or parsed.hostname != request.url.hostname
         or parsed.port != request.url.port
         or parsed.username
