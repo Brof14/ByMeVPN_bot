@@ -363,7 +363,7 @@
     const client=clientNames[state.selectedClient]||"HAPP";
     const download=clientDownload(state.selectedPlatform,state.selectedClient);
     const tv=state.selectedPlatform==="appletv"||state.selectedPlatform==="androidtv";
-    return page("Установка "+client,'<div class="tm-install-logo">'+(state.selectedClient==="happ"?"H":"I")+'</div><h2 class="tm-big-heading">ByMeVPN работает через приложение <em>'+client+'.</em></h2><p class="tm-lead">Установи его по кнопке внизу и вернись сюда, чтобы завершить настройку.</p>'+(tv?'<p class="tm-lead">Установи HAPP на телевизор через магазин приложений.</p>':'')+'<a class="tm-button tm-button-white" href="'+esc(download)+'" target="_blank" rel="noopener">Скачать '+client+'</a><button class="tm-button tm-button-glass tm-installed" data-action="app-installed">Уже установил '+client+'</button>');
+    return page("Установка "+client,'<div class="tm-install-logo"><img src="/app/assets/'+state.selectedClient+'.png" alt="'+client+'"></div><h2 class="tm-big-heading">ByMeVPN работает через приложение <em>'+client+'.</em></h2><p class="tm-lead">Установи его по кнопке внизу и вернись сюда, чтобы завершить настройку.</p>'+(tv?'<p class="tm-lead">Установи HAPP на телевизор через магазин приложений.</p>':'')+'<a class="tm-button tm-button-white" href="'+esc(download)+'" target="_blank" rel="noopener">Скачать '+client+'</a><button class="tm-button tm-button-glass tm-installed" data-action="app-installed">Уже установил '+client+'</button>');
   }
   function connectionSetup(){
     const data=state.connection||{};
