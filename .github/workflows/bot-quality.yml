@@ -1,7 +1,7 @@
 name: Bot quality
 on:
   push:
-    branches: [main, 'ux/**']
+    branches: [main, 'ux/**', 'feature/**']
   pull_request:
     branches: [main]
 
