@@ -158,6 +158,7 @@ async def web_telegram_qr(
 ):
     _assert_same_origin(request)
     response.headers["Cache-Control"] = "no-store"
+    await core.require_auth_quota(request, "telegram_qr_ip", limit=30, window_seconds=600)
     token = str(req.token or "")
     if not re.fullmatch(r"auth_[A-Za-z0-9_-]{32,64}", token):
         raise HTTPException(status_code=422, detail="Некорректная сессия Telegram")
