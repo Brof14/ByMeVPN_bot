@@ -198,7 +198,8 @@ async def web_refresh(request: Request, response: Response):
     rotated_refresh = result.get("refresh") or result.get("refresh_token")
     if not access or not rotated_refresh:
         _clear_session_cookies(response)
-        raise HTTPException(status_code=503, detail="Не удалось обновить сессию")
+        response.status_code = 503
+        return {"detail": "Не удалось обновить сессию"}
     _set_session_cookies(response, {"access": access, "refresh": rotated_refresh})
     return {"status": "ok"}
 
