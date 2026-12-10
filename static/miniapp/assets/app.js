@@ -6,7 +6,7 @@
   const cacheKey = "bymevpn-miniapp-session-v1";
   const state = {
     access: "", refresh: "", user: null, subscription: null, devices: [], payments: [],
-    giveaway: null, renewal: null, paymentMethodData: null, screen: "home", previous: "home", selectedDevices: 2, planCatalog: null, selectedPlan: null, paymentOrder: null, paymentProvider: "yookassa",
+    giveaway: null, renewal: null, paymentMethodData: null, screen: "home", previous: "home", selectedDevices: 2, planCatalog: null, selectedPlan: null, giftCatalog: null, purchaseCompleted: false, paymentOrder: null, paymentProvider: "yookassa",
     selectedPlatform: "android", selectedClient: "happ", selectedDevice: null,
     connection: null, busy: false, error: "", notice: "", confirmDevice: null, emailPending: false, emailCandidate: "", emailLoginPending: false, emailLoginCandidate: "", giftPeriod: "1m"
   };
@@ -371,6 +371,7 @@
     return page("Последний шаг — подключение.",'<p class="tm-lead">Нажми кнопку снизу — '+client+' откроется и добавит VPN автоматически.</p><p class="tm-lead">Тебе останется только включить VPN и дать все разрешения.</p>'+(qr?'<div class="tm-qr">'+qr+'</div>':'<div class="tm-qr tm-qr-loading">Готовим QR-код…</div>')+'<button class="tm-button tm-button-white" data-action="open-client">Подключиться</button><button class="tm-button tm-button-glass" data-action="confirm-connected">Готово, всё работает</button><button class="tm-sub-link" data-action="copy-sub">Скопировать ссылку подписки　▢</button><p class="tm-center-note">Или нажми на поле, чтобы скопировать ключ</p><a class="tm-help-link" href="https://t.me/ByMeVPNSupportBot" target="_blank" rel="noopener">Нужна помощь?</a>');
   }
   function success(){
+    if(state.purchaseCompleted)return page("ГОТОВО",'<div class="tm-success"><div class="tm-success-icon">✓</div><h2>Подписка<br><em>активирована.</em></h2><p>Выбери устройство, на котором настроить VPN. Это нужно сделать один раз — дальше всё работает само.</p><button class="tm-button tm-button-white" data-action="connect">Настроить на этом устройстве</button><button class="tm-button tm-button-glass" data-action="home">Позже</button></div>');
     return page("ГОТОВО",'<div class="tm-success"><div class="tm-success-icon">✓</div><h2>Устройство<br><em>подключено.</em></h2><p>Включи VPN на новом устройстве — теперь подписка добавлена.</p><button class="tm-button tm-button-white" data-action="home">Готово</button></div>');
   }
   function history(){
@@ -384,7 +385,12 @@
   }
   function gift(){
     const periods=[["12m","12 месяцев"],["6m","6 месяцев"],["1m","1 месяц"]];
-    return page("Выбери период подарка",'<p class="tm-small-lead">Все тарифы = 2 устройства.</p><div class="tm-plan-list">'+periods.map(([code,label])=>'<button class="tm-plan-card '+(state.giftPeriod===code?"selected":"")+'" data-action="gift-period" data-period="'+code+'"><span class="tm-plan-period">'+label+'</span><span class="tm-plan-total">Подарочная подписка</span><span class="tm-plan-month">Разовый платёж</span></button>').join("")+'</div><div class="tm-gift-how"><h3>Как это работает</h3><p>1. Выбери период и оплати<br>2. Получи ссылку<br>3. Отправь другу в Telegram<br>4. Билеты начислятся после активации подарка.</p></div><button class="tm-button tm-button-white" disabled>Подарить — оформление недоступно</button>');
+    const catalog=state.giftCatalog;
+    const cards=periods.map(([code,label])=>{
+      const p=catalog&&(catalog.plans||[]).find(x=>String(x.code||"").startsWith(code+"_d2"));
+      return '<button class="tm-plan-card '+(state.giftPeriod===code?"selected":"")+'" data-action="gift-period" data-period="'+code+'"><span class="tm-plan-period">'+label+'</span><span class="tm-plan-total">'+(p?money(p.price_rub,"RUB"):"—")+'</span><span class="tm-plan-month">'+(p?esc(p.days)+" дней":"Загружаем цену")+'</span></button>';
+    }).join("");
+    return page("Выбери период подарка",'<p class="tm-small-lead">Все тарифы = 2 устройства.</p><div class="tm-plan-list">'+cards+'</div><div class="tm-gift-how"><h3>Как это работает</h3><p>1. Выбери период и оплати<br>2. Получи ссылку<br>3. Отправь другу в Telegram<br>4. Билеты начислятся после активации подарка.</p></div><button class="tm-button tm-button-white" disabled>Подарить — оформление недоступно</button>');
   }
   function paymentMethod(){
     const method=state.paymentMethodData||{};
@@ -486,7 +492,7 @@
         case "tv-platforms":go("tv-platforms");break;
         case "app-installed":await loadConnection();break;
         case "plan-device":{
-          state.selectedDevices=Number(el.dataset.devices)||2;state.planCatalog=null;render();
+          state.selectedDevices=Number(el.dataset.devices)||2;state.planCatalog=null;state.selectedPlan=null;render();
           state.planCatalog=await api("/mobile/v2/plans?devices="+state.selectedDevices);render();break;
         }
         case "plan-select":{
@@ -509,7 +515,7 @@
           if(!state.paymentOrder)return;
           const query="?invoice_id="+encodeURIComponent(state.paymentOrder.invoice_id)+"&provider="+encodeURIComponent(state.paymentProvider);
           const result=await api("/mobile/v2/payment/check"+query);
-          if(result.status==="succeeded"||result.is_active){await refreshData();go("success");toast("Оплата подтверждена");}
+          if(result.status==="succeeded"||result.is_active){state.purchaseCompleted=true;await refreshData();go("success");toast("Оплата подтверждена");}
           else toast("Платёж ещё обрабатывается","error");
           break;
         }
@@ -517,7 +523,7 @@
         case "device-detail":state.selectedDevice=state.devices.find(d=>String(d.id)===String(el.dataset.id))||null;go("device-detail");break;
         case "history":go("history");if(!state.historyLoaded)await loadHistory();break;
         case "bonus":go("bonus");break;
-        case "gift":go("gift");break;
+        case "gift":go("gift");state.giftCatalog=null;api("/mobile/v2/plans?devices=2").then(data=>{state.giftCatalog=data;if(state.screen==="gift")render();}).catch(()=>{});break;
         case "gift-period":state.giftPeriod=el.dataset.period;render();break;
         case "profile":go("profile");break;
         case "email-login-request":{
