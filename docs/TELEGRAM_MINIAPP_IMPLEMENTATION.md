@@ -29,6 +29,37 @@
 - Permanent device blocking and a 15-minute re-registration cooldown are not exposed because the current backend does not provide a reliable HWID-level block primitive. Device removal uses the existing safe device-delete API.
 - Live Telegram WebView validation across physical platforms, payment-provider sandbox verification, staging data verification and performance measurements are still required before merge/deployment.
 
+
+## Tamaev reference coverage (26/26)
+| Screenshot | Mini App state / flow |
+|---|---|
+| 173708 | Tariff catalogue and period selection |
+| 173734 | Payment provider sheet |
+| 173750 | External YooKassa checkout (provider-controlled) |
+| 173923 | External payment confirmation (provider-controlled) |
+| 174001 | Post-payment subscription activation |
+| 174017 | Client installation |
+| 174036 | Connection handoff and QR |
+| 174132 | Manual subscription-link fallback |
+| 174159 | Copy confirmation toast |
+| 174242 | Backup email / passwordless entry |
+| 174254 | Account home |
+| 174304 | Account home lower section |
+| 174332 | Gift period selection |
+| 174349 | Subscription overview |
+| 174356 | Subscription management lower section |
+| 174405 | Saved payment method; replacement remains disabled without a safe API |
+| 174420 | Change tariff |
+| 174516 | Device details |
+| 174524 | Device removal confirmation sheet |
+| 174542 | HAPP / INCY client selection |
+| 174557 | Platform selection |
+| 174608 | Installed-client confirmation |
+| 174616 | HAPP installation guidance |
+| 174640 | INCY import / connection flow |
+| 174653 | Connection success |
+| 174711 | Purchase history |
+
 ## Performance and release gates
 - No large UI framework; first-party JS/CSS only.
 - Initial HTML is immediately renderable; app JS is deferred.
