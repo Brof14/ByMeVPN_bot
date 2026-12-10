@@ -94,6 +94,29 @@ class WebPortalSessionTests(unittest.TestCase):
         self.assertTrue(any("bymevpn_web_access=rotated-access" in c for c in cookies))
         self.assertTrue(any("bymevpn_web_refresh=rotated-refresh" in c for c in cookies))
 
+    def test_invalid_refresh_clears_both_browser_cookies(self):
+        from fastapi import HTTPException
+
+        refresh = AsyncMock(side_effect=HTTPException(status_code=401, detail="expired"))
+        with patch.object(api_router, "refresh_token", new=refresh):
+            response = self.client.post(
+                "/api/v1/web/auth/refresh",
+                headers={"Origin": "https://cabinet.example.test"},
+                cookies={"bymevpn_web_refresh": "rf2_invalid"},
+            )
+        self.assertEqual(response.status_code, 401)
+        cookies = response.headers.get_list("set-cookie")
+        self.assertEqual(len(cookies), 2)
+        self.assertTrue(all("Max-Age=0" in cookie for cookie in cookies))
+
+    def test_missing_refresh_clears_browser_cookies(self):
+        response = self.client.post(
+            "/api/v1/web/auth/refresh",
+            headers={"Origin": "https://cabinet.example.test"},
+        )
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(len(response.headers.get_list("set-cookie")), 2)
+
     def test_missing_session_is_rejected(self):
         response = self.client.get("/api/v1/web/me")
         self.assertEqual(response.status_code, 401)
