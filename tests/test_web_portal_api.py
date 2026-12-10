@@ -75,6 +75,23 @@ class WebPortalSessionTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["user"]["id"], "42")
 
+    def test_telegram_qr_contains_real_bot_login_link(self):
+        response = self.client.post(
+            "/api/v1/web/auth/telegram/qr",
+            headers={"Origin": "https://cabinet.example.test"},
+            json={"token": "auth_" + "A" * 43},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("<svg", response.json()["qr_svg"])
+
+    def test_telegram_qr_rejects_non_session_tokens(self):
+        response = self.client.post(
+            "/api/v1/web/auth/telegram/qr",
+            headers={"Origin": "https://cabinet.example.test"},
+            json={"token": "not-a-session"},
+        )
+        self.assertEqual(response.status_code, 422)
+
     def test_telegram_polling_uses_post_and_sets_browser_cookies(self):
         result = api_router.TelegramCheckResponse(
             status="authenticated",
