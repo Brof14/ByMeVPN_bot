@@ -147,6 +147,16 @@ class WebPortalSessionTests(unittest.TestCase):
         self.assertEqual(len(cookies), 2)
         self.assertTrue(all("Max-Age=0" in cookie for cookie in cookies))
 
+    def test_malformed_refresh_response_clears_cookies_without_exception(self):
+        with patch.object(api_router, "refresh_token", new=AsyncMock(return_value={})):
+            response = self.client.post(
+                "/api/v1/web/auth/refresh",
+                headers={"Origin": "https://cabinet.example.test"},
+                cookies={"bymevpn_web_refresh": "rf2_previous"},
+            )
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(len(response.headers.get_list("set-cookie")), 2)
+
     def test_missing_refresh_clears_browser_cookies(self):
         response = self.client.post(
             "/api/v1/web/auth/refresh",
