@@ -265,6 +265,13 @@
     const back=tg?'':'<button class="tm-back" data-action="back" aria-label="Назад">‹</button>';
     return shell('<section class="tm-page"><div class="tm-page-head">'+back+'<h1>'+title+'</h1></div>'+body+'</section>');
   }
+  function tmPlural(value,one,few,many){
+    const n=Math.abs(Number(value)||0)%100,unit=n%10;
+    if(n>10&&n<20)return many;
+    if(unit>1&&unit<5)return few;
+    if(unit===1)return one;
+    return many;
+  }
   function menuItem(symbol,title,description,action){
     return '<button class="tm-row" data-action="'+action+'"><span class="tm-row-icon">'+symbol+'</span><span class="tm-row-copy"><strong>'+title+'</strong><small>'+description+'</small></span><span class="tm-arrow">›</span></button>';
   }
@@ -292,7 +299,7 @@
     return shell('<section class="tm-home">'+
       '<div class="tm-brandline">BYMEVPN</div>'+
       '<div class="tm-home-title-row"><h1 class="tm-home-title">Мой аккаунт</h1><button class="tm-refresh" data-action="home" aria-label="Обновить">⟳</button></div>'+
-      '<div class="tm-account-stats"><div><strong>'+esc(status)+'</strong><small>'+(isActive?(days===null?"Доступ активен":"Осталось "+days+" дня"):"Нужна подписка")+'</small></div><i></i><div><strong>Продление</strong><small>'+(isActive?esc(expires):"Не активировано")+'</small></div></div>'+
+      '<div class="tm-account-stats"><div><strong>'+esc(status)+'</strong><small>'+(isActive?(days===null?"Доступ активен":"Осталось "+days+" "+tmPlural(days,"день","дня","дней")):"Нужна подписка")+'</small></div><i></i><div><strong>Продление</strong><small>'+(isActive?esc(expires):"Не активировано")+'</small></div></div>'+
       '<button class="tm-manage-sub" data-action="subscription"><span>♙</span> Управлять подпиской <b>›</b></button>'+
       (!isActive?(sub.trial_available?'<button class="tm-button tm-button-white" data-action="trial">Активировать пробный период</button>':'<button class="tm-button tm-button-white" data-action="plans">Выбрать тариф</button>'):'')+
       devicePanel+raffle+
@@ -305,7 +312,7 @@
     const sub=state.subscription||{},isActive=active(sub),days=daysLeft(sub),renewal=state.renewal||{};
     const method=state.paymentMethodData||{};
     return page("ПОДПИСКА",
-      '<section class="tm-sub-section"><h2>Текущий план</h2><strong class="tm-current-plan">'+esc(sub.plan_name||(isActive?"Активная подписка":"Нет активной подписки"))+'</strong><p>'+(isActive?esc(days===null?"Доступ активен":"Осталось "+days+" дней"):"Подписка не активна")+'</p><button class="tm-glass-row" data-action="plans">◉ Сменить план <b>›</b></button></section>'+
+      '<section class="tm-sub-section"><h2>Текущий план</h2><strong class="tm-current-plan">'+esc(sub.plan_name||(isActive?"Активная подписка":"Нет активной подписки"))+'</strong><p>'+(isActive?esc(days===null?"Доступ активен":"Осталось "+days+" "+tmPlural(days,"день","дня","дней")):"Подписка не активна")+'</p><button class="tm-glass-row" data-action="plans">◉ Сменить план <b>›</b></button></section>'+
       '<section class="tm-sub-section"><h2>Способ оплаты</h2><div class="tm-payment-method">▰ &nbsp; '+esc(method.payment_method_title||"Способ оплаты не привязан")+'</div><button class="tm-glass-row" data-action="payment-method">✎ Изменить карту <b>›</b></button></section>'+
       '<section class="tm-sub-section"><h2>Резервный вход</h2><button class="tm-glass-row" data-action="backup">⚿ Резервный вход <b>›</b></button></section>'+
       '<section class="tm-sub-section tm-sub-cancel">'+(renewal.auto_renew?'<button class="tm-glass-row tm-cancel" data-action="cancel-renewal">Отменить автопродление</button>':renewal.can_enable?'<button class="tm-glass-row" data-action="enable-renewal">Включить автопродление</button>':'<p class="tm-sub-note">Автопродление не подключено.</p>')+'</section>');
@@ -313,7 +320,7 @@
   function planPlaceholder(){
     const catalog=state.planCatalog;
     const headline='<h1 class="tm-plan-headline"><em>VPN,</em> который<br>не придётся<br>менять.</h1>';
-    if(!catalog)return shell('<section class="tm-page tm-plans-page">'+headline+'<p class="tm-small-lead">Все тарифы = '+state.selectedDevices+' устройства.</p><div class="tm-loading">Загружаем актуальные тарифы…</div></section>');
+    if(!catalog)return shell('<section class="tm-page tm-plans-page">'+headline+'<p class="tm-small-lead">Все тарифы = '+state.selectedDevices+' '+tmPlural(state.selectedDevices,"устройство","устройства","устройств")+'.</p><div class="tm-loading">Загружаем актуальные тарифы…</div></section>');
     const periods=[["12m","12 месяцев"],["6m","6 месяцев"],["1m","1 месяц"]];
     const cards=periods.map(([prefix,label])=>{
       const p=(catalog.plans||[]).find(x=>String(x.code||"").startsWith(prefix+"_d"+state.selectedDevices));
@@ -323,7 +330,7 @@
       const bonus=Math.max(0,duration-months);
       return '<button class="tm-plan-card '+(state.selectedPlan&&state.selectedPlan.code===p.code?"selected":"")+'" data-action="plan-select" data-code="'+esc(p.code)+'"><span class="tm-plan-period">'+label+'</span>'+(bonus?'<span class="tm-plan-bonus">+'+bonus+' мес.</span>':'')+'<span class="tm-plan-total">'+money(p.price_rub,"RUB")+'</span><span class="tm-plan-month">'+Math.round(Number(p.price_rub||0)/duration)+' ₽ / месяц</span><span class="tm-plan-days">'+esc(p.days)+' дней доступа</span></button>';
     }).join("");
-    return shell('<section class="tm-page tm-plans-page">'+headline+'<p class="tm-small-lead">Все тарифы = '+state.selectedDevices+' устройства.</p><div class="tm-plans-brand"><span class="tm-brand-mark"><img src="/app/assets/bymevpn-logo.png" alt=""></span></div><div class="tm-device-tiers">'+[2,5,10].map(n=>'<button class="'+(state.selectedDevices===n?"active":"")+'" data-action="plan-device" data-devices="'+n+'">'+n+' устройств</button>').join("")+'</div><div class="tm-plan-list">'+cards+'</div><div class="tm-plan-note">Оплата за весь период. Цены загружаются из действующего каталога ByMeVPN.</div><button class="tm-button tm-button-white tm-plan-continue" data-action="plan-continue" '+(state.selectedPlan?"":"disabled")+'>'+(state.selectedPlan?"Продолжить за "+money(state.selectedPlan.price_rub,"RUB"):"Выбери период")+'</button></section>');
+    return shell('<section class="tm-page tm-plans-page">'+headline+'<p class="tm-small-lead">Все тарифы = '+state.selectedDevices+' '+tmPlural(state.selectedDevices,"устройство","устройства","устройств")+'.</p><div class="tm-plans-brand"><span class="tm-brand-mark"><img src="/app/assets/bymevpn-logo.png" alt=""></span></div><div class="tm-device-tiers">'+[2,5,10].map(n=>'<button class="'+(state.selectedDevices===n?"active":"")+'" data-action="plan-device" data-devices="'+n+'">'+n+' '+tmPlural(n,"устройство","устройства","устройств")+'</button>').join("")+'</div><div class="tm-plan-list">'+cards+'</div><div class="tm-plan-note">Оплата за весь период. Цены загружаются из действующего каталога ByMeVPN.</div><button class="tm-button tm-button-white tm-plan-continue" data-action="plan-continue" '+(state.selectedPlan?"":"disabled")+'>'+(state.selectedPlan?"Продолжить за "+money(state.selectedPlan.price_rub,"RUB"):"Выбери период")+'</button></section>');
   }
   function payment(){
     const p=state.selectedPlan||{};
