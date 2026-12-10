@@ -864,6 +864,90 @@ def _is_bymevpn_payment_metadata(metadata) -> bool:
     return "days" in metadata
 
 
+async def _process_miniapp_gift_payment(
+    bot: Bot, payment_id: str, payment: dict,
+) -> None:
+    """Confirm a Mini App gift order and hand the gift code to its buyer."""
+    from miniapp_gifts import get_gift_by_invoice, mark_gift_paid
+
+    gift = await get_gift_by_invoice(payment_id)
+    if not gift:
+        logger.error("Gift invoice %s has no matching order", payment_id)
+        await _notify_admin(bot, f"⚠️ Платёж подарка {payment_id}: заказ не найден. Требуется сверка.")
+        return
+    try:
+        buyer = int(gift["buyer_user_id"])
+        days = int(gift["days"])
+        amount = int(gift["amount_rub"])
+    except (TypeError, ValueError):
+        logger.error("Gift invoice %s has invalid order data", payment_id)
+        return
+    await mark_gift_paid(payment_id, gift["code"])
+    try:
+        from database import record_payment_idempotent
+
+        await record_payment_idempotent(
+            user_id=buyer,
+            amount=amount,
+            currency="RUB",
+            method="yookassa",
+            days=days,
+            payload=payment_id,
+            status="success",
+            tariff=f"Подарок {days} дней ({int(gift['devices'])} устр.)",
+            devices=int(gift["devices"]),
+            provider="yookassa",
+            provider_payment_id=payment_id,
+        )
+    except Exception as exc:
+        logger.warning("Gift payment ledger write failed for %s (%s)", payment_id, type(exc).__name__)
+    try:
+        await bot.send_message(
+            chat_id=buyer,
+            text=(
+                "🎁 <b>Подарок оплачен!</b>\n\n"
+                f"Код подарка: <code>{gift['code']}</code>\n"
+                f"Подписка: {days} дней на {int(gift['devices'])} устройства.\n\n"
+                "Отправьте код другу в Telegram — он активирует подписку в своём аккаунте."
+            ),
+            parse_mode="HTML",
+        )
+    except Exception as notify_e:
+        logger.debug("Gift notification failed for user %s: %s", buyer, notify_e)
+
+
+async def _process_miniapp_card_verification(
+    bot: Bot, payment_id: str, payment: dict,
+) -> None:
+    """Store the verified card for its owner and refund the verification hold."""
+    from miniapp_cards import fulfil_card_verification
+
+    linked = await fulfil_card_verification(payment)
+    if not linked:
+        await _notify_admin(
+            bot,
+            f"⚠️ Не удалось сохранить карту по платежу {payment_id}. Проверьте сохранённый способ оплаты.",
+        )
+        return
+    metadata = payment.get("metadata") or {}
+    try:
+        user_id = int(metadata.get("user_id") or 0)
+    except (TypeError, ValueError):
+        user_id = 0
+    try:
+        await bot.send_message(
+            chat_id=user_id,
+            text=(
+                "✅ <b>Новая карта привязана</b>\n\n"
+                "Проверочный платёж вернётся в течение нескольких минут. "
+                "Списания подписки теперь проходят по новой карте."
+            ),
+            parse_mode="HTML",
+        )
+    except Exception as notify_e:
+        logger.debug("Card verification notification failed for user %s: %s", user_id, notify_e)
+
+
 async def _process_payment(bot: Bot, payment_id: str, verified_payment: Optional[dict] = None) -> None:
     """
     Verify and process a succeeded YooKassa payment.
@@ -892,6 +976,17 @@ async def _process_payment(bot: Bot, payment_id: str, verified_payment: Optional
             await process_provider_device_upgrade(
                 bot, "yookassa", str(payment_id), payment,
             )
+            return
+
+        # Mini App products: a gift never extends the buyer's own access, and
+        # a saved-card check only replaces the stored payment method. Both are
+        # routed before the ordinary subscription fulfilment.
+        purpose = str(metadata_for_purpose.get("purpose") or "") if isinstance(metadata_for_purpose, dict) else ""
+        if purpose == "gift":
+            await _process_miniapp_gift_payment(bot, str(payment_id), payment)
+            return
+        if purpose == "card_verify":
+            await _process_miniapp_card_verification(bot, str(payment_id), payment)
             return
 
         # ── Step 2: Read the legacy processed marker, but do not trust it alone ──

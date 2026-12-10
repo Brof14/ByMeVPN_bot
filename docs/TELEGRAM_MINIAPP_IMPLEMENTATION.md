@@ -1,68 +1,114 @@
-# ByMeVPN Telegram Mini App
+# Telegram Mini App — ByMeVPN
 
-## Scope and compatibility
-- Mini App is served separately at `/miniapp`; its frontend lives in `static/miniapp/`.
-- The existing native app page and assets under `static/app/` remain untouched.
-- Existing bot commands, inline keyboards, handlers, notification flows, tariff constants and payment flows are preserved. Startup only configures Telegram's persistent Web App menu button when `APP_PUBLIC_URL` is HTTPS.
-- Deployment requires `APP_PUBLIC_URL` to be set to the public HTTPS origin serving this FastAPI app, followed by a bot restart.
-- Apple TV and Android TV are supported. Both use HAPP, with install guidance, HAPP deep-link import, a locally generated QR code and manual subscription-link fallback.
+Mini App is served separately at `/miniapp`; its frontend lives in
+`static/miniapp/` (`index.html`, `assets/app.css`, `assets/app.js`).
+The native app page and assets under `static/app/` remain untouched.
 
-## Implemented
-- Telegram Web App authentication validates raw `initData` using Telegram's HMAC algorithm, rejects malformed or stale payloads, and issues existing ByMeVPN access/refresh tokens.
-- Separate, allowlisted FastAPI routes serve the Mini App HTML, CSS and JavaScript. Versioned assets use immutable cache headers; the HTML is not cached.
-- Reference-recreated responsive frontend based on all 26 Tamaev VPN screenshots: account overview, subscription, tariff selection, payment provider sheet, payment status, gift-period selection, devices and device details, purchase history, giveaway, backup email, support, platform/client selection, installation and QR connection flows. Only the visible brand name is ByMeVPN; tariff values are read from the existing ByMeVPN API catalog and are not hardcoded.
-- Platform setup includes Apple/iPhone/iPad/macOS, Android, Windows, Linux, Apple TV and Android TV. HAPP and INCY are offered where supported; TV flows are HAPP-only.
-- Connection API returns owner-scoped HAPP/INCY deep links and locally generated SVG QR codes. The raw subscription URL is returned only to an authenticated account owner and is never placed in the general bootstrap response.
-- The home screen loads a compact device preview asynchronously; the full device list and purchase history are loaded on demand.
-- Added tests for Telegram initData authentication, connection-link/QR contracts, and isolated static routes/cache behavior.
-- Added a persistent Telegram Web App menu button without changing legacy inline keyboards.
+The interface is a faithful recreation of the Tamaev VPN Mini App (the owner
+of ByMeVPN granted written permission to copy it). Every screen, transition,
+sheet and state of the original was reproduced from the 26 reference
+screenshots. Only the brand name changed: Tamaev VPN → ByMeVPN, and the
+HAPP / INCY client names stayed as they are third-party applications.
 
-## Pricing and payments
-- Production bot prices, trial rules and existing payment flows are unchanged by this branch.
-- The Mini App displays the current ByMeVPN catalogue from `/api/v1/mobile/v2/plans`; prices, periods and device tiers are supplied by the backend and are not hardcoded in the frontend.
-- The payment-provider screen is part of the recreated UI. Payment actions remain disabled unless the existing server-side `MOBILE_V2_WEBHOOK_GUARD_ENABLED=1` flag is enabled.
-- When enabled, checkout uses the existing guarded `/api/v1/mobile/v2/payment/create` and `/api/v1/mobile/v2/payment/check` endpoints. No payment-provider configuration, webhook logic or bot checkout code is changed in this branch.
-- Existing Telegram Stars and CryptoBot bot flows remain unchanged. The Mini App payment adapter supports only the providers already accepted by the mobile API.
+Existing bot commands, inline keyboards, handlers, notification flows, tariff
+constants and payment flows are preserved. The text bot was not modified.
 
-## Deferred by current scope
-- Gift checkout and saved-card replacement remain unavailable because the current backend does not expose corresponding safe Mini App APIs. The UI shows these states without simulating a successful operation.
-- Permanent device blocking and a 15-minute re-registration cooldown are not exposed because the current backend does not provide a reliable HWID-level block primitive. Device removal uses the existing safe device-delete API.
-- Live Telegram WebView validation across physical platforms, payment-provider sandbox verification, staging data verification and performance measurements are still required before merge/deployment.
+## Screens
 
-
-## Tamaev reference coverage (26/26)
-| Screenshot | Mini App state / flow |
+| Reference | Mini App state |
 |---|---|
-| 173708 | Tariff catalogue and period selection |
-| 173734 | Payment provider sheet |
-| 173750 | External YooKassa checkout (provider-controlled) |
-| 173923 | External payment confirmation (provider-controlled) |
-| 174001 | Post-payment subscription activation |
-| 174017 | Client installation |
-| 174036 | Connection handoff and QR |
-| 174132 | Manual subscription-link fallback |
-| 174159 | Copy confirmation toast |
-| 174242 | Backup email / passwordless entry |
-| 174254 | Account home |
-| 174304 | Account home lower section |
-| 174332 | Gift period selection |
-| 174349 | Subscription overview |
-| 174356 | Subscription management lower section |
-| 174405 | Saved payment method; replacement remains disabled without a safe API |
-| 174420 | Change tariff |
-| 174516 | Device details |
-| 174524 | Device removal confirmation sheet |
-| 174542 | HAPP / INCY client selection |
-| 174557 | Platform selection |
-| 174608 | Installed-client confirmation |
-| 174616 | HAPP installation guidance |
-| 174640 | INCY import / connection flow |
-| 174653 | Connection success |
-| 174711 | Purchase history |
+| 173708 | Tariff landing: `plans` |
+| 173734 | Payment sheet (`payment` overlay) |
+| 173750 | YooKassa checkout — provider-controlled page |
+| 173923 | YooKassa confirmation — provider-controlled page |
+| 174001 | Subscription activated (`activated`) |
+| 174017 | Client installation (`install-guide`) |
+| 174036 | Connection handoff (`connection`) |
+| 174132 | Manual subscription import (`manual-link`) |
+| 174159 | Copy confirmation sheet |
+| 174242 | Backup email entry (`backup`) |
+| 174254 | Account home (`home`) |
+| 174304 | Account home, lower section |
+| 174332 | Gift period selection (`gift`) |
+| 174349 | Subscription overview (`subscription`) |
+| 174356 | Subscription overview, lower section |
+| 174405 | Saved-card sheet (`payment-method` overlay) |
+| 174420 | Change tariff (`change-plan`) |
+| 174516 | Device details (`device-detail`) |
+| 174524 | Device removal sheet |
+| 174542 | HAPP / INCY client choice (`client-choice`) |
+| 174557 | Platform choice (`connect`) |
+| 174608 | Installed-client question (`happ-installed`) |
+| 174616 | Android installation guide (`guide-android`) |
+| 174640 | iOS/INCY guide (`guide-ios`) |
+| 174653 | Connection success (`connected`) |
+| 174711 | Purchase history (`history`) |
 
-## Performance and release gates
-- No large UI framework; first-party JS/CSS only.
-- Initial HTML is immediately renderable; app JS is deferred.
-- Device/history/QR calls are lazy and owner-authenticated.
-- Static assets are versioned and immutable-cached; HTML is no-store.
-- Do not merge or deploy until the latest CI is green and the app has been exercised in a real Telegram WebView.
+## Data sources
+
+Nothing is hardcoded and nothing is faked. The frontend only reads:
+
+- `GET /api/v1/miniapp/bootstrap` — account, subscription state, device limit
+- `GET /api/v1/devices` — real panel devices for the signed-in owner
+- `GET /api/v1/mobile/v2/plans?devices=N` — server-owned tariff catalogue
+- `POST /api/v1/mobile/v2/payment/create` and `GET /api/v1/mobile/v2/payment/check` — the existing guarded checkout
+- `GET /api/v1/mobile/v2/renewal`, `/renewal/enable`, `/renewal/cancel` — recurring billing state
+- `GET /api/v1/miniapp/payment-method` — masked saved-card label only
+- `POST /api/v1/miniapp/payment-method/link` and `/link/check` — card replacement
+- `GET /api/v1/miniapp/connection` — owner-scoped HAPP/INCY deep links and QR codes
+- `GET /api/v1/miniapp/history` — own payment history
+- `GET /api/v1/miniapp/giveaway`, `POST /api/v1/miniapp/giveaway/join` — tickets
+- `POST /api/v1/miniapp/email/request|verify` and `/email/login/request|verify` — backup access
+- `POST /api/v1/miniapp/gift/checkout|check|redeem` — paid gifts
+- `POST /api/v1/miniapp/devices/block` — permanent device ban
+
+Prices, periods, device tiers and trial rules always come from the existing
+ByMeVPN catalogue. The Mini App never changes a price, a tariff, a discount,
+the referral system or the bot's conditions.
+
+## Products added for the Mini App
+
+- **Gifts.** `POST /miniapp/gift/checkout` creates a real YooKassa invoice
+  with `purpose=gift`; the code is issued only after the provider confirms
+  the invoice. The webhook branch `_process_miniapp_gift_payment` marks the
+  order paid and messages the buyer. `POST /miniapp/gift/redeem` grants the
+  paid days exactly once through the same `deliver_key` path the bot uses for
+  paid deliveries, and a failed provisioning releases the claim.
+- **Saved-card replacement.** `POST /miniapp/payment-method/link` creates a
+  real verification payment with `save_payment_method`; after the provider
+  confirms it, the new card replaces the stored one and the verification
+  amount is refunded. The auto-renew status is preserved exactly as the
+  customer left it.
+- **Permanent device ban.** `POST /miniapp/devices/block` bans the panel
+  fingerprint of one device of the owner, removes the device from the panel and
+  rotates the subscription UUID so the device cannot keep the old
+  configuration. The subscription feed refuses a banned fingerprint with
+  `X-Hwid-Blocked: true`.
+
+## Storage
+
+The Mini App products use three additive SQLite tables: `miniapp_gift_orders`, `miniapp_card_links` and `miniapp_blocked_devices`. They are created
+idempotently on first use, contain no existing user data and are never touched
+by the startup migration.
+
+## Security notes
+
+- Telegram `initData` is validated server-side; the Mini App never receives a
+  bot token or a provider secret.
+- The subscription URL is returned only to the authenticated owner and only by
+  `/miniapp/connection`; it is never part of the bootstrap payload.
+- Gift codes are stored hashed-free but owner-scoped, single use, and cannot
+  be redeemed by the buyer.
+- The device ban is stored per account and enforced on the subscription feed.
+
+## Known limitations
+
+- A real Telegram WebView, a real YooKassa payment and a real card
+  replacement were not executed during development; they require the
+  production credentials on the VPS.
+- The verification amount of the card check is configurable with
+  `MINIAPP_CARD_VERIFY_AMOUNT_RUB` (default 10 ₽) and is refunded by the
+  provider after the card is stored.
+- In-app payments stay behind the existing server-side guard
+  `MOBILE_V2_WEBHOOK_GUARD_ENABLED=1`. With the guard disabled the payment
+  controls are disabled instead of pretending to work.

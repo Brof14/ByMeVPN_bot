@@ -69,3 +69,7 @@ logs/
 # Backups
 backups/
 *.sql
+
+# Local verification artifacts
+artifacts/
+
