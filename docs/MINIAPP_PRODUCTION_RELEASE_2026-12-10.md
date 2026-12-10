@@ -90,6 +90,38 @@ In Telegram:
 5. Gift: buy a gift, send the code to a second account, redeem it there.
 6. Card: "Изменить карту" → the verification charge must be refunded.
 
+## 4a. Reverse proxy (only if the Mini App is not reachable yet)
+
+The Mini App is served by the same FastAPI process as the bot API
+(`/miniapp` and `/miniapp/assets/{app.js,app.css}`). If the
+main nginx server block already proxies everything to 127.0.0.1:8080, nothing
+has to change. Check it first:
+
+`bash
+curl -fsS https://<your public host>/miniapp | head -5
+curl -fsSI https://<your public host>/miniapp/assets/app.css | head -3
+`
+
+If the request does not return the Mini App HTML, add this location to the
+server block that already serves the bot API (same host, same TLS
+certificate):
+
+`nginx
+location ^~ /miniapp/ {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_connect_timeout 5s;
+    proxy_read_timeout 75s;
+}
+`
+
+Then reload nginx (" + T + "nginx -t && systemctl reload nginx" + T + ") and repeat the
+two curl commands.
+
 ## 5. Rollback
 
 ```bash
@@ -135,3 +167,30 @@ a real YooKassa payment, a real card replacement with refund, a real gift
 redemption between two accounts, and a real device ban against the live
 panel. Everything else was covered by the automated test suite (962 tests) and
 by the 18-screen browser check in `tests/visual/verify_miniapp_screens.py`.
+
+## 8. GitHub Release
+
+The GitHub App that pushed this release is not allowed to create tags or
+releases, so the tag is left to the owner. Create it from the merged commit:
+
+`bash
+git fetch --tags origin
+git tag -a v2026.12.10 3335778dcc5d9607583b0a67c09dbf62583c9008 -m "ByMeVPN Mini App (Tamaev 1:1) production release"
+git push origin v2026.12.10
+gh release create v2026.12.10 --title "ByMeVPN Mini App 2026-12-10" --notes-file RELEASE_NOTES.md
+`
+
+Suggested release notes:
+
+`markdown
+ByMeVPN Telegram Mini App — production release 2026-12-10
+
+- Telegram Mini App recreated 1:1 from the Tamaev VPN reference (26 screens),
+  rebranded to ByMeVPN.
+- Real tariff catalogue, subscription, devices, payments, giveaway and history
+  behind the interface. No prices or bot conditions changed.
+- New in the Mini App: paid gifts, saved-card replacement, permanent device ban.
+- Additive storage only; no existing account data is modified.
+
+Deploy and rollback: docs/MINIAPP_PRODUCTION_RELEASE_2026-12-10.md
+`
