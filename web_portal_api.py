@@ -6,17 +6,21 @@ small set of account operations needed by the public cabinet.
 """
 from __future__ import annotations
 
-from typing import Optional
+import os
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
 import api_router as core
+from config import APP_PUBLIC_URL
 
 router = APIRouter(prefix="/web", tags=["web-portal"])
 
 ACCESS_COOKIE = "bymevpn_web_access"
 REFRESH_COOKIE = "bymevpn_web_refresh"
 COOKIE_PATH = "/api/v1/web"
+# Share the session with my.<base-domain>; email verification may open on the base host.
+COOKIE_DOMAIN = os.getenv("WEB_PORTAL_COOKIE_DOMAIN", "").strip() or (urlsplit(APP_PUBLIC_URL).hostname or "")
 ACCESS_MAX_AGE = 30 * 24 * 60 * 60
 REFRESH_MAX_AGE = 90 * 24 * 60 * 60
 
@@ -24,6 +28,7 @@ REFRESH_MAX_AGE = 90 * 24 * 60 * 60
 def _set_session_cookies(response: Response, tokens: dict[str, str]) -> None:
     common = {
         "path": COOKIE_PATH,
+        **({"domain": COOKIE_DOMAIN} if COOKIE_DOMAIN else {}),
         "secure": True,
         "httponly": True,
         "samesite": "lax",
