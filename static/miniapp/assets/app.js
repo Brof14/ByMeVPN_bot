@@ -294,6 +294,7 @@
       '<div class="tm-home-title-row"><h1 class="tm-home-title">Мой аккаунт</h1><button class="tm-refresh" data-action="home" aria-label="Обновить">⟳</button></div>'+
       '<div class="tm-account-stats"><div><strong>'+esc(status)+'</strong><small>'+(isActive?(days===null?"Доступ активен":"Осталось "+days+" дня"):"Нужна подписка")+'</small></div><i></i><div><strong>Продление</strong><small>'+(isActive?esc(expires):"Не активировано")+'</small></div></div>'+
       '<button class="tm-manage-sub" data-action="subscription"><span>♙</span> Управлять подпиской <b>›</b></button>'+
+      (!isActive?(sub.trial_available?'<button class="tm-button tm-button-white" data-action="trial">Активировать пробный период</button>':'<button class="tm-button tm-button-white" data-action="plans">Выбрать тариф</button>'):'')+
       devicePanel+raffle+
       '<button class="tm-gift-banner" data-action="gift"><span>ПОДАРИТЬ<br>VPN</span><b>✧</b></button>'+
       '<div class="tm-home-actions"><button data-action="support">ⓘ Поддержка <b>›</b></button><button data-action="share-bot">↗ Поделиться <b>›</b></button></div>'+
