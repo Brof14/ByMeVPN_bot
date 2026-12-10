@@ -262,7 +262,8 @@
     return '<main class="tm-main">'+content+'</main><footer class="tm-footer">@ByMeVPNbot</footer>';
   }
   function page(title,body){
-    return shell('<section class="tm-page"><div class="tm-page-head"><button class="tm-back" data-action="back" aria-label="Назад">‹</button><h1>'+title+'</h1></div>'+body+'</section>');
+    const back=tg?'':'<button class="tm-back" data-action="back" aria-label="Назад">‹</button>';
+    return shell('<section class="tm-page"><div class="tm-page-head">'+back+'<h1>'+title+'</h1></div>'+body+'</section>');
   }
   function menuItem(symbol,title,description,action){
     return '<button class="tm-row" data-action="'+action+'"><span class="tm-row-icon">'+symbol+'</span><span class="tm-row-copy"><strong>'+title+'</strong><small>'+description+'</small></span><span class="tm-arrow">›</span></button>';
@@ -290,7 +291,7 @@
     const raffle=state.giveaway?'<button class="tm-raffle" data-action="bonus"><span class="tm-raffle-icon">✦</span><span><strong>'+esc(state.giveaway.title||"Розыгрыш")+'</strong><small>Мои билеты · '+esc(state.giveaway.referral_count||0)+'<br>Открыть розыгрыш</small></span><b>›</b></button>':'';
     return shell('<section class="tm-home">'+
       '<div class="tm-brandline">BYMEVPN</div>'+
-      '<h1 class="tm-home-title">Мой аккаунт</h1>'+
+      '<div class="tm-home-title-row"><h1 class="tm-home-title">Мой аккаунт</h1><button class="tm-refresh" data-action="home" aria-label="Обновить">⟳</button></div>'+
       '<div class="tm-account-stats"><div><strong>'+esc(status)+'</strong><small>'+(isActive?(days===null?"Доступ активен":"Осталось "+days+" дня"):"Нужна подписка")+'</small></div><i></i><div><strong>Продление</strong><small>'+(isActive?esc(expires):"Не активировано")+'</small></div></div>'+
       '<button class="tm-manage-sub" data-action="subscription"><span>♙</span> Управлять подпиской <b>›</b></button>'+
       devicePanel+raffle+
