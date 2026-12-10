@@ -75,6 +75,25 @@ class WebPortalSessionTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["user"]["id"], "42")
 
+    def test_telegram_polling_uses_post_and_sets_browser_cookies(self):
+        result = api_router.TelegramCheckResponse(
+            status="authenticated",
+            access_token="telegram-access",
+            refresh_token="telegram-refresh",
+        )
+        with patch.object(api_router, "check_telegram_session_body", new=AsyncMock(return_value=result)):
+            response = self.client.post(
+                "/api/v1/web/auth/telegram/check-session",
+                headers={"Origin": "https://cabinet.example.test"},
+                json={"token": "auth_one_time_state"},
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "authenticated"})
+        cookies = response.headers.get_list("set-cookie")
+        self.assertEqual(len(cookies), 2)
+        self.assertTrue(any("bymevpn_web_access=telegram-access" in c for c in cookies))
+        self.assertTrue(any("bymevpn_web_refresh=telegram-refresh" in c for c in cookies))
+
     def test_refresh_rotates_cookies_and_does_not_return_tokens(self):
         refresh = AsyncMock(return_value={
             "access_token": "rotated-access",
