@@ -111,6 +111,7 @@ async def create_yookassa_payment(
     idempotency_key: Optional[str] = None,
     return_payment_details: bool = False,
     save_payment_method: Optional[bool] = None,
+    return_url: Optional[str] = None,
 ) -> Optional[str | dict]:
     if not YOOKASSA_SHOP_ID or not YOOKASSA_SECRET_KEY:
         logger.warning("YooKassa credentials not configured")
@@ -145,7 +146,10 @@ async def create_yookassa_payment(
 
     payload = {
         "amount": {"value": f"{amount_rub}.00", "currency": "RUB"},
-        "confirmation": {"type": "redirect", "return_url": "https://t.me/ByMeVPN_bot"},
+        "confirmation": {
+            "type": "redirect",
+            "return_url": return_url or "https://t.me/ByMeVPN_bot",
+        },
         "capture": True,
         "description": description,
         "metadata": metadata,
@@ -240,6 +244,69 @@ async def get_yookassa_payment_status(payment_id: str) -> Optional[str]:
 
 
 @monitor_performance("yookassa_recurrent_charge")
+async def get_yookassa_payment(payment_id: str) -> Optional[dict]:
+    """Fetch the authoritative provider invoice, including its metadata.
+
+    Only the server may call this: the Mini App uses it to confirm that a
+    paid order really belongs to the signed-in customer before any access is
+    granted.
+    """
+    if not YOOKASSA_SHOP_ID or not YOOKASSA_SECRET_KEY:
+        return None
+    if not payment_id or len(payment_id) > 128 or any(
+        ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
+        for ch in payment_id
+    ):
+        return None
+    auth = base64.b64encode(f"{YOOKASSA_SHOP_ID}:{YOOKASSA_SECRET_KEY}".encode()).decode()
+    try:
+        async with yookassa_client(timeout=10.0) as client:
+            response = await client.get(
+                f"https://api.yookassa.ru/v3/payments/{payment_id}",
+                headers={"Authorization": f"Basic {auth}"},
+            )
+            response.raise_for_status()
+            data = response.json()
+            return data if isinstance(data, dict) else None
+    except Exception as exc:
+        logger.warning("YooKassa invoice lookup failed for %s (%s)", payment_id, type(exc).__name__)
+        return None
+
+
+async def refund_yookassa_payment(payment_id: str, amount_rub: int) -> Optional[dict]:
+    """Return a held verification amount to the customer.
+
+    Used by the saved-card replacement flow: the card check is charged and
+    then refunded, so the customer never keeps a surprise hold.
+    """
+    if not YOOKASSA_SHOP_ID or not YOOKASSA_SECRET_KEY:
+        return None
+    amount = int(amount_rub or 0)
+    if amount <= 0:
+        return None
+    if not payment_id or len(payment_id) > 128 or any(
+        ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
+        for ch in payment_id
+    ):
+        return None
+    auth = base64.b64encode(f"{YOOKASSA_SHOP_ID}:{YOOKASSA_SECRET_KEY}".encode()).decode()
+    payload = {"payment_id": payment_id, "amount": {"value": f"{amount}.00", "currency": "RUB"}}
+    try:
+        async with yookassa_client(timeout=15.0) as client:
+            response = await client.post(
+                "https://api.yookassa.ru/v3/refunds",
+                json=payload,
+                headers={"Authorization": f"Basic {auth}", "Content-Type": "application/json"},
+            )
+            response.raise_for_status()
+            data = response.json()
+            logger.info("YooKassa refund created for %s amount=%s", payment_id, amount)
+            return data if isinstance(data, dict) else None
+    except Exception as exc:
+        logger.error("YooKassa refund failed for %s (%s)", payment_id, type(exc).__name__)
+        return None
+
+
 async def charge_yookassa_recurrent(
     amount_rub: int,
     description: str,

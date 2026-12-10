@@ -22,9 +22,12 @@ from __future__ import annotations
 
 import base64
 import binascii
+import logging
 import re
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
+
+import logging
 
 import httpx
 from fastapi import APIRouter, Request
@@ -282,6 +285,8 @@ _HWID_HEADERS = (
     "X-Hwid-Limit",
     "X-Hwid-Max-Devices-Reached",
 )
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -821,6 +826,29 @@ async def json_subscription(sub_id: str, request: Request):
     """Return Xray JSON profiles for a subscription without Bearer auth."""
     if not _SUB_ID_RE.fullmatch(sub_id or ""):
         return JSONResponse({"error": "invalid_subscription_id"}, status_code=404)
+
+    # A device banned by its owner must not receive a fresh configuration,
+    # even with a valid subscription link. The answer mirrors the panel's own
+    # blocked-device rejection so clients show the same state.
+    try:
+        from miniapp_gifts import is_fingerprint_blocked_any
+
+        blocked_fingerprint = ""
+        for header in ("x-hwid", "x-device-id"):
+            value = request.headers.get(header, "")
+            if value:
+                blocked_fingerprint = value.strip()[:256]
+                break
+        if blocked_fingerprint and await is_fingerprint_blocked_any(blocked_fingerprint):
+            return Response(
+                status_code=404,
+                headers={
+                    "X-Hwid-Blocked": "true",
+                    "Cache-Control": "no-store",
+                },
+            )
+    except Exception as exc:
+        logger.warning("Blocked device check failed (%s)", type(exc).__name__)
 
     try:
         response = await fetch_panel_feed(sub_id, request)
