@@ -216,7 +216,9 @@ async def web_profile(user_id: int = Depends(get_web_user_id)):
             break
     telegram_user = await core.database.find_user_by_id(user_id)
     telegram = None
-    if telegram_user:
+    # Email/Google accounts use random 62-bit IDs; Telegram users retain their
+    # Telegram numeric ID. Do not treat every generic users row as a Telegram link.
+    if telegram_user and user_id < 1_000_000_000_000:
         telegram = {
             "id": user_id,
             "username": str(telegram_user.get("username") or ""),
@@ -262,7 +264,7 @@ async def web_bootstrap(
             "devices_limit": max_devices,
             "platforms": [],
             "renew_soon": bool(active and days_left <= 3),
-            "period_days": 3 if subscription.get("status") == "trial" else int(subscription.get("seconds_remaining") or 0) // 86400,
+            "period_days": 3 if subscription.get("status") == "trial" else int((plan or {}).get("days") or 0),
             "tier": {2: "green", 5: "silver", 10: "gold"}.get(max_devices, "green"),
             "last_plan": ({"code": period, "title": title, "rub": int(plan["price_rub"])} if plan and active else None),
             "days_with_us": 0,
