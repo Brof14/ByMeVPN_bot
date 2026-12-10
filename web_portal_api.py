@@ -1,0 +1,324 @@
+"""Same-origin browser session adapter for the ByMeVPN web cabinet.
+
+The native API continues to use Bearer tokens. This router keeps those tokens
+inside Secure, HttpOnly cookies for browser sessions and exposes only the
+small set of account operations needed by the public cabinet.
+"""
+from __future__ import annotations
+
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import RedirectResponse
+
+import api_router as core
+
+router = APIRouter(prefix="/web", tags=["web-portal"])
+
+ACCESS_COOKIE = "bymevpn_web_access"
+REFRESH_COOKIE = "bymevpn_web_refresh"
+COOKIE_PATH = "/api/v1/web"
+ACCESS_MAX_AGE = 30 * 24 * 60 * 60
+REFRESH_MAX_AGE = 90 * 24 * 60 * 60
+
+
+def _set_session_cookies(response: Response, tokens: dict[str, str]) -> None:
+    common = {
+        "path": COOKIE_PATH,
+        "secure": True,
+        "httponly": True,
+        "samesite": "lax",
+    }
+    response.set_cookie(
+        ACCESS_COOKIE, tokens["access"], max_age=ACCESS_MAX_AGE, **common,
+    )
+    response.set_cookie(
+        REFRESH_COOKIE, tokens["refresh"], max_age=REFRESH_MAX_AGE, **common,
+    )
+    response.headers["Cache-Control"] = "no-store"
+
+
+def _clear_session_cookies(response: Response) -> None:
+    common = {
+        "path": COOKIE_PATH,
+        "secure": True,
+        "httponly": True,
+        "samesite": "lax",
+    }
+    response.delete_cookie(ACCESS_COOKIE, **common)
+    response.delete_cookie(REFRESH_COOKIE, **common)
+    response.headers["Cache-Control"] = "no-store"
+
+
+def _assert_same_origin(request: Request) -> None:
+    """Reject cross-origin browser mutations; SameSite=Lax is a second layer."""
+    origin = request.headers.get("origin")
+    if not origin:
+        # Non-browser clients and same-origin form submissions may omit Origin.
+        # The cookie is HttpOnly and SameSite=Lax; browser cross-site fetches
+        # are additionally rejected by Sec-Fetch-Site below.
+        fetch_site = request.headers.get("sec-fetch-site", "").casefold()
+        if fetch_site in {"cross-site", "same-site"}:
+            raise HTTPException(status_code=403, detail="Запрос отклонён")
+        return
+    from urllib.parse import urlsplit
+
+    parsed = urlsplit(origin)
+    if (
+        parsed.scheme not in {"https", "http"}
+        or parsed.hostname != request.url.hostname
+        or parsed.port != request.url.port
+        or parsed.username
+        or parsed.password
+    ):
+        raise HTTPException(status_code=403, detail="Запрос отклонён")
+
+
+async def get_web_user_id(request: Request) -> int:
+    token = request.cookies.get(ACCESS_COOKIE, "")
+    if not token:
+        raise HTTPException(status_code=401, detail="Войдите в аккаунт")
+    try:
+        return await core.get_current_user_id(f"Bearer {token}")
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=503, detail="Не удалось проверить сессию") from None
+
+
+def _safe_auth_result(result: dict, response: Response) -> dict:
+    access = result.get("access") or result.get("access_token")
+    refresh = result.get("refresh") or result.get("refresh_token")
+    if access and refresh:
+        _set_session_cookies(response, {"access": access, "refresh": refresh})
+    # Never expose credentials to JavaScript.
+    return {key: value for key, value in result.items()
+            if key not in {"access", "refresh", "access_token", "refresh_token"}}
+
+
+@router.post("/auth/login")
+async def web_login(req: core.LoginRequest, request: Request, response: Response):
+    _assert_same_origin(request)
+    result = await core.login(req, request)
+    return _safe_auth_result(result, response)
+
+
+@router.post("/auth/register")
+async def web_register(req: core.RegisterRequest, request: Request, response: Response):
+    _assert_same_origin(request)
+    result = await core.register(req, request)
+    return _safe_auth_result(result, response)
+
+
+@router.post("/auth/telegram/create-session")
+async def web_create_telegram_session(request: Request, response: Response):
+    _assert_same_origin(request)
+    return await core.create_telegram_session(response, request)
+
+
+@router.get("/auth/telegram/check-session")
+async def web_check_telegram_session(
+    token: str, request: Request, response: Response,
+):
+    result = await core.check_telegram_session(token, request, response)
+    payload = result.model_dump() if hasattr(result, "model_dump") else dict(result)
+    if payload.get("status") == "authenticated":
+        _set_session_cookies(response, {
+            "access": payload.pop("access_token"),
+            "refresh": payload.pop("refresh_token"),
+        })
+    return payload
+
+
+@router.post("/auth/refresh")
+async def web_refresh(request: Request, response: Response):
+    _assert_same_origin(request)
+    refresh = request.cookies.get(REFRESH_COOKIE, "")
+    if not refresh:
+        _clear_session_cookies(response)
+        raise HTTPException(status_code=401, detail="Сессия истекла")
+    try:
+        result = await core.refresh_token(core.RefreshRequest(refresh=refresh))
+    except HTTPException:
+        _clear_session_cookies(response)
+        raise
+    _set_session_cookies(response, result)
+    return {"status": "ok"}
+
+
+@router.post("/auth/logout")
+async def web_logout(
+    request: Request,
+    response: Response,
+    user_id: int = Depends(get_web_user_id),
+):
+    _assert_same_origin(request)
+    token = request.cookies.get(ACCESS_COOKIE, "")
+    await core.logout(f"Bearer {token}", user_id)
+    _clear_session_cookies(response)
+    return {"status": "ok"}
+
+
+@router.post("/auth/password-reset/request")
+async def web_password_reset_request(req: core.EmailActionRequest, request: Request):
+    _assert_same_origin(request)
+    return await core.request_password_reset(req, request)
+
+
+@router.post("/auth/password-reset/confirm")
+async def web_password_reset_confirm(req: core.EmailResetConfirmRequest, request: Request):
+    _assert_same_origin(request)
+    return await core.confirm_password_reset(req, request)
+
+
+@router.get("/auth/email/verify")
+async def web_email_verify(token: str, request: Request, response: Response):
+    result = await core.complete_email_verification(core.EmailTokenRequest(token=token), request)
+    _safe_auth_result(result, response)
+    from config import APP_PUBLIC_URL
+    return RedirectResponse(
+        url=f"{APP_PUBLIC_URL.rstrip('/')}/my/",
+        status_code=303,
+        headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
+    )
+
+
+@router.get("/me")
+async def web_me(user_id: int = Depends(get_web_user_id)):
+    return await core.get_me(user_id)
+
+
+@router.get("/subscription/status")
+async def web_subscription_status(
+    request: Request,
+    response: Response,
+    user_id: int = Depends(get_web_user_id),
+):
+    return await core.get_subscription_status(request, response, user_id)
+
+
+@router.get("/plans")
+async def web_plans(devices: int = 2):
+    return await core.get_plans(devices)
+
+
+@router.post("/subscription/trial")
+async def web_trial(
+    req: core.TrialRequest,
+    request: Request,
+    response: Response,
+    user_id: int = Depends(get_web_user_id),
+):
+    _assert_same_origin(request)
+    return await core.activate_trial(req, request, response, user_id)
+
+
+@router.get("/devices")
+async def web_devices(
+    request: Request,
+    response: Response,
+    user_id: int = Depends(get_web_user_id),
+):
+    result = await core.get_devices(request, response, user_id)
+    return {
+        "devices": [
+            {
+                "key": item["id"],
+                "name": item["device_model"],
+                "platform": item["platform"],
+                "seen_at": item["last_active"],
+                "added_at": None,
+                "is_current": item["is_current"],
+            }
+            for item in result["devices"]
+        ],
+        "limit": result["device_limit"],
+    }
+
+
+@router.post("/devices/{device_id}/unlink")
+async def web_unlink_device(
+    device_id: str,
+    request: Request,
+    user_id: int = Depends(get_web_user_id),
+):
+    _assert_same_origin(request)
+    return await core.delete_device(device_id, user_id)
+
+
+@router.post("/payment/create")
+async def web_create_payment(
+    payload: dict,
+    request: Request,
+    user_id: int = Depends(get_web_user_id),
+):
+    _assert_same_origin(request)
+    code = str(payload.get("code") or "")
+    provider = str(payload.get("provider") or "yookassa")
+    if code.startswith("gift:") or code.startswith("topup:") or code == "device":
+        raise HTTPException(status_code=501, detail="Этот тип покупки пока недоступен в кабинете")
+    plan_aliases = {"month": "1m", "m3": "3m", "m6": "6m", "m12": "12m"}
+    period = plan_aliases.get(code, code)
+    devices = payload.get("devices", 2)
+    if devices not in (2, 5, 10):
+        raise HTTPException(status_code=422, detail="Выберите 2, 5 или 10 устройств")
+    request_id = str(payload.get("request_id") or "")
+    if not request_id:
+        import secrets
+        request_id = "web_" + secrets.token_urlsafe(18)
+    plan_code = f"{period}_d{devices}"
+    result = await core.api_create_payment(
+        core.PaymentCreateRequest(
+            plan_code=plan_code,
+            request_id=request_id,
+            provider=provider,
+        ),
+        user_id,
+    )
+    return {
+        "payment_url": result["payment_url"],
+        "invoice_id": result["invoice_id"],
+        "provider": result["provider"],
+    }
+
+
+@router.get("/payment/check")
+async def web_check_payment(
+    request: Request,
+    invoice_id: str,
+    provider: str,
+    user_id: int = Depends(get_web_user_id),
+):
+    return await core.api_check_payment(request, invoice_id, provider, user_id)
+
+
+@router.get("/payment/history")
+async def web_payment_history(
+    response: Response,
+    limit: int = 50,
+    user_id: int = Depends(get_web_user_id),
+):
+    result = await core.miniapp_payment_history(response, limit, user_id)
+    return {
+        "items": [
+            {
+                "id": item["id"],
+                "title": item.get("tariff") or "Покупка ByMeVPN",
+                "method": item.get("method") or "—",
+                "amount": f'{item.get("amount", 0)} {item.get("currency", "RUB")}',
+                "created_at": item.get("created"),
+                "refunded": item.get("status") == "refunded",
+                "status": item.get("status"),
+            }
+            for item in result["items"]
+        ],
+    }
+
+
+@router.get("/connection")
+async def web_connection(
+    request: Request,
+    response: Response,
+    user_id: int = Depends(get_web_user_id),
+):
+    return await core.miniapp_connection(request, response, user_id)
