@@ -149,6 +149,34 @@ async def web_check_telegram_session(
     return payload
 
 
+@router.post("/auth/telegram/qr")
+async def web_telegram_qr(
+    req: core.TelegramSessionCheckRequest,
+    request: Request,
+    response: Response,
+):
+    _assert_same_origin(request)
+    response.headers["Cache-Control"] = "no-store"
+    token = str(req.token or "")
+    if not token.startswith("auth_") or len(token) > 80:
+        raise HTTPException(status_code=422, detail="Некорректная сессия Telegram")
+    try:
+        import qrcode
+        from qrcode.image.svg import SvgPathImage
+
+        qr = qrcode.QRCode(
+            box_size=7,
+            border=2,
+            error_correction=qrcode.constants.ERROR_CORRECT_M,
+        )
+        qr.add_data(f"https://t.me/ByMeVPNbot?start={token}")
+        qr.make(fit=True)
+        svg = qr.make_image(image_factory=SvgPathImage).to_string().decode("utf-8")
+    except Exception:
+        raise HTTPException(status_code=503, detail="Не удалось сформировать QR-код") from None
+    return {"qr_svg": svg}
+
+
 @router.post("/auth/refresh")
 async def web_refresh(request: Request, response: Response):
     _assert_same_origin(request)
