@@ -268,7 +268,7 @@ async def _create_yookassa(config, plan: dict, user_id: int, description: str, o
         return None
     auth = base64.b64encode(f"{shop_id}:{secret}".encode()).decode()
     body = {"amount": {"value": f"{plan['price_rub']}.00", "currency": "RUB"},
-            "confirmation": {"type": "redirect", "return_url": "https://t.me/ByMeVPN_bot"},
+            "confirmation": {"type": "redirect", "return_url": "https://t.me/ByMeVPNbot"},
             "capture": True, "description": description,
             "metadata": {"user_id": str(user_id), "days": str(plan["days"]),
                          "devices": str(plan["devices"]), "months": str(plan["months"]),
@@ -298,7 +298,7 @@ async def _create_crypto(config, plan: dict, description: str, opaque_payload: s
         return None
     body = {"currency_type": "fiat", "fiat": "RUB", "amount": str(plan["price_rub"]),
             "accepted_assets": "USDT,TON,BTC", "description": description,
-            "paid_btn_name": "openBot", "paid_btn_url": "https://t.me/ByMeVPN_bot",
+            "paid_btn_name": "openBot", "paid_btn_url": "https://t.me/ByMeVPNbot",
             "expires_in": 3600, "hidden_message": "Оплата подписки ByMeVPN",
             "payload": opaque_payload}
     try:
