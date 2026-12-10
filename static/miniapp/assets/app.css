@@ -119,3 +119,8 @@ button,a,input{font:inherit}button{color:inherit;cursor:pointer}button:focus-vis
 .loading-screen,.error-screen{min-height:75vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:15px;text-align:center;padding:24px}.loading-screen strong{font-size:19px}.spinner{width:25px;height:25px;border:2px solid rgba(255,255,255,.3);border-top-color:#39e0f1;border-radius:50%;animation:tmspin .8s linear infinite}@keyframes tmspin{to{transform:rotate(360deg)}}
 @media(min-width:560px){.tm-main{padding-left:22px;padding-right:22px}.tm-home{padding-left:5px;padding-right:5px}}
 @media(max-height:700px){.tm-brandline{margin-bottom:35px}.tm-home-title{margin-bottom:24px}.tm-account-stats{margin-bottom:18px}.tm-reserve{min-height:55vh}}
+
+.tm-home-title-row{display:flex;align-items:center;justify-content:space-between;margin:0 6px 35px}
+.tm-home-title-row .tm-home-title{margin:0}
+.tm-refresh{width:44px;height:44px;border:0;border-radius:50%;background:rgba(0,20,58,.65);color:#eaf7ff;font-size:23px}
+.tm-page-head h1{padding-right:0}
