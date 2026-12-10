@@ -119,11 +119,14 @@ async def web_create_telegram_session(request: Request, response: Response):
     return await core.create_telegram_session(response, request)
 
 
-@router.get("/auth/telegram/check-session")
+@router.post("/auth/telegram/check-session")
 async def web_check_telegram_session(
-    token: str, request: Request, response: Response,
+    req: core.TelegramSessionCheckRequest,
+    request: Request,
+    response: Response,
 ):
-    result = await core.check_telegram_session(token, request, response)
+    _assert_same_origin(request)
+    result = await core.check_telegram_session_body(req, request, response)
     payload = result.model_dump() if hasattr(result, "model_dump") else dict(result)
     if payload.get("status") == "authenticated":
         _set_session_cookies(response, {
