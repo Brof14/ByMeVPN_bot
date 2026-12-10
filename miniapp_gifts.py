@@ -155,6 +155,7 @@ async def get_gift_by_code(code: str) -> Optional[dict]:
     canonical = normalize_gift_code(code)
     if not canonical:
         return None
+    await _ensure_tables()
     db = await get_db()
     cursor = await db.execute(
         """SELECT id, buyer_user_id, invoice_id, plan_code, months, days, devices,
@@ -172,6 +173,7 @@ async def get_gift_by_invoice(invoice_id: str) -> Optional[dict]:
 
     if not invoice_id:
         return None
+    await _ensure_tables()
     db = await get_db()
     cursor = await db.execute(
         """SELECT id, buyer_user_id, invoice_id, plan_code, months, days, devices,
@@ -187,6 +189,7 @@ async def get_gift_by_invoice(invoice_id: str) -> Optional[dict]:
 async def list_gift_orders(user_id: int, limit: int = 20) -> list[dict]:
     from database import get_db
 
+    await _ensure_tables()
     db = await get_db()
     cursor = await db.execute(
         """SELECT id, buyer_user_id, invoice_id, plan_code, months, days, devices,

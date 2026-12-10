@@ -261,6 +261,20 @@ class TestMiniAppDeviceBlocking(_MiniAppProductTestCase):
         self.assertEqual(ctx.exception.status_code, 404)
 
 
+class TestMiniAppGiftSchemaOnDemand(unittest.IsolatedAsyncioTestCase):
+    async def test_empty_gift_list_and_lookup_create_the_schema(self):
+        db = await aiosqlite.connect(":memory:")
+        self.addCleanup(db.close)
+        with patch.object(database, "get_db", new=AsyncMock(return_value=db)):
+            self.assertEqual(await miniapp_gifts.list_gift_orders(100), [])
+            self.assertIsNone(await miniapp_gifts.get_gift_by_code("ABCDE-12345"))
+            self.assertIsNone(await miniapp_gifts.get_gift_by_invoice("missing-invoice"))
+        cursor = await db.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='miniapp_gift_orders'"
+        )
+        self.assertIsNotNone(await cursor.fetchone())
+
+
 class TestMiniAppGiftWebhookBranch(unittest.IsolatedAsyncioTestCase):
     async def test_gift_invoice_is_confirmed_and_the_buyer_is_notified(self):
         db = await aiosqlite.connect(":memory:")
