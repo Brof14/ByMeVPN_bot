@@ -296,7 +296,7 @@ def _html_with_explicit_line_breaks(value: str) -> str:
     parts = re.split(r"(<[^>]+>)", value)
     return "".join(
         part if part.startswith("<") else
-        part.replace("\\r\\n", "\\n").replace("\\r", "\\n").replace("\\n", "<br>")
+        part.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br>")
         for part in parts
     )
 
