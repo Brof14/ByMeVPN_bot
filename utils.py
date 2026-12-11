@@ -202,6 +202,18 @@ async def send_or_edit(
     reply_markup = normalize_navigation(reply_markup)
     msg = target.message if isinstance(target, CallbackQuery) else target
     if photo:
+        # Rich Messages cannot be applied through editMessageMedia. Publish the
+        # complete replacement first (the request middleware turns its keyboard
+        # into native Rich Message buttons), then remove the previous screen.
+        sent = await send_photo_message(bot, msg.chat.id, photo, text, reply_markup)
+        if sent.message_id != msg.message_id:
+            try:
+                await bot.delete_message(msg.chat.id, msg.message_id)
+            except Exception:
+                pass
+        return sent
+
+    if False:
         source, cache_key = await _photo_source(photo, bot)
         long_text = len(text) > _PHOTO_CAPTION_LIMIT
         if long_text:
@@ -279,22 +291,8 @@ async def send_or_edit(
         return sent
 
     if getattr(msg, "photo", None):
-        # Reuse the existing media message when switching to a text-first screen.
-        # Telegram accepts a new caption without deleting the old message;
-        # if the caption limit is exceeded, fall back to a replacement.
-        try:
-            return await bot.edit_message_caption(
-                chat_id=msg.chat.id,
-                message_id=msg.message_id,
-                caption=text,
-                parse_mode="HTML",
-                reply_markup=reply_markup,
-            )
-        except TelegramBadRequest as e:
-            if "message is not modified" in str(e):
-                return msg
-        except Exception:
-            pass
+        # A Rich Message is a different Telegram message type. Replace legacy
+        # photo screens instead of leaving a classic inline keyboard attached.
         return await _replace_text_screen(bot, msg, text, reply_markup)
 
     try:
