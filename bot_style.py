@@ -315,6 +315,8 @@ def _rich_send_method(method, bot):
         return None
 
     if isinstance(method, SendPhoto):
+        if getattr(method, "caption_entities", None):
+            return None
         caption = getattr(method, "caption", None) or ""
         parse_mode = getattr(method, "parse_mode", None)
         if parse_mode is None or type(parse_mode).__name__ == "Default":
@@ -350,6 +352,8 @@ def _rich_send_method(method, bot):
         )
 
     if isinstance(method, SendMessage):
+        if getattr(method, "entities", None):
+            return None
         parse_mode = getattr(method, "parse_mode", None)
         if parse_mode is None or type(parse_mode).__name__ == "Default":
             parse_mode = getattr(getattr(bot, "default", None), "parse_mode", None)
@@ -372,6 +376,8 @@ def _rich_send_method(method, bot):
         )
 
     if isinstance(method, EditMessageText):
+        if getattr(method, "entities", None):
+            return None
         parse_mode = getattr(method, "parse_mode", None)
         if parse_mode is None or type(parse_mode).__name__ == "Default":
             parse_mode = getattr(getattr(bot, "default", None), "parse_mode", None)
