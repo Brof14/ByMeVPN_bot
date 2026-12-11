@@ -113,6 +113,26 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         bot.send_message.assert_not_awaited()
         self.assertTrue(bot.edit_message_text.await_args.kwargs["link_preview_options"].is_disabled)
 
+    async def test_text_callback_edits_existing_message_when_adding_rich_photo(self):
+        from utils import send_or_edit
+
+        message = SimpleNamespace(
+            chat=SimpleNamespace(id=12), message_id=34, text="Old screen",
+        )
+        edited = SimpleNamespace(message_id=34)
+        bot = SimpleNamespace(
+            edit_message_text=AsyncMock(return_value=edited),
+            send_photo=AsyncMock(),
+            delete_message=AsyncMock(),
+        )
+        with patch("utils._photo_source", new=AsyncMock(return_value=("cached-photo", None))):
+            result = await send_or_edit(bot, message, "New screen", markup(), photo="banner.png")
+        self.assertIs(result, edited)
+        bot.edit_message_text.assert_awaited_once()
+        self.assertIsNotNone(bot.edit_message_text.await_args.kwargs["rich_message"])
+        bot.send_photo.assert_not_awaited()
+        bot.delete_message.assert_not_awaited()
+
     async def test_photo_callback_replaces_old_screen_with_rich_message_candidate(self):
         from bot_assets import PAYMENT
 
