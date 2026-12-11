@@ -15,6 +15,22 @@ import api_router
 import email_identity
 
 
+class EmailActionLinkPrivacyTests(unittest.TestCase):
+    def test_one_time_token_is_only_in_fragment_not_http_query(self):
+        from urllib.parse import parse_qs, urlsplit
+        from email_identity import _build_action_link
+
+        token = "one-time-secret-token-value"
+        link = _build_action_link("https://example.test/verify?campaign=mail", token)
+        parsed = urlsplit(link)
+        self.assertEqual(parsed.scheme, "https")
+        self.assertEqual(parsed.netloc, "example.test")
+        self.assertEqual(parsed.path, "/verify")
+        self.assertEqual(parse_qs(parsed.query), {"campaign": ["mail"]})
+        self.assertEqual(parse_qs(parsed.fragment), {"token": [token]})
+        self.assertNotIn(token, parsed.query)
+
+
 class EmailOwnershipStorageTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.temp = tempfile.TemporaryDirectory()

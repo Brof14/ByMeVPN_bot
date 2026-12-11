@@ -381,68 +381,45 @@ class TestBillingProvisioning(unittest.IsolatedAsyncioTestCase):
                 )
 
     # ------------------------------------------------------------------------
-    # Test 9: Global Error Handler & HTML escaping & message splitting
+    # Test 9: Privacy-safe global error alert
     # ------------------------------------------------------------------------
-    async def test_09_global_error_handler(self):
-        """
-        Verify global error handler extracts exception details,
-        safely HTML-escapes special characters (<test> & "quotes"),
-        and splits long tracebacks without losing the end cause.
-        """
+    async def test_09_global_error_handler_does_not_send_exception_secrets(self):
+        """Telegram alerts must not contain exception payloads or stack traces."""
         from main import format_error_messages, error_handler
         from aiogram.types import ErrorEvent
 
-        # 1. Test formatting with special HTML characters
-        test_exc = ValueError("Test <error> & \"quotes\" failure")
+        secret_url = "https://panel.example/sub/private-customer"
+        test_exc = ValueError(f"request failed for {secret_url}; token=bot-secret-value")
         try:
             raise test_exc
         except ValueError as caught_exc:
             messages = format_error_messages(caught_exc, update=None)
 
-        self.assertGreaterEqual(len(messages), 1)
-        first_msg = messages[0]
+        self.assertEqual(len(messages), 1)
+        self.assertIn("ValueError", messages[0])
+        self.assertIn("локальном журнале", messages[0])
+        self.assertNotIn(secret_url, messages[0])
+        self.assertNotIn("bot-secret-value", messages[0])
+        self.assertNotIn("Traceback", messages[0])
 
-        # Verify HTML escaping
-        self.assertIn("&lt;error&gt;", first_msg)
-        self.assertIn("&amp;", first_msg)
-        self.assertIn("&quot;quotes&quot;", first_msg)
-        self.assertIn("ValueError", first_msg)
-        self.assertIn("🚨 <b>Bot Error</b>", first_msg)
-
-        # 2. Test error_handler with mock Bot
         mock_bot = AsyncMock()
         mock_event = MagicMock(spec=ErrorEvent)
         mock_event.exception = test_exc
         mock_event.update = None
-
         with patch("main.ADMIN_ID", 123456789):
             await error_handler(mock_event, mock_bot)
-            mock_bot.send_message.assert_called()
-            call_args = mock_bot.send_message.call_args[0]
-            admin_id = call_args[0]
-            text_sent = call_args[1]
-            self.assertEqual(admin_id, 123456789)
-            self.assertIn("&lt;error&gt;", text_sent)
-            self.assertIn("ValueError", text_sent)
+        mock_bot.send_message.assert_awaited_once()
+        sent = mock_bot.send_message.await_args.args[1]
+        self.assertIn("ValueError", sent)
+        self.assertNotIn(secret_url, sent)
+        self.assertNotIn("bot-secret-value", sent)
+        self.assertNotIn("Traceback", sent)
 
-        # 3. Test long traceback message splitting
-        long_exc = RuntimeError("Long traceback test " + "X" * 4500)
-        try:
-            raise long_exc
-        except RuntimeError as caught_long:
-            split_messages = format_error_messages(caught_long, update=None)
-
-        self.assertGreater(len(split_messages), 1, "Deep traceback should be split across multiple messages")
-        # Check that header is in first message
-        self.assertIn("🚨 <b>Bot Error</b>", split_messages[0])
-        # Check that traceback chunks contain the full exception cause and end
-        combined_tb = "".join(split_messages[1:])
-        self.assertIn("RuntimeError", combined_tb)
-        self.assertIn("Long traceback test", combined_tb)
-        self.assertTrue(split_messages[-1].endswith("</code></pre>"))
-        # Check that all messages respect Telegram length limits
-        for msg in split_messages:
-            self.assertLessEqual(len(msg), 4000, f"Message length {len(msg)} exceeds Telegram limit")
+        long_exc = RuntimeError("sensitive-" + "X" * 4500)
+        alert = format_error_messages(long_exc, update=None)
+        self.assertEqual(len(alert), 1)
+        self.assertLessEqual(len(alert[0]), 1000)
+        self.assertNotIn("sensitive-", alert[0])
 
     # ------------------------------------------------------------------------
     # Test 10: Guide navigation and content verification

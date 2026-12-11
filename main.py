@@ -132,20 +132,22 @@ class UserProfileMiddleware(BaseMiddleware):
 
 def format_error_messages(exc: BaseException, update=None) -> list[str]:
     """
-    Format exception details into HTML-safe messages for Telegram admin.
-    Returns a list of messages (split if exceeding Telegram length limits).
-    Brief error cause is first, followed by traceback chunks.
+    Build a privacy-safe Telegram alert.
+
+    Exception messages and tracebacks can contain API URLs, credentials,
+    subscription links, SQL values or request payloads. Keep the full
+    traceback in the server's restricted application log only; Telegram
+    receives the exception class and a correlation-friendly update identity.
     """
     exc_type = type(exc).__name__
-    exc_msg = str(exc)
-
-    tb_lines = traceback.format_exception(type(exc), exc, exc.__traceback__)
-    tb_text = "".join(tb_lines)
+    if not exc_type.isascii() or not exc_type.replace("_", "").isalnum():
+        exc_type = "Exception"
 
     update_info = "Unknown"
     if update is not None:
-        user_id = None
         upd_type = getattr(update, "event_type", "update")
+        upd_id = getattr(update, "update_id", "N/A")
+        user_id = None
         if getattr(update, "message", None) and getattr(update.message, "from_user", None):
             user_id = update.message.from_user.id
         elif getattr(update, "callback_query", None) and getattr(update.callback_query, "from_user", None):
@@ -153,43 +155,22 @@ def format_error_messages(exc: BaseException, update=None) -> list[str]:
         elif getattr(update, "pre_checkout_query", None) and getattr(update.pre_checkout_query, "from_user", None):
             user_id = update.pre_checkout_query.from_user.id
 
-        upd_id = getattr(update, "update_id", "N/A")
         update_info = f"ID={upd_id}, Type={upd_type}"
         if user_id:
             update_info += f", User={user_id}"
 
-    brief_msg = exc_msg[:1000] + ("..." if len(exc_msg) > 1000 else "")
-    safe_type = html.escape(exc_type)
-    safe_msg = html.escape(brief_msg)
-    safe_update = html.escape(update_info)
-
-    header = (
-        f"🚨 <b>Bot Error</b>\n\n"
-        f"<b>Exception:</b> <code>{safe_type}</code>\n"
-        f"<b>Message:</b> <code>{safe_msg}</code>\n"
-        f"<b>Event:</b> <code>{safe_update}</code>"
-    )
-
-    safe_tb = html.escape(tb_text)
-    full_msg = f"{header}\n\n<b>Traceback:</b>\n<pre><code>{safe_tb}</code></pre>"
-    if len(full_msg) <= 3800:
-        return [full_msg]
-
-    messages = [header]
-    # Chunk raw traceback by lines or slice, then html.escape each chunk
-    chunk_size = 3000
-    for i in range(0, len(tb_text), chunk_size):
-        chunk = tb_text[i:i + chunk_size]
-        prefix = "<b>Traceback:</b>\n" if i == 0 else "<b>Traceback (cont.):</b>\n"
-        messages.append(f"{prefix}<pre><code>{html.escape(chunk)}</code></pre>")
-
-    return messages
+    return [
+        "🚨 <b>Bot Error</b>\n\n"
+        f"<b>Exception:</b> <code>{html.escape(exc_type)}</code>\n"
+        f"<b>Event:</b> <code>{html.escape(str(update_info))}</code>\n\n"
+        "Подробности и traceback сохранены в локальном журнале сервера."
+    ]
 
 
 async def error_handler(event: ErrorEvent, bot: Bot) -> None:
     """
     Global error handler for aiogram.
-    Sends formatted error cause and full traceback to admin.
+    Sends a privacy-safe alert; full diagnostics remain in restricted server logs.
     """
     exc = event.exception
     if isinstance(exc, TelegramBadRequest) and "message is not modified" in str(exc).lower():

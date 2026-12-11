@@ -232,10 +232,20 @@ async def minimum_new_session_iat(user_id: int) -> int:
         return int(row[0]) + 1 if row else 0
 
 
+def _build_action_link(base: str, token: str) -> str:
+    """Keep one-time tokens in the URL fragment, never in proxy-visible query logs."""
+    parsed = urlsplit(base)
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+        raise RuntimeError("Email action HTTPS URL is not configured")
+    return urlunsplit((
+        parsed.scheme, parsed.netloc, parsed.path, parsed.query,
+        urlencode({"token": token}),
+    ))
+
+
 def _send_email(address: str, purpose: str, token: str) -> None:
     host, port, sender, username, password, base = _mail_settings(purpose)
-    parsed = urlsplit(base)
-    link = urlunsplit((parsed.scheme, parsed.netloc, parsed.path, parsed.query, urlencode({"token": token})))
+    link = _build_action_link(base, token)
     message = EmailMessage()
     message["From"] = sender
     message["To"] = address
