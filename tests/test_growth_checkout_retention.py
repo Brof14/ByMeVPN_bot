@@ -27,7 +27,6 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
             ("tariff_3_10", "3+1 мес. — 119 ₽/мес. · 476 ₽"),
             ("tariff_6_10", "6+2 мес. — 109 ₽/мес. · 872 ₽"),
             ("tariff_12_10", "12+3 мес. — 99 ₽/мес. · 1 485 ₽"),
-            (None, "Подарить VPN"),
             ("back_to_menu", "← Назад"),
         ]
         actual = [
@@ -47,7 +46,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<b>Продление подписки</b>", intro)
         self.assertIn("Выберите количество устройств и срок подписки.", intro)
         self.assertNotIn("3+1", intro)
-        self.assertEqual(len(kb.inline_keyboard), 8)
+        self.assertEqual(len(kb.inline_keyboard), 7)
 
 
     def test_checkout_uses_bundles_and_discloses_future_charge(self):

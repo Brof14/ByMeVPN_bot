@@ -1,5 +1,5 @@
 import time
-from aiogram.types import InlineKeyboardMarkup, WebAppInfo
+from aiogram.types import InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from bot_style import themed_button as InlineKeyboardButton
 
@@ -187,12 +187,6 @@ def tariff_selection_kb(
         if applies:
             label += f" · −{discount_percent}%"
         kb.row(InlineKeyboardButton(text=label, callback_data=f"tariff_{months}_{devices}"))
-
-    # Gift purchases and redemption already live in the Telegram Mini App.
-    # Expose that existing flow here without adding another home-screen section.
-    miniapp_url = f"{APP_PUBLIC_URL}/miniapp" if APP_PUBLIC_URL.startswith("https://") else ""
-    if miniapp_url:
-        kb.row(InlineKeyboardButton(text="Подарить VPN", web_app=WebAppInfo(url=miniapp_url)))
 
     kb.row(InlineKeyboardButton(text="← Назад", callback_data="back_to_menu"))
     return kb.as_markup()

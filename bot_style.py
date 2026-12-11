@@ -291,8 +291,18 @@ def _rich_button_html(button) -> str | None:
     return f'<tg-button {" ".join(attrs)}>{label}</tg-button>'
 
 
+def _html_with_explicit_line_breaks(value: str) -> str:
+    """Convert newlines in HTML text nodes to visible breaks for Telegram Rich Messages."""
+    parts = re.split(r"(<[^>]+>)", value)
+    return "".join(
+        part if part.startswith("<") else
+        part.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br>")
+        for part in parts
+    )
+
+
 def rich_message_html(text: str, markup: InlineKeyboardMarkup | None) -> str | None:
-    """Keep the current copy and button layout while rendering buttons as Rich UI."""
+    """Keep copy and button layout while preserving paragraphs in Telegram Rich UI."""
     if markup is None:
         return None
     rows = []
@@ -306,9 +316,8 @@ def rich_message_html(text: str, markup: InlineKeyboardMarkup | None) -> str | N
             )
     if not rows:
         return None
-    body = text or ""
-    return (body + ("\n" if body else "") + "\n".join(rows))
-
+    body = _html_with_explicit_line_breaks(text or "")
+    return (body + ("<br>" if body else "") + "".join(rows))
 
 def _rich_message_enabled() -> bool:
     return os.getenv("BOT_RICH_MESSAGES_ENABLED", "1").strip().lower() not in {"0", "false", "no", "off"}
@@ -332,14 +341,17 @@ def _rich_photo_message(
     caption = body
     for row in button_rows:
         caption = caption.replace(row, "")
-    caption = caption.strip()
+    caption = re.sub(r"^(?:<br>)+|(?:<br>)+$", "", caption).strip()
 
     media_id = "bymevpn_artwork"
-    figure = f'<figure><img src="tg://photo?id={media_id}"/>'
+    # Keep the actual message copy outside <figcaption>: Telegram renders
+    # figcaptions as secondary/muted text, which made entire screens hard to read.
+    figure = f'<figure><img src="tg://photo?id={media_id}"/></figure>'
+    html_body = figure
     if caption:
-        figure += f"<figcaption>{caption}</figcaption>"
-    figure += "</figure>"
-    html_body = figure + ("\n" + "\n".join(button_rows) if button_rows else "")
+        html_body += "<br>" + caption
+    if button_rows:
+        html_body += "<br>" + "".join(button_rows)
     return InputRichMessage(
         html=html_body,
         media=[InputRichMessageMedia(id=media_id, media=InputMediaPhoto(media=photo))],
@@ -600,8 +612,8 @@ def _button_style(label: str, callback: str, *, destructive: bool, navigation: b
 def themed_button(*args, **kwargs) -> TelegramInlineKeyboardButton:
     """Apply a coherent style and optional premium icon to any button.
 
-    Callers may override the exact style or icon. Every button remains colored:
-    navigation and standard actions blue, reward actions green, destructive red.
+    Callers may override the exact style or icon. Primary, reward and destructive
+    actions use distinct Telegram button styles.
     """
     label = str(kwargs.get("text") or (args[0] if args else ""))
     callback = str(kwargs.get("callback_data") or "")

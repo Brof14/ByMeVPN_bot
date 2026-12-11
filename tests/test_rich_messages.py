@@ -46,8 +46,11 @@ class RichMessageAdapterTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertIsNotNone(rendered)
         html = rendered.html
-        self.assertLess(html.index("<figure>"), html.index("<figcaption>"))
-        self.assertLess(html.index("</figure>"), html.index("<tg-button-row>"))
+        self.assertLess(html.index("<figure>"), html.index("</figure>"))
+        self.assertLess(html.index("</figure>"), html.index("<b>Подписка</b>"))
+        self.assertLess(html.index("<b>Подписка</b>"), html.index("<tg-button-row>"))
+        self.assertNotIn("<figcaption>", html)
+        self.assertIn("<br>Срок действия", html)
         self.assertIn('src="tg://photo?id=bymevpn_artwork"', html)
         self.assertEqual(rendered.media[0].media.media, "cached-photo-file-id")
 
@@ -65,14 +68,20 @@ class RichMessageAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Бонус", rendered.html)
         self.assertIn("Подарить", rendered.html)
 
-    async def test_miniapp_gift_button_survives_rich_message_conversion(self):
+    async def test_tariff_keyboard_does_not_open_miniapp_while_it_is_in_development(self):
         from keyboards import tariff_selection_kb
-        from bot_style import rich_message_html
 
-        rendered = rich_message_html("Тарифы", tariff_selection_kb(2))
-        self.assertIn('type="web_app"', rendered)
-        self.assertIn('/miniapp', rendered)
-        self.assertIn('Подарить VPN', rendered)
+        keyboard = tariff_selection_kb(2)
+        buttons = [button for row in keyboard.inline_keyboard for button in row]
+        self.assertFalse(any(button.web_app is not None for button in buttons))
+        self.assertFalse(any(button.text == "Подарить VPN" for button in buttons))
+
+    async def test_rich_message_preserves_blank_lines_and_paragraph_breaks(self):
+        rendered = rich_message_html(
+            "<b>Заголовок</b>\n\nПервый абзац.\nВторая строка.",
+            markup(),
+        )
+        self.assertIn("<b>Заголовок</b><br><br>Первый абзац.<br>Вторая строка.", rendered)
 
     async def test_send_message_is_sent_as_rich_message(self):
         method = SendMessage(chat_id=123, text="<b>Меню</b>", reply_markup=markup())
