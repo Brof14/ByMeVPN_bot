@@ -133,6 +133,23 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         bot.send_photo.assert_not_awaited()
         bot.delete_message.assert_not_awaited()
 
+    async def test_rich_message_with_embedded_photo_is_edited_not_replaced(self):
+        message = SimpleNamespace(
+            chat=SimpleNamespace(id=12), message_id=34,
+            photo=[object()], rich_message=object(),
+        )
+        edited = SimpleNamespace(message_id=34)
+        bot = SimpleNamespace(
+            edit_message_text=AsyncMock(return_value=edited),
+            send_photo=AsyncMock(), delete_message=AsyncMock(),
+        )
+        with patch("utils._photo_source", new=AsyncMock(return_value=("cached-photo", None))):
+            result = await send_or_edit(bot, message, "Updated screen", tariff_selection_kb(2), photo="banner.png")
+        self.assertIs(result, edited)
+        bot.edit_message_text.assert_awaited_once()
+        bot.send_photo.assert_not_awaited()
+        bot.delete_message.assert_not_awaited()
+
     async def test_photo_callback_replaces_old_screen_with_rich_message_candidate(self):
         from bot_assets import PAYMENT
 
