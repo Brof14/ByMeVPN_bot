@@ -600,15 +600,13 @@ def _icon_for(text: str, callback: str, *, copy: bool, destructive: bool, back: 
     return None
 
 
-def _button_style(label: str, callback: str, *, destructive: bool, navigation: bool) -> str | None:
-    """Emphasize primary actions; keep navigation and secondary actions neutral."""
+def _button_style(label: str, callback: str, *, destructive: bool, navigation: bool) -> str:
+    """Keep every button colored: blue actions, green claims, red destructive actions."""
     if destructive:
         return "danger"
     if callback in {"trial_free", "channel_bonus_check", "free_vpn"}:
         return "success"
-    if callback in _PRIMARY_CALLBACKS or callback.startswith(_PRIMARY_PREFIXES):
-        return "primary"
-    return None
+    return "primary"
 
 
 def themed_button(*args, **kwargs) -> TelegramInlineKeyboardButton:
@@ -622,16 +620,9 @@ def themed_button(*args, **kwargs) -> TelegramInlineKeyboardButton:
     destructive = callback.startswith(_DESTRUCTIVE_PREFIXES)
     navigation = _is_navigation(label, callback)
 
-    # Only explicit/high-priority actions get color. Standard navigation and
-    # secondary actions use Telegram's native neutral button treatment.
-    if kwargs.get("style") not in {"primary", "success", "danger"}:
-        inferred_style = _button_style(
-            label, callback, destructive=destructive, navigation=navigation,
-        )
-        if inferred_style:
-            kwargs["style"] = inferred_style
-        else:
-            kwargs.pop("style", None)
+    # Explicit None would render a neutral button; infer a visible color instead.
+    if kwargs.get("style") is None or kwargs.get("style") not in {"primary", "success", "danger"}:
+        kwargs["style"] = _button_style(label, callback, destructive=destructive, navigation=navigation)
 
     if (
         "icon_custom_emoji_id" not in kwargs
