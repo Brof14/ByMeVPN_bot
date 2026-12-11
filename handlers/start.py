@@ -963,34 +963,112 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Документы", callback_data="legal"),
-         InlineKeyboardButton(text="Новости", url="https://t.me/ByMeVPN", icon_custom_emoji_id=ICON_IDS["ads"])],
-        [InlineKeyboardButton(text="Частые вопросы", callback_data="faq")],
+         InlineKeyboardButton(text="Сайт", url="https://bymevpn.duckdns.org")],
+        [InlineKeyboardButton(text="Новости", url="https://t.me/ByMeVPN", icon_custom_emoji_id=ICON_IDS["ads"]),
+         InlineKeyboardButton(text="Поддержка", callback_data="support")],
         [InlineKeyboardButton(text="← Назад", callback_data="back_to_menu")],
+    ])
+    await send_with_photo(bot, callback, text, kb, photo=ABOUT)
+
+
+_SUPPORT_TOPICS = {
+    "connection": (
+        "Как подключиться",
+        "Откройте «Подписка» → «Подключить VPN» и выберите инструкцию для своего устройства. "
+        "Для Android и Windows доступны приложения ByMeVPN. На других платформах используйте "
+        "совместимый VPN-клиент и инструкцию на странице подключения."
+    ),
+    "not_connecting": (
+        "VPN не подключается",
+        "Проверьте, что интернет работает без VPN, затем переподключитесь. Если проблема сохраняется, "
+        "обновите приложение и повторите подключение. При обращении в поддержку укажите устройство, "
+        "операционную систему, выбранную локацию и текст ошибки. Не отправляйте пароль или платёжные данные."
+    ),
+    "payment": (
+        "Оплата и доступ",
+        "Если платёж прошёл, но доступ ещё не появился, не оплачивайте повторно. Откройте «Подписка» "
+        "и проверьте статус. Если он не обновился, напишите в поддержку и приложите дату, сумму и способ оплаты. "
+        "Полные данные карты и коды подтверждения отправлять нельзя."
+    ),
+    "devices": (
+        "Управление устройствами",
+        "Откройте «Подписка» → выберите подписку → «Устройства». Чтобы освободить слот, выберите "
+        "неиспользуемое устройство и удалите его. Лимит зависит от выбранного тарифа: 2, 5 или 10 устройств."
+    ),
+    "autorenew": (
+        "Автопродление",
+        "Для оплаты через ЮKassa автопродление можно включить или отключить в «Подписка» → "
+        "«Управление подпиской» → «Оплата и автопродление». Отключение не сокращает уже оплаченный срок. "
+        "Оплата через Telegram Stars и CryptoBot не использует автопродление."
+    ),
+    "link": (
+        "Безопасность ссылки подписки",
+        "Ссылка подписки даёт доступ к VPN и должна храниться как пароль. Не публикуйте её и не пересылайте "
+        "посторонним. Если ссылка стала известна другому человеку, откройте «Подписка» → "
+        "«Управление подпиской» → «Перевыпустить подписку» или обратитесь в поддержку."
+    ),
+}
+
+
+def _support_center_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Как подключиться", callback_data="support_topic:connection"),
+         InlineKeyboardButton(text="Не подключается", callback_data="support_topic:not_connecting")],
+        [InlineKeyboardButton(text="Оплата и доступ", callback_data="support_topic:payment"),
+         InlineKeyboardButton(text="Устройства", callback_data="support_topic:devices")],
+        [InlineKeyboardButton(text="Автопродление", callback_data="support_topic:autorenew"),
+         InlineKeyboardButton(text="Безопасность ссылки", callback_data="support_topic:link")],
+        [InlineKeyboardButton(text="Написать в поддержку", url=support_url())],
+        [InlineKeyboardButton(text="← Главное меню", callback_data="back_to_menu")],
+    ])
+
+
+@router.callback_query(F.data == "support")
+async def cb_support(callback: CallbackQuery, bot: Bot):
+    await safe_answer(callback)
+    text = (
+        "<b>Центр поддержки ByMeVPN</b>\n\n"
+        "Выберите тему — здесь собраны ответы по подключению, подписке и оплате. "
+        "Если вопрос не решён, напишите специалисту поддержки."
+    )
+    await send_with_photo(bot, callback, text, _support_center_keyboard(), photo=ABOUT)
+
+
+@router.callback_query(F.data.startswith("support_topic:"))
+async def cb_support_topic(callback: CallbackQuery, bot: Bot):
+    await safe_answer(callback)
+    topic = (callback.data or "").split(":", 1)[1]
+    item = _SUPPORT_TOPICS.get(topic)
+    if not item:
+        await callback.message.answer(
+            "Не удалось открыть этот раздел. Вернитесь в центр поддержки.",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="Центр поддержки", callback_data="support")],
+            ]),
+        )
+        return
+    title, body = item
+    issue = {
+        "connection": "connection",
+        "not_connecting": "connection",
+        "payment": "payment",
+        "devices": "devices",
+        "autorenew": "subscription",
+        "link": "account",
+    }[topic]
+    text = f"<b>{title}</b>\n\n{body}"
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Написать в поддержку", url=support_url(issue))],
+        [InlineKeyboardButton(text="← Центр поддержки", callback_data="support")],
+        [InlineKeyboardButton(text="Главное меню", callback_data="back_to_menu")],
     ])
     await send_with_photo(bot, callback, text, kb, photo=ABOUT)
 
 
 @router.callback_query(F.data == "faq")
 async def cb_faq(callback: CallbackQuery, bot: Bot):
-    """Compact customer FAQ based on existing subscription and billing behavior."""
-    await safe_answer(callback)
-    text = (
-        "<b>Частые вопросы</b>\n\n"
-        "<b>Как подключить VPN?</b>\n"
-        "Откройте «Подписка» → «Подключить» и следуйте инструкции для своего устройства.\n\n"
-        "<b>Оплата прошла, но доступ не появился?</b>\n"
-        "Не оплачивайте повторно. Откройте «Подписка»; если статус не обновился, напишите в поддержку.\n\n"
-        "<b>Как освободить место для нового устройства?</b>\n"
-        "Откройте «Подписка» → «Устройства», выберите старое устройство и удалите его.\n\n"
-        "<b>Как отключить автопродление?</b>\n"
-        "В «Подписке» откройте «Управление подпиской» → «Оплата и автопродление». Отключение не сокращает уже оплаченный срок."
-    )
-    kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="Открыть подписку", callback_data="my_keys")],
-        [InlineKeyboardButton(text="Поддержка", url=support_url("account"))],
-        [InlineKeyboardButton(text="← О сервисе", callback_data="about")],
-    ])
-    await send_with_photo(bot, callback, text, kb, photo=ABOUT)
+    """Keep the previous FAQ deep link working; route it to the expanded support hub."""
+    await cb_support(callback, bot)
 
 
 @router.callback_query(F.data == "winback_feedback")
