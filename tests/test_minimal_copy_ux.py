@@ -14,7 +14,7 @@ from utils import send_or_edit, send_text_screen
 
 
 def actions(markup):
-    return [button.callback_data for row in markup.inline_keyboard for button in row]
+    return [button.callback_data for row in markup.inline_keyboard for button in row if button.callback_data is not None]
 
 
 class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
