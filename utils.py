@@ -11,7 +11,6 @@ from aiogram.types import (
     CallbackQuery,
     InlineKeyboardMarkup,
     FSInputFile,
-    InputMediaPhoto,
     LinkPreviewOptions,
 )
 from aiogram.exceptions import TelegramBadRequest
