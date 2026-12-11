@@ -222,8 +222,14 @@ class PremiumEmojiRequestMiddleware(BaseRequestMiddleware):
 
 def _rich_button_html(button) -> str | None:
     """Serialize one existing inline button into Telegram Rich Message HTML."""
-    label = html.escape(str(getattr(button, "text", "") or ""), quote=False)
+    raw_label = str(getattr(button, "text", "") or "")
     icon_id = getattr(button, "icon_custom_emoji_id", None)
+    if not icon_id:
+        icon_glyph = next((glyph for glyph in sorted(PREMIUM_EMOJI_IDS, key=len, reverse=True) if glyph in raw_label), None)
+        if icon_glyph:
+            icon_id = PREMIUM_EMOJI_IDS[icon_glyph]
+            raw_label = raw_label.replace(icon_glyph, "").strip()
+    label = html.escape(raw_label, quote=False)
     if icon_id:
         label = f'<tg-emoji emoji-id="{html.escape(str(icon_id), quote=True)}">▫️</tg-emoji> {label}'
 
@@ -309,9 +315,16 @@ def _rich_message_enabled() -> bool:
 
 
 
-def _rich_photo_message(text: str, markup: InlineKeyboardMarkup, photo) -> InputRichMessage | None:
+def _rich_photo_message(
+    text: str,
+    markup: InlineKeyboardMarkup,
+    photo,
+    *,
+    preprocessed: bool = False,
+) -> InputRichMessage | None:
     """Build a single Rich Message with artwork first, caption below, and buttons last."""
-    body = rich_message_html(text, markup)
+    caption_text = text if preprocessed else premium_emoji_text(text)
+    body = rich_message_html(caption_text, markup)
     if body is None:
         return None
 
@@ -348,7 +361,7 @@ def _rich_send_method(method, bot):
             parse_mode = getattr(getattr(bot, "default", None), "parse_mode", None)
         if parse_mode and not str(parse_mode).lower().endswith("html"):
             return None
-        rich = _rich_photo_message(caption, markup, method.photo)
+        rich = _rich_photo_message(caption, markup, method.photo, preprocessed=True)
         if rich is None:
             return None
         return SendRichMessage(
