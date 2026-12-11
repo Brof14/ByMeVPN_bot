@@ -116,3 +116,16 @@ Source: [Zulut30/premium-telegram-emoji — emoji-catalog.md @ 294d22c](https://
 The optional `AD_SOURCE_POST_URL=https://t.me/ByMeVPN/<message-id>` points directly at the canonical post. If unset, the UI links to the channel without inventing a specific post URL. Configure this exact link after the advertising post is published for a one-tap workflow. Links to other channels are rejected. Do not grant bonuses automatically based on link format alone.
 
 Release checks: all GitHub Actions green; manually verify premium emoji entitlement and the source advertising message in live Telegram before enabling production flags. No live VPS or database changes are part of this UI patch.
+
+
+## Native Telegram Rich Messages — first rollout
+
+- Existing customer copy, navigation order, callback payloads, price calculations and business rules remain the source of truth.
+- Inline keyboard rows are serialized as native `<tg-button-row>` / `<tg-button>` elements in a Rich Message. Existing callback data, URLs, copy actions, button styles and eligible premium emoji are preserved.
+- Photo screens are sent as a Rich Message with an embedded Telegram media reference, so the existing banner and buttons remain one compact screen.
+- When a user navigates from an older photo message, the bot publishes the new Rich Message first and deletes the old screen only after successful delivery. Text screens continue to edit in place where Telegram supports it.
+- `BOT_RICH_MESSAGES_ENABLED=0` disables the new format and restores classic messages. If Telegram rejects a Rich Message request, the request middleware retries the original classic message automatically.
+- Payment/game/unknown button types that cannot be represented safely remain classic inline keyboards; they are not silently dropped.
+- The implementation uses the repository-pinned aiogram 3.31.0 API surface (Bot API 10.3 Rich Message buttons). Do not upgrade aiogram or deploy without the regression suite and Telegram-client smoke tests.
+
+Manual acceptance: new user / active / expired home screens; tariff and period selection; photo and text screens; copy-text buttons; support and referral links; pagination; payment buttons; device unlink and subscription-link reset confirmations; old callback messages; Android, iOS and Desktop Telegram clients. Confirm that the bot retains premium emoji eligibility and that fallback mode remains usable.
