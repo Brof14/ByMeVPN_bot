@@ -113,18 +113,23 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         bot.send_message.assert_not_awaited()
         self.assertTrue(bot.edit_message_text.await_args.kwargs["link_preview_options"].is_disabled)
 
-    async def test_photo_callback_edits_the_existing_photo_message(self):
+    async def test_photo_callback_replaces_old_screen_with_rich_message_candidate(self):
         from bot_assets import PAYMENT
 
         message = SimpleNamespace(
             chat=SimpleNamespace(id=12), message_id=34, photo=[object()],
         )
-        bot = SimpleNamespace(edit_message_media=AsyncMock(return_value="edited media"))
+        sent = SimpleNamespace(message_id=35)
+        bot = SimpleNamespace(
+            send_photo=AsyncMock(return_value=sent),
+            delete_message=AsyncMock(),
+        )
         with patch("utils._photo_source", new=AsyncMock(return_value=("cached-photo", "cache-key"))), \
              patch("utils._remember_photo_file_id", new=AsyncMock()):
             result = await send_or_edit(bot, message, "Подтверждение", photo=PAYMENT)
-        self.assertEqual(result, "edited media")
-        bot.edit_message_media.assert_awaited_once()
+        self.assertIs(result, sent)
+        bot.send_photo.assert_awaited_once()
+        bot.delete_message.assert_awaited_once_with(12, 34)
 
     async def test_photo_screen_becomes_plain_text(self):
         callback = MagicMock(spec=CallbackQuery)
