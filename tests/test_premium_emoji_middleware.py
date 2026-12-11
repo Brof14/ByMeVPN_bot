@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramBadRequest
-from aiogram.methods import EditMessageMedia, SendMessage
+from aiogram.methods import EditMessageMedia, SendMessage, SendRichMessage
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, MessageEntity
 
 from bot_style import ICON_IDS, PREMIUM_EMOJI_IDS, PremiumEmojiRequestMiddleware, premium_emoji_text
@@ -35,10 +35,11 @@ class PremiumEmojiMiddlewareTests(unittest.IsolatedAsyncioTestCase):
         result = await PremiumEmojiRequestMiddleware()(downstream, bot, method)
         self.assertEqual(result, "ok")
         rendered = captured["method"]
-        self.assertIn("<tg-emoji", rendered.text)
-        button = rendered.reply_markup.inline_keyboard[0][0]
-        self.assertEqual(button.icon_custom_emoji_id, ICON_IDS["gift"])
-        self.assertEqual(button.text, "Бонус")
+        self.assertIsInstance(rendered, SendRichMessage)
+        self.assertIn("<tg-emoji", rendered.rich_message.html)
+        self.assertIn("Бонус", rendered.rich_message.html)
+        self.assertIn('type="callback_data"', rendered.rich_message.html)
+        self.assertIn(f'emoji-id="{ICON_IDS["gift"]}"', rendered.rich_message.html)
 
     async def test_text_with_explicit_entities_is_left_untouched(self):
         method = SendMessage(chat_id=1, text="✅", entities=[MessageEntity(type="bold", offset=0, length=1)])
