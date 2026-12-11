@@ -32,7 +32,9 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 [f"tariff_{months}_{devices}" for months in (1, 3, 6, 12)],
             )
             self.assertNotIn("promo_enter", actions(kb))
-            self.assertEqual(len(kb.inline_keyboard), 7)
+            self.assertEqual(len(kb.inline_keyboard), 8)
+            gift = next(button for row in kb.inline_keyboard for button in row if button.text == "Подарить VPN")
+            self.assertEqual(gift.web_app.url, "https://example.com/miniapp")
 
     def test_promo_is_on_payment_screen_before_providers(self):
         callbacks = actions(payment_kb(129, 30, devices=10))
