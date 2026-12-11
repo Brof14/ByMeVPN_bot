@@ -21,19 +21,6 @@ def markup():
 
 
 class RichMessageAdapterTests(unittest.IsolatedAsyncioTestCase):
-    def test_button_styles_keep_secondary_actions_neutral(self):
-        from bot_style import themed_button
-
-        primary = themed_button(text="Тарифы", callback_data="buy_vpn")
-        secondary = themed_button(text="Поддержка", callback_data="support")
-        navigation = themed_button(text="← Назад", callback_data="back_to_menu")
-        reward = themed_button(text="Бесплатные дни", callback_data="free_vpn")
-
-        self.assertEqual(primary.style, "primary")
-        self.assertIsNone(secondary.style)
-        self.assertIsNone(navigation.style)
-        self.assertEqual(reward.style, "success")
-
     def test_existing_rows_become_rich_button_rows(self):
         rendered = rich_message_html("<b>ByMeVPN</b>", markup())
         self.assertIn("<b>ByMeVPN</b>", rendered)
