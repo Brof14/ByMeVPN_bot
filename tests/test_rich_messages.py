@@ -91,7 +91,7 @@ class RichMessageAdapterTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_rich_message_preserves_blank_lines_and_paragraph_breaks(self):
         rendered = rich_message_html(
-            "<b>Заголовок</b>\\n\\nПервый абзац.\\nВторая строка.",
+            "<b>Заголовок</b>\n\nПервый абзац.\nВторая строка.",
             markup(),
         )
         self.assertIn("<b>Заголовок</b><br><br>Первый абзац.<br>Вторая строка.", rendered)
