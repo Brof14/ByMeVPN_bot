@@ -9,7 +9,7 @@ from constants import get_price_for_months
 from handlers.buy import _checkout_confirmation_text, _show_checkout, _tariff_intro, cb_enter_promo
 from keyboards import payment_kb, tariff_selection_kb
 from subscription import _activation_message
-from bot_assets import PAYMENT
+from bot_assets import PAYMENT, ABOUT
 from utils import send_or_edit, send_text_screen
 
 
@@ -168,7 +168,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Отключение не сокращает", text)
         self.assertIn("Подарить VPN", text)
         self.assertIn("my_keys", actions(keyboard))
-        self.assertEqual(send.await_args.kwargs["photo"], PAYMENT)
+        self.assertEqual(send.await_args.kwargs["photo"], ABOUT)
 
     async def test_photo_callback_replaces_old_screen_with_rich_message_candidate(self):
         from bot_assets import PAYMENT
