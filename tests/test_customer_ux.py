@@ -378,7 +378,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(rows[-1][0].text, "О сервисе")
             self.assertEqual(rows[-1][0].callback_data, "about")
             self.assertEqual(rows[-1][1].text, "Поддержка")
-            self.assertTrue(rows[-1][1].url.startswith("https://t.me/ByMeVPNSupportBot"))
+            self.assertEqual(rows[-1][1].callback_data, "support")
             buttons = [button for row in rows for button in row]
             by_action = {button.callback_data: button for button in buttons}
             self.assertEqual(by_action["about"].style, "primary")
