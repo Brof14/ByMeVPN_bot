@@ -123,7 +123,7 @@ Release checks: all GitHub Actions green; manually verify premium emoji entitlem
 - Existing customer copy, navigation order, callback payloads, price calculations and business rules remain the source of truth.
 - Inline keyboard rows are serialized as native `<tg-button-row>` / `<tg-button>` elements in a Rich Message. Existing callback data, URLs, copy actions, button styles and eligible premium emoji are preserved.
 - Photo screens are sent as a Rich Message with an embedded Telegram media reference, so the existing banner and buttons remain one compact screen.
-- When a user navigates from an older photo message, the bot publishes the new Rich Message first and deletes the old screen only after successful delivery. Text screens continue to edit in place where Telegram supports it.
+- Text and Rich Message screens edit in place. A classic photo message is replaced once during migration because Telegram cannot convert it to a Rich Message with `editMessageText`; later navigation stays in the same message.
 - `BOT_RICH_MESSAGES_ENABLED=0` disables the new format and restores classic messages. If Telegram rejects a Rich Message request, the request middleware retries the original classic message automatically.
 - Payment/game/unknown button types that cannot be represented safely remain classic inline keyboards; they are not silently dropped.
 - The implementation uses the repository-pinned aiogram 3.31.0 API surface (Bot API 10.3 Rich Message buttons). Do not upgrade aiogram or deploy without the regression suite and Telegram-client smoke tests.
