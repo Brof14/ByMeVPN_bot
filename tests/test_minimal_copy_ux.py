@@ -153,6 +153,23 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         bot.send_photo.assert_not_awaited()
         bot.delete_message.assert_not_awaited()
 
+    async def test_faq_explains_existing_customer_flows_and_support_path(self):
+        from handlers.start import cb_faq
+
+        callback = SimpleNamespace()
+        with (
+            patch("handlers.start.safe_answer", new=AsyncMock()),
+            patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
+        ):
+            await cb_faq(callback, object())
+        text = send.await_args.args[2]
+        keyboard = send.await_args.args[3]
+        self.assertIn("Не оплачивайте повторно", text)
+        self.assertIn("Отключение не сокращает", text)
+        self.assertIn("Подарить VPN", text)
+        self.assertIn("my_keys", actions(keyboard))
+        self.assertEqual(send.await_args.kwargs["photo"], PAYMENT)
+
     async def test_photo_callback_replaces_old_screen_with_rich_message_candidate(self):
         from bot_assets import PAYMENT
 
