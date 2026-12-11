@@ -160,9 +160,9 @@ def format_error_messages(exc: BaseException, update=None) -> list[str]:
             update_info += f", User={user_id}"
 
     return [
-        "🚨 <b>Bot Error</b>\\n\\n"
-        f"<b>Exception:</b> <code>{html.escape(exc_type)}</code>\\n"
-        f"<b>Event:</b> <code>{html.escape(str(update_info))}</code>\\n\\n"
+        "🚨 <b>Bot Error</b>\n\n"
+        f"<b>Exception:</b> <code>{html.escape(exc_type)}</code>\n"
+        f"<b>Event:</b> <code>{html.escape(str(update_info))}</code>\n\n"
         "Подробности и traceback сохранены в локальном журнале сервера."
     ]
 
