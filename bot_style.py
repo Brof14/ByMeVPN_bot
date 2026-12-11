@@ -341,7 +341,7 @@ def _rich_photo_message(
     caption = body
     for row in button_rows:
         caption = caption.replace(row, "")
-    caption = caption.strip()
+    caption = re.sub(r"^(?:<br>)+|(?:<br>)+$", "", caption).strip()
 
     media_id = "bymevpn_artwork"
     # Keep the actual message copy outside <figcaption>: Telegram renders
@@ -613,7 +613,7 @@ def themed_button(*args, **kwargs) -> TelegramInlineKeyboardButton:
     """Apply a coherent style and optional premium icon to any button.
 
     Callers may override the exact style or icon. Primary, reward and destructive
-    actions are emphasized; standard navigation remains visually neutral.
+    actions use distinct Telegram button styles.
     """
     label = str(kwargs.get("text") or (args[0] if args else ""))
     callback = str(kwargs.get("callback_data") or "")
