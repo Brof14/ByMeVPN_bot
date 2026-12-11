@@ -964,7 +964,33 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Документы", callback_data="legal"),
          InlineKeyboardButton(text="Новости", url="https://t.me/ByMeVPN", icon_custom_emoji_id=ICON_IDS["ads"])],
+        [InlineKeyboardButton(text="Частые вопросы", callback_data="faq")],
         [InlineKeyboardButton(text="← Назад", callback_data="back_to_menu")],
+    ])
+    await send_with_photo(bot, callback, text, kb, photo=ABOUT)
+
+
+@router.callback_query(F.data == "faq")
+async def cb_faq(callback: CallbackQuery, bot: Bot):
+    """Compact customer FAQ based on existing subscription and billing behavior."""
+    await safe_answer(callback)
+    text = (
+        "<b>Частые вопросы</b>\n\n"
+        "<b>Как подключить VPN?</b>\n"
+        "Откройте «Подписка» → «Подключить» и следуйте инструкции для своего устройства.\n\n"
+        "<b>Оплата прошла, но доступ не появился?</b>\n"
+        "Не оплачивайте повторно. Откройте «Подписка»; если статус не обновился, напишите в поддержку.\n\n"
+        "<b>Как освободить место для нового устройства?</b>\n"
+        "Откройте «Подписка» → «Устройства», выберите старое устройство и удалите его.\n\n"
+        "<b>Как отключить автопродление?</b>\n"
+        "В «Подписке» откройте «Управление подпиской» → «Оплата и автопродление». Отключение не сокращает уже оплаченный срок.\n\n"
+        "<b>Как подарить VPN?</b>\n"
+        "Откройте «Тарифы» → «Подарить VPN»."
+    )
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Открыть подписку", callback_data="my_keys")],
+        [InlineKeyboardButton(text="Поддержка", url=support_url("account"))],
+        [InlineKeyboardButton(text="← О сервисе", callback_data="about")],
     ])
     await send_with_photo(bot, callback, text, kb, photo=ABOUT)
 

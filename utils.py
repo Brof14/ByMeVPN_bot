@@ -18,7 +18,7 @@ from aiogram.exceptions import TelegramBadRequest
 from async_utils import monitor_performance, get_preloaded
 from constants import LOGO_URL  # Backward compatibility for existing handlers.
 from bot_assets import display_artwork
-from bot_style import normalize_navigation
+from bot_style import normalize_navigation, _rich_photo_message
 
 _photo_file_ids: dict[str, str] = {}
 _photo_cache_loaded: set[str] = set()
@@ -200,10 +200,23 @@ async def send_or_edit(
     photo = display_artwork(photo)
     reply_markup = normalize_navigation(reply_markup)
     msg = target.message if isinstance(target, CallbackQuery) else target
+    legacy_photo = bool(getattr(msg, "photo", None)) and not bool(getattr(msg, "rich_message", None))
     if photo:
-        # Rich Messages cannot be applied through editMessageMedia. Publish the
-        # complete replacement first (the request middleware turns its keyboard
-        # into native Rich Message buttons), then remove the previous screen.
+        # Rich text screens can be edited in place, including when adding or
+        # replacing embedded artwork. Only legacy photo messages need a one-time
+        # replacement because editMessageText cannot convert a classic photo.
+        if not legacy_photo:
+            source, cache_key = await _photo_source(photo, bot)
+            rich = _rich_photo_message(text, reply_markup, source) if reply_markup else None
+            if rich is not None:
+                edited = await bot.edit_message_text(
+                    chat_id=msg.chat.id,
+                    message_id=msg.message_id,
+                    rich_message=rich,
+                )
+                await _remember_photo_file_id(cache_key, edited, bot)
+                return edited
+
         sent = await send_photo_message(bot, msg.chat.id, photo, text, reply_markup)
         if sent.message_id != msg.message_id:
             try:
@@ -212,9 +225,9 @@ async def send_or_edit(
                 pass
         return sent
 
-    if getattr(msg, "photo", None):
-        # A Rich Message is a different Telegram message type. Replace legacy
-        # photo screens instead of leaving a classic inline keyboard attached.
+    if legacy_photo:
+        # Telegram cannot turn a legacy photo message into a text/rich message.
+        # This is the only expected one-time replacement during migration.
         return await _replace_text_screen(bot, msg, text, reply_markup)
 
     try:
@@ -245,7 +258,11 @@ async def send_text_screen(
     """Show a compact text-only screen, replacing a previous photo if needed."""
     reply_markup = normalize_navigation(reply_markup)
     msg = target.message if isinstance(target, CallbackQuery) else target
-    if isinstance(target, CallbackQuery) and getattr(msg, "photo", None):
+    if (
+        isinstance(target, CallbackQuery)
+        and getattr(msg, "photo", None)
+        and not getattr(msg, "rich_message", None)
+    ):
         return await _replace_text_screen(bot, msg, text, reply_markup)
     return await send_or_edit(bot, target, text, reply_markup)
 

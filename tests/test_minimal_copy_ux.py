@@ -9,12 +9,12 @@ from constants import get_price_for_months
 from handlers.buy import _checkout_confirmation_text, _show_checkout, _tariff_intro, cb_enter_promo
 from keyboards import payment_kb, tariff_selection_kb
 from subscription import _activation_message
-from bot_assets import PAYMENT
+from bot_assets import PAYMENT, ABOUT
 from utils import send_or_edit, send_text_screen
 
 
 def actions(markup):
-    return [button.callback_data for row in markup.inline_keyboard for button in row]
+    return [button.callback_data for row in markup.inline_keyboard for button in row if button.callback_data is not None]
 
 
 class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
@@ -32,7 +32,10 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 [f"tariff_{months}_{devices}" for months in (1, 3, 6, 12)],
             )
             self.assertNotIn("promo_enter", actions(kb))
-            self.assertEqual(len(kb.inline_keyboard), 7)
+            self.assertEqual(len(kb.inline_keyboard), 8)
+            gift = next(button for row in kb.inline_keyboard for button in row if button.text == "Подарить VPN")
+            self.assertTrue(gift.web_app.url.startswith("https://"))
+            self.assertTrue(gift.web_app.url.endswith("/miniapp"))
 
     def test_promo_is_on_payment_screen_before_providers(self):
         callbacks = actions(payment_kb(129, 30, devices=10))
@@ -112,6 +115,60 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         bot.edit_message_text.assert_awaited_once()
         bot.send_message.assert_not_awaited()
         self.assertTrue(bot.edit_message_text.await_args.kwargs["link_preview_options"].is_disabled)
+
+    async def test_text_callback_edits_existing_message_when_adding_rich_photo(self):
+        from utils import send_or_edit
+
+        message = SimpleNamespace(
+            chat=SimpleNamespace(id=12), message_id=34, text="Old screen",
+        )
+        edited = SimpleNamespace(message_id=34)
+        bot = SimpleNamespace(
+            edit_message_text=AsyncMock(return_value=edited),
+            send_photo=AsyncMock(),
+            delete_message=AsyncMock(),
+        )
+        with patch("utils._photo_source", new=AsyncMock(return_value=("cached-photo", None))):
+            result = await send_or_edit(bot, message, "New screen", tariff_selection_kb(2), photo=PAYMENT)
+        self.assertIs(result, edited)
+        bot.edit_message_text.assert_awaited_once()
+        self.assertIsNotNone(bot.edit_message_text.await_args.kwargs["rich_message"])
+        bot.send_photo.assert_not_awaited()
+        bot.delete_message.assert_not_awaited()
+
+    async def test_rich_message_with_embedded_photo_is_edited_not_replaced(self):
+        message = SimpleNamespace(
+            chat=SimpleNamespace(id=12), message_id=34,
+            photo=[object()], rich_message=object(),
+        )
+        edited = SimpleNamespace(message_id=34)
+        bot = SimpleNamespace(
+            edit_message_text=AsyncMock(return_value=edited),
+            send_photo=AsyncMock(), delete_message=AsyncMock(),
+        )
+        with patch("utils._photo_source", new=AsyncMock(return_value=("cached-photo", None))):
+            result = await send_or_edit(bot, message, "Updated screen", tariff_selection_kb(2), photo=PAYMENT)
+        self.assertIs(result, edited)
+        bot.edit_message_text.assert_awaited_once()
+        bot.send_photo.assert_not_awaited()
+        bot.delete_message.assert_not_awaited()
+
+    async def test_faq_explains_existing_customer_flows_and_support_path(self):
+        from handlers.start import cb_faq
+
+        callback = SimpleNamespace()
+        with (
+            patch("handlers.start.safe_answer", new=AsyncMock()),
+            patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
+        ):
+            await cb_faq(callback, object())
+        text = send.await_args.args[2]
+        keyboard = send.await_args.args[3]
+        self.assertIn("Не оплачивайте повторно", text)
+        self.assertIn("Отключение не сокращает", text)
+        self.assertIn("Подарить VPN", text)
+        self.assertIn("my_keys", actions(keyboard))
+        self.assertEqual(send.await_args.kwargs["photo"], ABOUT)
 
     async def test_photo_callback_replaces_old_screen_with_rich_message_candidate(self):
         from bot_assets import PAYMENT

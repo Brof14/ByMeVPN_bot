@@ -123,9 +123,16 @@ Release checks: all GitHub Actions green; manually verify premium emoji entitlem
 - Existing customer copy, navigation order, callback payloads, price calculations and business rules remain the source of truth.
 - Inline keyboard rows are serialized as native `<tg-button-row>` / `<tg-button>` elements in a Rich Message. Existing callback data, URLs, copy actions, button styles and eligible premium emoji are preserved.
 - Photo screens are sent as a Rich Message with an embedded Telegram media reference, so the existing banner and buttons remain one compact screen.
-- When a user navigates from an older photo message, the bot publishes the new Rich Message first and deletes the old screen only after successful delivery. Text screens continue to edit in place where Telegram supports it.
+- Text and Rich Message screens edit in place. A classic photo message is replaced once during migration because Telegram cannot convert it to a Rich Message with `editMessageText`; later navigation stays in the same message.
 - `BOT_RICH_MESSAGES_ENABLED=0` disables the new format and restores classic messages. If Telegram rejects a Rich Message request, the request middleware retries the original classic message automatically.
 - Payment/game/unknown button types that cannot be represented safely remain classic inline keyboards; they are not silently dropped.
 - The implementation uses the repository-pinned aiogram 3.31.0 API surface (Bot API 10.3 Rich Message buttons). Do not upgrade aiogram or deploy without the regression suite and Telegram-client smoke tests.
 
 Manual acceptance: new user / active / expired home screens; tariff and period selection; photo and text screens; copy-text buttons; support and referral links; pagination; payment buttons; device unlink and subscription-link reset confirmations; old callback messages; Android, iOS and Desktop Telegram clients. Confirm that the bot retains premium emoji eligibility and that fallback mode remains usable.
+
+
+### Rich Message navigation correction
+
+- A Rich Message screen must be edited in place with `editMessageText(rich_message=...)`; do not send a replacement for every callback.
+- When adding artwork to an existing text/Rich Message, use the same edit method and embed the image as a `<figure>` with its caption in `<figcaption>`; place button rows after the figure.
+- A classic Telegram photo message is the sole migration exception: Telegram does not allow `editMessageText` to convert that legacy media message into a Rich Message, so replace it once. All subsequent navigation edits that Rich Message in place.

@@ -222,8 +222,14 @@ class PremiumEmojiRequestMiddleware(BaseRequestMiddleware):
 
 def _rich_button_html(button) -> str | None:
     """Serialize one existing inline button into Telegram Rich Message HTML."""
-    label = html.escape(str(getattr(button, "text", "") or ""), quote=False)
+    raw_label = str(getattr(button, "text", "") or "")
     icon_id = getattr(button, "icon_custom_emoji_id", None)
+    if not icon_id:
+        icon_glyph = next((glyph for glyph in sorted(PREMIUM_EMOJI_IDS, key=len, reverse=True) if glyph in raw_label), None)
+        if icon_glyph:
+            icon_id = PREMIUM_EMOJI_IDS[icon_glyph]
+            raw_label = raw_label.replace(icon_glyph, "").strip()
+    label = html.escape(raw_label, quote=False)
     if icon_id:
         label = f'<tg-emoji emoji-id="{html.escape(str(icon_id), quote=True)}">▫️</tg-emoji> {label}'
 
@@ -308,6 +314,38 @@ def _rich_message_enabled() -> bool:
     return os.getenv("BOT_RICH_MESSAGES_ENABLED", "1").strip().lower() not in {"0", "false", "no", "off"}
 
 
+
+def _rich_photo_message(
+    text: str,
+    markup: InlineKeyboardMarkup,
+    photo,
+    *,
+    preprocessed: bool = False,
+) -> InputRichMessage | None:
+    """Build a single Rich Message with artwork first, caption below, and buttons last."""
+    caption_text = text if preprocessed else premium_emoji_text(text)
+    body = rich_message_html(caption_text, markup)
+    if body is None:
+        return None
+
+    button_rows = re.findall(r"<tg-button-row>.*?</tg-button-row>", body, flags=re.DOTALL)
+    caption = body
+    for row in button_rows:
+        caption = caption.replace(row, "")
+    caption = caption.strip()
+
+    media_id = "bymevpn_artwork"
+    figure = f'<figure><img src="tg://photo?id={media_id}"/>'
+    if caption:
+        figure += f"<figcaption>{caption}</figcaption>"
+    figure += "</figure>"
+    html_body = figure + ("\n" + "\n".join(button_rows) if button_rows else "")
+    return InputRichMessage(
+        html=html_body,
+        media=[InputRichMessageMedia(id=media_id, media=InputMediaPhoto(media=photo))],
+    )
+
+
 def _rich_send_method(method, bot):
     """Build the Bot API Rich Message equivalent of a supported outgoing request."""
     markup = getattr(method, "reply_markup", None)
@@ -323,21 +361,9 @@ def _rich_send_method(method, bot):
             parse_mode = getattr(getattr(bot, "default", None), "parse_mode", None)
         if parse_mode and not str(parse_mode).lower().endswith("html"):
             return None
-        body = rich_message_html(caption, markup)
-        if body is None:
+        rich = _rich_photo_message(caption, markup, method.photo, preprocessed=True)
+        if rich is None:
             return None
-        media_id = "bymevpn_artwork"
-        image = f'<img src="tg://photo?id={media_id}"/>'
-        if getattr(method, "show_caption_above_media", False) and caption:
-            body = caption + "\n" + image + "\n" + "\n".join(
-                row for row in body.splitlines() if row.startswith("<tg-button-row>")
-            )
-        else:
-            body = image + ("\n" + body if body else "")
-        rich = InputRichMessage(
-            html=body,
-            media=[InputRichMessageMedia(id=media_id, media=InputMediaPhoto(media=method.photo))],
-        )
         return SendRichMessage(
             chat_id=method.chat_id,
             rich_message=rich,
@@ -430,6 +456,7 @@ _ACTION_ICONS = {
     "free_vpn": "gift",
     "trial_free": "free",
     "about": "about",
+    "faq": "support",
     "trouble": "support",
     "partner": "referrals",
     "partner_withdraw": "wallet",
@@ -475,6 +502,7 @@ _PREFIX_ICONS = (
 # A fallback for external URLs and copy buttons without callback data.
 _LABEL_ICONS = (
     ("пригласить друга", "referrals"),
+    ("подарить", "gift"),
     ("поделиться", "share"),
     ("сообщить об ошибке", "feedback"),
     ("предложить улучшение", "feedback"),
