@@ -36,6 +36,21 @@ class RichMessageAdapterTests(unittest.IsolatedAsyncioTestCase):
         ]])
         self.assertIsNone(rich_message_html("Оплата", unsupported))
 
+    async def test_photo_rich_message_places_artwork_before_caption_and_buttons(self):
+        from bot_style import _rich_photo_message
+
+        rendered = _rich_photo_message(
+            "<b>Подписка</b>\nСрок действия: 30 дней",
+            markup(),
+            "cached-photo-file-id",
+        )
+        self.assertIsNotNone(rendered)
+        html = rendered.html
+        self.assertLess(html.index("<figure>"), html.index("<figcaption>"))
+        self.assertLess(html.index("</figure>"), html.index("<tg-button-row>"))
+        self.assertIn('src="tg://photo?id=bymevpn_artwork"', html)
+        self.assertEqual(rendered.media[0].media.media, "cached-photo-file-id")
+
     async def test_send_message_is_sent_as_rich_message(self):
         method = SendMessage(chat_id=123, text="<b>Меню</b>", reply_markup=markup())
         bot = SimpleNamespace(default=SimpleNamespace(parse_mode=ParseMode.HTML))
