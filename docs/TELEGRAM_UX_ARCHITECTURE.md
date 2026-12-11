@@ -129,3 +129,10 @@ Release checks: all GitHub Actions green; manually verify premium emoji entitlem
 - The implementation uses the repository-pinned aiogram 3.31.0 API surface (Bot API 10.3 Rich Message buttons). Do not upgrade aiogram or deploy without the regression suite and Telegram-client smoke tests.
 
 Manual acceptance: new user / active / expired home screens; tariff and period selection; photo and text screens; copy-text buttons; support and referral links; pagination; payment buttons; device unlink and subscription-link reset confirmations; old callback messages; Android, iOS and Desktop Telegram clients. Confirm that the bot retains premium emoji eligibility and that fallback mode remains usable.
+
+
+### Rich Message navigation correction
+
+- A Rich Message screen must be edited in place with `editMessageText(rich_message=...)`; do not send a replacement for every callback.
+- When adding artwork to an existing text/Rich Message, use the same edit method and embed the image as a `<figure>` with its caption in `<figcaption>`; place button rows after the figure.
+- A classic Telegram photo message is the sole migration exception: Telegram does not allow `editMessageText` to convert that legacy media message into a Rich Message, so replace it once. All subsequent navigation edits that Rich Message in place.
