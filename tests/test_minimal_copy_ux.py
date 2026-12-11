@@ -126,7 +126,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             delete_message=AsyncMock(),
         )
         with patch("utils._photo_source", new=AsyncMock(return_value=("cached-photo", None))):
-            result = await send_or_edit(bot, message, "New screen", tariff_selection_kb(2), photo="banner.png")
+            result = await send_or_edit(bot, message, "New screen", tariff_selection_kb(2), photo=PAYMENT)
         self.assertIs(result, edited)
         bot.edit_message_text.assert_awaited_once()
         self.assertIsNotNone(bot.edit_message_text.await_args.kwargs["rich_message"])
@@ -144,7 +144,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             send_photo=AsyncMock(), delete_message=AsyncMock(),
         )
         with patch("utils._photo_source", new=AsyncMock(return_value=("cached-photo", None))):
-            result = await send_or_edit(bot, message, "Updated screen", tariff_selection_kb(2), photo="banner.png")
+            result = await send_or_edit(bot, message, "Updated screen", tariff_selection_kb(2), photo=PAYMENT)
         self.assertIs(result, edited)
         bot.edit_message_text.assert_awaited_once()
         bot.send_photo.assert_not_awaited()
