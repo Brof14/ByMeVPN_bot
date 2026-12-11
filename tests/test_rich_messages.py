@@ -65,6 +65,15 @@ class RichMessageAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Бонус", rendered.html)
         self.assertIn("Подарить", rendered.html)
 
+    async def test_miniapp_gift_button_survives_rich_message_conversion(self):
+        from keyboards import tariff_selection_kb
+        from bot_style import rich_message_html
+
+        rendered = rich_message_html("Тарифы", tariff_selection_kb(2))
+        self.assertIn('type="web_app"', rendered)
+        self.assertIn('/miniapp', rendered)
+        self.assertIn('Подарить VPN', rendered)
+
     async def test_send_message_is_sent_as_rich_message(self):
         method = SendMessage(chat_id=123, text="<b>Меню</b>", reply_markup=markup())
         bot = SimpleNamespace(default=SimpleNamespace(parse_mode=ParseMode.HTML))
