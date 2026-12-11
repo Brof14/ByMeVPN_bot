@@ -614,8 +614,8 @@ def _button_style(label: str, callback: str, *, destructive: bool, navigation: b
 def themed_button(*args, **kwargs) -> TelegramInlineKeyboardButton:
     """Apply a coherent style and optional premium icon to any button.
 
-    Callers may override the exact style or icon. Every button remains colored:
-    navigation and standard actions blue, reward actions green, destructive red.
+    Callers may override the exact style or icon. Primary, reward and destructive
+    actions are emphasized; standard navigation remains visually neutral.
     """
     label = str(kwargs.get("text") or (args[0] if args else ""))
     callback = str(kwargs.get("callback_data") or "")
