@@ -1,0 +1,107 @@
+"""Regression tests for the native Telegram Rich Message adapter."""
+import unittest
+from types import SimpleNamespace
+
+from aiogram.enums import ParseMode
+from aiogram.exceptions import TelegramBadRequest
+from aiogram.methods import EditMessageText, SendMessage, SendPhoto, SendRichMessage
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+
+from bot_style import PremiumEmojiRequestMiddleware, rich_message_html
+
+
+def markup():
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(text="Подписка", callback_data="my_keys", style="primary"),
+            InlineKeyboardButton(text="Поддержка", url="https://t.me/ByMeVPNSupportBot"),
+        ],
+        [InlineKeyboardButton(text="Назад", callback_data="back_to_menu", style="primary")],
+    ])
+
+
+class RichMessageAdapterTests(unittest.IsolatedAsyncioTestCase):
+    def test_existing_rows_become_rich_button_rows(self):
+        rendered = rich_message_html("<b>ByMeVPN</b>", markup())
+        self.assertIn("<b>ByMeVPN</b>", rendered)
+        self.assertIn('type="callback_data"', rendered)
+        self.assertIn('data="my_keys"', rendered)
+        self.assertIn('type="url"', rendered)
+        self.assertIn('url="https://t.me/ByMeVPNSupportBot"', rendered)
+        self.assertEqual(rendered.count("<tg-button-row>"), 2)
+
+    def test_unsupported_button_keeps_classic_keyboard(self):
+        unsupported = InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="Оплатить", pay=True),
+        ]])
+        self.assertIsNone(rich_message_html("Оплата", unsupported))
+
+    async def test_send_message_is_sent_as_rich_message(self):
+        method = SendMessage(chat_id=123, text="<b>Меню</b>", reply_markup=markup())
+        bot = SimpleNamespace(default=SimpleNamespace(parse_mode=ParseMode.HTML))
+        captured = []
+
+        async def downstream(_bot, outgoing):
+            captured.append(outgoing)
+            return "ok"
+
+        result = await PremiumEmojiRequestMiddleware()(downstream, bot, method)
+        self.assertEqual(result, "ok")
+        self.assertIsInstance(captured[0], SendRichMessage)
+        self.assertIn('data="my_keys"', captured[0].rich_message.html)
+        self.assertIsNone(captured[0].reply_markup)
+
+    async def test_photo_is_embedded_in_rich_message_with_existing_caption(self):
+        method = SendPhoto(
+            chat_id=123, photo="cached-file-id", caption="<b>ByMeVPN</b>",
+            reply_markup=markup(),
+        )
+        bot = SimpleNamespace(default=SimpleNamespace(parse_mode=ParseMode.HTML))
+        captured = []
+
+        async def downstream(_bot, outgoing):
+            captured.append(outgoing)
+            return "ok"
+
+        await PremiumEmojiRequestMiddleware()(downstream, bot, method)
+        self.assertIsInstance(captured[0], SendRichMessage)
+        self.assertIn("tg://photo?id=bymevpn_artwork", captured[0].rich_message.html)
+        self.assertEqual(captured[0].rich_message.media[0].id, "bymevpn_artwork")
+
+    async def test_edit_text_uses_rich_message_field(self):
+        method = EditMessageText(
+            chat_id=123, message_id=9, text="<b>Подписка</b>", reply_markup=markup(),
+        )
+        bot = SimpleNamespace(default=SimpleNamespace(parse_mode=ParseMode.HTML))
+        captured = []
+
+        async def downstream(_bot, outgoing):
+            captured.append(outgoing)
+            return "ok"
+
+        await PremiumEmojiRequestMiddleware()(downstream, bot, method)
+        self.assertIsInstance(captured[0], EditMessageText)
+        self.assertIsNotNone(captured[0].rich_message)
+        self.assertIsNone(captured[0].text)
+        self.assertIsNone(captured[0].reply_markup)
+
+    async def test_api_rejection_falls_back_to_original_classic_keyboard(self):
+        method = SendMessage(chat_id=123, text="Меню", reply_markup=markup())
+        bot = SimpleNamespace(default=SimpleNamespace(parse_mode=ParseMode.HTML))
+        captured = []
+
+        async def downstream(_bot, outgoing):
+            captured.append(outgoing)
+            if len(captured) == 1:
+                raise TelegramBadRequest(method=outgoing, message="Rich messages are not supported")
+            return "fallback"
+
+        result = await PremiumEmojiRequestMiddleware()(downstream, bot, method)
+        self.assertEqual(result, "fallback")
+        self.assertIsInstance(captured[0], SendRichMessage)
+        self.assertIsInstance(captured[1], SendMessage)
+        self.assertIsNotNone(captured[1].reply_markup)
+
+
+if __name__ == "__main__":
+    unittest.main()
