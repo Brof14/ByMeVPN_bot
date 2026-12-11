@@ -9,12 +9,18 @@ Telegram requires bot eligibility for custom emoji icons. Keep
 BOT_PREMIUM_BUTTON_ICONS=0 until entitlement is confirmed; fallback buttons
 retain readable text and the same actions.
 """
+import html
+import logging
 import os
 import re
 
 from aiogram.types import InlineKeyboardButton as TelegramInlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.client.session.middlewares.base import BaseRequestMiddleware
 from aiogram.exceptions import TelegramBadRequest
+from aiogram.methods import EditMessageText, SendMessage, SendPhoto, SendRichMessage
+from aiogram.types import InputMediaPhoto, InputRichMessage, InputRichMessageMedia
+
+logger = logging.getLogger(__name__)
 
 # Use Minimalist B&W IDs for common actions; keep limited platform and gift
 # exceptions where the pack has no matching glyph.
@@ -135,6 +141,7 @@ class PremiumEmojiRequestMiddleware(BaseRequestMiddleware):
     """Apply premium emoji consistently to all HTML bot messages and buttons."""
 
     async def __call__(self, make_request, bot, method):
+        original_method = method
         updates = {}
         default_parse_mode = getattr(getattr(bot, "default", None), "parse_mode", None)
         for attr, entities_attr in (("text", "entities"), ("caption", "caption_entities")):
@@ -186,20 +193,203 @@ class PremiumEmojiRequestMiddleware(BaseRequestMiddleware):
                 rows.append(new_row)
             if changed:
                 updates["reply_markup"] = markup.model_copy(update={"inline_keyboard": rows})
-        if not updates:
-            return await make_request(bot, method)
+        candidate = method.model_copy(update=updates) if updates else method
 
-        original_method = method
-        method = method.model_copy(update=updates)
-        try:
+        if _rich_message_enabled():
+            rich_method = _rich_send_method(candidate, bot)
+            if rich_method is not None:
+                try:
+                    return await make_request(bot, rich_method)
+                except TelegramBadRequest as exc:
+                    # Rich Messages are additive. If a bot API rollout, client
+                    # entitlement or one button type rejects the request, keep
+                    # the original working screen and its callback contracts.
+                    logger.warning(
+                        "Rich Message rejected; falling back to classic Telegram message (%s)",
+                        str(exc)[:240],
+                    )
+                    return await make_request(bot, original_method)
+
+        if candidate is method:
             return await make_request(bot, method)
+        try:
+            return await make_request(bot, candidate)
         except TelegramBadRequest as exc:
-            # Keep the bot usable if Telegram rejects custom emoji for this bot
-            # or client method. Retry only errors that point to emoji support.
             error = str(exc).lower()
             if not any(marker in error for marker in ("emoji", "tg-emoji", "button_type_invalid")):
                 raise
             return await make_request(bot, original_method)
+
+def _rich_button_html(button) -> str | None:
+    """Serialize one existing inline button into Telegram Rich Message HTML."""
+    label = html.escape(str(getattr(button, "text", "") or ""), quote=False)
+    icon_id = getattr(button, "icon_custom_emoji_id", None)
+    if icon_id:
+        label = f'<tg-emoji emoji-id="{html.escape(str(icon_id), quote=True)}">▫️</tg-emoji> {label}'
+
+    attrs: list[str] = []
+    button_type = None
+    if getattr(button, "url", None):
+        button_type = "url"
+        attrs.append(f'url="{html.escape(button.url, quote=True)}"')
+    elif getattr(button, "callback_data", None) is not None:
+        button_type = "callback_data"
+        attrs.append(f'data="{html.escape(str(button.callback_data), quote=True)}"')
+    elif getattr(button, "copy_text", None) is not None:
+        button_type = "copy_text"
+        copied = getattr(button.copy_text, "text", None)
+        if copied is None and isinstance(button.copy_text, dict):
+            copied = button.copy_text.get("text")
+        if copied is None:
+            return None
+        attrs.append(f'text="{html.escape(str(copied), quote=True)}"')
+    elif getattr(button, "web_app", None):
+        button_type = "web_app"
+        attrs.append(f'url="{html.escape(button.web_app.url, quote=True)}"')
+    elif getattr(button, "login_url", None):
+        button_type = "login_url"
+        login = button.login_url
+        attrs.append(f'url="{html.escape(login.url, quote=True)}"')
+        if getattr(login, "forward_text", None):
+            attrs.append(f'forward-text="{html.escape(login.forward_text, quote=True)}"')
+        if getattr(login, "request_write_access", False):
+            attrs.append("request-write-access")
+    elif getattr(button, "switch_inline_query", None) is not None:
+        button_type = "switch_inline_query"
+        attrs.append(f'query="{html.escape(button.switch_inline_query, quote=True)}"')
+    elif getattr(button, "switch_inline_query_current_chat", None) is not None:
+        button_type = "switch_inline_query_current_chat"
+        attrs.append(f'query="{html.escape(button.switch_inline_query_current_chat, quote=True)}"')
+    elif getattr(button, "switch_inline_query_chosen_chat", None):
+        button_type = "switch_inline_query_chosen_chat"
+        chosen = button.switch_inline_query_chosen_chat
+        attrs.append(f'query="{html.escape(chosen.query or "", quote=True)}"')
+        for field, attr in (
+            ("allow_user_chats", "allow-user-chats"),
+            ("allow_bot_chats", "allow-bot-chats"),
+            ("allow_group_chats", "allow-group-chats"),
+            ("allow_channel_chats", "allow-channel-chats"),
+        ):
+            if getattr(chosen, field, False):
+                attrs.append(attr)
+    elif getattr(button, "disabled", None) is not None:
+        button_type = "disabled"
+    else:
+        # Keep payment/game/unknown button types on the proven inline keyboard.
+        return None
+
+    attrs.insert(0, f'type="{button_type}"')
+    style = getattr(button, "style", None)
+    if style in {"primary", "success", "danger"} or (style == "link" and button_type == "callback_data"):
+        attrs.append(f'style="{style}"')
+    return f'<tg-button {" ".join(attrs)}>{label}</tg-button>'
+
+
+def rich_message_html(text: str, markup: InlineKeyboardMarkup | None) -> str | None:
+    """Keep the current copy and button layout while rendering buttons as Rich UI."""
+    if markup is None:
+        return None
+    rows = []
+    for row in markup.inline_keyboard:
+        converted = [_rich_button_html(button) for button in row]
+        if any(button is None for button in converted):
+            return None
+        for offset in range(0, len(converted), 8):
+            rows.append(
+                '<tg-button-row>' + ''.join(converted[offset:offset + 8]) + '</tg-button-row>'
+            )
+    if not rows:
+        return None
+    body = text or ""
+    return (body + ("\n" if body else "") + "\n".join(rows))
+
+
+def _rich_message_enabled() -> bool:
+    return os.getenv("BOT_RICH_MESSAGES_ENABLED", "1").strip().lower() not in {"0", "false", "no", "off"}
+
+
+def _rich_send_method(method, bot):
+    """Build the Bot API Rich Message equivalent of a supported outgoing request."""
+    markup = getattr(method, "reply_markup", None)
+    if not isinstance(markup, InlineKeyboardMarkup):
+        return None
+
+    if isinstance(method, SendPhoto):
+        caption = getattr(method, "caption", None) or ""
+        parse_mode = getattr(method, "parse_mode", None)
+        if parse_mode is None or type(parse_mode).__name__ == "Default":
+            parse_mode = getattr(getattr(bot, "default", None), "parse_mode", None)
+        if parse_mode and not str(parse_mode).lower().endswith("html"):
+            return None
+        body = rich_message_html(caption, markup)
+        if body is None:
+            return None
+        media_id = "bymevpn_artwork"
+        image = f'<img src="tg://photo?id={media_id}"/>'
+        if getattr(method, "show_caption_above_media", False) and caption:
+            body = caption + "\n" + image + "\n" + "\n".join(
+                row for row in body.splitlines() if row.startswith("<tg-button-row>")
+            )
+        else:
+            body = image + ("\n" + body if body else "")
+        rich = InputRichMessage(
+            html=body,
+            media=[InputRichMessageMedia(id=media_id, media=InputMediaPhoto(media=method.photo))],
+        )
+        return SendRichMessage(
+            chat_id=method.chat_id,
+            rich_message=rich,
+            business_connection_id=getattr(method, "business_connection_id", None),
+            message_thread_id=getattr(method, "message_thread_id", None),
+            direct_messages_topic_id=getattr(method, "direct_messages_topic_id", None),
+            disable_notification=getattr(method, "disable_notification", None),
+            protect_content=getattr(method, "protect_content", None),
+            allow_paid_broadcast=getattr(method, "allow_paid_broadcast", None),
+            message_effect_id=getattr(method, "message_effect_id", None),
+            reply_parameters=getattr(method, "reply_parameters", None),
+        )
+
+    if isinstance(method, SendMessage):
+        parse_mode = getattr(method, "parse_mode", None)
+        if parse_mode is None or type(parse_mode).__name__ == "Default":
+            parse_mode = getattr(getattr(bot, "default", None), "parse_mode", None)
+        if parse_mode and not str(parse_mode).lower().endswith("html"):
+            return None
+        body = rich_message_html(method.text, markup)
+        if body is None:
+            return None
+        return SendRichMessage(
+            chat_id=method.chat_id,
+            rich_message=InputRichMessage(html=body),
+            business_connection_id=getattr(method, "business_connection_id", None),
+            message_thread_id=getattr(method, "message_thread_id", None),
+            direct_messages_topic_id=getattr(method, "direct_messages_topic_id", None),
+            disable_notification=getattr(method, "disable_notification", None),
+            protect_content=getattr(method, "protect_content", None),
+            allow_paid_broadcast=getattr(method, "allow_paid_broadcast", None),
+            message_effect_id=getattr(method, "message_effect_id", None),
+            reply_parameters=getattr(method, "reply_parameters", None),
+        )
+
+    if isinstance(method, EditMessageText):
+        parse_mode = getattr(method, "parse_mode", None)
+        if parse_mode is None or type(parse_mode).__name__ == "Default":
+            parse_mode = getattr(getattr(bot, "default", None), "parse_mode", None)
+        if parse_mode and not str(parse_mode).lower().endswith("html"):
+            return None
+        body = rich_message_html(method.text or "", markup)
+        if body is None:
+            return None
+        return method.model_copy(update={
+            "text": None,
+            "parse_mode": None,
+            "entities": None,
+            "link_preview_options": None,
+            "reply_markup": None,
+            "rich_message": InputRichMessage(html=body),
+        })
+    return None
+
 
 MINIMALIST_BW_ICON_IDS = frozenset({
     "6005570495603282482", "5983399041197675256", "5825794181183836432",
