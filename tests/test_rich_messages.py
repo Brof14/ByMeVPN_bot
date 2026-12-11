@@ -51,6 +51,20 @@ class RichMessageAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('src="tg://photo?id=bymevpn_artwork"', html)
         self.assertEqual(rendered.media[0].media.media, "cached-photo-file-id")
 
+    async def test_photo_builder_preserves_premium_emoji_in_caption_and_buttons(self):
+        from bot_style import _rich_photo_message, ICON_IDS
+
+        rendered = _rich_photo_message(
+            "🎁 Бонус",
+            InlineKeyboardMarkup(inline_keyboard=[[
+                InlineKeyboardButton(text="🎁 Подарить", callback_data="gift"),
+            ]]),
+            "cached-photo-file-id",
+        )
+        self.assertIn(f'emoji-id="{ICON_IDS["gift"]}"', rendered.html)
+        self.assertIn("Бонус", rendered.html)
+        self.assertIn("Подарить", rendered.html)
+
     async def test_send_message_is_sent_as_rich_message(self):
         method = SendMessage(chat_id=123, text="<b>Меню</b>", reply_markup=markup())
         bot = SimpleNamespace(default=SimpleNamespace(parse_mode=ParseMode.HTML))
