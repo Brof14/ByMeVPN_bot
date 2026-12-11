@@ -291,8 +291,18 @@ def _rich_button_html(button) -> str | None:
     return f'<tg-button {" ".join(attrs)}>{label}</tg-button>'
 
 
+def _html_with_explicit_line_breaks(value: str) -> str:
+    """Convert newlines in HTML text nodes to visible breaks for Telegram Rich Messages."""
+    parts = re.split(r"(<[^>]+>)", value)
+    return "".join(
+        part if part.startswith("<") else
+        part.replace("\\r\\n", "\\n").replace("\\r", "\\n").replace("\\n", "<br>")
+        for part in parts
+    )
+
+
 def rich_message_html(text: str, markup: InlineKeyboardMarkup | None) -> str | None:
-    """Keep the current copy and button layout while rendering buttons as Rich UI."""
+    """Keep copy and button layout while preserving paragraphs in Telegram Rich UI."""
     if markup is None:
         return None
     rows = []
@@ -306,9 +316,8 @@ def rich_message_html(text: str, markup: InlineKeyboardMarkup | None) -> str | N
             )
     if not rows:
         return None
-    body = text or ""
-    return (body + ("\n" if body else "") + "\n".join(rows))
-
+    body = _html_with_explicit_line_breaks(text or "")
+    return (body + ("<br>" if body else "") + "".join(rows))
 
 def _rich_message_enabled() -> bool:
     return os.getenv("BOT_RICH_MESSAGES_ENABLED", "1").strip().lower() not in {"0", "false", "no", "off"}
@@ -335,11 +344,14 @@ def _rich_photo_message(
     caption = caption.strip()
 
     media_id = "bymevpn_artwork"
-    figure = f'<figure><img src="tg://photo?id={media_id}"/>'
+    # Keep the actual message copy outside <figcaption>: Telegram renders
+    # figcaptions as secondary/muted text, which made entire screens hard to read.
+    figure = f'<figure><img src="tg://photo?id={media_id}"/></figure>'
+    html_body = figure
     if caption:
-        figure += f"<figcaption>{caption}</figcaption>"
-    figure += "</figure>"
-    html_body = figure + ("\n" + "\n".join(button_rows) if button_rows else "")
+        html_body += "<br>" + caption
+    if button_rows:
+        html_body += "<br>" + "".join(button_rows)
     return InputRichMessage(
         html=html_body,
         media=[InputRichMessageMedia(id=media_id, media=InputMediaPhoto(media=photo))],
@@ -588,13 +600,15 @@ def _icon_for(text: str, callback: str, *, copy: bool, destructive: bool, back: 
     return None
 
 
-def _button_style(label: str, callback: str, *, destructive: bool, navigation: bool) -> str:
-    """Keep every button colored: blue actions, green claims, red destructive actions."""
+def _button_style(label: str, callback: str, *, destructive: bool, navigation: bool) -> str | None:
+    """Emphasize primary actions; keep navigation and secondary actions neutral."""
     if destructive:
         return "danger"
     if callback in {"trial_free", "channel_bonus_check", "free_vpn"}:
         return "success"
-    return "primary"
+    if callback in _PRIMARY_CALLBACKS or callback.startswith(_PRIMARY_PREFIXES):
+        return "primary"
+    return None
 
 
 def themed_button(*args, **kwargs) -> TelegramInlineKeyboardButton:
@@ -608,9 +622,16 @@ def themed_button(*args, **kwargs) -> TelegramInlineKeyboardButton:
     destructive = callback.startswith(_DESTRUCTIVE_PREFIXES)
     navigation = _is_navigation(label, callback)
 
-    # Explicit None would render a neutral button; infer a visible color instead.
-    if kwargs.get("style") is None or kwargs.get("style") not in {"primary", "success", "danger"}:
-        kwargs["style"] = _button_style(label, callback, destructive=destructive, navigation=navigation)
+    # Only explicit/high-priority actions get color. Standard navigation and
+    # secondary actions use Telegram's native neutral button treatment.
+    if kwargs.get("style") not in {"primary", "success", "danger"}:
+        inferred_style = _button_style(
+            label, callback, destructive=destructive, navigation=navigation,
+        )
+        if inferred_style:
+            kwargs["style"] = inferred_style
+        else:
+            kwargs.pop("style", None)
 
     if (
         "icon_custom_emoji_id" not in kwargs
