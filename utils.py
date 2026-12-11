@@ -200,11 +200,12 @@ async def send_or_edit(
     photo = display_artwork(photo)
     reply_markup = normalize_navigation(reply_markup)
     msg = target.message if isinstance(target, CallbackQuery) else target
+    legacy_photo = bool(getattr(msg, "photo", None)) and not bool(getattr(msg, "rich_message", None))
     if photo:
         # Rich text screens can be edited in place, including when adding or
         # replacing embedded artwork. Only legacy photo messages need a one-time
         # replacement because editMessageText cannot convert a classic photo.
-        if not getattr(msg, "photo", None):
+        if not legacy_photo:
             source, cache_key = await _photo_source(photo, bot)
             rich = _rich_photo_message(text, reply_markup, source) if reply_markup else None
             if rich is not None:
@@ -224,7 +225,7 @@ async def send_or_edit(
                 pass
         return sent
 
-    if getattr(msg, "photo", None):
+    if legacy_photo:
         # Telegram cannot turn a legacy photo message into a text/rich message.
         # This is the only expected one-time replacement during migration.
         return await _replace_text_screen(bot, msg, text, reply_markup)
@@ -257,7 +258,11 @@ async def send_text_screen(
     """Show a compact text-only screen, replacing a previous photo if needed."""
     reply_markup = normalize_navigation(reply_markup)
     msg = target.message if isinstance(target, CallbackQuery) else target
-    if isinstance(target, CallbackQuery) and getattr(msg, "photo", None):
+    if (
+        isinstance(target, CallbackQuery)
+        and getattr(msg, "photo", None)
+        and not getattr(msg, "rich_message", None)
+    ):
         return await _replace_text_screen(bot, msg, text, reply_markup)
     return await send_or_edit(bot, target, text, reply_markup)
 
