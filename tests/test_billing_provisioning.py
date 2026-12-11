@@ -494,35 +494,29 @@ class TestBillingProvisioning(unittest.IsolatedAsyncioTestCase):
             callback = MagicMock(spec=CallbackQuery)
             callback.message = msg
 
-            # Text-first destinations edit the existing photo caption in place.
+            # Text-first destinations replace the old photo with a text screen.
             await send_or_edit(bot, callback, "Updated caption 1")
-            bot.edit_message_caption.assert_awaited_once_with(
-                chat_id=12345,
-                message_id=999,
-                caption="Updated caption 1",
-                parse_mode="HTML",
-                reply_markup=None,
-            )
-            bot.delete_message.assert_not_awaited()
-            bot.send_message.assert_not_awaited()
+            bot.send_message.assert_awaited_once()
+            bot.delete_message.assert_awaited_once_with(12345, 999)
+            bot.edit_message_caption.assert_not_awaited()
 
-            # Unapproved artwork does not cause a photo upload.
+            # Unapproved artwork becomes a text-first Rich Message candidate.
             bot.delete_message.reset_mock()
             bot.send_message.reset_mock()
             await send_with_photo(bot, callback, "Updated caption 2", photo="https://example.test/banner.png")
             bot.edit_message_media.assert_not_awaited()
-            bot.edit_message_caption.assert_awaited()
-            bot.delete_message.assert_not_awaited()
-            bot.send_message.assert_not_awaited()
+            bot.send_message.assert_awaited_once()
+            bot.delete_message.assert_awaited_once_with(12345, 999)
             bot.send_photo.assert_not_awaited()
 
-            # An approved landmark banner still edits the existing image.
+            # An approved landmark banner is sent as a new media-backed Rich Message candidate.
             bot.delete_message.reset_mock()
+            bot.send_photo.reset_mock()
             with patch("utils._photo_source", new=AsyncMock(return_value=("cached-photo-id", None))):
                 await send_with_photo(bot, callback, "Updated caption 3", photo=MENU)
-            bot.edit_message_media.assert_awaited_once()
-            self.assertEqual(bot.edit_message_media.await_args.kwargs["media"].caption, "Updated caption 3")
-            bot.delete_message.assert_not_awaited()
+            bot.send_photo.assert_awaited_once()
+            bot.delete_message.assert_awaited_once_with(12345, 999)
+            bot.edit_message_media.assert_not_awaited()
 
         asyncio.run(run_test())
 
