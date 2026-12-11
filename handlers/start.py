@@ -962,9 +962,9 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
     # Keep this screen informative and minimal; primary actions live in the menu.
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="Частые вопросы", callback_data="faq")],
         [InlineKeyboardButton(text="Документы", callback_data="legal"),
          InlineKeyboardButton(text="Новости", url="https://t.me/ByMeVPN", icon_custom_emoji_id=ICON_IDS["ads"])],
+        [InlineKeyboardButton(text="Частые вопросы", callback_data="faq")],
         [InlineKeyboardButton(text="← Назад", callback_data="back_to_menu")],
     ])
     await send_with_photo(bot, callback, text, kb, photo=ABOUT)
