@@ -35,7 +35,10 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
                 with self.subTest(devices=devices, renewal=renewal):
                     text = _tariff_intro(devices, renewal=renewal)
                     self.assertIn("<b>Продление подписки</b>" if renewal else "<b>Тарифы ByMeVPN</b>", text)
-                    self.assertIn("Выберите количество устройств и срок подписки.", text)
+                    if renewal:
+                        self.assertIn(f"Сохранится лимит: {devices} устройств.", text)
+                    else:
+                        self.assertIn("Цена указана для 2 устройств", text)
                     self.assertNotIn("Полная сумма указана", text)
 
     def test_tariff_copy_preserves_promo_duration_suffix(self):
@@ -78,7 +81,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("тебе начислят +15 дней", share_text)
         self.assertNotIn("5352436388", share_text)
         self.assertIn("partner_withdraw", callbacks(partner_main_kb(link)))
-        self.assertIn("partner_payout_history", callbacks(partner_main_kb(link)))
+        self.assertNotIn("partner_payout_history", callbacks(partner_main_kb(link)))
 
 
     async def test_expired_precreated_panel_client_is_eligible_when_trial_is_unused(self):
@@ -356,16 +359,13 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             ["Подписка", "Тарифы", "Бесплатные дни", "О сервисе", "Поддержка"],
         )
 
-    def test_device_tiers_and_periods_unchanged(self):
+    def test_tariff_screen_shows_terms_without_device_tier_controls(self):
         actions = callbacks(tariff_selection_kb(devices=5))
         self.assertEqual(
             [a for a in actions if a.startswith("tariff_")],
             ["tariff_1_5", "tariff_3_5", "tariff_6_5", "tariff_12_5"],
         )
-        self.assertEqual(
-            [a for a in actions if a.startswith("devtier_")],
-            ["devtier_2", "devtier_5", "devtier_10"],
-        )
+        self.assertFalse(any(a.startswith("devtier_") for a in actions))
 
     def test_users_without_a_subscription_do_not_see_connection_guide_or_account_switch(self):
         for markup in (main_menu_new_user(), main_menu_existing()):
@@ -401,7 +401,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertIn("free_vpn", actions)
         self.assertNotIn("ad_program", actions)
 
-    async def test_free_vpn_hub_has_five_actions_and_no_manual_check_button(self):
+    async def test_free_vpn_hub_has_no_gift_section_or_manual_check_button(self):
         from types import SimpleNamespace
         from handlers.start import _render_free_vpn
         callback = SimpleNamespace(from_user=SimpleNamespace(id=123))
@@ -417,9 +417,9 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Пригласивший получает <b>+15 дней</b>", text)
         self.assertNotIn("друг получает +15 дней", text.casefold())
         self.assertIn("вернитесь в главное меню", text)
-        self.assertEqual(len(buttons), 5)
+        self.assertEqual(len(buttons), 4)
         self.assertTrue(buttons[0].url.startswith("https://t.me/"))
-        self.assertEqual(callbacks(markup), ["partner", "ad_program", "gift_hub", "back_to_menu"])
+        self.assertEqual(callbacks(markup), ["partner", "ad_program", "back_to_menu"])
         self.assertNotIn("channel_bonus_check", callbacks(markup))
 
     async def test_opening_free_days_checks_membership_without_a_check_button(self):
