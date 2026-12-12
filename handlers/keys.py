@@ -27,7 +27,7 @@ from keyboards import (
 from utils import send_with_photo, send_or_edit, send_text_screen, safe_answer
 from constants import format_timestamp as fmt_date, format_days_left as fmt_days_left, format_expiry_msk as fmt_expiry_msk
 from states import BuyFlow
-from bot_assets import KEY, DEVICES, RENEWAL, AUTO_RENEWAL
+from bot_assets import KEY, DEVICES, RENEWAL, AUTO_RENEWAL, PAYMENT, IPHONE
 from bot_style import themed_button as InlineKeyboardButton
 
 logger = logging.getLogger(__name__)
@@ -290,7 +290,7 @@ async def cb_payment_history(callback: CallbackQuery, bot: Bot):
     if navigation:
         rows.append(navigation)
     rows.append([InlineKeyboardButton(text="← К подписке", callback_data="my_keys")])
-    await send_with_photo(bot, callback, text, InlineKeyboardMarkup(inline_keyboard=rows), photo=KEY)
+    await send_with_photo(bot, callback, text, InlineKeyboardMarkup(inline_keyboard=rows), photo=PAYMENT)
 
 
 @router.callback_query(F.data == "key_history")
@@ -1153,7 +1153,7 @@ async def cb_tiktok_iphone_guide(callback: CallbackQuery, bot: Bot):
     keyboard = InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(text="← К подписке", callback_data=f"key_info:{key_id}")
     ]])
-    await send_or_edit(bot, callback, text, keyboard, photo=KEY)
+    await send_or_edit(bot, callback, text, keyboard, photo=IPHONE)
 
 
 # ---------------------------------------------------------------------------

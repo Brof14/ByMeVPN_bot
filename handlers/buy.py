@@ -248,7 +248,7 @@ async def cb_enter_promo(callback: CallbackQuery, bot: Bot, state: FSMContext):
                 callback_data=back,
             ),
         ]]),
-        photo=PAYMENT,
+        photo=PROMO_CODE,
     )
 
 
