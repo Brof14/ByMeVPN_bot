@@ -70,18 +70,22 @@ class CustomerNavigationTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("key_tiktok:7", home)
 
 class PromotionalControlTests(unittest.IsolatedAsyncioTestCase):
-    async def test_optin_preserves_clear_return_to_menu(self):
+    async def test_optin_returns_to_notification_preferences(self):
         from handlers.marketing import cb_marketing_optin
-        callback = SimpleNamespace(from_user=SimpleNamespace(id=123),
-            message=SimpleNamespace(edit_text=AsyncMock()))
+        callback = SimpleNamespace(from_user=SimpleNamespace(id=123))
         with (
             patch("handlers.marketing.safe_answer", new=AsyncMock()),
-            patch("handlers.marketing.set_promotional_opt_out", new=AsyncMock()),
+            patch("handlers.marketing.set_promotional_opt_out", new=AsyncMock()) as update,
+            patch("handlers.marketing.is_promotional_opted_out", new=AsyncMock(return_value=False)),
+            patch("handlers.marketing.send_with_photo", new=AsyncMock()) as send,
         ):
-            await cb_marketing_optin(callback)
-        keyboard = callback.message.edit_text.await_args.kwargs["reply_markup"]
+            await cb_marketing_optin(callback, object())
+        update.assert_awaited_once_with(123, False)
+        text = send.await_args.args[2]
+        keyboard = send.await_args.args[3]
+        self.assertIn("Сервисные сообщения", text)
         self.assertIn("marketing_optout", actions(keyboard))
-        self.assertEqual(actions(keyboard)[-1], "back_to_menu")
+        self.assertEqual(actions(keyboard)[-1], "my_keys")
 
 
 if __name__ == "__main__":
