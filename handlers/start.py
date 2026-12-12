@@ -1024,6 +1024,7 @@ def _support_center_keyboard() -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text="Оплата и доступ", callback_data="support_topic:payment"),
          InlineKeyboardButton(text="Автопродление", callback_data="support_topic:autorenew")],
         [InlineKeyboardButton(text="Возврат средств", callback_data="support_topic:refund")],
+        [InlineKeyboardButton(text="Моя подписка", callback_data="my_keys")],
         [InlineKeyboardButton(text="Написать в поддержку", url=support_url())],
         [InlineKeyboardButton(text="← Главное меню", callback_data="back_to_menu")],
     ])
@@ -1036,7 +1037,8 @@ async def cb_support(callback: CallbackQuery, bot: Bot):
         "<b>Центр поддержки</b>\n\n"
         "Выберите вопрос — откроем короткую инструкцию и нужный следующий шаг.\n\n"
         "<blockquote>Если вы уже оплатили, но доступ не появился, не оплачивайте повторно. "
-        "Сначала проверьте статус подписки.</blockquote>"
+        "Сначала проверьте статус подписки. Отключение автопродления не сокращает "
+        "уже оплаченный срок.</blockquote>"
     )
     await send_with_photo(bot, callback, text, _support_center_keyboard(), photo=ABOUT)
 
