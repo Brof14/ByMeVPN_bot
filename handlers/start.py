@@ -1016,6 +1016,15 @@ _SUPPORT_TOPICS = {
 
 
 def _support_center_keyboard() -> InlineKeyboardMarkup:
+    """Keep the support entry screen compact; put all topics inside the FAQ."""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Частые вопросы", callback_data="support_faq", style="primary")],
+        [InlineKeyboardButton(text="Написать в поддержку", url=support_url())],
+        [InlineKeyboardButton(text="← Главное меню", callback_data="back_to_menu")],
+    ])
+
+
+def _support_faq_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Как подключиться", callback_data="support_topic:connection"),
          InlineKeyboardButton(text="Не подключается", callback_data="support_topic:not_connecting")],
@@ -1026,7 +1035,7 @@ def _support_center_keyboard() -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text="Возврат средств", callback_data="support_topic:refund")],
         [InlineKeyboardButton(text="Моя подписка", callback_data="my_keys")],
         [InlineKeyboardButton(text="Написать в поддержку", url=support_url())],
-        [InlineKeyboardButton(text="← Главное меню", callback_data="back_to_menu")],
+        [InlineKeyboardButton(text="← К поддержке", callback_data="support")],
     ])
 
 
@@ -1034,13 +1043,20 @@ def _support_center_keyboard() -> InlineKeyboardMarkup:
 async def cb_support(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
-        "<b>Центр поддержки</b>\n\n"
-        "Выберите вопрос — откроем короткую инструкцию и нужный следующий шаг.\n\n"
-        "<blockquote>Уже оплатили, но доступ не появился? Не оплачивайте повторно. "
-        "Сначала проверьте статус подписки. Отключение автопродления не сокращает "
-        "уже оплаченный срок.</blockquote>"
+        "<b>Поддержка ByMeVPN</b>\n\n"
+        "Ответы на основные вопросы собраны в разделе «Частые вопросы»."
     )
     await send_with_photo(bot, callback, text, _support_center_keyboard(), photo=SUPPORT)
+
+
+@router.callback_query(F.data == "support_faq")
+async def cb_support_faq(callback: CallbackQuery, bot: Bot):
+    await safe_answer(callback)
+    text = (
+        "<b>Частые вопросы</b>\n\n"
+        "Выберите тему — откроется короткая инструкция."
+    )
+    await send_with_photo(bot, callback, text, _support_faq_keyboard(), photo=SUPPORT)
 
 
 @router.callback_query(F.data.startswith("support_topic:"))
@@ -1077,8 +1093,8 @@ async def cb_support_topic(callback: CallbackQuery, bot: Bot):
 
 @router.callback_query(F.data == "faq")
 async def cb_faq(callback: CallbackQuery, bot: Bot):
-    """Keep the previous FAQ deep link working; route it to the expanded support hub."""
-    await cb_support(callback, bot)
+    """Keep the previous FAQ deep link working; open the FAQ topics directly."""
+    await cb_support_faq(callback, bot)
 
 
 @router.callback_query(F.data == "winback_feedback")
@@ -1200,7 +1216,6 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
         *reward_rows,
         [InlineKeyboardButton(text="Пригласить друга", callback_data="partner")],
         [InlineKeyboardButton(text="Бонус за рекламу", callback_data="ad_program")],
-        [InlineKeyboardButton(text="Подарки", callback_data="gift_hub")],
         [InlineKeyboardButton(text="← Назад", callback_data="back_to_menu")],
     ])
     await send_with_photo(bot, callback, text, kb, photo=FREE_VPN)
