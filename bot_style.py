@@ -585,6 +585,8 @@ def _icon_for(text: str, callback: str, *, copy: bool, destructive: bool, back: 
         return ICON_IDS["back"]
     if copy:
         return ICON_IDS["copy"]
+    if callback.startswith("tariff_") and "устр." in text.casefold():
+        return ICON_IDS["device_tier"]
     if callback.startswith("tariff_1_"):
         return ICON_IDS["tariff_1"]
     if callback.startswith(("tariff_3_", "tariff_6_", "tariff_12_")):
