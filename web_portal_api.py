@@ -25,8 +25,8 @@ COOKIE_DOMAIN = os.getenv("WEB_PORTAL_COOKIE_DOMAIN", "").strip().lstrip(".")
 ACCESS_MAX_AGE = 30 * 24 * 60 * 60
 REFRESH_MAX_AGE = 90 * 24 * 60 * 60
 
-PLAN_ALIASES = {"month": "1m", "m3": "3m", "m6": "6m", "m12": "12m"}
-GIFT_PERIODS = {"1m": 1, "3m": 3, "6m": 6, "12m": 12}
+PLAN_ALIASES = {"m3": "3m", "m6": "6m", "m12": "12m"}
+GIFT_PERIODS = {"3m": 3, "6m": 6, "12m": 12}
 GIFT_DESIGNS = {"largo", "birthday", "thanks", "friend"}
 
 
@@ -307,10 +307,10 @@ async def web_bootstrap(
     plan_code = str(subscription.get("plan_code") or "")
     period = plan_code.split("_d", 1)[0]
     plan_titles = {
-        "1m": "1 месяц",
-        "3m": "4 месяца (3+1)",
-        "6m": "8 месяцев (6+2)",
-        "12m": "15 месяцев (12+3)",
+        "1m": "1 месяц",  # legacy subscription
+        "3m": "3 месяца",
+        "6m": "6 месяцев",
+        "12m": "12 месяцев",
     }
     title = "Пробный период" if subscription.get("status") == "trial" else plan_titles.get(period, "Подписка")
     plan = next((item for item in plans["plans"] if item["code"] == period), None)
@@ -380,7 +380,6 @@ async def web_plans(devices: int = 2):
         raise HTTPException(status_code=422, detail="Выберите 2, 5 или 10 устройств")
     catalog = await core.get_plans(devices)
     periods = {
-        "1m": ("month", 1, "green"),
         "3m": ("m3", 3, "green"),
         "6m": ("m6", 6, "silver"),
         "12m": ("m12", 12, "gold"),
