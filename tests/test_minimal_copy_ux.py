@@ -179,8 +179,8 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("не платите повторно", text)
         self.assertIn("Отключение автопродления не сокращает", text)
         self.assertNotIn("Подарить VPN", text)
-        self.assertIn("my_keys", actions(keyboard))
-        self.assertIn("support_topic:refund", actions(keyboard))
+        self.assertNotIn("my_keys", actions(keyboard))
+        self.assertIn("support_category:payment", actions(keyboard))
         from bot_assets import SUPPORT
         self.assertEqual(send.await_args.kwargs["photo"], SUPPORT)
 

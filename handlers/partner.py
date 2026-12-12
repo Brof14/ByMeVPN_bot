@@ -35,10 +35,14 @@ def referral_share_url(link: str) -> str:
 
 def partner_main_kb(link: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="Пригласить друга", url=referral_share_url(link))],
-        [InlineKeyboardButton(text="Скопировать ссылку", copy_text={"text": link})],
-        [InlineKeyboardButton(text="Баланс и выплаты", callback_data="partner_withdraw")],
-        [InlineKeyboardButton(text="Мои приглашения", callback_data="partner_referrals_list")],
+        [
+            InlineKeyboardButton(text="Пригласить друга", url=referral_share_url(link), style="primary"),
+            InlineKeyboardButton(text="Скопировать ссылку", copy_text={"text": link}),
+        ],
+        [
+            InlineKeyboardButton(text="Баланс и выплаты", callback_data="partner_withdraw"),
+            InlineKeyboardButton(text="Мои приглашения", callback_data="partner_referrals_list"),
+        ],
         [InlineKeyboardButton(text="← Назад", callback_data="free_vpn")],
     ])
 
@@ -55,7 +59,6 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
 
     registrations = int(stats.get("total_registrations", 0))
     paid_referrals = int(stats.get("paid_clients", 0))
-    total_clicks = int(stats.get("total_clicks", 0))
     balance_rub = int(stats.get("balance_rub", 0) or 0)
 
     balance_note = (
@@ -68,10 +71,11 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
     )
     text = (
         "<b>Партнёрская программа</b>\n\n"
-        "<blockquote><b>+15 дней</b> за первого приглашённого.\n"
-        "<b>50%</b> с каждой его успешной оплаты в рублях (Telegram Stars не учитываются).</blockquote>\n\n"
-        f"Переходы: <b>{total_clicks}</b>\n"
-        f"Приглашено: <b>{registrations}</b> · оплатили: <b>{paid_referrals}</b>\n"
+        "Приглашайте друзей и получайте вознаграждение.\n\n"
+        "<b>50%</b> — с каждой успешной оплаты приглашённого друга в рублях.\n"
+        "<b>+15 дней</b> — за первого приглашённого друга.\n\n"
+        f"Приглашено: <b>{registrations}</b>\n"
+        f"Оплатили: <b>{paid_referrals}</b>\n"
         f"Доступно к выводу: <b>{balance_rub} ₽</b>"
         f"{balance_note}"
         f"{pending_note}"
@@ -101,8 +105,8 @@ async def cb_partner_payout_history(callback: CallbackQuery, bot: Bot):
             date = format_timestamp(int(item.get("created") or 0)) if item.get("created") else "Дата не указана"
             status = labels.get(str(item.get("status") or "").lower(), "Статус уточняется")
             lines.append(
-                f"\n<blockquote><b>{int(item.get('amount') or 0)} ₽</b> · {status}\n"
-                f"{date} · заявка №{int(item.get('id') or 0)}</blockquote>"
+                f"\n<b>{int(item.get('amount') or 0)} ₽</b> · {status}\n"
+                f"{date} · заявка №{int(item.get('id') or 0)}"
             )
         text = "\n".join(lines)
     rows = []
@@ -160,8 +164,8 @@ async def cb_partner_referrals_list(callback: CallbackQuery, bot: Bot):
                 else "Оплат пока нет"
             )
             lines.append(
-                f"\n<blockquote><b>Приглашение #{index}</b> · {format_timestamp(user['registration_date'])[:10]}\n"
-                f"{signup_status}\n{payment_status}\nБонусные дни: <b>+{days}</b></blockquote>"
+                f"\n<b>#{index}</b> · {format_timestamp(user['registration_date'])[:10]}\n"
+                f"{signup_status}\n{payment_status} · бонусные дни: <b>+{days}</b>"
             )
         text = "\n".join(lines)
     rows = []
