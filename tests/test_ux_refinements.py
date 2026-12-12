@@ -299,9 +299,10 @@ class AdForwardingTests(unittest.IsolatedAsyncioTestCase):
             await cb_support_faq(callback, object())
             faq_markup = send.await_args.args[3]
             faq_labels = [button.text for row in faq_markup.inline_keyboard for button in row]
-            self.assertIn("Как подключиться", faq_labels)
-            self.assertIn("Не подключается", faq_labels)
-            self.assertIn("Оплата и доступ", faq_labels)
+            self.assertIn("Подключение", faq_labels)
+            self.assertIn("Подписка", faq_labels)
+            self.assertIn("Оплата", faq_labels)
+            self.assertIn("Аккаунт и другое", faq_labels)
             self.assertIn("Написать в поддержку", faq_labels)
             self.assertEqual(faq_markup.inline_keyboard[-1][0].callback_data, "support")
             await cb_support_topic(callback, object())
