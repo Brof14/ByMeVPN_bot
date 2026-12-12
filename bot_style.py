@@ -473,6 +473,7 @@ _ACTION_ICONS = {
     "trial_free": "free",
     "about": "about",
     "faq": "support",
+    "support_faq": "support",
     "trouble": "support",
     "partner": "referrals",
     "partner_withdraw": "wallet",
@@ -521,6 +522,7 @@ _PREFIX_ICONS = (
 # A fallback for external URLs and copy buttons without callback data.
 _LABEL_ICONS = (
     ("пригласить друга", "referrals"),
+    ("подарить", "gift"),
     ("поделиться", "share"),
     ("сообщить об ошибке", "feedback"),
     ("предложить улучшение", "feedback"),
