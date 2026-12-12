@@ -27,7 +27,10 @@ from constants import (
 )
 from config import PRICE_1_MONTH, DAYS_1M
 from states import BuyFlow, PromoFlow
-from keyboards import tariff_selection_kb, payment_kb, support_url
+from keyboards import (
+    tariff_selection_kb, payment_kb, checkout_device_kb,
+    payment_provider_kb, support_url,
+)
 from payments import create_yookassa_payment, create_crypto_payment, crypto_invoice_payload, record_fulfilled_promo
 from subscription import deliver_key
 from database import (
@@ -114,6 +117,58 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
     return text
 
 
+def _checkout_summary_text(data: dict) -> str:
+    """A compact order summary; provider details belong on the next screen."""
+    months = int(data["months"])
+    devices = int(data["devices"])
+    price_rub = int(data["price_rub"])
+    bonus = TARIFF_BONUS_MONTHS[months]
+    term = f"{months}+{bonus} мес." if bonus else "1 месяц"
+    actual_days = int(data.get("days") or get_price_for_months(months, devices)[1])
+    standard_days = get_price_for_months(months, devices)[1]
+    if actual_days != standard_days:
+        term += f" · {actual_days} дней с промокодом"
+    lines = [
+        "<b>Подтверждение подписки</b>",
+        "",
+        f"Срок: <b>{term}</b>",
+        f"Устройств по тарифу: <b>{devices}</b>",
+        f"К оплате: <b>{price_rub} ₽</b>",
+    ]
+    original = int(data.get("original_price") or price_rub)
+    if original > price_rub:
+        lines.append(f"Без промокода: <s>{original} ₽</s>")
+    lines.extend(["", "Проверьте параметры заказа и перейдите к выбору способа оплаты."])
+    return "\\n".join(lines)
+
+
+def _payment_method_text(data: dict) -> str:
+    """Explain recurring billing only at the moment the customer chooses a provider."""
+    months = int(data["months"])
+    devices = int(data["devices"])
+    price_rub = int(data["price_rub"])
+    recurring_price, recurring_days = get_price_for_months(months, devices)
+    lines = [
+        "<b>Способ оплаты</b>",
+        "",
+        f"К оплате: <b>{price_rub} ₽</b>",
+        "",
+        "ЮKassa — автопродление. После оплаченного срока будет списываться "
+        f"<b>{recurring_price} ₽ каждые {recurring_days} дней</b>. Его можно отключить в настройках подписки.",
+        "Telegram Stars и CryptoBot — разовая оплата, без автопродления.",
+        "",
+        "Продолжая, вы принимаете "
+        "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a> "
+        "и <a href='https://telegra.ph/Soglashenie-ob-avtomaticheskom-prodlenii-podpiski-ByMeVPN-10-25'>условия автопродления</a> "
+        "(для ЮKassa). "
+        "<a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>Политика конфиденциальности</a>.",
+    ]
+    original = int(data.get("original_price") or price_rub)
+    if original > price_rub:
+        lines.insert(4, f"Без промокода: <s>{original} ₽</s>")
+    return "\\n".join(lines)
+
+
 def _checkout_confirmation_text(data: dict) -> str:
     """Concise checkout copy with full future billing and legal disclosures."""
     months = int(data["months"])
@@ -164,11 +219,8 @@ async def _show_checkout(
     if data is None:
         data = await state.get_data()
     await send_with_photo(
-        bot, callback, _checkout_confirmation_text(data),
-        payment_kb(
-            int(data["price_rub"]), int(data["days"]), devices=int(data["devices"]),
-            months=int(data["months"]),
-        ),
+        bot, callback, _checkout_summary_text(data),
+        checkout_device_kb(int(data["months"]), devices=int(data["devices"])),
         photo=PAYMENT,
     )
 
@@ -494,6 +546,36 @@ async def _get_checkout_params(state: FSMContext, user_id: int) -> dict | None:
         "autorenew_enabled": bool(data.get("autorenew_enabled", True)),
         "checkout_autorenew_disclosed": True,
     }
+
+
+@router.callback_query(F.data == "checkout_payment")
+async def cb_checkout_payment(callback: CallbackQuery, bot: Bot, state: FSMContext):
+    """Validate the displayed quote again before exposing payment providers."""
+    await safe_answer(callback)
+    if await _block_unresolved_access_payment(callback):
+        return
+    params = await _get_checkout_params(state, callback.from_user.id)
+    if not params:
+        await _ask_tariff_again(bot, callback)
+        return
+    data = {**(await state.get_data()), **params}
+    await send_with_photo(
+        bot, callback, _payment_method_text(data),
+        payment_provider_kb(int(params["price_rub"])),
+        photo=PAYMENT,
+    )
+
+
+@router.callback_query(F.data == "checkout_edit")
+async def cb_checkout_edit(callback: CallbackQuery, bot: Bot, state: FSMContext):
+    """Return to the quote without changing the selected term or device allowance."""
+    await safe_answer(callback)
+    params = await _get_checkout_params(state, callback.from_user.id)
+    if not params:
+        await _ask_tariff_again(bot, callback)
+        return
+    data = {**(await state.get_data()), **params}
+    await _show_checkout(bot, callback, state, data)
 
 
 async def _ask_tariff_again(bot: Bot, callback: CallbackQuery) -> None:

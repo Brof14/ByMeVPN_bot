@@ -6,8 +6,13 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from aiogram.types import CallbackQuery
 
 from constants import get_price_for_months
-from handlers.buy import _checkout_confirmation_text, _show_checkout, _tariff_intro, cb_enter_promo
-from keyboards import payment_kb, tariff_selection_kb
+from handlers.buy import (
+    _checkout_confirmation_text, _show_checkout, _tariff_intro, cb_enter_promo,
+    _checkout_summary_text, _payment_method_text,
+)
+from keyboards import (
+    payment_kb, tariff_selection_kb, checkout_device_kb, payment_provider_kb,
+)
 from subscription import _activation_message
 from bot_assets import PAYMENT, ABOUT
 from utils import send_or_edit, send_text_screen
@@ -32,19 +37,22 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 button.web_app is not None
                 for row in kb.inline_keyboard for button in row
             ))
-        checkout = payment_kb(129, 30, devices=5, months=3)
+        checkout = checkout_device_kb(3, devices=5)
         self.assertEqual(
             [callback for callback in actions(checkout) if callback.startswith("tariff_")],
             ["tariff_3_2", "tariff_3_5", "tariff_3_10"],
         )
-        self.assertIn("✓ 5 устр.", next(button.text for row in checkout.inline_keyboard for button in row if button.callback_data == "tariff_3_5"))
+        self.assertIn("✓ 5 устройств", next(button.text for row in checkout.inline_keyboard for button in row if button.callback_data == "tariff_3_5"))
+        self.assertIn("checkout_payment", actions(checkout))
 
-    def test_promo_is_on_payment_screen_before_providers(self):
-        callbacks = actions(payment_kb(129, 30, devices=10))
-        self.assertEqual(
-            callbacks,
-            ["tariff_1_2", "tariff_1_5", "tariff_1_10", "pay_stars", "pay_yookassa", "pay_crypto", "promo_enter", "buy_vpn"],
-        )
+    def test_provider_selection_is_a_separate_screen(self):
+        callbacks = actions(payment_provider_kb(129))
+        self.assertEqual(callbacks, ["pay_yookassa", "pay_stars", "pay_crypto", "checkout_edit"])
+        self.assertNotIn("promo_enter", callbacks)
+        self.assertNotIn("tariff_3_5", callbacks)
+
+    def test_promo_is_available_before_provider_selection(self):
+        self.assertIn("promo_enter", actions(checkout_device_kb(3, devices=10)))
 
     def test_renewal_intro_is_one_instruction(self):
         self.assertEqual(
@@ -105,6 +113,8 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIs(send.await_args.args[1], callback)
         self.assertEqual(send.await_args.kwargs["photo"], PAYMENT)
         self.assertIn("Подтверждение подписки", send.await_args.args[2])
+        self.assertIn("Устройств по тарифу", send.await_args.args[2])
+        self.assertIn("checkout_payment", actions(send.await_args.args[3]))
 
     async def test_text_callback_edits_existing_message_without_link_preview(self):
         callback = SimpleNamespace(chat=SimpleNamespace(id=12), message_id=34, photo=None)

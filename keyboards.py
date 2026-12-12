@@ -186,6 +186,34 @@ def tariff_selection_kb(
     return kb.as_markup()
 
 
+
+def checkout_device_kb(months: int, devices: int = DEFAULT_DEVICE_LIMIT) -> InlineKeyboardMarkup:
+    """Device allowance is selected before the payment-provider screen."""
+    devices = validate_device_limit(devices)
+    kb = InlineKeyboardBuilder()
+    kb.row(*[
+        InlineKeyboardButton(
+            text=f"{'✓ ' if count == devices else ''}{count} устройств",
+            callback_data=f"tariff_{int(months)}_{count}",
+        )
+        for count in (2, 5, 10)
+    ])
+    kb.row(InlineKeyboardButton(text="Перейти к оплате", callback_data="checkout_payment", style="primary"))
+    kb.row(InlineKeyboardButton(text="Есть промокод?", callback_data="promo_enter"))
+    kb.row(InlineKeyboardButton(text="← К тарифам", callback_data="buy_vpn"))
+    return kb.as_markup()
+
+
+def payment_provider_kb(price_rub: int) -> InlineKeyboardMarkup:
+    """Payment providers are shown only after the customer confirms the quote."""
+    kb = InlineKeyboardBuilder()
+    kb.row(InlineKeyboardButton(text=f"ЮKassa · {price_rub} ₽", callback_data="pay_yookassa"))
+    kb.row(InlineKeyboardButton(text=f"Telegram Stars · {price_rub} зв.", callback_data="pay_stars"))
+    kb.row(InlineKeyboardButton(text=f"CryptoBot · {price_rub} ₽", callback_data="pay_crypto"))
+    kb.row(InlineKeyboardButton(text="← Изменить параметры", callback_data="checkout_edit"))
+    return kb.as_markup()
+
+
 def payment_kb(
     price_rub: int, days: int, devices: int = DEFAULT_DEVICE_LIMIT,
     yookassa_url: str = "", months: int = 1,
