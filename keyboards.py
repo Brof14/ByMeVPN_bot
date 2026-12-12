@@ -176,7 +176,7 @@ def tariff_selection_kb(
 
 def payment_kb(
     price_rub: int, days: int, devices: int = DEFAULT_DEVICE_LIMIT,
-    yookassa_url: str = "", months: int = 1,
+    yookassa_url: str = "", months: int = 3,
 ) -> InlineKeyboardMarkup:
     """Choose device allowance, then select a payment provider."""
     kb = InlineKeyboardBuilder()
