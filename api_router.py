@@ -2934,11 +2934,14 @@ async def api_create_payment(
             detail="Не удалось проверить предыдущую оплату. Повторно платить не нужно; попробуйте позже.",
         ) from None
     plan_map = {
+        "1m": 1, "month": 1,
         "3m": 3, "quarter": 3,
         "6m": 6, "half_year": 6,
         "12m": 12, "year": 12,
     }
-    tier_match = re.fullmatch(r"(3m|6m|12m)_d(2|5|10)", req.plan_code)
+    # Keep old 1m plan identifiers parseable for existing mobile clients and
+    # already-created payment attempts. The public catalog no longer advertises 1m.
+    tier_match = re.fullmatch(r"(1m|3m|6m|12m)_d(2|5|10)", req.plan_code)
     plan_code = tier_match.group(1) if tier_match else req.plan_code
     mobile_v2_plan_code = req.plan_code if tier_match else None
     months = plan_map.get(plan_code)
@@ -3275,7 +3278,8 @@ async def create_mobile_v2_payment(
 ):
     if os.getenv("MOBILE_V2_WEBHOOK_GUARD_ENABLED") != "1":
         raise HTTPException(status_code=503, detail="Мобильная оплата временно недоступна")
-    match = re.fullmatch(r"(3m|6m|12m)_d(2|5|10)", req.plan_code)
+    # 1m is accepted only as a compatibility identifier; it is absent from /plans.
+    match = re.fullmatch(r"(1m|3m|6m|12m)_d(2|5|10)", req.plan_code)
     if not match:
         raise HTTPException(status_code=400, detail="Неизвестный тариф")
     if req.provider not in ("yookassa", "crypto"):
