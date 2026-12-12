@@ -1098,9 +1098,13 @@ async def _open_connect_page(callback: CallbackQuery, key_id: int | None = None)
     if callback.message:
         await callback.message.answer(
             "Откройте страницу подключения:",
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
-                InlineKeyboardButton(text="Подключить VPN", url=url),
-            ]]),
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="Подключить VPN", url=url, style="primary")],
+                *(
+                    [[InlineKeyboardButton(text="TikTok на iPhone", callback_data=f"key_tiktok:{int(key['id'])}")]]
+                    if key and int(key.get("expiry") or 0) > int(time.time()) else []
+                ),
+            ]),
         )
 
 

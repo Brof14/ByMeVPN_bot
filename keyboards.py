@@ -84,7 +84,10 @@ def main_menu_panel_active(
             url = ""
         if url:
             kb.row(InlineKeyboardButton(text="Подключить VPN", url=url, style="primary"))
-    kb.row(InlineKeyboardButton(text="Моя подписка", callback_data="my_keys"))
+    if subscription_url and link_seed and url:
+        kb.row(InlineKeyboardButton(text="Моя подписка", callback_data="my_keys"))
+    else:
+        kb.row(InlineKeyboardButton(text="Моя подписка", callback_data="my_keys", style="primary"))
     kb.row(
         InlineKeyboardButton(text="Бонусы", callback_data="free_vpn"),
         InlineKeyboardButton(text="Поддержка", callback_data="support"),
