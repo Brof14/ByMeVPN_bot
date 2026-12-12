@@ -26,7 +26,7 @@ class TestSectionArtwork(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(bot_assets.display_artwork("/tmp/not-a-section-image.png"))
 
 
-    def test_one_shared_artwork_is_bundled_for_twenty_sections(self):
+    def test_each_section_has_its_own_bundled_artwork(self):
         names = (
             "MENU", "SUPPORT", "ABOUT", "FREE_VPN", "REFERRALS", "MY_INVITATIONS",
             "AD_PROGRAM", "PLANS", "KEY", "DEVICES", "CONNECTION", "ANDROID",
@@ -34,10 +34,11 @@ class TestSectionArtwork(unittest.IsolatedAsyncioTestCase):
             "LEGAL", "AUTO_RENEWAL",
         )
         self.assertEqual(len(names), 20)
-        self.assertEqual(len({Path(getattr(bot_assets, name)).name for name in names}), 1)
-        for name in names:
-            path = Path(getattr(bot_assets, name))
+        paths = [Path(getattr(bot_assets, name)) for name in names]
+        self.assertEqual(len({path.name for path in paths}), 20)
+        for name, path in zip(names, paths):
             self.assertTrue(path.is_file(), name)
+            self.assertEqual(bot_assets.display_artwork(str(path)), str(path), name)
 
     async def test_free_days_hub_uses_its_banner(self):
         from handlers.start import cb_free_vpn

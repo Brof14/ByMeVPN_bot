@@ -13,14 +13,17 @@ _SUPPORT_URL = "https://t.me/ByMeVPNSupportBot"
 
 
 def _customer_menu(*, has_subscription: bool, trial_used: bool) -> InlineKeyboardMarkup:
-    """Single source of truth for every customer home menu."""
+    """One dominant action per home state; secondary navigation stays neutral."""
     kb = InlineKeyboardBuilder()
     if has_subscription:
-        kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys"))
+        kb.row(InlineKeyboardButton(text="Моя подписка", callback_data="my_keys", style="primary"))
+        kb.row(InlineKeyboardButton(text="Тарифы", callback_data="buy_vpn"))
     elif not trial_used:
-        kb.row(InlineKeyboardButton(text="3 дня бесплатно", callback_data="trial_free"))
-    kb.row(InlineKeyboardButton(text="Тарифы", callback_data="buy_vpn", style="primary"))
-    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
+        kb.row(InlineKeyboardButton(text="Получить 3 дня бесплатно", callback_data="trial_free", style="success"))
+        kb.row(InlineKeyboardButton(text="Тарифы", callback_data="buy_vpn"))
+    else:
+        kb.row(InlineKeyboardButton(text="Выбрать тариф", callback_data="buy_vpn", style="primary"))
+    kb.row(InlineKeyboardButton(text="Бонусы", callback_data="free_vpn"))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
         InlineKeyboardButton(text="Поддержка", callback_data="support"),
@@ -53,17 +56,16 @@ def main_menu_active(
             connect_url = build_connect_page_url(subscription_url, user_id=user_id, key_id=key_id, link_seed=link_seed)
         except (RuntimeError, ValueError):
             connect_url = None
-    connect_button = (
-        InlineKeyboardButton(text="Подключить VPN", url=connect_url)
-        if connect_url else
-        InlineKeyboardButton(text="Подключить VPN", callback_data=f"key_instructions:{key_id}")
-    )
+    if connect_url:
+        connect_button = InlineKeyboardButton(text="Подключить VPN", url=connect_url, style="primary")
+    else:
+        connect_button = InlineKeyboardButton(
+            text="Подключить VPN", callback_data=f"key_instructions:{key_id}", style="primary",
+        )
     kb.row(connect_button)
-    # Device management belongs to the subscription details, not the home hub.
-    kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys"))
-    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
+    kb.row(InlineKeyboardButton(text="Моя подписка", callback_data="my_keys"))
     kb.row(
-        InlineKeyboardButton(text="О сервисе", callback_data="about"),
+        InlineKeyboardButton(text="Бонусы", callback_data="free_vpn"),
         InlineKeyboardButton(text="Поддержка", callback_data="support"),
     )
     return kb.as_markup()
@@ -81,11 +83,13 @@ def main_menu_panel_active(
         except (RuntimeError, ValueError):
             url = ""
         if url:
-            kb.row(InlineKeyboardButton(text="Подключить VPN", url=url))
-    kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys"))
-    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
+            kb.row(InlineKeyboardButton(text="Подключить VPN", url=url, style="primary"))
+    if subscription_url and link_seed and url:
+        kb.row(InlineKeyboardButton(text="Моя подписка", callback_data="my_keys"))
+    else:
+        kb.row(InlineKeyboardButton(text="Моя подписка", callback_data="my_keys", style="primary"))
     kb.row(
-        InlineKeyboardButton(text="О сервисе", callback_data="about"),
+        InlineKeyboardButton(text="Бонусы", callback_data="free_vpn"),
         InlineKeyboardButton(text="Поддержка", callback_data="support"),
     )
     return kb.as_markup()
@@ -99,11 +103,11 @@ def main_menu_expired(*, key_ids: list[int]) -> InlineKeyboardMarkup:
     """
     kb = InlineKeyboardBuilder()
     if key_ids:
-        kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys"))
-    kb.row(InlineKeyboardButton(text="Тарифы", callback_data="buy_vpn", style="primary"))
-    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
+        kb.row(InlineKeyboardButton(text="Продлить подписку", callback_data="my_keys", style="primary"))
+    else:
+        kb.row(InlineKeyboardButton(text="Выбрать тариф", callback_data="buy_vpn", style="primary"))
     kb.row(
-        InlineKeyboardButton(text="О сервисе", callback_data="about"),
+        InlineKeyboardButton(text="Бонусы", callback_data="free_vpn"),
         InlineKeyboardButton(text="Поддержка", callback_data="support"),
     )
     return kb.as_markup()
@@ -134,11 +138,10 @@ def feedback_url() -> str:
 def authorized_user_menu() -> InlineKeyboardMarkup:
     """Compact navigation for signed-in app users."""
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys"))
+    kb.row(InlineKeyboardButton(text="Моя подписка", callback_data="my_keys", style="primary"))
     kb.row(InlineKeyboardButton(text="Тарифы", callback_data="buy_vpn"))
-    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
     kb.row(
-        InlineKeyboardButton(text="О сервисе", callback_data="about"),
+        InlineKeyboardButton(text="Бонусы", callback_data="free_vpn"),
         InlineKeyboardButton(text="Поддержка", callback_data="support"),
     )
     return kb.as_markup()
@@ -180,6 +183,34 @@ def tariff_selection_kb(
         kb.row(InlineKeyboardButton(text=label, callback_data=f"tariff_{months}_{devices}"))
 
     kb.row(InlineKeyboardButton(text="← Назад", callback_data="back_to_menu"))
+    return kb.as_markup()
+
+
+
+def checkout_device_kb(months: int, devices: int = DEFAULT_DEVICE_LIMIT) -> InlineKeyboardMarkup:
+    """Device allowance is selected before the payment-provider screen."""
+    devices = validate_device_limit(devices)
+    kb = InlineKeyboardBuilder()
+    kb.row(*[
+        InlineKeyboardButton(
+            text=f"{'✓ ' if count == devices else ''}{count} устройств",
+            callback_data=f"tariff_{int(months)}_{count}",
+        )
+        for count in (2, 5, 10)
+    ])
+    kb.row(InlineKeyboardButton(text="Перейти к оплате", callback_data="checkout_payment", style="primary"))
+    kb.row(InlineKeyboardButton(text="Есть промокод?", callback_data="promo_enter"))
+    kb.row(InlineKeyboardButton(text="← К тарифам", callback_data="buy_vpn"))
+    return kb.as_markup()
+
+
+def payment_provider_kb(price_rub: int) -> InlineKeyboardMarkup:
+    """Payment providers are shown only after the customer confirms the quote."""
+    kb = InlineKeyboardBuilder()
+    kb.row(InlineKeyboardButton(text=f"ЮKassa · {price_rub} ₽", callback_data="pay_yookassa"))
+    kb.row(InlineKeyboardButton(text=f"Telegram Stars · {price_rub} зв.", callback_data="pay_stars"))
+    kb.row(InlineKeyboardButton(text=f"CryptoBot · {price_rub} ₽", callback_data="pay_crypto"))
+    kb.row(InlineKeyboardButton(text="← Изменить параметры", callback_data="checkout_edit"))
     return kb.as_markup()
 
 
@@ -295,9 +326,9 @@ def key_detail_kb(
         except (RuntimeError, ValueError):
             connect_url = None
     connect_button = (
-        InlineKeyboardButton(text="Подключить", url=connect_url)
+        InlineKeyboardButton(text="Подключить VPN", url=connect_url, style="primary")
         if connect_url else
-        InlineKeyboardButton(text="Подключить", callback_data=f"key_instructions:{key_id}")
+        InlineKeyboardButton(text="Подключить VPN", callback_data=f"key_instructions:{key_id}", style="primary")
     )
     if is_active:
         kb.row(connect_button)
@@ -305,14 +336,11 @@ def key_detail_kb(
             InlineKeyboardButton(text="Продлить", callback_data=f"key_renew:{key_id}"),
             InlineKeyboardButton(text="Устройства", callback_data=f"key_devices:{key_id}"),
         )
-        kb.row(InlineKeyboardButton(text="TikTok на iPhone", callback_data=f"key_tiktok:{key_id}"))
     else:
         # An expired entitlement must not suggest that the tunnel is usable.
-        kb.row(InlineKeyboardButton(text="Продлить VPN", callback_data=f"key_renew:{key_id}"))
+        kb.row(InlineKeyboardButton(text="Продлить VPN", callback_data=f"key_renew:{key_id}", style="primary"))
         kb.row(InlineKeyboardButton(text="Устройства", callback_data=f"key_devices:{key_id}"))
-    kb.row(InlineKeyboardButton(text="Управление подпиской", callback_data=f"key_settings:{key_id}"))
-    if has_history:
-        kb.row(InlineKeyboardButton(text="История подписок", callback_data="key_history"))
+    kb.row(InlineKeyboardButton(text="Настройки подписки", callback_data=f"key_settings:{key_id}"))
     kb.row(InlineKeyboardButton(text="← Главное меню", callback_data="back_to_menu"))
     return kb.as_markup()
 
@@ -344,7 +372,7 @@ def key_devices_kb(
         kb.row(*row)
     # Each visit to this screen loads fresh device data; no refresh button needed.
     if active and (current_limit is None or 0 < current_limit < 10):
-        kb.row(InlineKeyboardButton(text="Увеличить лимит устройств", callback_data=f"device_upgrade:{key_id}"))
+        kb.row(InlineKeyboardButton(text="Увеличить лимит устройств", callback_data=f"device_upgrade:{key_id}", style="primary"))
     kb.row(InlineKeyboardButton(text="← К подписке", callback_data=f"key_info:{key_id}"))
     return kb.as_markup()
 
@@ -370,14 +398,10 @@ def confirm_delete_device_kb(key_id: int, device_id: int) -> InlineKeyboardMarku
 def key_settings_kb(key_id: int) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     kb.row(InlineKeyboardButton(text="Оплата и автопродление", callback_data=f"manage_payment_methods:{key_id}"))
-    kb.row(
-        InlineKeyboardButton(text="История оплат", callback_data="payment_history"),
-        InlineKeyboardButton(text="Уведомления", callback_data="notification_settings"),
-    )
-    kb.row(InlineKeyboardButton(
-        text="Перевыпустить подписку",
-        callback_data=f"key_reissue_confirm:{key_id}",
-    ))
+    kb.row(InlineKeyboardButton(text="История оплат", callback_data="payment_history"))
+    kb.row(InlineKeyboardButton(text="История подписок", callback_data="key_history"))
+    kb.row(InlineKeyboardButton(text="Безопасность · перевыпустить ссылку", callback_data=f"key_reissue_confirm:{key_id}"))
+    kb.row(InlineKeyboardButton(text="Уведомления", callback_data="notification_settings"))
     # Deliberately do not expose destructive subscription deletion in the customer UI.
     kb.row(InlineKeyboardButton(text="← К подписке", callback_data=f"key_info:{key_id}"))
     return kb.as_markup()
@@ -412,13 +436,18 @@ def manage_payment_methods_kb(
     """Payment-methods screen. Only shows a card when one is really saved."""
     kb = InlineKeyboardBuilder()
     if has_card:
-        if not autorenew_active:
-            kb.row(InlineKeyboardButton(text="Включить автопродление", callback_data=f"autorenew_enable:{key_id}"))
-        kb.row(InlineKeyboardButton(
-            text="Отключить автопродление",
-            callback_data=f"autorenew_unbind_prompt:{key_id}",
-            style="danger",
-        ))
+        if autorenew_active:
+            kb.row(InlineKeyboardButton(
+                text="Отключить автопродление",
+                callback_data=f"autorenew_unbind_prompt:{key_id}",
+                style="danger",
+            ))
+        else:
+            kb.row(InlineKeyboardButton(
+                text="Включить автопродление",
+                callback_data=f"autorenew_enable:{key_id}",
+                style="primary",
+            ))
     else:
         renew_callback = f"key_renew:{key_id}" if key_id else "buy_vpn"
         kb.row(InlineKeyboardButton(text="Продлить вручную", callback_data=renew_callback))

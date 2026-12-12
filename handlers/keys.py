@@ -27,7 +27,7 @@ from keyboards import (
 from utils import send_with_photo, send_or_edit, send_text_screen, safe_answer
 from constants import format_timestamp as fmt_date, format_days_left as fmt_days_left, format_expiry_msk as fmt_expiry_msk
 from states import BuyFlow
-from bot_assets import KEY, DEVICES, RENEWAL, AUTO_RENEWAL
+from bot_assets import KEY, DEVICES, RENEWAL, AUTO_RENEWAL, PAYMENT, IPHONE
 from bot_style import themed_button as InlineKeyboardButton
 
 logger = logging.getLogger(__name__)
@@ -290,7 +290,7 @@ async def cb_payment_history(callback: CallbackQuery, bot: Bot):
     if navigation:
         rows.append(navigation)
     rows.append([InlineKeyboardButton(text="← К подписке", callback_data="my_keys")])
-    await send_with_photo(bot, callback, text, InlineKeyboardMarkup(inline_keyboard=rows), photo=KEY)
+    await send_with_photo(bot, callback, text, InlineKeyboardMarkup(inline_keyboard=rows), photo=PAYMENT)
 
 
 @router.callback_query(F.data == "key_history")
@@ -349,7 +349,7 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
     expiry_label = "Действует до" if active else "Истекла"
     status_lines.append(f"{expiry_label}: <b>{fmt_expiry_msk(k['expiry'])}</b>")
     device_text = "\n".join(device_lines)
-    text = "<blockquote>" + "\n".join(status_lines) + "</blockquote>"
+    text = "\n".join(status_lines)
     if device_text:
         text += f"\n\n{device_text}"
     link_seed = ""
@@ -396,7 +396,8 @@ async def _key_devices_view(user_id: int, key: dict, page: int = 0) -> tuple[str
         allowance_line = "Лимит тарифа определяется выбранной подпиской."
     lines = [
         "<b>Устройства</b>",
-        f"<blockquote>{allowance_line}\nКаждое подключённое устройство занимает одно место в лимите.</blockquote>",
+        allowance_line,
+        "Каждое подключённое устройство занимает одно место в лимите.",
     ]
     if devices:
         lines.extend(["", "Выберите устройство для управления."])
@@ -758,7 +759,7 @@ async def cb_key_reissue(callback: CallbackQuery, bot: Bot, state: FSMContext):
     text, keyboard = await _key_info_content(callback.from_user.id, updated)
     await send_or_edit(
         bot, callback,
-        "<b>Подписка перевыпущена</b>\nСтарая ссылка отключена. Откройте «Подключить» и добавьте новую подписку в приложение.\n\n" + text,
+        "<b>Ссылка обновлена</b>\nСтарая ссылка отключена. Откройте «Подключить VPN» и добавьте новую подписку в приложение.\n\n" + text,
         keyboard, photo=KEY,
     )
 
@@ -792,8 +793,8 @@ def _get_payment_methods_text(
     if not card_title:
         return (
             "<b>Автопродление</b>\n\n"
-            "<blockquote>Не подключено. При оплате через ЮKassa оно включается автоматически. "
-            "Telegram Stars и CryptoBot — разовые платежи.</blockquote>"
+            "Не подключено. При оплате через ЮKassa оно включается автоматически. "
+            "Telegram Stars и CryptoBot — разовые платежи."
         )
 
     active = bool(sub and sub.get("status") == "active")
@@ -802,7 +803,7 @@ def _get_payment_methods_text(
     if active and sub.get("ambiguous_key"):
         return (
             "<b>Автопродление</b>\n\n"
-            f"<blockquote>Способ оплаты: <b>{escape(card_title)}</b></blockquote>\n"
+            f"Способ оплаты: <b>{escape(card_title)}</b>\n"
             "Нельзя однозначно выбрать подписку: возможно, их несколько. До уточнения новых списаний не будет."
         )
 
@@ -819,7 +820,7 @@ def _get_payment_methods_text(
         lines.append("Новых списаний не будет.")
         if expiry_str:
             lines.append(f"Доступ действует до <b>{expiry_str}</b>.")
-    return "<b>Автопродление</b>\n\n<blockquote>" + "\n".join(lines) + "</blockquote>"
+    return "<b>Автопродление</b>\n\n" + "\n".join(lines)
 
 
 async def _load_autorenew_context(user_id: int, key_id: int) -> tuple[dict | None, str, str]:
@@ -1097,9 +1098,13 @@ async def _open_connect_page(callback: CallbackQuery, key_id: int | None = None)
     if callback.message:
         await callback.message.answer(
             "Откройте страницу подключения:",
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
-                InlineKeyboardButton(text="Подключить VPN", url=url),
-            ]]),
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="Подключить VPN", url=url, style="primary")],
+                *(
+                    [[InlineKeyboardButton(text="TikTok на iPhone", callback_data=f"key_tiktok:{int(key['id'])}")]]
+                    if key and int(key.get("expiry") or 0) > int(time.time()) else []
+                ),
+            ]),
         )
 
 
@@ -1148,7 +1153,7 @@ async def cb_tiktok_iphone_guide(callback: CallbackQuery, bot: Bot):
     keyboard = InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(text="← К подписке", callback_data=f"key_info:{key_id}")
     ]])
-    await send_or_edit(bot, callback, text, keyboard, photo=KEY)
+    await send_or_edit(bot, callback, text, keyboard, photo=IPHONE)
 
 
 # ---------------------------------------------------------------------------

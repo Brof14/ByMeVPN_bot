@@ -299,9 +299,10 @@ class AdForwardingTests(unittest.IsolatedAsyncioTestCase):
             await cb_support_faq(callback, object())
             faq_markup = send.await_args.args[3]
             faq_labels = [button.text for row in faq_markup.inline_keyboard for button in row]
-            self.assertIn("Как подключиться", faq_labels)
-            self.assertIn("Не подключается", faq_labels)
-            self.assertIn("Оплата и доступ", faq_labels)
+            self.assertIn("Подключение", faq_labels)
+            self.assertIn("Подписка", faq_labels)
+            self.assertIn("Оплата", faq_labels)
+            self.assertIn("Аккаунт и другое", faq_labels)
             self.assertIn("Написать в поддержку", faq_labels)
             self.assertEqual(faq_markup.inline_keyboard[-1][0].callback_data, "support")
             await cb_support_topic(callback, object())
@@ -310,6 +311,28 @@ class AdForwardingTests(unittest.IsolatedAsyncioTestCase):
             topic_markup = send.await_args.args[3]
             self.assertTrue(any(button.url == "https://t.me/ByMeVPNSupportBot?start=help_subscription"
                                 for row in topic_markup.inline_keyboard for button in row))
+
+    async def test_link_security_faq_matches_current_navigation_labels(self):
+        from handlers.start import _SUPPORT_TOPICS
+        title, body = _SUPPORT_TOPICS["link"]
+        self.assertIn("Настройки подписки", body)
+        self.assertIn("Безопасность · перевыпустить ссылку", body)
+        self.assertNotIn("Перевыпустить подписку", body)
+
+    async def test_support_category_uses_real_line_breaks(self):
+        from handlers.start import cb_support_category
+        callback = SimpleNamespace(
+            data="support_category:connection",
+            from_user=SimpleNamespace(id=123),
+        )
+        with (
+            patch("handlers.start.safe_answer", new=AsyncMock()),
+            patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
+        ):
+            await cb_support_category(callback, object())
+        rendered = send.await_args.args[2]
+        self.assertIn("\n\nВыберите вопрос.", rendered)
+        self.assertNotIn("\\n", rendered)
 
     async def test_get_post_displays_forward_instruction_not_template(self):
         from handlers.ad_program import cb_ad_get_post

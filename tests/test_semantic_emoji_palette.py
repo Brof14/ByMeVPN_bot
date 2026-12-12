@@ -85,7 +85,7 @@ class SemanticPremiumEmojiTests(unittest.TestCase):
                 self.assertEqual(icons[1:], [ICON_IDS["gift"]] * 3)
                 self.assertEqual(
                     [marked[f"tariff_{m}_{devices}"].style for m in (1, 3, 6, 12)],
-                    ["primary", "primary", "primary", "primary"],
+                    [None, None, None, None],
                 )
                 self.assertIn("₽", marked[f"tariff_3_{devices}"].text)
                 self.assertNotIn("🎁", marked[f"tariff_3_{devices}"].text)
@@ -104,12 +104,14 @@ class SemanticPremiumEmojiTests(unittest.TestCase):
         self.assertEqual(buttons[0].text, "Подключить VPN")
         self.assertEqual(actions[0], "key_instructions:42")
         self.assertIn("my_keys", actions)
-        self.assertTrue(all(b.style in {"primary", "success", "danger"} for b in buttons))
+        self.assertEqual(buttons[0].style, "primary")
+        self.assertTrue(all(b.style in {None, "primary", "success", "danger"} for b in buttons))
+        self.assertLessEqual(sum(b.style == "primary" for b in buttons), 1)
         self.assertEqual(kb.inline_keyboard[-1][-1].callback_data, "support")
 
-    def test_explicit_none_still_receives_a_visible_color(self):
+    def test_secondary_action_keeps_neutral_style(self):
         button = themed_button(text="Тарифы", callback_data="buy_vpn", style=None)
-        self.assertEqual(button.style, "primary")
+        self.assertIsNone(button.style)
 
     def test_delivery_and_platform_guide_prioritize_connection(self):
         with (patch("app_links.APP_CONNECT_PAGE_URL", "https://example.test"),

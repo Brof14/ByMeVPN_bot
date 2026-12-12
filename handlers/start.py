@@ -298,8 +298,8 @@ async def _send_main_menu(
         kb = main_menu_existing(trial_used=True)
     elif state == "expired":
         text = (
-            "<b>Срок подписки закончился</b>\n\n"
-            "Продлите доступ или получите бонусные дни."
+            "<b>Подписка закончилась</b>\n\n"
+            "Продлите доступ, чтобы снова подключить VPN."
         )
         # Keep existing subscribers on their subscription details; renewal is
         # available there and is not a separate action in the main menu.
@@ -311,8 +311,6 @@ async def _send_main_menu(
         active_keys = [k for k in user_keys if k.get("expiry", 0) > int(time.time())]
         if active_keys:
             active_key = max(active_keys, key=lambda k: k.get("expiry", 0))
-            from constants import format_timestamp
-            expires = format_timestamp(active_key["expiry"])[:10]
             remaining_text = _remaining_days_label(active_key["expiry"])
             device_count = int(active_key.get("limit_ip") or 0)
             if device_count not in {2, 5, 10}:
@@ -325,18 +323,17 @@ async def _send_main_menu(
                         device_count = int(panel_client.get("limit_hwid") or 0)
                 except Exception as exc:
                     logger.warning("Could not read active panel subscription (%s)", type(exc).__name__)
-            device_word = "устройство" if device_count == 1 else "устройства" if 2 <= device_count <= 4 else "устройств"
             if device_count in {2, 5, 10}:
                 text = (
                     f"<b>Подписка активна</b>\n\n"
-                    f"{remaining_text}Действует до <b>{expires}</b>\n"
-                    f"Устройства: <b>{device_count} {device_word}</b>"
+                    f"{remaining_text}"
+                    f"Устройств по тарифу: <b>{device_count}</b>"
                 )
             else:
                 text = (
                     f"<b>Подписка активна</b>\n\n"
-                    f"{remaining_text}Действует до <b>{expires}</b>\n"
-                    "Количество устройств можно проверить в разделе «Подписка»."
+                    f"{remaining_text}"
+                    "Лимит устройств можно посмотреть в разделе «Моя подписка»."
                 )
         else:
             panel_client = None
@@ -346,42 +343,23 @@ async def _send_main_menu(
             except Exception as exc:
                 logger.warning("Could not read active panel subscription (%s)", type(exc).__name__)
             if _panel_client_is_active(panel_client):
-                from constants import format_timestamp
-                expires = format_timestamp(int(panel_client["expiry_time"]) // 1000)[:10]
                 remaining_text = _remaining_days_label(int(panel_client["expiry_time"]) // 1000)
                 device_count = int(panel_client.get("limit_hwid") or 0)
                 if device_count in {2, 5, 10}:
                     device_word = "устройство" if device_count == 1 else "устройства" if device_count <= 4 else "устройств"
                     text = (
                         f"<b>Подписка активна</b>\n\n"
-                        f"{remaining_text}Действует до <b>{expires}</b>\n"
-                        f"Устройства: <b>{device_count} {device_word}</b>"
+                        f"{remaining_text}"
+                        f"Устройств по тарифу: <b>{device_count}</b>"
                     )
                 else:
                     text = (
                         f"<b>Подписка активна</b>\n\n"
-                        f"{remaining_text}Действует до <b>{expires}</b>\n"
-                        "Количество устройств можно проверить в разделе «Подписка»."
+                        f"{remaining_text}"
+                        "Лимит устройств можно посмотреть в разделе «Моя подписка»."
                     )
             else:
                 text = "<b>Подписка активна</b>\n\nОткройте «Подписка», чтобы подключить устройство или посмотреть срок действия."
-        # Show a real saved renewal state, not an alarming "unknown" label.
-        if len(active_keys) == 1:
-            try:
-                from database import get_auto_renew_subscription
-                renewal = await get_auto_renew_subscription(
-                    user_id, int(active_keys[0]["id"]),
-                )
-                if renewal:
-                    renewal_state = (
-                        "включено"
-                        if renewal.get("status") == "active"
-                        and renewal.get("payment_method_id")
-                        else "выключено"
-                    )
-                    text += f"\nАвтопродление: <b>{renewal_state}</b>"
-            except Exception:
-                logger.debug("Could not load renewal status on the home screen")
         # Sign the HOME URL before rendering the keyboard. Telegram cannot
         # open an arbitrary HTTPS site through answerCallbackQuery.url; a real
         # URL button is required for one-tap navigation without extra messages.
@@ -948,15 +926,13 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "<b>ByMeVPN</b>\n\n"
-        "VPN для повседневного использования на телефоне и компьютере. "
-        "Управление подпиской и помощь доступны прямо в Telegram.\n\n"
-        "<blockquote><b>Скорость. Анонимность. Честность.</b></blockquote>\n\n"
+        "VPN для телефона и компьютера. Управление подпиской и помощь — в Telegram.\n\n"
+        "<b>Скорость. Анонимность. Честность.</b>\n\n"
         "<b>Подключение</b>\n"
-        "Приложения доступны для Android и Windows. Для других платформ "
-        "используйте совместимый VPN-клиент и инструкцию на странице подключения.\n\n"
+        "Приложения ByMeVPN доступны для Android и Windows. На других платформах "
+        "можно использовать совместимый VPN-клиент.\n\n"
         "<b>Подписка</b>\n"
-        "Лимиты — 2, 5 или 10 устройств. Перед оплатой бот показывает срок, "
-        "полную сумму и условия выбранного способа оплаты."
+        "Лимиты — 2, 5 или 10 устройств. Полная цена и условия оплаты показываются до покупки."
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -991,7 +967,7 @@ _SUPPORT_TOPICS = {
     "link": (
         "Ссылка подписки стала известна другому человеку",
         "Ссылка подписки даёт доступ к VPN — храните её как пароль. Откройте «Подписка» → "
-        "«Управление подпиской» → «Перевыпустить подписку». Если не получается, обратитесь "
+        "«Подписка» → «Настройки подписки» → «Безопасность · перевыпустить ссылку». Если не получается, обратитесь "
         "в поддержку. Не отправляйте саму ссылку в открытые чаты."
     ),
     "payment": (
@@ -1024,27 +1000,57 @@ def _support_center_keyboard() -> InlineKeyboardMarkup:
     ])
 
 
+_SUPPORT_CATEGORIES = {
+    "connection": ("Подключение", ("connection", "not_connecting")),
+    "subscription": ("Подписка", ("devices", "link")),
+    "payment": ("Оплата", ("payment", "autorenew", "refund")),
+    "account": ("Аккаунт и другое", ()),
+}
+_SUPPORT_TOPIC_LABELS = {
+    "connection": "Как подключиться",
+    "not_connecting": "VPN не подключается",
+    "devices": "Подключить ещё устройство",
+    "link": "Ссылка стала известна",
+    "payment": "Платёж и доступ",
+    "autorenew": "Автопродление",
+    "refund": "Возврат средств",
+}
+
+
 def _support_faq_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="Как подключиться", callback_data="support_topic:connection"),
-         InlineKeyboardButton(text="Не подключается", callback_data="support_topic:not_connecting")],
-        [InlineKeyboardButton(text="Ещё устройство", callback_data="support_topic:devices"),
-         InlineKeyboardButton(text="Ссылка стала известна", callback_data="support_topic:link")],
-        [InlineKeyboardButton(text="Оплата и доступ", callback_data="support_topic:payment"),
-         InlineKeyboardButton(text="Автопродление", callback_data="support_topic:autorenew")],
-        [InlineKeyboardButton(text="Возврат средств", callback_data="support_topic:refund")],
-        [InlineKeyboardButton(text="Моя подписка", callback_data="my_keys")],
+        [
+            InlineKeyboardButton(text="Подключение", callback_data="support_category:connection"),
+            InlineKeyboardButton(text="Подписка", callback_data="support_category:subscription"),
+        ],
+        [
+            InlineKeyboardButton(text="Оплата", callback_data="support_category:payment"),
+            InlineKeyboardButton(text="Аккаунт и другое", callback_data="support_category:account"),
+        ],
         [InlineKeyboardButton(text="Написать в поддержку", url=support_url())],
         [InlineKeyboardButton(text="← К поддержке", callback_data="support")],
     ])
+
+
+def _support_category_keyboard(category: str) -> InlineKeyboardMarkup:
+    title, topics = _SUPPORT_CATEGORIES[category]
+    rows = [
+        [InlineKeyboardButton(text=_SUPPORT_TOPIC_LABELS[topic], callback_data=f"support_topic:{topic}")]
+        for topic in topics
+    ]
+    rows.extend([
+        [InlineKeyboardButton(text="Написать в поддержку", url=support_url())],
+        [InlineKeyboardButton(text="← К частым вопросам", callback_data="support_faq")],
+    ])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 @router.callback_query(F.data == "support")
 async def cb_support(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
-        "<b>Поддержка ByMeVPN</b>\n\n"
-        "Ответы на основные вопросы собраны в разделе «Частые вопросы»."
+        "<b>Поддержка</b>\n\n"
+        "Выберите категорию или напишите в поддержку."
     )
     await send_with_photo(bot, callback, text, _support_center_keyboard(), photo=SUPPORT)
 
@@ -1054,11 +1060,33 @@ async def cb_support_faq(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "<b>Частые вопросы</b>\n\n"
-        "Выберите тему — откроется короткая инструкция.\n\n"
-        "<blockquote>Если платёж прошёл, но доступ не появился, не платите повторно. "
-        "Сначала проверьте статус подписки. Отключение автопродления не сокращает оплаченный срок.</blockquote>"
+        "Выберите категорию — внутри собраны короткие инструкции.\n\n"
+        "Если платёж прошёл, а доступ не появился, не платите повторно: сначала проверьте подписку. "
+        "Отключение автопродления не сокращает оплаченный срок."
     )
     await send_with_photo(bot, callback, text, _support_faq_keyboard(), photo=SUPPORT)
+
+
+@router.callback_query(F.data.startswith("support_category:"))
+async def cb_support_category(callback: CallbackQuery, bot: Bot):
+    await safe_answer(callback)
+    category = (callback.data or "").split(":", 1)[1]
+    item = _SUPPORT_CATEGORIES.get(category)
+    if not item:
+        await send_with_photo(
+            bot, callback, "Не удалось открыть категорию. Выберите тему ещё раз.",
+            _support_faq_keyboard(), photo=SUPPORT,
+        )
+        return
+    title, topics = item
+    text = (
+        f"<b>{title}</b>\n\nВыберите вопрос."
+        if topics else
+        "<b>Аккаунт и другое</b>\n\nЕсли вопрос не относится к перечисленным темам, напишите в поддержку."
+    )
+    await send_with_photo(
+        bot, callback, text, _support_category_keyboard(category), photo=SUPPORT,
+    )
 
 
 @router.callback_query(F.data.startswith("support_topic:"))
@@ -1087,8 +1115,7 @@ async def cb_support_topic(callback: CallbackQuery, bot: Bot):
     text = f"<b>{title}</b>\n\n{body}"
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Написать в поддержку", url=support_url(issue))],
-        [InlineKeyboardButton(text="← Центр поддержки", callback_data="support")],
-        [InlineKeyboardButton(text="Главное меню", callback_data="back_to_menu")],
+        [InlineKeyboardButton(text="← К частым вопросам", callback_data="support_faq")],
     ])
     await send_with_photo(bot, callback, text, kb, photo=SUPPORT)
 
@@ -1195,24 +1222,23 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
     else:
         reward_rows = [[
             InlineKeyboardButton(
-                text="Подписаться на канал", url=CHANNEL_BONUS_URL,
+                text="Подписаться на канал", url=CHANNEL_BONUS_URL, style="primary",
             ),
         ]]
         channel_note = (
-            "Подпишитесь на канал ByMeVPN, затем вернитесь в главное меню и снова откройте "
-            "«Бесплатные дни» — проверим подписку и автоматически начислим <b>+15 дней</b>. "
+            "Подпишитесь на канал ByMeVPN и вернитесь сюда — начислим <b>+15 дней</b>. "
             "При отписке неиспользованный остаток бонуса отзывается."
         )
 
     text = (
         "<b>Бесплатные дни</b>\n\n"
         "<b>Подписка на канал</b>\n"
-        f"<blockquote>{channel_note}</blockquote>\n\n"
+        f"{channel_note}\n\n"
         "<b>Приглашения</b>\n"
-        "<blockquote>Пригласивший получает <b>+15 дней</b>, когда друг впервые запускает бота "
-        "по его ссылке. Дополнительно — <b>50% от каждой оплаты друга в рублях</b>.</blockquote>\n\n"
+        "Пригласивший получает <b>+15 дней</b> за первого приглашённого друга. "
+        "Дополнительно — <b>50% от каждой оплаты друга в рублях</b>. Telegram Stars не учитываются.\n\n"
         "<b>Реклама</b>\n"
-        "<blockquote>Бонусные дни за публикацию официального поста ByMeVPN в своём канале.</blockquote>"
+        "VPN-дни за публикацию официального поста ByMeVPN в своём канале на 30 дней."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         *reward_rows,
