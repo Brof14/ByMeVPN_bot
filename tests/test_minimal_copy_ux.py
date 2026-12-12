@@ -170,7 +170,11 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Отключение автопродления не сокращает", text)
         self.assertNotIn("Подарить VPN", text)
         self.assertIn("my_keys", actions(keyboard))
-        self.assertIn("support_topic:refund", actions(keyboard))
+        self.assertEqual(
+            [action for action in actions(keyboard) if action.startswith("support_category:")],
+            ["support_category:connection", "support_category:subscription",
+             "support_category:payment", "support_category:account"],
+        )
         from bot_assets import SUPPORT
         self.assertEqual(send.await_args.kwargs["photo"], SUPPORT)
 
