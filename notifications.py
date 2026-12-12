@@ -196,7 +196,7 @@ async def _send_winback_notification(bot: Bot, item: dict) -> bool:
         "От предложений можно отказаться кнопкой ниже."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="Продлить подписку", callback_data=_renewal_callback(item))],
+        [InlineKeyboardButton(text="Продлить подписку", callback_data=_renewal_callback(item), style="primary")],
         [InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn")],
         [InlineKeyboardButton(text="Сообщить причину ухода", callback_data="winback_feedback")],
         [InlineKeyboardButton(text="Не присылать предложения", callback_data="marketing_optout")],

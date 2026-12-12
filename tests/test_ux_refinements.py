@@ -312,6 +312,21 @@ class AdForwardingTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(any(button.url == "https://t.me/ByMeVPNSupportBot?start=help_subscription"
                                 for row in topic_markup.inline_keyboard for button in row))
 
+    async def test_support_category_uses_real_line_breaks(self):
+        from handlers.start import cb_support_category
+        callback = SimpleNamespace(
+            data="support_category:connection",
+            from_user=SimpleNamespace(id=123),
+        )
+        with (
+            patch("handlers.start.safe_answer", new=AsyncMock()),
+            patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
+        ):
+            await cb_support_category(callback, object())
+        rendered = send.await_args.args[2]
+        self.assertIn("\n\nВыберите вопрос.", rendered)
+        self.assertNotIn("\\n", rendered)
+
     async def test_get_post_displays_forward_instruction_not_template(self):
         from handlers.ad_program import cb_ad_get_post
         callback = SimpleNamespace(data="ad_get_post:7", from_user=SimpleNamespace(id=123))

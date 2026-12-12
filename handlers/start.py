@@ -1080,9 +1080,9 @@ async def cb_support_category(callback: CallbackQuery, bot: Bot):
         return
     title, topics = item
     text = (
-        f"<b>{title}</b>\\n\\nВыберите вопрос."
+        f"<b>{title}</b>\n\nВыберите вопрос."
         if topics else
-        "<b>Аккаунт и другое</b>\\n\\nЕсли вопрос не относится к перечисленным темам, напишите в поддержку."
+        "<b>Аккаунт и другое</b>\n\nЕсли вопрос не относится к перечисленным темам, напишите в поддержку."
     )
     await send_with_photo(
         bot, callback, text, _support_category_keyboard(category), photo=SUPPORT,
