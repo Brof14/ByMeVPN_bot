@@ -105,7 +105,7 @@ class SemanticPremiumEmojiTests(unittest.TestCase):
         self.assertEqual(actions[0], "key_instructions:42")
         self.assertIn("my_keys", actions)
         self.assertTrue(all(b.style in {"primary", "success", "danger"} for b in buttons))
-        self.assertTrue(kb.inline_keyboard[-1][-1].url.startswith("https://t.me/ByMeVPNSupportBot"))
+        self.assertEqual(kb.inline_keyboard[-1][-1].callback_data, "support")
 
     def test_explicit_none_still_receives_a_visible_color(self):
         button = themed_button(text="Тарифы", callback_data="buy_vpn", style=None)

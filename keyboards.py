@@ -23,7 +23,7 @@ def _customer_menu(*, has_subscription: bool, trial_used: bool) -> InlineKeyboar
     kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
-        InlineKeyboardButton(text="Поддержка", url=support_url()),
+        InlineKeyboardButton(text="Поддержка", callback_data="support"),
     )
     return kb.as_markup()
 
@@ -64,7 +64,7 @@ def main_menu_active(
     kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
-        InlineKeyboardButton(text="Поддержка", url=support_url()),
+        InlineKeyboardButton(text="Поддержка", callback_data="support"),
     )
     return kb.as_markup()
 
@@ -86,7 +86,7 @@ def main_menu_panel_active(
     kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
-        InlineKeyboardButton(text="Поддержка", url=support_url()),
+        InlineKeyboardButton(text="Поддержка", callback_data="support"),
     )
     return kb.as_markup()
 
@@ -104,7 +104,7 @@ def main_menu_expired(*, key_ids: list[int]) -> InlineKeyboardMarkup:
     kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
-        InlineKeyboardButton(text="Поддержка", url=support_url()),
+        InlineKeyboardButton(text="Поддержка", callback_data="support"),
     )
     return kb.as_markup()
 
@@ -139,7 +139,7 @@ def authorized_user_menu() -> InlineKeyboardMarkup:
     kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
-        InlineKeyboardButton(text="Поддержка", url=support_url()),
+        InlineKeyboardButton(text="Поддержка", callback_data="support"),
     )
     return kb.as_markup()
 

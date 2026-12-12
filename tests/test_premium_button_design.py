@@ -33,7 +33,7 @@ class PremiumButtonDesignTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(by_callback["about"].style, "primary")
         self.assertEqual(menu.inline_keyboard[-1][0].text, "О сервисе")
         self.assertEqual(menu.inline_keyboard[-1][1].text, "Поддержка")
-        self.assertTrue(menu.inline_keyboard[-1][1].url.startswith("https://t.me/ByMeVPNSupportBot"))
+        self.assertEqual(by_callback["support"].callback_data, "support")
         self.assertEqual(by_callback["my_keys"].style, "primary")
 
     def test_trial_and_destructive_actions_are_distinct(self):

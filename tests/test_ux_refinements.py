@@ -262,9 +262,38 @@ class AdForwardingTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(kb.inline_keyboard[-1][0].callback_data, "back_to_menu")
             if handler is cb_about:
                 self.assertFalse(any(b.text in {"Тарифы", "Подключение"} for b in buttons(kb)))
-                self.assertEqual([b.text for b in kb.inline_keyboard[0]], ["Документы", "Новости"])
-                self.assertEqual(kb.inline_keyboard[0][1].url, "https://t.me/ByMeVPN")
-                self.assertEqual(kb.inline_keyboard[0][1].icon_custom_emoji_id, "5771695636411847302")
+                self.assertEqual([b.text for b in kb.inline_keyboard[0]], ["Документы", "Сайт"])
+                self.assertEqual(kb.inline_keyboard[0][1].url, "https://bymevpn.duckdns.org")
+                self.assertEqual([b.text for b in kb.inline_keyboard[1]], ["Новости", "Поддержка"])
+                self.assertEqual(kb.inline_keyboard[1][0].url, "https://t.me/ByMeVPN")
+                self.assertEqual(kb.inline_keyboard[1][0].icon_custom_emoji_id, "5771695636411847302")
+
+
+    async def test_support_hub_exposes_verified_faq_topics_and_contact(self):
+        from handlers.start import cb_support, cb_support_topic
+        callback = SimpleNamespace(
+            from_user=SimpleNamespace(id=123),
+            data="support_topic:autorenew",
+            message=SimpleNamespace(answer=AsyncMock()),
+        )
+        with (
+            patch("handlers.start.safe_answer", new=AsyncMock()),
+            patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
+        ):
+            await cb_support(callback, object())
+            markup = send.await_args.args[3]
+            labels = [button.text for row in markup.inline_keyboard for button in row]
+            self.assertIn("Как подключиться", labels)
+            self.assertIn("Не подключается", labels)
+            self.assertIn("Оплата и доступ", labels)
+            self.assertIn("Написать в поддержку", labels)
+            self.assertEqual(markup.inline_keyboard[-1][0].callback_data, "back_to_menu")
+            await cb_support_topic(callback, object())
+            topic_text = send.await_args.args[2]
+            self.assertIn("не сокращает уже оплаченный срок", topic_text)
+            topic_markup = send.await_args.args[3]
+            self.assertTrue(any(button.url == "https://t.me/ByMeVPNSupportBot?start=help_subscription"
+                                for row in topic_markup.inline_keyboard for button in row))
 
     async def test_get_post_displays_forward_instruction_not_template(self):
         from handlers.ad_program import cb_ad_get_post

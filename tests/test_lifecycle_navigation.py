@@ -17,7 +17,7 @@ class CustomerNavigationTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("key_renew:7", actions(markup))
         self.assertNotIn("trial_free", actions(markup))
         self.assertIn("free_vpn", actions(markup))
-        self.assertTrue(markup.inline_keyboard[-1][-1].url.startswith("https://t.me/ByMeVPNSupportBot"))
+        self.assertEqual(markup.inline_keyboard[-1][-1].callback_data, "support")
 
     def test_expired_multiple_keys_choose_subscription_first(self):
         self.assertEqual(actions(main_menu_expired(key_ids=[7, 8]))[0], "my_keys")
@@ -51,10 +51,7 @@ class CustomerNavigationTests(unittest.IsolatedAsyncioTestCase):
         from keyboards import main_menu_with_keys, key_detail_kb
         menu = main_menu_with_keys(trial_used=True)
         self.assertIn("my_keys", actions(menu))
-        self.assertTrue(any(
-            button.url and "ByMeVPNSupportBot" in button.url
-            for row in menu.inline_keyboard for button in row
-        ))
+        self.assertIn("support", actions(menu))
         detail = key_detail_kb(7)
         self.assertIn("key_instructions:7", actions(detail))
         self.assertIn("key_devices:7", actions(detail))
