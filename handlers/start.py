@@ -1200,6 +1200,7 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
         *reward_rows,
         [InlineKeyboardButton(text="Пригласить друга", callback_data="partner")],
         [InlineKeyboardButton(text="Бонус за рекламу", callback_data="ad_program")],
+        [InlineKeyboardButton(text="Подарки", callback_data="gift_hub")],
         [InlineKeyboardButton(text="← Назад", callback_data="back_to_menu")],
     ])
     await send_with_photo(bot, callback, text, kb, photo=FREE_VPN)
