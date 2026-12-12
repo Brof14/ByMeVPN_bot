@@ -312,6 +312,13 @@ class AdForwardingTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(any(button.url == "https://t.me/ByMeVPNSupportBot?start=help_subscription"
                                 for row in topic_markup.inline_keyboard for button in row))
 
+    async def test_link_security_faq_matches_current_navigation_labels(self):
+        from handlers.start import _SUPPORT_TOPICS
+        title, body = _SUPPORT_TOPICS["link"]
+        self.assertIn("Настройки подписки", body)
+        self.assertIn("Безопасность · перевыпустить ссылку", body)
+        self.assertNotIn("Перевыпустить подписку", body)
+
     async def test_support_category_uses_real_line_breaks(self):
         from handlers.start import cb_support_category
         callback = SimpleNamespace(

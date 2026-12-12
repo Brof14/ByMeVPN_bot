@@ -759,7 +759,7 @@ async def cb_key_reissue(callback: CallbackQuery, bot: Bot, state: FSMContext):
     text, keyboard = await _key_info_content(callback.from_user.id, updated)
     await send_or_edit(
         bot, callback,
-        "<b>Подписка перевыпущена</b>\nСтарая ссылка отключена. Откройте «Подключить» и добавьте новую подписку в приложение.\n\n" + text,
+        "<b>Ссылка обновлена</b>\nСтарая ссылка отключена. Откройте «Подключить VPN» и добавьте новую подписку в приложение.\n\n" + text,
         keyboard, photo=KEY,
     )
 
