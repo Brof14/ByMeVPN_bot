@@ -401,7 +401,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertIn("free_vpn", actions)
         self.assertNotIn("ad_program", actions)
 
-    async def test_free_vpn_hub_has_four_actions_and_no_manual_check_button(self):
+    async def test_free_vpn_hub_has_five_actions_and_no_manual_check_button(self):
         from types import SimpleNamespace
         from handlers.start import _render_free_vpn
         callback = SimpleNamespace(from_user=SimpleNamespace(id=123))
@@ -417,9 +417,9 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Пригласивший получает <b>+15 дней</b>", text)
         self.assertNotIn("друг получает +15 дней", text.casefold())
         self.assertIn("вернитесь в главное меню", text)
-        self.assertEqual(len(buttons), 4)
+        self.assertEqual(len(buttons), 5)
         self.assertTrue(buttons[0].url.startswith("https://t.me/"))
-        self.assertEqual(callbacks(markup), ["partner", "ad_program", "back_to_menu"])
+        self.assertEqual(callbacks(markup), ["partner", "ad_program", "gift_hub", "back_to_menu"])
         self.assertNotIn("channel_bonus_check", callbacks(markup))
 
     async def test_opening_free_days_checks_membership_without_a_check_button(self):
