@@ -43,7 +43,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         callbacks = actions(payment_kb(129, 30, devices=10))
         self.assertEqual(
             callbacks,
-            ["tariff_1_2", "tariff_1_5", "tariff_1_10", "pay_stars", "pay_yookassa", "pay_crypto", "promo_enter", "back_to_menu"],
+            ["tariff_1_2", "tariff_1_5", "tariff_1_10", "pay_stars", "pay_yookassa", "pay_crypto", "promo_enter", "buy_vpn"],
         )
 
     def test_renewal_intro_is_one_instruction(self):
