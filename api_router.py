@@ -1010,7 +1010,7 @@ async def get_user_real_subscription(
     expires_at = time.strftime("%Y-%m-%d %H:%M", time.localtime(expiry_ts))
     expires_at_utc = datetime.fromtimestamp(expiry_ts, tz=timezone.utc).isoformat(timespec="seconds")
 
-    period_code = {30: "1m", 120: "3m", 240: "6m", 450: "12m"}.get(days_count)
+    period_code = {30: "1m", 90: "3m", 120: "3m", 180: "6m", 240: "6m", 360: "12m", 450: "12m"}.get(days_count)
     plan_code = f"{period_code}_d{device_limit}" if period_code else None
     active_devices = None
     if include_device_count:
@@ -1020,7 +1020,7 @@ async def get_user_real_subscription(
             panel_limit = int(device_state.get("limit_hwid") or 0)
             if panel_limit in (2, 5, 10):
                 device_limit = panel_limit
-                period_code = {30: "1m", 120: "3m", 240: "6m", 450: "12m"}.get(days_count)
+                period_code = {30: "1m", 90: "3m", 120: "3m", 180: "6m", 240: "6m", 360: "12m", 450: "12m"}.get(days_count)
                 plan_code = f"{period_code}_d{device_limit}" if period_code else None
             active_devices = len(device_state.get("devices") or [])
         except Exception as exc:
@@ -2874,10 +2874,9 @@ async def get_plans(devices: int = 2):
         raise HTTPException(status_code=400, detail="Выберите 2, 5 или 10 устройств")
 
     plan_catalog = [
-        ("1m", "month", 1, "1 месяц", False),
-        ("3m", "quarter", 3, "4 месяца (3+1)", True),
-        ("6m", "half_year", 6, "8 месяцев (6+2)", False),
-        ("12m", "year", 12, "15 месяцев (12+3)", False),
+        ("3m", "quarter", 3, "3 месяца", True),
+        ("6m", "half_year", 6, "6 месяцев", False),
+        ("12m", "year", 12, "12 месяцев", False),
     ]
     plans = []
     base_month_price = get_price_for_months(1, devices)[0]
@@ -2935,12 +2934,11 @@ async def api_create_payment(
             detail="Не удалось проверить предыдущую оплату. Повторно платить не нужно; попробуйте позже.",
         ) from None
     plan_map = {
-        "1m": 1, "month": 1,
         "3m": 3, "quarter": 3,
         "6m": 6, "half_year": 6,
         "12m": 12, "year": 12,
     }
-    tier_match = re.fullmatch(r"(1m|3m|6m|12m)_d(2|5|10)", req.plan_code)
+    tier_match = re.fullmatch(r"(3m|6m|12m)_d(2|5|10)", req.plan_code)
     plan_code = tier_match.group(1) if tier_match else req.plan_code
     mobile_v2_plan_code = req.plan_code if tier_match else None
     months = plan_map.get(plan_code)
@@ -3230,10 +3228,9 @@ async def get_mobile_v2_plans(devices: int = 2):
         raise HTTPException(status_code=400, detail="Выберите 2, 5 или 10 устройств")
     payment_enabled = os.getenv("MOBILE_V2_WEBHOOK_GUARD_ENABLED") == "1"
     catalog = [
-        ("1m", "month", 1, "1 месяц", 0, False),
-        ("3m", "quarter", 3, "4 месяца (3+1)", 11, True),
-        ("6m", "half_year", 6, "8 месяцев (6+2)", 22, False),
-        ("12m", "year", 12, "15 месяцев (12+3)", 34, False),
+        ("3m", "quarter", 3, "3 месяца", 11, True),
+        ("6m", "half_year", 6, "6 месяцев", 22, False),
+        ("12m", "year", 12, "12 месяцев", 34, False),
     ]
     plans = []
     for period_code, desktop_code, months, label, discount, popular in catalog:
@@ -3278,7 +3275,7 @@ async def create_mobile_v2_payment(
 ):
     if os.getenv("MOBILE_V2_WEBHOOK_GUARD_ENABLED") != "1":
         raise HTTPException(status_code=503, detail="Мобильная оплата временно недоступна")
-    match = re.fullmatch(r"(1m|3m|6m|12m)_d(2|5|10)", req.plan_code)
+    match = re.fullmatch(r"(3m|6m|12m)_d(2|5|10)", req.plan_code)
     if not match:
         raise HTTPException(status_code=400, detail="Неизвестный тариф")
     if req.provider not in ("yookassa", "crypto"):
