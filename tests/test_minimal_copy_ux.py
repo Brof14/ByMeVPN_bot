@@ -103,7 +103,8 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         keyboard = send.await_args.args[3]
         self.assertEqual(keyboard.inline_keyboard[0][0].callback_data, "tariff_6_5")
         self.assertIn("Промокод", send.await_args.args[2])
-        self.assertEqual(send.await_args.kwargs["photo"], PAYMENT)
+        from bot_assets import PROMO_CODE
+        self.assertEqual(send.await_args.kwargs["photo"], PROMO_CODE)
 
     async def test_checkout_confirmation_keeps_photo_and_edits_current_screen(self):
         callback = SimpleNamespace()
