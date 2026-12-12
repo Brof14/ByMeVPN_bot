@@ -166,10 +166,62 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         text = send.await_args.args[2]
         keyboard = send.await_args.args[3]
         self.assertIn("Не оплачивайте повторно", text)
-        self.assertIn("Отключение не сокращает", text)
+        self.assertIn("Отключение автопродления не сокращает", text)
         self.assertNotIn("Подарить VPN", text)
         self.assertIn("my_keys", actions(keyboard))
+        self.assertIn("support_topic:refund", actions(keyboard))
         self.assertEqual(send.await_args.kwargs["photo"], ABOUT)
+
+    async def test_payment_history_shows_only_the_current_users_ledger(self):
+        from handlers.keys import cb_payment_history
+
+        callback = SimpleNamespace(
+            from_user=SimpleNamespace(id=123),
+            data="payment_history",
+        )
+        with (
+            patch("handlers.keys.safe_answer", new=AsyncMock()),
+            patch("handlers.keys.get_user_payments", new=AsyncMock(return_value=[{
+                "id": 7, "amount": 89, "currency": "RUB", "method": "yookassa",
+                "days": 30, "created": 1797000000, "payload": "private-provider-ref",
+                "status": "success", "devices": 2,
+            }])),
+            patch("handlers.keys.get_user_refunds", new=AsyncMock(return_value=[{
+                "id": 2, "amount": 89, "currency": "RUB", "method": "yookassa",
+                "reason": "Возврат по заявке", "original_payload": "private-provider-ref",
+                "refunded_by": 1, "created": 1797000100,
+            }])),
+            patch("handlers.keys.send_with_photo", new=AsyncMock()) as send,
+        ):
+            await cb_payment_history(callback, object())
+
+        text = send.await_args.args[2]
+        keyboard = send.await_args.args[3]
+        self.assertIn("История оплат", text)
+        self.assertIn("Оплачено", text)
+        self.assertIn("ЮKassa", text)
+        self.assertIn("Возврат", text)
+        self.assertNotIn("private-provider-ref", text)
+        self.assertEqual(actions(keyboard), ["my_keys"])
+
+    async def test_device_screen_shows_plan_limit_without_used_of_total_counter(self):
+        from handlers.keys import _key_devices_view
+
+        key = {"id": 42, "expiry": 1_900_000_000}
+        with (
+            patch("handlers.keys.get_xui_devices", new=AsyncMock(return_value={
+                "limit_hwid": 5,
+                "devices": [
+                    {"id": 1, "model": "Android", "last_seen": 1797000000},
+                    {"id": 2, "model": "Windows", "last_seen": 1797000000},
+                ],
+            })),
+        ):
+            text, keyboard = await _key_devices_view(123, key)
+
+        self.assertIn("до 5 устройств", text)
+        self.assertNotIn("из 5", text)
+        self.assertNotIn("Занято мест", text)
 
     async def test_photo_callback_replaces_old_screen_with_rich_message_candidate(self):
         from bot_assets import PAYMENT

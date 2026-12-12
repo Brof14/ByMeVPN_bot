@@ -446,7 +446,7 @@ MINIMALIST_BW_ICON_IDS = frozenset({
     "5877468380125990242", "5927169041595634481", "5958376256788502078",
     "5985433648810171091", "5899757765743615694", "5879770735999717115",
     "5874960879434338403", "5875019892284985369", "5909201569898827582",
-    "5872829476143894491", "5879813604068298387",
+    "5872829476143894491", "5879813604068298387", "6023826881160157558",
 })
 
 _DESTRUCTIVE_PREFIXES = (
@@ -459,6 +459,8 @@ _DESTRUCTIVE_PREFIXES = (
 # Contextual help and informational navigation are not competing blue CTAs.
 _SECONDARY_CALLBACKS = frozenset({
     "about", "trouble", "legal", "partner_referrals_list",
+    "partner_payout_history", "payment_history", "notification_settings",
+    "gift_hub", "gift_buy", "gift_redeem", "gift_my_orders",
     "ad_my_applications", "key_history",
 })
 
@@ -473,6 +475,13 @@ _ACTION_ICONS = {
     "partner": "referrals",
     "partner_withdraw": "wallet",
     "partner_referrals_list": "history",
+    "partner_payout_history": "history",
+    "payment_history": "history",
+    "notification_settings": "notifications_on",
+    "gift_hub": "gift",
+    "gift_buy": "gift",
+    "gift_redeem": "coupon",
+    "gift_my_orders": "history",
     "ad_program": "ads",
     "ad_check_channel": "check",
     "ad_bonus_tiers": "list",

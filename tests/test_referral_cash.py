@@ -15,6 +15,7 @@ from referral_cash import (  # noqa: E402
     record_payment_commission,
     create_payout_request,
     get_payout_request,
+    get_user_payout_history,
     set_payout_message_refs,
     get_payout_message_refs,
     mark_payout_paid,
@@ -94,6 +95,21 @@ class TestReferralCash(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await database.get_referral_balance(101))["balance"], 300)
         with self.assertRaises(ValueError):
             await create_payout_request(101, 200, "card", "4111111111111111")
+
+    async def test_user_payout_history_is_read_only_and_hides_requisites(self):
+        await database.ensure_referral_balance(101)
+        db = await database.get_db()
+        await db.execute("UPDATE referral_balance SET balance=500 WHERE user_id=101")
+        await db.commit()
+        first = await create_payout_request(101, 200, "card", "4111111111111111")
+        history = await get_user_payout_history(101)
+        self.assertEqual(len(history), 1)
+        self.assertEqual(history[0]["id"], first)
+        self.assertEqual(history[0]["status"], "pending")
+        self.assertNotIn("requisites", history[0])
+        self.assertEqual((await database.get_referral_balance(101))["balance"], 300)
+        self.assertEqual(await get_user_payout_history(202), [])
+
 
     async def test_cancelled_payout_restores_reserved_balance(self):
         await database.ensure_referral_balance(101)

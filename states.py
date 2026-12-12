@@ -46,6 +46,10 @@ class AdminFlow(StatesGroup):
     giveaway_duration = State()  # waiting for duration in hours
 
 
+class GiftFlow(StatesGroup):
+    redeem_code = State()  # waiting for a one-time gift code
+
+
 class EmailAuth(StatesGroup):
     waiting_email = State()      # waiting for user to enter email
     waiting_code = State()       # waiting for user to enter verification code

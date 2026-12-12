@@ -39,6 +39,7 @@ def partner_main_kb(link: str) -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text="Скопировать ссылку", copy_text={"text": link})],
         [InlineKeyboardButton(text="Баланс и вывод", callback_data="partner_withdraw")],
         [InlineKeyboardButton(text="Мои приглашения", callback_data="partner_referrals_list")],
+        [InlineKeyboardButton(text="История выплат", callback_data="partner_payout_history")],
         [InlineKeyboardButton(text="← Назад", callback_data="free_vpn")],
     ])
 
@@ -55,24 +56,25 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
 
     registrations = int(stats.get("total_registrations", 0))
     paid_referrals = int(stats.get("paid_clients", 0))
+    total_clicks = int(stats.get("total_clicks", 0))
     balance_rub = int(stats.get("balance_rub", 0) or 0)
     total_earned_rub = int(stats.get("total_earned_rub", 0) or 0)
 
     balance_note = (
-        "\nБаланс отрицательный из-за возврата. Новые комиссии сначала погасят эту сумму."
+        "\n\n<blockquote>Баланс отрицательный из-за возврата. Новые комиссии сначала погасят эту сумму.</blockquote>"
         if balance_rub < 0 else ""
     )
     pending_note = (
-        f"\n\nНачисление бонуса за {pending_rewards} приглашённого ещё проверяется. "
-        "Мы повторим попытку автоматически."
+        f"\n\nНачисление бонуса за {pending_rewards} приглашённого проверяется. Повторно отправлять ссылку не нужно."
         if pending_rewards else ""
     )
     text = (
-        "<b>Пригласить друга</b>\n\n"
-        "Вы получаете <b>+15 дней</b>, когда приглашённый друг впервые запускает бота "
-        "по вашей ссылке. Другу доступны 3 дня бесплатно.\n"
-        "Дополнительно — <b>50% от каждой его оплаты в рублях</b>. Telegram Stars не учитываются.\n\n"
+        "<b>Партнёрская программа</b>\n\n"
+        "<blockquote><b>+15 дней</b> за первый запуск бота приглашённым другом.\n"
+        "<b>50%</b> от каждой его успешной оплаты в рублях.\n"
+        "Платежи в Telegram Stars в комиссию не входят.</blockquote>\n\n"
         "<b>Ваша статистика</b>\n"
+        f"Переходы: <b>{total_clicks}</b>\n"
         f"Приглашено: <b>{registrations}</b> · оплатили: <b>{paid_referrals}</b>\n"
         f"Доступно к выводу: <b>{balance_rub} ₽</b>\n"
         f"Всего заработано: <b>{total_earned_rub} ₽</b>"
@@ -80,6 +82,47 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
         f"{pending_note}"
     )
     await send_with_photo(bot, callback, text, partner_main_kb(link), photo=REFERRALS)
+
+
+@router.callback_query(F.data.startswith("partner_payout_history"))
+async def cb_partner_payout_history(callback: CallbackQuery, bot: Bot):
+    await safe_answer(callback)
+    from referral_cash import get_user_payout_history
+    try:
+        page = max(0, int((callback.data or "").split(":", 1)[1])) if ":" in (callback.data or "") else 0
+    except ValueError:
+        page = 0
+    history = await get_user_payout_history(callback.from_user.id)
+    page_size = 5
+    pages = max(1, (len(history) + page_size - 1) // page_size)
+    page = min(page, pages - 1)
+    current = history[page * page_size:(page + 1) * page_size]
+    if not current:
+        text = "<b>История выплат</b>\n\nЗаявок на вывод пока нет."
+    else:
+        labels = {"pending": "На проверке", "completed": "Выплачено", "cancelled": "Отменено"}
+        lines = [f"<b>История выплат</b>\nСтраница {page + 1} из {pages}"]
+        for item in current:
+            date = format_timestamp(int(item.get("created") or 0)) if item.get("created") else "Дата не указана"
+            status = labels.get(str(item.get("status") or "").lower(), "Статус уточняется")
+            lines.append(
+                f"\n<blockquote><b>{int(item.get('amount') or 0)} ₽</b> · {status}\n"
+                f"{date} · заявка №{int(item.get('id') or 0)}</blockquote>"
+            )
+        text = "\n".join(lines)
+    rows = []
+    nav = []
+    if page > 0:
+        nav.append(InlineKeyboardButton(text="← Новее", callback_data=f"partner_payout_history:{page - 1}"))
+    if page + 1 < pages:
+        nav.append(InlineKeyboardButton(text="Старее →", callback_data=f"partner_payout_history:{page + 1}"))
+    if nav:
+        rows.append(nav)
+    rows.extend([
+        [InlineKeyboardButton(text="← К партнёрской программе", callback_data="partner")],
+        [InlineKeyboardButton(text="Главное меню", callback_data="back_to_menu")],
+    ])
+    await send_with_photo(bot, callback, text, InlineKeyboardMarkup(inline_keyboard=rows), photo=REFERRALS)
 
 
 @router.callback_query(F.data.startswith("partner_referrals_list"))
@@ -110,22 +153,20 @@ async def cb_partner_referrals_list(callback: CallbackQuery, bot: Bot):
         ):
             days = max(0, int(user.get("bonus_days_awarded") or 0))
             signup_status = (
-                "Регистрация: <b>+15 дней начислены</b>"
+                "<b>+15 дней начислены</b>"
                 if user.get("signup_bonus_awarded")
                 else "Регистрация учтена · начисление проверяется"
             )
             payment_count = int(user.get("payment_count") or 0)
             cash_earned = int(user.get("cash_earned_rub") or 0)
             payment_status = (
-                f"Оплат: <b>{payment_count}</b> · заработано: <b>{cash_earned} ₽</b>"
+                f"Оплат: <b>{payment_count}</b> · комиссия: <b>{cash_earned} ₽</b>"
                 if user.get("has_paid")
                 else "Оплат пока нет"
             )
             lines.append(
-                f"\n#{index} · {format_timestamp(user['registration_date'])[:10]}"
-                f"\n{signup_status}"
-                f"\n{payment_status}"
-                f"\nБонусные дни: <b>+{days}</b>"
+                f"\n<blockquote><b>Приглашение #{index}</b> · {format_timestamp(user['registration_date'])[:10]}\n"
+                f"{signup_status}\n{payment_status}\nБонусные дни: <b>+{days}</b></blockquote>"
             )
         text = "\n".join(lines)
     rows = []
@@ -241,10 +282,13 @@ async def cb_partner_withdraw(callback: CallbackQuery, state: FSMContext):
     available = int(balance.get("balance", 0) or 0)
     if available < 200:
         await callback.message.answer(
-            f"<b>Баланс: {available} ₽</b>\n\n"
-            "Минимальная сумма вывода — <b>200 ₽</b>. "
-            "Когда накопите нужную сумму, здесь можно будет оставить реквизиты.",
+            f"<b>Доступно: {available} ₽</b>\n\n"
+            "<blockquote>Минимальная сумма вывода — <b>200 ₽</b>. "
+            "Когда баланс достигнет порога, можно будет оформить заявку на выплату.</blockquote>",
             parse_mode="HTML",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="← К партнёрской программе", callback_data="partner")],
+            ]),
         )
         return
 
@@ -347,8 +391,8 @@ async def _show_payout_confirmation(
         "<b>Проверьте заявку</b>\n\n"
         f"Сумма: <b>{int(data['amount'])} ₽</b>\n"
         f"Реквизиты: {details}\n\n"
-        "После отправки сумма будет зарезервирована. Перевод выполняется вручную; "
-        "статус обновится в этом сообщении.",
+        "<blockquote>После отправки сумма будет зарезервирована. Перевод выполняется вручную; "
+        "статус заявки обновится в этом сообщении.</blockquote>",
         reply_markup=_payout_confirm_kb(),
     )
 

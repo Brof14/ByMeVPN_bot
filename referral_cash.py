@@ -207,6 +207,22 @@ async def create_payout_request(
     return payout_id
 
 
+async def get_user_payout_history(user_id: int, limit: int = 50) -> list[dict]:
+    """Return a read-only payout timeline without exposing saved bank requisites."""
+    safe_limit = max(1, min(int(limit), 100))
+    async with aiosqlite.connect(database.DB_FILE, timeout=30) as db:
+        await _ensure_tables(db)
+        rows = await (await db.execute(
+            "SELECT id, amount, status, created FROM referral_payouts "
+            "WHERE user_id=? ORDER BY created DESC, id DESC LIMIT ?",
+            (int(user_id), safe_limit),
+        )).fetchall()
+    return [
+        {"id": int(row[0]), "amount": int(row[1]), "status": str(row[2]), "created": int(row[3])}
+        for row in rows
+    ]
+
+
 async def get_payout_request(payout_id: int) -> dict | None:
     async with aiosqlite.connect(database.DB_FILE, timeout=30) as db:
         await _ensure_tables(db)

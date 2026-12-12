@@ -372,6 +372,10 @@ def confirm_delete_device_kb(key_id: int, device_id: int) -> InlineKeyboardMarku
 def key_settings_kb(key_id: int) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     kb.row(InlineKeyboardButton(text="Оплата и автопродление", callback_data=f"manage_payment_methods:{key_id}"))
+    kb.row(
+        InlineKeyboardButton(text="История оплат", callback_data="payment_history"),
+        InlineKeyboardButton(text="Уведомления", callback_data="notification_settings"),
+    )
     kb.row(InlineKeyboardButton(
         text="Перевыпустить подписку",
         callback_data=f"key_reissue_confirm:{key_id}",

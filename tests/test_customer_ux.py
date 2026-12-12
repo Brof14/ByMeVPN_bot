@@ -78,6 +78,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("тебе начислят +15 дней", share_text)
         self.assertNotIn("5352436388", share_text)
         self.assertIn("partner_withdraw", callbacks(partner_main_kb(link)))
+        self.assertIn("partner_payout_history", callbacks(partner_main_kb(link)))
 
 
     async def test_expired_precreated_panel_client_is_eligible_when_trial_is_unused(self):
@@ -400,7 +401,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertIn("free_vpn", actions)
         self.assertNotIn("ad_program", actions)
 
-    async def test_free_vpn_hub_has_four_actions_and_no_manual_check_button(self):
+    async def test_free_vpn_hub_has_five_actions_and_no_manual_check_button(self):
         from types import SimpleNamespace
         from handlers.start import _render_free_vpn
         callback = SimpleNamespace(from_user=SimpleNamespace(id=123))
@@ -416,9 +417,9 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Пригласивший получает <b>+15 дней</b>", text)
         self.assertNotIn("друг получает +15 дней", text.casefold())
         self.assertIn("вернитесь в главное меню", text)
-        self.assertEqual(len(buttons), 4)
+        self.assertEqual(len(buttons), 5)
         self.assertTrue(buttons[0].url.startswith("https://t.me/"))
-        self.assertEqual(callbacks(markup), ["partner", "ad_program", "back_to_menu"])
+        self.assertEqual(callbacks(markup), ["partner", "ad_program", "gift_hub", "back_to_menu"])
         self.assertNotIn("channel_bonus_check", callbacks(markup))
 
     async def test_opening_free_days_checks_membership_without_a_check_button(self):
@@ -545,9 +546,10 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             await cb_partner(callback, bot)
 
         text = send.call_args.args[2]
-        self.assertIn("<b>Пригласить друга</b>", text)
+        self.assertIn("<b>Партнёрская программа</b>", text)
         self.assertIn("+15 дней", text)
-        self.assertIn("50% от каждой его оплаты в рублях", text)
+        self.assertIn("<b>50%</b>", text)
+        self.assertIn("оплаты в рублях", text)
         self.assertNotIn("Бонусами начислено:", text)
         self.assertIn("Приглашено: <b>1</b> · оплатили: <b>1</b>", text)
         self.assertIn("Доступно к выводу: <b>0 ₽</b>", text)

@@ -42,7 +42,7 @@ from keyboards import (
 from utils import send_with_photo, safe_answer, get_cached_bot_info
 from async_utils import monitor_performance
 from bot_style import ICON_IDS, themed_button as InlineKeyboardButton
-from bot_assets import MENU, ABOUT, FREE_VPN
+from bot_assets import MENU, ABOUT, SUPPORT, FREE_VPN
 
 logger = logging.getLogger(__name__)
 router = Router()
@@ -947,23 +947,21 @@ async def cb_back_to_menu(callback: CallbackQuery, bot: Bot, state: FSMContext):
 async def cb_about(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
-        "<b>О ByMeVPN</b>\n\n"
-        "ByMeVPN — VPN-сервис для доступа к сайтам и приложениям "
-        "через защищённое соединение.\n\n"
+        "<b>ByMeVPN</b>\n\n"
+        "VPN для повседневного использования на телефоне и компьютере. "
+        "Управление подпиской и помощь доступны прямо в Telegram.\n\n"
+        "<blockquote><b>Скорость. Анонимность. Честность.</b></blockquote>\n\n"
         "<b>Подключение</b>\n"
-        "Доступны приложения для Android и Windows. На других платформах "
-        "можно воспользоваться совместимым VPN-клиентом.\n"
-        "После активации подписки нажмите «Подключить VPN» — "
-        "покажем подходящий способ настройки.\n\n"
+        "Приложения доступны для Android и Windows. Для других платформ "
+        "используйте совместимый VPN-клиент и инструкцию на странице подключения.\n\n"
         "<b>Подписка</b>\n"
-        "2, 5 или 10 устройств. Новым пользователям доступны 3 дня бесплатно. "
-        "Стоимость и срок — в разделе «Тарифы»."
+        "Лимиты — 2, 5 или 10 устройств. Перед оплатой бот показывает срок, "
+        "полную сумму и условия выбранного способа оплаты."
     )
-    # Keep this screen informative and minimal; primary actions live in the menu.
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="Документы", callback_data="legal"),
-         InlineKeyboardButton(text="Сайт", url="https://bymevpn.duckdns.org")],
+        [InlineKeyboardButton(text="Документы", callback_data="legal")],
+        [InlineKeyboardButton(text="Сайт ByMeVPN", url="https://bymevpn.duckdns.org")],
         [InlineKeyboardButton(text="Новости", url="https://t.me/ByMeVPN", icon_custom_emoji_id=ICON_IDS["ads"]),
          InlineKeyboardButton(text="Поддержка", callback_data="support")],
         [InlineKeyboardButton(text="← Назад", callback_data="back_to_menu")],
@@ -976,36 +974,43 @@ _SUPPORT_TOPICS = {
         "Как подключиться",
         "Откройте «Подписка» → «Подключить VPN» и выберите инструкцию для своего устройства. "
         "Для Android и Windows доступны приложения ByMeVPN. На других платформах используйте "
-        "совместимый VPN-клиент и инструкцию на странице подключения."
+        "совместимый VPN-клиент по инструкции на странице подключения."
     ),
     "not_connecting": (
         "VPN не подключается",
-        "Проверьте, что интернет работает без VPN, затем переподключитесь. Если проблема сохраняется, "
-        "обновите приложение и повторите подключение. При обращении в поддержку укажите устройство, "
-        "операционную систему, выбранную локацию и текст ошибки. Не отправляйте пароль или платёжные данные."
+        "Проверьте интернет без VPN, временно отключите другие VPN-приложения и попробуйте другую "
+        "локацию. Затем обновите ByMeVPN и подключитесь снова. Если проблема осталась, напишите "
+        "в поддержку: укажите устройство, систему, локацию и текст ошибки. Пароли и платёжные данные не отправляйте."
+    ),
+    "devices": (
+        "Как подключить ещё устройство?",
+        "Откройте «Подписка» → «Устройства». Подключите новое устройство в пределах лимита тарифа. "
+        "Если свободного места нет, удалите устройство, которым больше не пользуетесь, или увеличьте "
+        "лимит в разделе устройств. Доступные лимиты: 2, 5 и 10 устройств."
+    ),
+    "link": (
+        "Ссылка подписки стала известна другому человеку",
+        "Ссылка подписки даёт доступ к VPN — храните её как пароль. Откройте «Подписка» → "
+        "«Управление подпиской» → «Перевыпустить подписку». Если не получается, обратитесь "
+        "в поддержку. Не отправляйте саму ссылку в открытые чаты."
     ),
     "payment": (
         "Оплата и доступ",
-        "Если платёж прошёл, но доступ ещё не появился, не оплачивайте повторно. Откройте «Подписка» "
-        "и проверьте статус. Если он не обновился, напишите в поддержку и приложите дату, сумму и способ оплаты. "
-        "Полные данные карты и коды подтверждения отправлять нельзя."
-    ),
-    "devices": (
-        "Управление устройствами",
-        "Откройте «Подписка» → выберите подписку → «Устройства». Чтобы освободить слот, выберите "
-        "неиспользуемое устройство и удалите его. Лимит зависит от выбранного тарифа: 2, 5 или 10 устройств."
+        "Если платёж прошёл, но доступ ещё не появился, повторно платить не нужно. Откройте "
+        "«Подписка» и проверьте статус. Если он не обновился, напишите в поддержку и укажите "
+        "дату, сумму и способ оплаты. Полные данные карты и коды подтверждения не отправляйте."
     ),
     "autorenew": (
-        "Автопродление",
-        "Для оплаты через ЮKassa автопродление можно включить или отключить в «Подписка» → "
-        "«Управление подпиской» → «Оплата и автопродление». Отключение не сокращает уже оплаченный срок. "
-        "Оплата через Telegram Stars и CryptoBot не использует автопродление."
+        "Как отключить автопродление?",
+        "Откройте «Подписка» → «Управление подпиской» → «Оплата и автопродление». "
+        "Отключение автопродления не сокращает уже оплаченный срок. Telegram Stars и CryptoBot "
+        "не используют автопродление."
     ),
-    "link": (
-        "Безопасность ссылки подписки",
-        "Ссылка подписки даёт доступ к VPN и должна храниться как пароль. Не публикуйте её и не пересылайте "
-        "посторонним. Если ссылка стала известна другому человеку, откройте «Подписка» → "
-        "«Управление подпиской» → «Перевыпустить подписку» или обратитесь в поддержку."
+    "refund": (
+        "Как запросить возврат?",
+        "Запросы на возврат рассматриваются по условиям публичной оферты. Напишите в поддержку "
+        "и укажите дату, сумму и способ оплаты — специалист проверит операцию и подскажет дальнейшие действия. "
+        "Не отправляйте полный номер карты, CVC или коды подтверждения."
     ),
 }
 
@@ -1014,10 +1019,11 @@ def _support_center_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Как подключиться", callback_data="support_topic:connection"),
          InlineKeyboardButton(text="Не подключается", callback_data="support_topic:not_connecting")],
+        [InlineKeyboardButton(text="Ещё устройство", callback_data="support_topic:devices"),
+         InlineKeyboardButton(text="Ссылка стала известна", callback_data="support_topic:link")],
         [InlineKeyboardButton(text="Оплата и доступ", callback_data="support_topic:payment"),
-         InlineKeyboardButton(text="Устройства", callback_data="support_topic:devices")],
-        [InlineKeyboardButton(text="Автопродление", callback_data="support_topic:autorenew"),
-         InlineKeyboardButton(text="Безопасность ссылки", callback_data="support_topic:link")],
+         InlineKeyboardButton(text="Автопродление", callback_data="support_topic:autorenew")],
+        [InlineKeyboardButton(text="Возврат средств", callback_data="support_topic:refund")],
         [InlineKeyboardButton(text="Моя подписка", callback_data="my_keys")],
         [InlineKeyboardButton(text="Написать в поддержку", url=support_url())],
         [InlineKeyboardButton(text="← Главное меню", callback_data="back_to_menu")],
@@ -1028,13 +1034,13 @@ def _support_center_keyboard() -> InlineKeyboardMarkup:
 async def cb_support(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
-        "<b>Центр поддержки ByMeVPN</b>\n\n"
-        "Выберите тему — здесь собраны ответы по подключению, подписке и оплате. "
-        "Если платёж прошёл, но доступ не появился. Не оплачивайте повторно. "
-        "Автопродление можно отключить в настройках подписки. Отключение не сокращает "
-        "уже оплаченный срок. Если вопрос не решён, напишите специалисту поддержки."
+        "<b>Центр поддержки</b>\n\n"
+        "Выберите вопрос — откроем короткую инструкцию и нужный следующий шаг.\n\n"
+        "<blockquote>Уже оплатили, но доступ не появился? Не оплачивайте повторно. "
+        "Сначала проверьте статус подписки. Отключение автопродления не сокращает "
+        "уже оплаченный срок.</blockquote>"
     )
-    await send_with_photo(bot, callback, text, _support_center_keyboard(), photo=ABOUT)
+    await send_with_photo(bot, callback, text, _support_center_keyboard(), photo=SUPPORT)
 
 
 @router.callback_query(F.data.startswith("support_topic:"))
@@ -1058,6 +1064,7 @@ async def cb_support_topic(callback: CallbackQuery, bot: Bot):
         "devices": "devices",
         "autorenew": "subscription",
         "link": "account",
+        "refund": "payment",
     }[topic]
     text = f"<b>{title}</b>\n\n{body}"
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -1065,7 +1072,7 @@ async def cb_support_topic(callback: CallbackQuery, bot: Bot):
         [InlineKeyboardButton(text="← Центр поддержки", callback_data="support")],
         [InlineKeyboardButton(text="Главное меню", callback_data="back_to_menu")],
     ])
-    await send_with_photo(bot, callback, text, kb, photo=ABOUT)
+    await send_with_photo(bot, callback, text, kb, photo=SUPPORT)
 
 
 @router.callback_query(F.data == "faq")
@@ -1182,17 +1189,18 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
     text = (
         "<b>Бесплатные дни</b>\n\n"
         "<b>Подписка на канал</b>\n"
-        f"{channel_note}\n\n"
+        f"<blockquote>{channel_note}</blockquote>\n\n"
         "<b>Приглашения</b>\n"
-        "Пригласивший получает <b>+15 дней</b>, когда друг впервые запускает бота "
-        "по его ссылке. Дополнительно — <b>50% от каждой оплаты друга в рублях</b>.\n\n"
+        "<blockquote>Пригласивший получает <b>+15 дней</b>, когда друг впервые запускает бота "
+        "по его ссылке. Дополнительно — <b>50% от каждой оплаты друга в рублях</b>.</blockquote>\n\n"
         "<b>Реклама</b>\n"
-        "Бонусные дни за публикацию поста в своём канале."
+        "<blockquote>Бонусные дни за публикацию официального поста ByMeVPN в своём канале.</blockquote>"
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         *reward_rows,
         [InlineKeyboardButton(text="Пригласить друга", callback_data="partner")],
         [InlineKeyboardButton(text="Бонус за рекламу", callback_data="ad_program")],
+        [InlineKeyboardButton(text="Подарки", callback_data="gift_hub")],
         [InlineKeyboardButton(text="← Назад", callback_data="back_to_menu")],
     ])
     await send_with_photo(bot, callback, text, kb, photo=FREE_VPN)

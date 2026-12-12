@@ -161,13 +161,13 @@ async def cb_ad_program(callback: CallbackQuery, bot: Bot, state: FSMContext):
 
     text = (
         "<b>VPN за рекламу</b>\n\n"
-        "Перешлите официальный рекламный пост ByMeVPN в свой Telegram-канал "
-        "и оставьте его на 30 дней.\n\n"
-        "Бонус начислим после проверки поста. Срок зависит от числа подписчиков."
-
+        "Перешлите официальный рекламный пост ByMeVPN в свой Telegram-канал и получите VPN за публикацию.\n\n"
+        "<blockquote>Пост должен оставаться опубликованным 30 дней. Бонус начислим после проверки поста; "
+        "его размер зависит от числа подписчиков канала.</blockquote>"
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Начать · указать канал", callback_data="ad_check_channel")],
+        [InlineKeyboardButton(text="Мои заявки", callback_data="ad_my_applications")],
         [InlineKeyboardButton(text="Размер бонуса", callback_data="ad_bonus_tiers")],
         [InlineKeyboardButton(text="← Назад", callback_data="free_vpn")],
     ])
