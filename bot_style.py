@@ -459,6 +459,7 @@ _DESTRUCTIVE_PREFIXES = (
 # Contextual help and informational navigation are not competing blue CTAs.
 _SECONDARY_CALLBACKS = frozenset({
     "about", "trouble", "legal", "partner_referrals_list",
+    "partner_payout_history", "payment_history", "notification_settings",
     "ad_my_applications", "key_history",
 })
 
@@ -473,6 +474,9 @@ _ACTION_ICONS = {
     "partner": "referrals",
     "partner_withdraw": "wallet",
     "partner_referrals_list": "history",
+    "partner_payout_history": "history",
+    "payment_history": "history",
+    "notification_settings": "notifications_on",
     "ad_program": "ads",
     "ad_check_channel": "check",
     "ad_bonus_tiers": "list",
