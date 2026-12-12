@@ -41,12 +41,21 @@ class TariffDesignTests(unittest.TestCase):
         )
         self.assertTrue(all(button.icon_custom_emoji_id for button in bonus_buttons))
 
-    def test_five_device_selector_is_short_and_three_plus_one_has_no_extra_claim(self):
-        keyboard = tariff_selection_kb(devices=5)
-        labels = {b.callback_data: b.text for b in buttons(keyboard)}
-        self.assertIn("5 устр.", labels["devtier_5"])
-        self.assertNotIn("оптимально", labels["devtier_5"].lower())
-        self.assertNotIn("выгодно", labels["tariff_3_5"].lower())
+    def test_device_allowance_is_selected_on_checkout_not_tariff_list(self):
+        keyboard = tariff_selection_kb(devices=2)
+        self.assertFalse(any((b.callback_data or "").startswith("devtier_") for b in buttons(keyboard)))
+        checkout = payment_kb(316, 120, devices=5, months=3)
+        labels = {b.callback_data: b.text for b in buttons(checkout)}
+        self.assertEqual(labels["tariff_3_5"], "✓ 5 устр.")
+        self.assertIn("tariff_3_2", labels)
+        self.assertIn("tariff_3_10", labels)
+
+    def test_rich_messages_collapse_blank_paragraph_spacing(self):
+        from bot_style import _html_with_explicit_line_breaks
+        self.assertEqual(
+            _html_with_explicit_line_breaks("Первая строка.\n\nВторая строка."),
+            "Первая строка.<br>Вторая строка.",
+        )
 
     def test_crypto_has_no_bitcoin_character(self):
         keyboard = payment_kb(316, 120, devices=2)
