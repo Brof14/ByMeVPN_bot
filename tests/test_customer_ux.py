@@ -42,7 +42,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
                     self.assertNotIn("Полная сумма указана", text)
 
     def test_tariff_copy_preserves_promo_duration_suffix(self):
-        self.assertIn("Промокод: тариф 3+1 мес.", _tariff_intro(2, promo_binding=3))
+        self.assertIn("Промокод: тариф 3 мес.", _tariff_intro(2, promo_binding=3))
 
     async def test_bot_identity_helper_uses_aiogram_cache_when_available(self):
         from utils import get_cached_bot_info
@@ -363,7 +363,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         actions = callbacks(tariff_selection_kb(devices=5))
         self.assertEqual(
             [a for a in actions if a.startswith("tariff_")],
-            ["tariff_1_5", "tariff_3_5", "tariff_6_5", "tariff_12_5"],
+            ["tariff_3_5", "tariff_6_5", "tariff_12_5"],
         )
         self.assertFalse(any(a.startswith("devtier_") for a in actions))
 
@@ -577,13 +577,10 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             if button.callback_data and button.callback_data.startswith("tariff_")
         ]
         three_months = next(button for button in tariff_buttons if button.callback_data == "tariff_3_2")
-        self.assertIn("3+1 мес. — 79 ₽/мес. · 316 ₽", three_months.text)
-        self.assertEqual(three_months.icon_custom_emoji_id, "6023826881160157558")
-        self.assertEqual(three_months.style, "primary")
-        self.assertEqual(
-            [button.style for button in tariff_buttons],
-            ["primary", "primary", "primary", "primary"],
-        )
+        self.assertIn("3 мес. — 79 ₽/мес. · 237 ₽", three_months.text)
+        self.assertEqual(three_months.icon_custom_emoji_id, "6023880246128810031")
+        self.assertIsNone(three_months.style)
+        self.assertEqual([button.style for button in tariff_buttons], [None, None, None])
 
     async def test_saved_sbp_method_without_title_is_still_manageable(self):
         sub = {
