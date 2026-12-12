@@ -725,7 +725,6 @@ async def _mobile_yookassa_order_matches(
 ) -> bool:
     """Verify a settled app invoice against its durable request and catalog."""
     from database import get_mobile_payment_request_by_invoice
-    from constants import TARIFF_DAYS
 
     order = await get_mobile_payment_request_by_invoice("yookassa", payment_id)
     months = {"1m": 1, "3m": 3, "6m": 6, "12m": 12}.get(order["plan_code"]) if order else None
@@ -747,7 +746,8 @@ async def _mobile_yookassa_order_matches(
         order["devices"] == devices,
         plan_code == metadata.get("plan_code"),
         metadata_months == months,
-        TARIFF_DAYS[months] == days == metadata_days,
+        days in {1: {30}, 3: {90, 120}, 6: {180, 240}, 12: {360, 450}}[months]
+        and days == metadata_days,
         amount_rub == metadata_amount > 0,
     ))
 
@@ -809,7 +809,6 @@ async def _mark_mobile_v2_yookassa_fulfilled(payment_id: str) -> bool:
 async def _mobile_crypto_order_matches(invoice_id: str, pending: dict) -> bool:
     """Verify a settled app Crypto Pay invoice against its durable request."""
     from database import get_mobile_payment_request_by_invoice
-    from constants import TARIFF_DAYS
 
     order = await get_mobile_payment_request_by_invoice("crypto", invoice_id)
     months = {"1m": 1, "3m": 3, "6m": 6, "12m": 12}.get(order["plan_code"]) if order else None
@@ -820,7 +819,7 @@ async def _mobile_crypto_order_matches(invoice_id: str, pending: dict) -> bool:
         order["provider"] == "crypto",
         order["payment_id"] == invoice_id,
         order["devices"] == int(pending["devices"]),
-        TARIFF_DAYS[months] == int(pending["days"]),
+        int(pending["days"]) in {1: {30}, 3: {90, 120}, 6: {180, 240}, 12: {360, 450}}[months],
         int(pending["amount_rub"]) > 0,
     ))
 
@@ -888,9 +887,18 @@ def _recurring_terms_for_saved_method(metadata: dict, paid_amount: int, paid_day
         if months not in (1, 3, 6, 12) or int(devices) not in VALID_DEVICE_LIMITS:
             return None
         expected_amount, expected_days = get_price_for_months(months, devices)
-        if int(raw_amount) != expected_amount or int(raw_days) != expected_days:
-            return None
-        return expected_amount, expected_days
+        disclosed = (int(raw_amount), int(raw_days))
+        if disclosed == (expected_amount, expected_days):
+            return disclosed
+
+        # Preserve the recurring terms already accepted by existing customers.
+        legacy = {
+            (1, 2): (89, 30), (1, 5): (109, 30), (1, 10): (129, 30),
+            (3, 2): (316, 120), (3, 5): (396, 120), (3, 10): (476, 120),
+            (6, 2): (552, 240), (6, 5): (712, 240), (6, 10): (872, 240),
+            (12, 2): (885, 450), (12, 5): (1185, 450), (12, 10): (1485, 450),
+        }
+        return disclosed if disclosed == legacy.get((months, devices)) else None
     except (ValueError, TypeError, OverflowError):
         return None
 
