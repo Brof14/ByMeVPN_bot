@@ -155,7 +155,7 @@ async def cb_partner_referrals_list(callback: CallbackQuery, bot: Bot):
             signup_status = (
                 "<b>+15 дней начислены</b>"
                 if user.get("signup_bonus_awarded")
-                else "Бонус за приглашение проверяется"
+                else "Регистрация учтена · начисление проверяется"
             )
             payment_count = int(user.get("payment_count") or 0)
             cash_earned = int(user.get("cash_earned_rub") or 0)
