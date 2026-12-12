@@ -1018,6 +1018,7 @@ def _support_center_keyboard() -> InlineKeyboardMarkup:
          InlineKeyboardButton(text="Устройства", callback_data="support_topic:devices")],
         [InlineKeyboardButton(text="Автопродление", callback_data="support_topic:autorenew"),
          InlineKeyboardButton(text="Безопасность ссылки", callback_data="support_topic:link")],
+        [InlineKeyboardButton(text="Моя подписка", callback_data="my_keys")],
         [InlineKeyboardButton(text="Написать в поддержку", url=support_url())],
         [InlineKeyboardButton(text="← Главное меню", callback_data="back_to_menu")],
     ])
@@ -1029,7 +1030,9 @@ async def cb_support(callback: CallbackQuery, bot: Bot):
     text = (
         "<b>Центр поддержки ByMeVPN</b>\n\n"
         "Выберите тему — здесь собраны ответы по подключению, подписке и оплате. "
-        "Если вопрос не решён, напишите специалисту поддержки."
+        "Если платёж прошёл, но доступ не появился, не оплачивайте повторно. "
+        "Автопродление можно отключить в настройках подписки; отключение не сокращает "
+        "уже оплаченный срок. Если вопрос не решён, напишите специалисту поддержки."
     )
     await send_with_photo(bot, callback, text, _support_center_keyboard(), photo=ABOUT)
 
