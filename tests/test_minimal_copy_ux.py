@@ -18,37 +18,38 @@ def actions(markup):
 
 
 class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
-    def test_device_choices_share_one_row_and_keep_all_plans(self):
+    def test_tariff_screen_shows_periods_and_checkout_owns_device_selection(self):
         for devices in (2, 5, 10):
             kb = tariff_selection_kb(devices)
-            self.assertEqual(
-                [[button.callback_data for button in row] for row in kb.inline_keyboard[:2]],
-                [["devtier_2", "devtier_5"], ["devtier_10"]],
-            )
-            selected_button = next(button for row in kb.inline_keyboard for button in row if button.callback_data == f"devtier_{devices}")
-            self.assertIn("✓", selected_button.text)
             self.assertEqual(
                 [callback for callback in actions(kb) if callback.startswith("tariff_")],
                 [f"tariff_{months}_{devices}" for months in (1, 3, 6, 12)],
             )
+            self.assertFalse(any(callback.startswith("devtier_") for callback in actions(kb)))
             self.assertNotIn("promo_enter", actions(kb))
-            self.assertEqual(len(kb.inline_keyboard), 7)
+            self.assertEqual(len(kb.inline_keyboard), 5)
             self.assertFalse(any(
                 button.web_app is not None
                 for row in kb.inline_keyboard for button in row
             ))
+        checkout = payment_kb(129, 30, devices=5, months=3)
+        self.assertEqual(
+            [callback for callback in actions(checkout) if callback.startswith("tariff_")],
+            ["tariff_3_2", "tariff_3_5", "tariff_3_10"],
+        )
+        self.assertIn("✓ 5 устр.", next(button.text for row in checkout.inline_keyboard for button in row if button.callback_data == "tariff_3_5"))
 
     def test_promo_is_on_payment_screen_before_providers(self):
         callbacks = actions(payment_kb(129, 30, devices=10))
         self.assertEqual(
             callbacks,
-            ["pay_stars", "pay_yookassa", "pay_crypto", "promo_enter", "devtier_10"],
+            ["tariff_1_2", "tariff_1_5", "tariff_1_10", "pay_stars", "pay_yookassa", "pay_crypto", "promo_enter", "back_to_menu"],
         )
 
     def test_renewal_intro_is_one_instruction(self):
         self.assertEqual(
             _tariff_intro(10, renewal=True),
-            "<b>Продление подписки</b>\n\nВыберите количество устройств и срок подписки.",
+            "<b>Продление подписки</b>\n\nВыберите срок продления. Сохранится лимит: 10 устройств.",
         )
 
     def test_full_checkout_discloses_recurring_charge_and_documents(self):
@@ -165,12 +166,13 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             await cb_faq(callback, object())
         text = send.await_args.args[2]
         keyboard = send.await_args.args[3]
-        self.assertIn("Не оплачивайте повторно", text)
+        self.assertIn("не платите повторно", text)
         self.assertIn("Отключение автопродления не сокращает", text)
         self.assertNotIn("Подарить VPN", text)
         self.assertIn("my_keys", actions(keyboard))
         self.assertIn("support_topic:refund", actions(keyboard))
-        self.assertEqual(send.await_args.kwargs["photo"], ABOUT)
+        from bot_assets import SUPPORT
+        self.assertEqual(send.await_args.kwargs["photo"], SUPPORT)
 
     async def test_payment_history_shows_only_the_current_users_ledger(self):
         from handlers.keys import cb_payment_history
