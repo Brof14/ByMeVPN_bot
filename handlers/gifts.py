@@ -93,7 +93,6 @@ async def cb_gift_buy(callback: CallbackQuery, bot: Bot):
 
 @router.callback_query(F.data.startswith("gift_period:"))
 async def cb_gift_period(callback: CallbackQuery, bot: Bot, state: FSMContext):
-    await safe_answer(callback)
     try:
         months = int((callback.data or "").split(":", 1)[1])
     except (TypeError, ValueError):
@@ -101,6 +100,7 @@ async def cb_gift_period(callback: CallbackQuery, bot: Bot, state: FSMContext):
     if months not in GIFT_MONTHS:
         await safe_answer(callback, "Выберите срок из списка.", alert=True)
         return
+    await safe_answer(callback)
 
     price, days = get_price_for_months(months, GIFT_DEVICES)
     await state.update_data(
@@ -147,7 +147,6 @@ async def _show_gift_payment(callback: CallbackQuery, bot: Bot, months: int, pay
 
 @router.callback_query(F.data.startswith("gift_pay:"))
 async def cb_gift_pay(callback: CallbackQuery, bot: Bot, state: FSMContext):
-    await safe_answer(callback)
     try:
         months = int((callback.data or "").split(":", 1)[1])
     except (TypeError, ValueError):
@@ -155,6 +154,7 @@ async def cb_gift_pay(callback: CallbackQuery, bot: Bot, state: FSMContext):
     if months not in GIFT_MONTHS:
         await safe_answer(callback, "Неизвестный срок подарка.", alert=True)
         return
+    await safe_answer(callback)
     if os.getenv("MOBILE_V2_WEBHOOK_GUARD_ENABLED") != "1":
         await send_with_photo(
             bot, callback,
@@ -348,7 +348,8 @@ async def msg_gift_redeem(message: Message, bot: Bot, state: FSMContext):
                 return
 
     keys = await get_user_keys(user_id)
-    active_keys = [key for key in keys if int(key.get("expiry") or 0) > int(time.time())]
+    now = int(time.time())
+    active_keys = [key for key in keys if int(key.get("expiry") or 0) > now]
     if len(active_keys) > 1:
         if claimed_now:
             await release_gift_claim(code)
@@ -358,10 +359,36 @@ async def msg_gift_redeem(message: Message, bot: Bot, state: FSMContext):
             "подарок останется доступен и не будет потерян."
         )
         return
-    device_limit = max(
-        [int(gift.get("devices") or GIFT_DEVICES)]
-        + [int(key.get("limit_ip") or GIFT_DEVICES) for key in active_keys]
+
+    # deliver_key extends the latest key within its seven-day grace window.
+    # Preserve that key's purchased allowance so a 2-device gift cannot
+    # downgrade an existing 5/10-device subscription.
+    extendable_keys = sorted(
+        [key for key in keys if int(key.get("expiry") or 0) > now - 7 * 86400],
+        key=lambda key: int(key.get("expiry") or 0),
+        reverse=True,
     )
+    device_limit = max(
+        int(gift.get("devices") or GIFT_DEVICES),
+        int(extendable_keys[0].get("limit_ip") or GIFT_DEVICES) if extendable_keys else GIFT_DEVICES,
+    )
+    if not extendable_keys:
+        try:
+            from xui_client import get_xui_client_details
+            panel_client = await get_xui_client_details(user_id)
+            if panel_client:
+                panel_limit = int(panel_client.get("limit_hwid") or panel_client.get("limit_ip") or 0)
+                device_limit = max(device_limit, panel_limit)
+        except Exception:
+            logger.exception("Could not verify legacy device allowance before gift redemption for user %s", user_id)
+            if claimed_now:
+                await release_gift_claim(code)
+            await state.clear()
+            await message.answer(
+                "Не удалось проверить текущий лимит устройств. Подарок не потерян — "
+                "попробуйте позже или обратитесь в поддержку."
+            )
+            return
     try:
         delivered = await deliver_key(
             bot=bot,
