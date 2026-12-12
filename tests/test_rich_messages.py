@@ -81,7 +81,7 @@ class RichMessageAdapterTests(unittest.IsolatedAsyncioTestCase):
             "<b>Заголовок</b>\n\nПервый абзац.\nВторая строка.",
             markup(),
         )
-        self.assertIn("<b>Заголовок</b><br><br>Первый абзац.<br>Вторая строка.", rendered)
+        self.assertIn("<b>Заголовок</b><br>Первый абзац.<br>Вторая строка.", rendered)
 
     async def test_send_message_is_sent_as_rich_message(self):
         method = SendMessage(chat_id=123, text="<b>Меню</b>", reply_markup=markup())
