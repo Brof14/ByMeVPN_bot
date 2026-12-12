@@ -42,7 +42,7 @@ from keyboards import (
 from utils import send_with_photo, safe_answer, get_cached_bot_info
 from async_utils import monitor_performance
 from bot_style import ICON_IDS, themed_button as InlineKeyboardButton
-from bot_assets import MENU, ABOUT, FREE_VPN
+from bot_assets import MENU, ABOUT, SUPPORT, FREE_VPN
 
 logger = logging.getLogger(__name__)
 router = Router()
@@ -1040,7 +1040,7 @@ async def cb_support(callback: CallbackQuery, bot: Bot):
         "Сначала проверьте статус подписки. Отключение автопродления не сокращает "
         "уже оплаченный срок.</blockquote>"
     )
-    await send_with_photo(bot, callback, text, _support_center_keyboard(), photo=ABOUT)
+    await send_with_photo(bot, callback, text, _support_center_keyboard(), photo=SUPPORT)
 
 
 @router.callback_query(F.data.startswith("support_topic:"))
@@ -1072,7 +1072,7 @@ async def cb_support_topic(callback: CallbackQuery, bot: Bot):
         [InlineKeyboardButton(text="← Центр поддержки", callback_data="support")],
         [InlineKeyboardButton(text="Главное меню", callback_data="back_to_menu")],
     ])
-    await send_with_photo(bot, callback, text, kb, photo=ABOUT)
+    await send_with_photo(bot, callback, text, kb, photo=SUPPORT)
 
 
 @router.callback_query(F.data == "faq")
@@ -1189,12 +1189,12 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
     text = (
         "<b>Бесплатные дни</b>\n\n"
         "<b>Подписка на канал</b>\n"
-        f"{channel_note}\n\n"
+        f"<blockquote>{channel_note}</blockquote>\n\n"
         "<b>Приглашения</b>\n"
-        "Пригласивший получает <b>+15 дней</b>, когда друг впервые запускает бота "
-        "по его ссылке. Дополнительно — <b>50% от каждой оплаты друга в рублях</b>.\n\n"
+        "<blockquote>Пригласивший получает <b>+15 дней</b>, когда друг впервые запускает бота "
+        "по его ссылке. Дополнительно — <b>50% от каждой оплаты друга в рублях</b>.</blockquote>\n\n"
         "<b>Реклама</b>\n"
-        "Бонусные дни за публикацию поста в своём канале."
+        "<blockquote>Бонусные дни за публикацию официального поста ByMeVPN в своём канале.</blockquote>"
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         *reward_rows,
