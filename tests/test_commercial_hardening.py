@@ -57,14 +57,12 @@ class CommercialNavigationTests(unittest.TestCase):
         menu = tariff_selection_kb(devices=2)
         labels = {b.callback_data: b.text for row in menu.inline_keyboard for b in row}
         for months, label, total in (
-            (1, "1 мес.", 89), (3, "3+1 мес.", 316),
-            (6, "6+2 мес.", 552), (12, "12+3 мес.", 885)
+            (3, "3 мес.", 237), (6, "6 мес.", 414), (12, "12 мес.", 708)
         ):
             text = labels[f"tariff_{months}_2"]
             self.assertIn(label, text)
             self.assertIn(f"{total:,}".replace(",", " ") + " ₽", text)
-            if months > 1:
-                self.assertNotIn("🎁", text)
+            self.assertNotIn("🎁", text)
 
     def test_connection_html_has_no_stale_apk_hardcoding(self):
         root = Path(__file__).resolve().parents[1]

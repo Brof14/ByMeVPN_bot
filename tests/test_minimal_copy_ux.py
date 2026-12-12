@@ -23,7 +23,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             kb = tariff_selection_kb(devices)
             self.assertEqual(
                 [callback for callback in actions(kb) if callback.startswith("tariff_")],
-                [f"tariff_{months}_{devices}" for months in (1, 3, 6, 12)],
+                [f"tariff_{months}_{devices}" for months in (3, 6, 12)],
             )
             self.assertFalse(any(callback.startswith("devtier_") for callback in actions(kb)))
             self.assertNotIn("promo_enter", actions(kb))
@@ -40,10 +40,10 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("✓ 5 устр.", next(button.text for row in checkout.inline_keyboard for button in row if button.callback_data == "tariff_3_5"))
 
     def test_promo_is_on_payment_screen_before_providers(self):
-        callbacks = actions(payment_kb(129, 30, devices=10))
+        callbacks = actions(payment_kb(297, 90, devices=10, months=3))
         self.assertEqual(
             callbacks,
-            ["tariff_1_2", "tariff_1_5", "tariff_1_10", "pay_stars", "pay_yookassa", "pay_crypto", "promo_enter", "buy_vpn"],
+            ["tariff_3_2", "tariff_3_5", "tariff_3_10", "pay_stars", "pay_yookassa", "pay_crypto", "promo_enter", "buy_vpn"],
         )
 
     def test_renewal_intro_is_one_instruction(self):
@@ -53,7 +53,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         )
 
     def test_full_checkout_discloses_recurring_charge_and_documents(self):
-        for months in (1, 3, 6, 12):
+        for months in (3, 6, 12):
             for devices in (2, 5, 10):
                 price, days = get_price_for_months(months, devices)
                 message = _checkout_confirmation_text({
@@ -67,12 +67,12 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
 
     def test_promo_discount_does_not_change_future_billing_disclosure(self):
         message = _checkout_confirmation_text({
-            "months": 3, "devices": 2, "price_rub": 221, "days": 125,
-            "original_price": 316,
+            "months": 3, "devices": 2, "price_rub": 166, "days": 95,
+            "original_price": 237,
         })
-        self.assertIn("К оплате: <b>221 ₽</b>", message)
-        self.assertIn("Без промокода: <s>316 ₽</s>", message)
-        self.assertIn("316 ₽ каждые 120 дней", message)
+        self.assertIn("К оплате: <b>166 ₽</b>", message)
+        self.assertIn("Без промокода: <s>237 ₽</s>", message)
+        self.assertIn("237 ₽ каждые 90 дней", message)
 
     def test_activation_uses_correct_day_word(self):
         for days, word in ((1, "день"), (2, "дня"), (3, "дня"), (11, "дней"), (21, "день"), (124, "дня")):
@@ -99,7 +99,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_checkout_confirmation_keeps_photo_and_edits_current_screen(self):
         callback = SimpleNamespace()
-        data = {"months": 1, "devices": 2, "price_rub": 79, "days": 30}
+        data = {"months": 3, "devices": 2, "price_rub": 237, "days": 90}
         with patch("handlers.buy.send_with_photo", new=AsyncMock()) as send:
             await _show_checkout(object(), callback, object(), data)
         self.assertIs(send.await_args.args[1], callback)
@@ -170,7 +170,11 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Отключение автопродления не сокращает", text)
         self.assertNotIn("Подарить VPN", text)
         self.assertIn("my_keys", actions(keyboard))
-        self.assertIn("support_topic:refund", actions(keyboard))
+        self.assertEqual(
+            [action for action in actions(keyboard) if action.startswith("support_category:")],
+            ["support_category:connection", "support_category:subscription",
+             "support_category:payment", "support_category:account"],
+        )
         from bot_assets import SUPPORT
         self.assertEqual(send.await_args.kwargs["photo"], SUPPORT)
 

@@ -16,18 +16,15 @@ class ConversionUXTests(unittest.TestCase):
         self.assertEqual(rows[-1][0].callback_data, "back_to_menu")
 
     def test_tariffs_show_real_payable_total_and_monthly_rate(self):
-        for limit, totals in [(2, (89, 316, 552, 885)), (5, (109, 396, 712, 1185)), (10, (129, 476, 872, 1485))]:
+        for limit, totals in [(2, (237, 414, 708)), (5, (297, 534, 948)), (10, (357, 654, 1188))]:
             kb = tariff_selection_kb(devices=limit)
             actions = {b.callback_data: b.text for row in kb.inline_keyboard for b in row if b.callback_data}
-            for months, rubles in zip((1, 3, 6, 12), totals):
+            for months, rubles in zip((3, 6, 12), totals):
                 text = actions[f"tariff_{months}_{limit}"]
                 total = f"{rubles:,}".replace(",", " ")
-                if months > 1:
-                    self.assertIn(f"{months}+{(1 if months == 3 else 2 if months == 6 else 3)} мес. —", text)
-                    self.assertIn(f"{rubles // (months + {3: 1, 6: 2, 12: 3}[months])} ₽/мес.", text)
-                    self.assertIn(f"· {total} ₽", text)
-                else:
-                    self.assertEqual(text, f"1 мес. — {total} ₽")
+                self.assertIn(f"{months} мес. —", text)
+                self.assertIn(f"{rubles // months} ₽/мес.", text)
+                self.assertIn(f"· {total} ₽", text)
 
 
 class OrganicGrowthMetricsTests(unittest.IsolatedAsyncioTestCase):

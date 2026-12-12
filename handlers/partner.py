@@ -68,11 +68,10 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
     )
     text = (
         "<b>Партнёрская программа</b>\n\n"
-        "<blockquote><b>+15 дней</b> за первого приглашённого.\n"
-        "<b>50%</b> с каждой его успешной оплаты в рублях (Telegram Stars не учитываются).</blockquote>\n\n"
-        f"Переходы: <b>{total_clicks}</b>\n"
+        "<b>+15 дней</b> за первого приглашённого.\n"
+        "<b>50%</b> с его успешных оплат в рублях. Telegram Stars не учитываются.\n\n"
         f"Приглашено: <b>{registrations}</b> · оплатили: <b>{paid_referrals}</b>\n"
-        f"Доступно к выводу: <b>{balance_rub} ₽</b>"
+        f"К выводу: <b>{balance_rub} ₽</b>"
         f"{balance_note}"
         f"{pending_note}"
     )
@@ -101,8 +100,8 @@ async def cb_partner_payout_history(callback: CallbackQuery, bot: Bot):
             date = format_timestamp(int(item.get("created") or 0)) if item.get("created") else "Дата не указана"
             status = labels.get(str(item.get("status") or "").lower(), "Статус уточняется")
             lines.append(
-                f"\n<blockquote><b>{int(item.get('amount') or 0)} ₽</b> · {status}\n"
-                f"{date} · заявка №{int(item.get('id') or 0)}</blockquote>"
+                f"\n<b>{int(item.get('amount') or 0)} ₽</b> · {status}\n"
+                f"{date} · заявка №{int(item.get('id') or 0)}"
             )
         text = "\n".join(lines)
     rows = []

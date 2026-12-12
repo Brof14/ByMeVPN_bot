@@ -17,34 +17,33 @@ class TariffDesignTests(unittest.TestCase):
         labels = {b.callback_data: b.text for b in buttons(
             tariff_selection_kb(devices=2, discount_percent=30, promo_tariff_months=3)
         )}
-        self.assertIn("89 ₽", labels["tariff_1_2"])
+        self.assertNotIn("tariff_1_2", labels)
         self.assertIn("55 ₽/мес.", labels["tariff_3_2"])
-        self.assertNotIn("−30%", labels["tariff_1_2"])
         self.assertIn("−30%", labels["tariff_3_2"])
 
-    def test_tariffs_show_monthly_rates_and_highlight_bonus_months(self):
+    def test_tariffs_show_only_paid_months_and_monthly_rates(self):
         keyboard = tariff_selection_kb(devices=2)
         labels = {b.callback_data: b.text for b in buttons(keyboard)}
-        self.assertIn("3+1 мес.", labels["tariff_3_2"])
-        self.assertIn("6+2 мес.", labels["tariff_6_2"])
-        self.assertIn("12+3 мес.", labels["tariff_12_2"])
+        self.assertIn("3 мес.", labels["tariff_3_2"])
+        self.assertIn("6 мес.", labels["tariff_6_2"])
+        self.assertIn("12 мес.", labels["tariff_12_2"])
         self.assertIn("59 ₽/мес.", labels["tariff_12_2"])
         discounted = {b.callback_data: b.text for b in buttons(tariff_selection_kb(devices=2, discount_percent=100))}
         self.assertNotIn("Выгоднее", discounted["tariff_12_2"])
-        self.assertIn("· 316 ₽", labels["tariff_3_2"])
+        self.assertIn("· 237 ₽", labels["tariff_3_2"])
         with patch.dict(os.environ, {"BOT_PREMIUM_BUTTON_ICONS": "1"}):
             premium = tariff_selection_kb(devices=2)
-        bonus_buttons = [b for b in buttons(premium) if b.callback_data and b.callback_data.startswith("tariff_") and not b.callback_data.startswith("tariff_1_")]
+        tariff_buttons = [b for b in buttons(premium) if b.callback_data and b.callback_data.startswith("tariff_")]
         self.assertEqual(
-            [b.icon_custom_emoji_id for b in bonus_buttons],
-            ["6023826881160157558"] * 3,
+            [b.icon_custom_emoji_id for b in tariff_buttons],
+            [ICON_IDS["tariff_1"]] * 3,
         )
-        self.assertTrue(all(button.icon_custom_emoji_id for button in bonus_buttons))
+        self.assertTrue(all(button.icon_custom_emoji_id for button in tariff_buttons))
 
     def test_device_allowance_is_selected_on_checkout_not_tariff_list(self):
         keyboard = tariff_selection_kb(devices=2)
         self.assertFalse(any((b.callback_data or "").startswith("devtier_") for b in buttons(keyboard)))
-        checkout = payment_kb(316, 120, devices=5, months=3)
+        checkout = payment_kb(237, 90, devices=5, months=3)
         labels = {b.callback_data: b.text for b in buttons(checkout)}
         self.assertEqual(labels["tariff_3_5"], "✓ 5 устр.")
         self.assertIn("tariff_3_2", labels)
@@ -58,9 +57,9 @@ class TariffDesignTests(unittest.TestCase):
         )
 
     def test_crypto_has_no_bitcoin_character(self):
-        keyboard = payment_kb(316, 120, devices=2)
+        keyboard = payment_kb(237, 90, devices=2)
         crypto = next(b for b in buttons(keyboard) if b.callback_data == "pay_crypto")
-        self.assertEqual(crypto.text, "CryptoBot · 316 ₽")
+        self.assertEqual(crypto.text, "CryptoBot · 237 ₽")
         self.assertEqual(buttons(keyboard)[-1].text, "← Назад")
 
     def test_back_is_always_last_separate_row(self):

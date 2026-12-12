@@ -365,23 +365,7 @@ async def _send_main_menu(
                     )
             else:
                 text = "<b>Подписка активна</b>\n\nОткройте «Подписка», чтобы подключить устройство или посмотреть срок действия."
-        # Show a real saved renewal state, not an alarming "unknown" label.
-        if len(active_keys) == 1:
-            try:
-                from database import get_auto_renew_subscription
-                renewal = await get_auto_renew_subscription(
-                    user_id, int(active_keys[0]["id"]),
-                )
-                if renewal:
-                    renewal_state = (
-                        "включено"
-                        if renewal.get("status") == "active"
-                        and renewal.get("payment_method_id")
-                        else "выключено"
-                    )
-                    text += f"\nАвтопродление: <b>{renewal_state}</b>"
-            except Exception:
-                logger.debug("Could not load renewal status on the home screen")
+        # Billing controls and renewal status belong inside subscription details.
         # Sign the HOME URL before rendering the keyboard. Telegram cannot
         # open an arbitrary HTTPS site through answerCallbackQuery.url; a real
         # URL button is required for one-tap navigation without extra messages.
@@ -948,15 +932,10 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "<b>ByMeVPN</b>\n\n"
-        "VPN для повседневного использования на телефоне и компьютере. "
-        "Управление подпиской и помощь доступны прямо в Telegram.\n\n"
-        "<blockquote><b>Скорость. Анонимность. Честность.</b></blockquote>\n\n"
-        "<b>Подключение</b>\n"
-        "Приложения доступны для Android и Windows. Для других платформ "
-        "используйте совместимый VPN-клиент и инструкцию на странице подключения.\n\n"
-        "<b>Подписка</b>\n"
-        "Лимиты — 2, 5 или 10 устройств. Перед оплатой бот показывает срок, "
-        "полную сумму и условия выбранного способа оплаты."
+        "VPN для телефона и компьютера. Подпиской и поддержкой можно управлять прямо в Telegram.\n\n"
+        "<b>Скорость. Анонимность. Честность.</b>\n\n"
+        "Приложения доступны для Android и Windows. Другие платформы подключаются через совместимый VPN-клиент.\n\n"
+        "Тарифы: 2, 5 или 10 устройств. Полная стоимость показывается до оплаты."
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -1012,6 +991,19 @@ _SUPPORT_TOPICS = {
         "и укажите дату, сумму и способ оплаты — специалист проверит операцию и подскажет дальнейшие действия. "
         "Не отправляйте полный номер карты, CVC или коды подтверждения."
     ),
+    "account": (
+        "Не получается войти в аккаунт",
+        "Откройте бота ByMeVPN и отправьте /start. Если подписка уже оформлена, "
+        "используйте тот же Telegram-аккаунт, с которого проходила оплата. "
+        "Если доступ не появился, напишите в поддержку."
+    ),
+}
+
+_SUPPORT_CATEGORIES = {
+    "connection": ("Подключение", ("connection", "not_connecting")),
+    "subscription": ("Подписка", ("devices", "link")),
+    "payment": ("Оплата", ("payment", "autorenew", "refund")),
+    "account": ("Аккаунт", ("account",)),
 }
 
 
@@ -1026,17 +1018,30 @@ def _support_center_keyboard() -> InlineKeyboardMarkup:
 
 def _support_faq_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="Как подключиться", callback_data="support_topic:connection"),
-         InlineKeyboardButton(text="Не подключается", callback_data="support_topic:not_connecting")],
-        [InlineKeyboardButton(text="Ещё устройство", callback_data="support_topic:devices"),
-         InlineKeyboardButton(text="Ссылка стала известна", callback_data="support_topic:link")],
-        [InlineKeyboardButton(text="Оплата и доступ", callback_data="support_topic:payment"),
-         InlineKeyboardButton(text="Автопродление", callback_data="support_topic:autorenew")],
-        [InlineKeyboardButton(text="Возврат средств", callback_data="support_topic:refund")],
+        [InlineKeyboardButton(text="Подключение", callback_data="support_category:connection")],
+        [InlineKeyboardButton(text="Подписка", callback_data="support_category:subscription")],
+        [InlineKeyboardButton(text="Оплата", callback_data="support_category:payment")],
+        [InlineKeyboardButton(text="Аккаунт", callback_data="support_category:account")],
         [InlineKeyboardButton(text="Моя подписка", callback_data="my_keys")],
         [InlineKeyboardButton(text="Написать в поддержку", url=support_url())],
         [InlineKeyboardButton(text="← К поддержке", callback_data="support")],
     ])
+
+
+def _support_category_keyboard(category: str) -> InlineKeyboardMarkup:
+    _, topics = _SUPPORT_CATEGORIES[category]
+    rows = [
+        [InlineKeyboardButton(
+            text=_SUPPORT_TOPICS[topic][0],
+            callback_data=f"support_topic:{topic}",
+        )]
+        for topic in topics
+    ]
+    rows.extend([
+        [InlineKeyboardButton(text="← Частые вопросы", callback_data="support_faq")],
+        [InlineKeyboardButton(text="Написать в поддержку", url=support_url())],
+    ])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 @router.callback_query(F.data == "support")
@@ -1054,11 +1059,29 @@ async def cb_support_faq(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "<b>Частые вопросы</b>\n\n"
-        "Выберите тему — откроется короткая инструкция.\n\n"
-        "<blockquote>Если платёж прошёл, но доступ не появился, не платите повторно. "
-        "Сначала проверьте статус подписки. Отключение автопродления не сокращает оплаченный срок.</blockquote>"
+        "Выберите раздел — внутри собраны короткие инструкции.\n\n"
+        "Если платёж прошёл, а доступ не появился, не платите повторно. "
+        "Отключение автопродления не сокращает оплаченный срок."
     )
     await send_with_photo(bot, callback, text, _support_faq_keyboard(), photo=SUPPORT)
+
+
+@router.callback_query(F.data.startswith("support_category:"))
+async def cb_support_category(callback: CallbackQuery, bot: Bot):
+    await safe_answer(callback)
+    category = (callback.data or "").split(":", 1)[1]
+    item = _SUPPORT_CATEGORIES.get(category)
+    if not item:
+        await send_with_photo(
+            bot, callback, "Не удалось открыть этот раздел.",
+            _support_faq_keyboard(), photo=SUPPORT,
+        )
+        return
+    title, _ = item
+    await send_with_photo(
+        bot, callback, f"<b>{title}</b>\n\nВыберите вопрос.",
+        _support_category_keyboard(category), photo=SUPPORT,
+    )
 
 
 @router.callback_query(F.data.startswith("support_topic:"))
@@ -1083,6 +1106,7 @@ async def cb_support_topic(callback: CallbackQuery, bot: Bot):
         "autorenew": "subscription",
         "link": "account",
         "refund": "payment",
+        "account": "account",
     }[topic]
     text = f"<b>{title}</b>\n\n{body}"
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -1207,12 +1231,11 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
     text = (
         "<b>Бесплатные дни</b>\n\n"
         "<b>Подписка на канал</b>\n"
-        f"<blockquote>{channel_note}</blockquote>\n\n"
+        f"{channel_note}\n\n"
         "<b>Приглашения</b>\n"
-        "<blockquote>Пригласивший получает <b>+15 дней</b>, когда друг впервые запускает бота "
-        "по его ссылке. Дополнительно — <b>50% от каждой оплаты друга в рублях</b>.</blockquote>\n\n"
+        "+15 дней за первого приглашённого и 50% от его оплат в рублях.\n\n"
         "<b>Реклама</b>\n"
-        "<blockquote>Бонусные дни за публикацию официального поста ByMeVPN в своём канале.</blockquote>"
+        "VPN за публикацию официального поста ByMeVPN в своём канале."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         *reward_rows,

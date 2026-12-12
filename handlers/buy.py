@@ -89,7 +89,7 @@ async def _block_unresolved_access_payment(callback: CallbackQuery) -> bool:
 def _promo_purchase_keyboard(months: int | None = None, devices: int = DEFAULT_DEVICE_LIMIT) -> InlineKeyboardMarkup:
     """Return to the already chosen plan, or let the customer choose another."""
     rows = []
-    if months in (1, 3, 6, 12):
+    if months in (3, 6, 12):
         rows.append([InlineKeyboardButton(
             text="Проверить заказ", callback_data=f"tariff_{months}_{validate_device_limit(devices)}",
         )])
@@ -107,10 +107,8 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
         "лимит можно изменить перед оплатой."
     )
     text = f"<b>{title}</b>\n\n{instruction}"
-    if promo_binding in (1, 3, 6, 12):
-        bonus = TARIFF_BONUS_MONTHS[promo_binding]
-        term = f"{promo_binding}+{bonus}" if bonus else "1"
-        text += f"\n\nПромокод: тариф {term} мес."
+    if promo_binding in (3, 6, 12):
+        text += f"\n\nПромокод: тариф {promo_binding} мес."
     return text
 
 
@@ -119,8 +117,7 @@ def _checkout_confirmation_text(data: dict) -> str:
     months = int(data["months"])
     devices = int(data["devices"])
     price_rub = int(data["price_rub"])
-    bonus = TARIFF_BONUS_MONTHS[months]
-    term = f"{months}+{bonus} мес." if bonus else "1 месяц"
+    term = f"{months} мес."
     recurring_price, recurring_days = get_price_for_months(months, devices)
     actual_days = int(data.get("days") or recurring_days)
     if actual_days != recurring_days:
@@ -128,12 +125,9 @@ def _checkout_confirmation_text(data: dict) -> str:
         term += f" ({actual_days} дней с промокодом)"
     lines = [
         "<b>Подтверждение подписки</b>",
-        "",
-        "<blockquote>",
         f"Срок: <b>{term}</b>",
         f"Устройства: <b>{devices}</b>",
         f"К оплате: <b>{price_rub} ₽</b>",
-        "</blockquote>",
     ]
     original = int(data.get("original_price") or price_rub)
     if original > price_rub:
@@ -142,10 +136,9 @@ def _checkout_confirmation_text(data: dict) -> str:
         lines.append("Промокод для другого срока не применён.")
     lines.extend([
         "",
-        "<blockquote>При оплате через ЮKassa включается автопродление: "
-        f"<b>{recurring_price} ₽ каждые {recurring_days} дней</b> "
-        "после окончания оплаченного срока. Отключить его можно в настройках подписки.</blockquote>",
-        "<blockquote>Telegram Stars и CryptoBot — без автопродления.</blockquote>",
+        f"ЮKassa: автопродление — <b>{recurring_price} ₽ за {recurring_days} дней</b>. "
+        "Отключить его можно в настройках подписки.",
+        "Telegram Stars и CryptoBot — разовые платежи, без автопродления.",
         "",
         "Оплачивая подписку, вы принимаете "
         "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a> "
@@ -183,14 +176,14 @@ async def cb_enter_promo(callback: CallbackQuery, bot: Bot, state: FSMContext):
     data = await state.get_data()
     months = data.get("months")
     devices = validate_device_limit(data.get("devices", DEFAULT_DEVICE_LIMIT))
-    back = f"tariff_{months}_{devices}" if months in (1, 3, 6, 12) else "buy_vpn"
+    back = f"tariff_{months}_{devices}" if months in (3, 6, 12) else "buy_vpn"
     await state.set_state(PromoFlow.waiting_code)
     await send_with_photo(
         bot, callback,
         "<b>Промокод</b>\n\nОтправьте код одним сообщением.",
         InlineKeyboardMarkup(inline_keyboard=[[
             InlineKeyboardButton(
-                text="← К оплате" if months in (1, 3, 6, 12) else "← К тарифам",
+                text="← К оплате" if months in (3, 6, 12) else "← К тарифам",
                 callback_data=back,
             ),
         ]]),
@@ -269,7 +262,14 @@ async def cb_select_tariff(callback: CallbackQuery, bot: Bot, state: FSMContext)
         return
     parts = callback.data.split("_")
     months = int(parts[1])
-    
+    if months not in (3, 6, 12):
+        await send_with_photo(
+            bot, callback,
+            "Этот срок больше недоступен. Выберите тариф на 3, 6 или 12 месяцев.",
+            tariff_selection_kb(), photo=PLANS,
+        )
+        return
+
     data = await state.get_data()
     if len(parts) >= 3:
         devices = validate_device_limit(int(parts[2]))
@@ -1168,7 +1168,7 @@ async def _activate_promo_code(bot: Bot, target, state: FSMContext, code: str) -
     current = await state.get_data()
     selected_months = current.get("months")
     preview = ""
-    if selected_months in (1, 3, 6, 12):
+    if selected_months in (3, 6, 12):
         months = int(selected_months)
         binding = promo.get("tariff_binding")
         if binding is None or int(binding) == months:
@@ -1198,7 +1198,7 @@ async def _activate_promo_code(bot: Bot, target, state: FSMContext, code: str) -
            if preview and "Для выбранного срока:" in preview
            else "Цена и срок пересчитаются при выборе тарифа."),
         _promo_purchase_keyboard(
-            int(selected_months) if selected_months in (1, 3, 6, 12)
+            int(selected_months) if selected_months in (3, 6, 12)
             and (promo.get("tariff_binding") is None or int(promo["tariff_binding"]) == int(selected_months))
             else None,
             validate_device_limit(current.get("devices", DEFAULT_DEVICE_LIMIT)),

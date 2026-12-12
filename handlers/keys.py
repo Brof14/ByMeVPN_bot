@@ -349,7 +349,7 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
     expiry_label = "Действует до" if active else "Истекла"
     status_lines.append(f"{expiry_label}: <b>{fmt_expiry_msk(k['expiry'])}</b>")
     device_text = "\n".join(device_lines)
-    text = "<blockquote>" + "\n".join(status_lines) + "</blockquote>"
+    text = "\n".join(status_lines)
     if device_text:
         text += f"\n\n{device_text}"
     link_seed = ""
@@ -396,7 +396,8 @@ async def _key_devices_view(user_id: int, key: dict, page: int = 0) -> tuple[str
         allowance_line = "Лимит тарифа определяется выбранной подпиской."
     lines = [
         "<b>Устройства</b>",
-        f"<blockquote>{allowance_line}\nКаждое подключённое устройство занимает одно место в лимите.</blockquote>",
+        allowance_line,
+        "Каждое подключённое устройство занимает одно место в лимите.",
     ]
     if devices:
         lines.extend(["", "Выберите устройство для управления."])
@@ -617,7 +618,11 @@ async def cb_key_diagnostics(callback: CallbackQuery, bot: Bot):
         if isinstance(devices, dict):
             registered = len(devices.get("devices") or [])
             limit = int(devices.get("limit_hwid") or 0)
-            device_line = f"Устройства: <b>{registered} из {limit}</b>." if limit else f"Сохранено устройств: <b>{registered}</b>."
+            device_line = (
+                f"Сохранено устройств: <b>{registered}</b>. "
+                f"Лимит тарифа: <b>до {limit}</b>."
+                if limit else f"Сохранено устройств: <b>{registered}</b>."
+            )
     except Exception as exc:
         logger.warning("Connection diagnostics failed (%s)", type(exc).__name__)
 
@@ -792,8 +797,8 @@ def _get_payment_methods_text(
     if not card_title:
         return (
             "<b>Автопродление</b>\n\n"
-            "<blockquote>Не подключено. При оплате через ЮKassa оно включается автоматически. "
-            "Telegram Stars и CryptoBot — разовые платежи.</blockquote>"
+            "Не подключено. При оплате через ЮKassa оно включается автоматически. "
+            "Telegram Stars и CryptoBot — разовые платежи."
         )
 
     active = bool(sub and sub.get("status") == "active")
@@ -802,7 +807,7 @@ def _get_payment_methods_text(
     if active and sub.get("ambiguous_key"):
         return (
             "<b>Автопродление</b>\n\n"
-            f"<blockquote>Способ оплаты: <b>{escape(card_title)}</b></blockquote>\n"
+            f"Способ оплаты: <b>{escape(card_title)}</b>\n"
             "Нельзя однозначно выбрать подписку: возможно, их несколько. До уточнения новых списаний не будет."
         )
 
@@ -819,7 +824,7 @@ def _get_payment_methods_text(
         lines.append("Новых списаний не будет.")
         if expiry_str:
             lines.append(f"Доступ действует до <b>{expiry_str}</b>.")
-    return "<b>Автопродление</b>\n\n<blockquote>" + "\n".join(lines) + "</blockquote>"
+    return "<b>Автопродление</b>\n\n" + "\n".join(lines)
 
 
 async def _load_autorenew_context(user_id: int, key_id: int) -> tuple[dict | None, str, str]:
