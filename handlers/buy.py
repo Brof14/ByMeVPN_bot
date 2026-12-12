@@ -125,7 +125,7 @@ def _checkout_confirmation_text(data: dict) -> str:
         "",
         "<blockquote>",
         f"Срок: <b>{term}</b>",
-        f"Устройства: <b>до {devices}</b>",
+        f"Устройства: <b>{devices}</b>",
         f"К оплате: <b>{price_rub} ₽</b>",
         "</blockquote>",
     ]
