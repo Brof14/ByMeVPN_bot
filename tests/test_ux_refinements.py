@@ -280,8 +280,8 @@ class AdForwardingTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(kb.inline_keyboard[2][0].icon_custom_emoji_id, "5771695636411847302")
 
 
-    async def test_support_hub_exposes_verified_faq_topics_and_contact(self):
-        from handlers.start import cb_support, cb_support_topic
+    async def test_support_hub_groups_topics_under_faq_and_keeps_contact(self):
+        from handlers.start import cb_support, cb_support_faq, cb_support_topic
         callback = SimpleNamespace(
             from_user=SimpleNamespace(id=123),
             data="support_topic:autorenew",
@@ -294,11 +294,16 @@ class AdForwardingTests(unittest.IsolatedAsyncioTestCase):
             await cb_support(callback, object())
             markup = send.await_args.args[3]
             labels = [button.text for row in markup.inline_keyboard for button in row]
-            self.assertIn("Как подключиться", labels)
-            self.assertIn("Не подключается", labels)
-            self.assertIn("Оплата и доступ", labels)
-            self.assertIn("Написать в поддержку", labels)
-            self.assertEqual(markup.inline_keyboard[-1][0].callback_data, "back_to_menu")
+            self.assertEqual(labels, ["Частые вопросы", "Написать в поддержку", "← Главное меню"])
+            self.assertEqual(markup.inline_keyboard[0][0].callback_data, "support_faq")
+            await cb_support_faq(callback, object())
+            faq_markup = send.await_args.args[3]
+            faq_labels = [button.text for row in faq_markup.inline_keyboard for button in row]
+            self.assertIn("Как подключиться", faq_labels)
+            self.assertIn("Не подключается", faq_labels)
+            self.assertIn("Оплата и доступ", faq_labels)
+            self.assertIn("Написать в поддержку", faq_labels)
+            self.assertEqual(faq_markup.inline_keyboard[-1][0].callback_data, "support")
             await cb_support_topic(callback, object())
             topic_text = send.await_args.args[2]
             self.assertIn("не сокращает уже оплаченный срок", topic_text)
