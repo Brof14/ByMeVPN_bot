@@ -133,7 +133,7 @@ async def _show_gift_payment(callback: CallbackQuery, bot: Bot, months: int, pay
     text = (
         "<b>Оплата подарка</b>\n\n"
         f"Подарок: <b>{_period_label(months)}</b> · {days} дней · до {GIFT_DEVICES} устройств.\n"
-        f"К оплате: <b>{price} ₽</b> через ЮKassa. Автопродление не включается.\n\n"
+        f"К оплате: <b>{price} ₽</b> через ЮKassa, без автопродления.\n\n"
         "<blockquote>После подтверждения оплаты бот отправит код в этот чат. "
         "Перешлите его получателю — активировать код можно в разделе «Подарки».</blockquote>"
     )
