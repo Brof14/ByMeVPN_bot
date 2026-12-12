@@ -138,8 +138,10 @@ def _checkout_summary_text(data: dict) -> str:
     original = int(data.get("original_price") or price_rub)
     if original > price_rub:
         lines.append(f"Без промокода: <s>{original} ₽</s>")
+    if data.get("promo_mismatch"):
+        lines.append("Промокод для другого срока не применён.")
     lines.extend(["", "Проверьте параметры заказа и перейдите к выбору способа оплаты."])
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def _payment_method_text(data: dict) -> str:
@@ -166,7 +168,7 @@ def _payment_method_text(data: dict) -> str:
     original = int(data.get("original_price") or price_rub)
     if original > price_rub:
         lines.insert(4, f"Без промокода: <s>{original} ₽</s>")
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def _checkout_confirmation_text(data: dict) -> str:
