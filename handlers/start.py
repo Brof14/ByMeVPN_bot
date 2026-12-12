@@ -1222,12 +1222,11 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
     else:
         reward_rows = [[
             InlineKeyboardButton(
-                text="Подписаться на канал", url=CHANNEL_BONUS_URL,
+                text="Подписаться на канал", url=CHANNEL_BONUS_URL, style="primary",
             ),
         ]]
         channel_note = (
-            "Подпишитесь на канал ByMeVPN, затем вернитесь в главное меню и снова откройте "
-            "«Бесплатные дни» — проверим подписку и автоматически начислим <b>+15 дней</b>. "
+            "Подпишитесь на канал ByMeVPN и вернитесь сюда — начислим <b>+15 дней</b>. "
             "При отписке неиспользованный остаток бонуса отзывается."
         )
 
