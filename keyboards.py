@@ -148,21 +148,12 @@ def tariff_selection_kb(
     devices: int = DEFAULT_DEVICE_LIMIT, discount_percent: int = 0,
     promo_tariff_months: int | None = None,
 ) -> InlineKeyboardMarkup:
-    """Tariff selection with device tiers and actual subscription durations."""
+    """Show the standard term prices first; device count is chosen at checkout."""
     devices = validate_device_limit(devices)
     kb = InlineKeyboardBuilder()
 
-    # Keep the common device tiers side by side and the 10-device option below.
-    for row in ((2, 5), (10,)):
-        kb.row(*[
-            InlineKeyboardButton(
-                text=f"{'✓ ' if count == devices else ''}{count} устр.",
-                callback_data=f"devtier_{count}",
-            )
-            for count in row
-        ])
-
-    # The monthly rate applies to the complete 1 / 4 / 8 / 15-month package,
+    # The first tariff screen stays comparable and uncluttered. Device tiers
+    # are selected on the checkout screen, before a payment provider is chosen.
     # including its advertised bonus months. Never hide the total to pay.
     for months in (1, 3, 6, 12):
         total_price, _ = get_price_for_months(months, devices)
@@ -194,10 +185,17 @@ def tariff_selection_kb(
 
 def payment_kb(
     price_rub: int, days: int, devices: int = DEFAULT_DEVICE_LIMIT,
-    yookassa_url: str = "",
+    yookassa_url: str = "", months: int = 1,
 ) -> InlineKeyboardMarkup:
-    """Show payment providers; YooKassa auto-renew is enabled by default."""
+    """Choose device allowance, then select a payment provider."""
     kb = InlineKeyboardBuilder()
+    kb.row(*[
+        InlineKeyboardButton(
+            text=f"{'✓ ' if count == devices else ''}{count} устр.",
+            callback_data=f"tariff_{int(months)}_{count}",
+        )
+        for count in (2, 5, 10)
+    ])
     kb.row(InlineKeyboardButton(
         text=f"Telegram Stars · {price_rub} зв.",
         callback_data="pay_stars",
