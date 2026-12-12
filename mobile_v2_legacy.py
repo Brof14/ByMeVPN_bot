@@ -28,8 +28,26 @@ CATALOG = {
         "days": days,
         "price_rub": get_price_for_months(months, devices)[0],
     }
-    for period, months, days in (("3m", 3, 90), ("6m", 6, 180), ("12m", 12, 360))
+    for period, months, days in (("1m", 1, 30), ("3m", 3, 90), ("6m", 6, 180), ("12m", 12, 360))
     for devices in (2, 5, 10)
+}
+
+# Existing invoices may still settle on the terms stored when they were created.
+LEGACY_CATALOG = {
+    f"{period}_d{devices}": {
+        "plan_code": f"{period}_d{devices}",
+        "months": months,
+        "devices": devices,
+        "days": days,
+        "price_rub": price,
+    }
+    for period, months, days, prices in (
+        ("1m", 1, 30, {2: 89, 5: 109, 10: 129}),
+        ("3m", 3, 120, {2: 316, 5: 396, 10: 476}),
+        ("6m", 6, 240, {2: 552, 5: 712, 10: 872}),
+        ("12m", 12, 450, {2: 885, 5: 1185, 10: 1485}),
+    )
+    for devices, price in prices.items()
 }
 
 
@@ -332,7 +350,13 @@ async def validate_yookassa_mobile_payment(payment: dict) -> bool:
             return False
         if row[6] not in (None, invoice) or row[5] not in ("creating", "pending", "fulfilled"):
             return False
-        plan = CATALOG.get(row[1])
+        candidates = (CATALOG.get(row[1]), LEGACY_CATALOG.get(row[1]))
+        plan = next((
+            item for item in candidates
+            if item and item["months"] == int(metadata.get("months", -1))
+            and item["days"] == row[3] and item["devices"] == row[4]
+            and item["price_rub"] == row[2]
+        ), None)
         amount = Decimal(str((payment.get("amount") or {}).get("value", "0")))
         valid = bool(plan and metadata.get("mobile_order") == row[7] == hashlib.sha256(
             f"{row[0]}:{row[8]}".encode()
@@ -340,11 +364,6 @@ async def validate_yookassa_mobile_payment(payment: dict) -> bool:
             and int(metadata.get("days", -1)) == row[3]
             and int(metadata.get("devices", -1)) == row[4]
             and metadata.get("plan_code") == row[1]
-            and int(metadata.get("months", -1)) == plan["months"]
-            # Amount is the durable value captured when this invoice was
-            # created. Do not reject an already-created invoice after prices
-            # change; the provider amount must still match this stored row.
-            and plan["days"] == row[3]
             and plan["devices"] == row[4]
             and amount.is_finite() and amount == Decimal(row[2])
             and (payment.get("amount") or {}).get("currency") == "RUB")
@@ -380,11 +399,15 @@ async def validate_crypto_mobile_invoice(invoice: dict) -> bool:
             return False
         if row[7] not in (None, invoice_id) or row[8] != payload or row[6] not in ("creating", "pending", "fulfilled"):
             return False
-        plan = CATALOG.get(row[2])
+        candidates = (CATALOG.get(row[2]), LEGACY_CATALOG.get(row[2]))
+        plan = next((
+            item for item in candidates
+            if item and item["days"] == row[4] and item["devices"] == row[5]
+            and item["price_rub"] == row[3]
+        ), None)
         amount = Decimal(str(invoice.get("amount", "0")))
         valid = bool(plan and payload == "bmv2_" + hashlib.sha256(f"{row[1]}:{row[0]}".encode()).hexdigest()[:24]
-                    and plan["days"] == row[4]
-                    and plan["devices"] == row[5] and amount.is_finite() and amount == Decimal(row[3])
+                    and amount.is_finite() and amount == Decimal(row[3])
                     and invoice.get("status") == "paid" and invoice.get("currency_type") == "fiat"
                     and invoice.get("fiat") == "RUB")
         if valid and row[7] is None:
