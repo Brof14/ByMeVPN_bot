@@ -1017,7 +1017,7 @@ _SUPPORT_TOPICS = {
 
 def _support_center_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="Как подключиться?", callback_data="support_topic:connection"),
+        [InlineKeyboardButton(text="Как подключиться", callback_data="support_topic:connection"),
          InlineKeyboardButton(text="Не подключается", callback_data="support_topic:not_connecting")],
         [InlineKeyboardButton(text="Ещё устройство", callback_data="support_topic:devices"),
          InlineKeyboardButton(text="Ссылка стала известна", callback_data="support_topic:link")],
