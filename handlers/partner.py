@@ -100,8 +100,8 @@ async def cb_partner_payout_history(callback: CallbackQuery, bot: Bot):
             date = format_timestamp(int(item.get("created") or 0)) if item.get("created") else "Дата не указана"
             status = labels.get(str(item.get("status") or "").lower(), "Статус уточняется")
             lines.append(
-                f"\n<blockquote><b>{int(item.get('amount') or 0)} ₽</b> · {status}\n"
-                f"{date} · заявка №{int(item.get('id') or 0)}</blockquote>"
+                f"\n<b>{int(item.get('amount') or 0)} ₽</b> · {status}\n"
+                f"{date} · заявка №{int(item.get('id') or 0)}"
             )
         text = "\n".join(lines)
     rows = []
