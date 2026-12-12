@@ -352,7 +352,7 @@ class TestBillingProvisioning(unittest.IsolatedAsyncioTestCase):
                 1:  {"monthly": 109, "total": 109,  "days": 30},
                 3:  {"monthly": 99,  "total": 297,  "days": 90},
                 6:  {"monthly": 89,  "total": 534,  "days": 180},
-                12: {"monthly": 79,  "total": 1185,  "days": 450},
+                12: {"monthly": 79,  "total": 948,   "days": 360},
             },
             10: {
                 1:  {"monthly": 129, "total": 129,  "days": 30},
