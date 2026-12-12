@@ -460,6 +460,7 @@ _DESTRUCTIVE_PREFIXES = (
 _SECONDARY_CALLBACKS = frozenset({
     "about", "trouble", "legal", "partner_referrals_list",
     "partner_payout_history", "payment_history", "notification_settings",
+    "gift_hub", "gift_buy", "gift_redeem", "gift_my_orders",
     "ad_my_applications", "key_history",
 })
 
@@ -477,6 +478,10 @@ _ACTION_ICONS = {
     "partner_payout_history": "history",
     "payment_history": "history",
     "notification_settings": "notifications_on",
+    "gift_hub": "gift",
+    "gift_buy": "gift",
+    "gift_redeem": "ticket",
+    "gift_my_orders": "history",
     "ad_program": "ads",
     "ad_check_channel": "check",
     "ad_bonus_tiers": "list",
