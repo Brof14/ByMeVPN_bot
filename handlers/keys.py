@@ -12,6 +12,7 @@ from aiogram.types import CallbackQuery, Message, InlineKeyboardMarkup
 
 from database import (
     get_user_keys, get_key_by_id, delete_key_by_id,
+    get_user_payments, get_user_refunds,
 )
 from xui_client import (
     delete_xui_user, get_xui_devices, delete_xui_hwid_device,
@@ -198,6 +199,100 @@ async def cb_my_keys(callback: CallbackQuery, bot: Bot):
     await send_with_photo(bot, callback, text, kb, photo=KEY)
 
 
+@router.callback_query(F.data.startswith("payment_history"))
+async def cb_payment_history(callback: CallbackQuery, bot: Bot):
+    """Show the signed-in user's payment and refund ledger without exposing provider secrets."""
+    await safe_answer(callback)
+    parts = (callback.data or "").split(":")
+    try:
+        page = max(0, int(parts[1])) if len(parts) > 1 else 0
+    except ValueError:
+        page = 0
+
+    payments = await get_user_payments(callback.from_user.id)
+    refunds = await get_user_refunds(callback.from_user.id)
+    events = []
+    for payment in payments:
+        events.append({"kind": "payment", **payment})
+    for refund in refunds:
+        events.append({"kind": "refund", **refund})
+    events.sort(key=lambda item: int(item.get("created") or 0), reverse=True)
+
+    page_size = 5
+    total = len(events)
+    pages = max(1, (total + page_size - 1) // page_size)
+    page = min(page, pages - 1)
+    current = events[page * page_size:(page + 1) * page_size]
+
+    if not current:
+        text = (
+            "<b>История оплат</b>\n\n"
+            "Платежей и возвратов пока нет. Здесь будут отображаться операции по подписке."
+        )
+    else:
+        lines = [f"<b>История оплат</b>\nСтраница {page + 1} из {pages}"]
+        method_labels = {
+            "yookassa": "ЮKassa",
+            "yoo": "ЮKassa",
+            "stars": "Telegram Stars",
+            "telegram_stars": "Telegram Stars",
+            "xtr": "Telegram Stars",
+            "crypto": "CryptoBot",
+            "cryptobot": "CryptoBot",
+        }
+        status_labels = {
+            "success": "Оплачено",
+            "processing": "Обрабатывается",
+            "recovery_required": "Проверяется",
+            "pending": "Ожидает оплаты",
+            "failed": "Не завершено",
+            "cancelled": "Отменено",
+            "refunded": "Возвращено",
+        }
+        for item in current:
+            created = int(item.get("created") or 0)
+            date_label = fmt_date(created) if created else "Дата не указана"
+            currency = str(item.get("currency") or "RUB").upper()
+            amount = int(item.get("amount") or 0)
+            amount_label = f"{amount} {'₽' if currency in {'RUB', 'RUR'} else '⭐' if currency in {'XTR', 'STARS'} else escape(currency)}"
+            if item["kind"] == "refund":
+                label = method_labels.get(str(item.get("method") or "").lower(), "Возврат")
+                reason = str(item.get("reason") or "").strip()
+                lines.extend([
+                    "",
+                    f"<b>Возврат · {amount_label}</b>",
+                    f"{escape(date_label)} · {escape(label)}",
+                    escape(reason[:140]) if reason else "Возврат средств",
+                ])
+                continue
+
+            method = method_labels.get(str(item.get("method") or "").lower(), str(item.get("method") or "Способ не указан"))
+            status = status_labels.get(str(item.get("status") or "").lower(), "Статус уточняется")
+            details = []
+            if item.get("days"):
+                details.append(f"{int(item['days'])} дн.")
+            if item.get("devices"):
+                details.append(f"до {int(item['devices'])} устройств")
+            lines.extend([
+                "",
+                f"<b>{amount_label} · {escape(status)}</b>",
+                f"{escape(date_label)} · {escape(method)}",
+                " · ".join(details) if details else "Подписка ByMeVPN",
+            ])
+        text = "\n".join(lines)
+
+    rows = []
+    navigation = []
+    if page > 0:
+        navigation.append(InlineKeyboardButton(text="← Новее", callback_data=f"payment_history:{page - 1}"))
+    if page + 1 < pages:
+        navigation.append(InlineKeyboardButton(text="Старее →", callback_data=f"payment_history:{page + 1}"))
+    if navigation:
+        rows.append(navigation)
+    rows.append([InlineKeyboardButton(text="← К подписке", callback_data="my_keys")])
+    await send_with_photo(bot, callback, text, InlineKeyboardMarkup(inline_keyboard=rows), photo=KEY)
+
+
 @router.callback_query(F.data == "key_history")
 async def cb_key_history(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
@@ -234,24 +329,8 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
     active = int(k["expiry"]) > now
     subscription_url = k.get("key", "")
     device_limit = int(k.get("limit_ip") or 0)
-    device_lines = [f"Устройства: <b>до {device_limit}</b>"] if device_limit else []
-
-    try:
-        # Fetch live count only as an enhancement; never hide the paid limit.
-        device_state = await asyncio.wait_for(get_xui_devices(user_id), timeout=0.35)
-    except asyncio.TimeoutError:
-        device_state = None
-        logger.info("Device count timed out for user %s", user_id)
-    except Exception:
-        device_state = None
-        logger.warning("Could not load live device count for %s", user_id, exc_info=True)
-    if isinstance(device_state, dict):
-        registered = len(device_state.get("devices") or [])
-        server_limit = int(device_state.get("limit_hwid") or 0)
-        if server_limit:
-            device_lines = [f"Устройства: <b>{registered} из {server_limit}</b>"]
-        else:
-            device_lines.append(f"Зарегистрировано устройств: <b>{registered}</b>")
+    # Show the purchased allowance only. Never expose a "used of total" counter.
+    device_lines = [f"Лимит устройств: <b>до {device_limit}</b>"] if device_limit else []
 
     all_keys = await get_user_keys(user_id)
     has_history = any(
@@ -311,14 +390,14 @@ async def _key_devices_view(user_id: int, key: dict, page: int = 0) -> tuple[str
         device["last_seen_label"] = _time_ago(device["last_seen"]) if device["last_seen"] else "давно"
         if not device.get("model"):
             device["model"] = str(device.get("os") or "Устройство")
-    if info["limit_hwid"]:
-        usage_line = f"Занято мест: <b>{len(devices)} из {info['limit_hwid']}</b>"
+    if info.get("limit_hwid"):
+        allowance_line = f"Лимит тарифа: <b>до {int(info['limit_hwid'])} устройств</b>"
     else:
-        usage_line = f"Сохранено устройств: <b>{len(devices)}</b>"
+        allowance_line = "Лимит тарифа определяется выбранной подпиской."
     lines = [
         "<b>Устройства</b>",
-        usage_line,
-        "Каждое зарегистрированное устройство занимает одно место.",
+        allowance_line,
+        "Каждое подключённое устройство занимает одно место в лимите.",
     ]
     if devices:
         lines.extend(["", "Выберите устройство для управления."])
