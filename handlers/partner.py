@@ -68,8 +68,8 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
     )
     text = (
         "<b>Партнёрская программа</b>\n\n"
-        "<blockquote>+15 дней за первого приглашённого.\n"
-        "50% с его успешных оплат в рублях (Telegram Stars не учитываются).</blockquote>\n\n"
+        "<blockquote><b>+15 дней</b> за первого приглашённого.\n"
+        "<b>50%</b> с его успешных оплат в рублях (Telegram Stars не учитываются).</blockquote>\n\n"
         f"Переходы: <b>{total_clicks}</b>\n"
         f"Приглашено: <b>{registrations}</b> · оплатили: <b>{paid_referrals}</b>\n"
         f"Доступно: <b>{balance_rub} ₽</b>"
