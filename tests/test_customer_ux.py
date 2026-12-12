@@ -546,9 +546,10 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             await cb_partner(callback, bot)
 
         text = send.call_args.args[2]
-        self.assertIn("<b>Пригласить друга</b>", text)
+        self.assertIn("<b>Партнёрская программа</b>", text)
         self.assertIn("+15 дней", text)
-        self.assertIn("50% от каждой его оплаты в рублях", text)
+        self.assertIn("<b>50%</b>", text)
+        self.assertIn("оплаты в рублях", text)
         self.assertNotIn("Бонусами начислено:", text)
         self.assertIn("Приглашено: <b>1</b> · оплатили: <b>1</b>", text)
         self.assertIn("Доступно к выводу: <b>0 ₽</b>", text)
