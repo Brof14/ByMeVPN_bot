@@ -273,12 +273,11 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             send.await_args.args[2],
             "<b>Подписка активна</b>\n\n"
             "Осталось <b>1 день</b>\n"
-            "Действует до <b>09.03.2027</b>\n"
-            "Устройства: <b>2 устройства</b>",
+            "Устройств по тарифу: <b>2</b>",
         )
         first_button = send.await_args.args[3].inline_keyboard[0][0]
-        self.assertEqual(first_button.text, "Подписка")
-        self.assertEqual(first_button.callback_data, "my_keys")
+        self.assertEqual(first_button.text, "Подключить VPN")
+        self.assertTrue(first_button.url or first_button.callback_data)
 
     async def test_trial_delivery_edits_the_originating_screen(self):
         from subscription import _send_delivery_message
@@ -356,7 +355,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         menu = main_menu_with_keys(trial_used=True)
         self.assertEqual(
             [b.text for row in menu.inline_keyboard for b in row],
-            ["Подписка", "Тарифы", "Бесплатные дни", "О сервисе", "Поддержка"],
+            ["Моя подписка", "Тарифы", "Бонусы", "О сервисе", "Поддержка"],
         )
 
     def test_tariff_screen_shows_terms_without_device_tier_controls(self):

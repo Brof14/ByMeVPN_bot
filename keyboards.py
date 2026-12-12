@@ -308,12 +308,11 @@ def key_detail_kb(
             InlineKeyboardButton(text="Продлить", callback_data=f"key_renew:{key_id}"),
             InlineKeyboardButton(text="Устройства", callback_data=f"key_devices:{key_id}"),
         )
-        kb.row(InlineKeyboardButton(text="TikTok на iPhone", callback_data=f"key_tiktok:{key_id}"))
     else:
         # An expired entitlement must not suggest that the tunnel is usable.
         kb.row(InlineKeyboardButton(text="Продлить VPN", callback_data=f"key_renew:{key_id}"))
         kb.row(InlineKeyboardButton(text="Устройства", callback_data=f"key_devices:{key_id}"))
-    kb.row(InlineKeyboardButton(text="Управление подпиской", callback_data=f"key_settings:{key_id}"))
+    kb.row(InlineKeyboardButton(text="Настройки подписки", callback_data=f"key_settings:{key_id}"))
     if has_history:
         kb.row(InlineKeyboardButton(text="История подписок", callback_data="key_history"))
     kb.row(InlineKeyboardButton(text="← Главное меню", callback_data="back_to_menu"))

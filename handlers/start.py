@@ -298,8 +298,8 @@ async def _send_main_menu(
         kb = main_menu_existing(trial_used=True)
     elif state == "expired":
         text = (
-            "<b>Срок подписки закончился</b>\n\n"
-            "Продлите доступ или получите бонусные дни."
+            "<b>Подписка закончилась</b>\n\n"
+            "Продлите доступ, чтобы снова подключить VPN."
         )
         # Keep existing subscribers on their subscription details; renewal is
         # available there and is not a separate action in the main menu.
@@ -311,8 +311,6 @@ async def _send_main_menu(
         active_keys = [k for k in user_keys if k.get("expiry", 0) > int(time.time())]
         if active_keys:
             active_key = max(active_keys, key=lambda k: k.get("expiry", 0))
-            from constants import format_timestamp
-            expires = format_timestamp(active_key["expiry"])[:10]
             remaining_text = _remaining_days_label(active_key["expiry"])
             device_count = int(active_key.get("limit_ip") or 0)
             if device_count not in {2, 5, 10}:
@@ -325,18 +323,17 @@ async def _send_main_menu(
                         device_count = int(panel_client.get("limit_hwid") or 0)
                 except Exception as exc:
                     logger.warning("Could not read active panel subscription (%s)", type(exc).__name__)
-            device_word = "устройство" if device_count == 1 else "устройства" if 2 <= device_count <= 4 else "устройств"
             if device_count in {2, 5, 10}:
                 text = (
                     f"<b>Подписка активна</b>\n\n"
-                    f"{remaining_text}Действует до <b>{expires}</b>\n"
-                    f"Устройства: <b>{device_count} {device_word}</b>"
+                    f"{remaining_text}"
+                    f"Устройств по тарифу: <b>{device_count}</b>"
                 )
             else:
                 text = (
                     f"<b>Подписка активна</b>\n\n"
-                    f"{remaining_text}Действует до <b>{expires}</b>\n"
-                    "Количество устройств можно проверить в разделе «Подписка»."
+                    f"{remaining_text}"
+                    "Лимит устройств можно посмотреть в разделе «Моя подписка»."
                 )
         else:
             panel_client = None
@@ -346,42 +343,23 @@ async def _send_main_menu(
             except Exception as exc:
                 logger.warning("Could not read active panel subscription (%s)", type(exc).__name__)
             if _panel_client_is_active(panel_client):
-                from constants import format_timestamp
-                expires = format_timestamp(int(panel_client["expiry_time"]) // 1000)[:10]
                 remaining_text = _remaining_days_label(int(panel_client["expiry_time"]) // 1000)
                 device_count = int(panel_client.get("limit_hwid") or 0)
                 if device_count in {2, 5, 10}:
                     device_word = "устройство" if device_count == 1 else "устройства" if device_count <= 4 else "устройств"
                     text = (
                         f"<b>Подписка активна</b>\n\n"
-                        f"{remaining_text}Действует до <b>{expires}</b>\n"
-                        f"Устройства: <b>{device_count} {device_word}</b>"
+                        f"{remaining_text}"
+                        f"Устройств по тарифу: <b>{device_count}</b>"
                     )
                 else:
                     text = (
                         f"<b>Подписка активна</b>\n\n"
-                        f"{remaining_text}Действует до <b>{expires}</b>\n"
-                        "Количество устройств можно проверить в разделе «Подписка»."
+                        f"{remaining_text}"
+                        "Лимит устройств можно посмотреть в разделе «Моя подписка»."
                     )
             else:
                 text = "<b>Подписка активна</b>\n\nОткройте «Подписка», чтобы подключить устройство или посмотреть срок действия."
-        # Show a real saved renewal state, not an alarming "unknown" label.
-        if len(active_keys) == 1:
-            try:
-                from database import get_auto_renew_subscription
-                renewal = await get_auto_renew_subscription(
-                    user_id, int(active_keys[0]["id"]),
-                )
-                if renewal:
-                    renewal_state = (
-                        "включено"
-                        if renewal.get("status") == "active"
-                        and renewal.get("payment_method_id")
-                        else "выключено"
-                    )
-                    text += f"\nАвтопродление: <b>{renewal_state}</b>"
-            except Exception:
-                logger.debug("Could not load renewal status on the home screen")
         # Sign the HOME URL before rendering the keyboard. Telegram cannot
         # open an arbitrary HTTPS site through answerCallbackQuery.url; a real
         # URL button is required for one-tap navigation without extra messages.
@@ -948,15 +926,13 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "<b>ByMeVPN</b>\n\n"
-        "VPN для повседневного использования на телефоне и компьютере. "
-        "Управление подпиской и помощь доступны прямо в Telegram.\n\n"
-        "<blockquote><b>Скорость. Анонимность. Честность.</b></blockquote>\n\n"
+        "VPN для телефона и компьютера. Управление подпиской и помощь — в Telegram.\n\n"
+        "<b>Скорость. Анонимность. Честность.</b>\n\n"
         "<b>Подключение</b>\n"
-        "Приложения доступны для Android и Windows. Для других платформ "
-        "используйте совместимый VPN-клиент и инструкцию на странице подключения.\n\n"
+        "Приложения ByMeVPN доступны для Android и Windows. На других платформах "
+        "можно использовать совместимый VPN-клиент.\n\n"
         "<b>Подписка</b>\n"
-        "Лимиты — 2, 5 или 10 устройств. Перед оплатой бот показывает срок, "
-        "полную сумму и условия выбранного способа оплаты."
+        "Лимиты — 2, 5 или 10 устройств. Полная цена и условия оплаты показываются до покупки."
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -1055,8 +1031,8 @@ async def cb_support_faq(callback: CallbackQuery, bot: Bot):
     text = (
         "<b>Частые вопросы</b>\n\n"
         "Выберите тему — откроется короткая инструкция.\n\n"
-        "<blockquote>Если платёж прошёл, но доступ не появился, не платите повторно. "
-        "Сначала проверьте статус подписки. Отключение автопродления не сокращает оплаченный срок.</blockquote>"
+        "Если платёж прошёл, а доступ не появился, не платите повторно: сначала проверьте подписку. "
+        "Отключение автопродления не сокращает оплаченный срок."
     )
     await send_with_photo(bot, callback, text, _support_faq_keyboard(), photo=SUPPORT)
 
@@ -1207,12 +1183,11 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
     text = (
         "<b>Бесплатные дни</b>\n\n"
         "<b>Подписка на канал</b>\n"
-        f"<blockquote>{channel_note}</blockquote>\n\n"
+        f"{channel_note}\n\n"
         "<b>Приглашения</b>\n"
-        "<blockquote>Пригласивший получает <b>+15 дней</b>, когда друг впервые запускает бота "
-        "по его ссылке. Дополнительно — <b>50% от каждой оплаты друга в рублях</b>.</blockquote>\n\n"
+        "+15 дней за первого приглашённого друга и 50% от его оплат в рублях.\n\n"
         "<b>Реклама</b>\n"
-        "<blockquote>Бонусные дни за публикацию официального поста ByMeVPN в своём канале.</blockquote>"
+        "VPN-дни за публикацию официального поста ByMeVPN в своём канале на 30 дней."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         *reward_rows,

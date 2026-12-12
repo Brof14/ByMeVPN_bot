@@ -349,7 +349,7 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
     expiry_label = "Действует до" if active else "Истекла"
     status_lines.append(f"{expiry_label}: <b>{fmt_expiry_msk(k['expiry'])}</b>")
     device_text = "\n".join(device_lines)
-    text = "<blockquote>" + "\n".join(status_lines) + "</blockquote>"
+    text = "\n".join(status_lines)
     if device_text:
         text += f"\n\n{device_text}"
     link_seed = ""
@@ -396,7 +396,8 @@ async def _key_devices_view(user_id: int, key: dict, page: int = 0) -> tuple[str
         allowance_line = "Лимит тарифа определяется выбранной подпиской."
     lines = [
         "<b>Устройства</b>",
-        f"<blockquote>{allowance_line}\nКаждое подключённое устройство занимает одно место в лимите.</blockquote>",
+        allowance_line,
+        "Каждое подключённое устройство занимает одно место в лимите.",
     ]
     if devices:
         lines.extend(["", "Выберите устройство для управления."])
