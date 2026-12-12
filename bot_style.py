@@ -590,7 +590,7 @@ def _icon_for(text: str, callback: str, *, copy: bool, destructive: bool, back: 
     if callback.startswith("tariff_1_"):
         return ICON_IDS["tariff_1"]
     if callback.startswith(("tariff_3_", "tariff_6_", "tariff_12_")):
-        return ICON_IDS["gift"]
+        return ICON_IDS["tariff_1"]
     if callback == "autorenew_checkout_toggle":
         return ICON_IDS["notifications_on"] if "включено" in text.casefold() else ICON_IDS["notifications_off"]
     if callback.startswith("autorenew_enable:"):
@@ -610,13 +610,15 @@ def _icon_for(text: str, callback: str, *, copy: bool, destructive: bool, back: 
     return None
 
 
-def _button_style(label: str, callback: str, *, destructive: bool, navigation: bool) -> str:
-    """Keep every button colored: blue actions, green claims, red destructive actions."""
+def _button_style(label: str, callback: str, *, destructive: bool, navigation: bool) -> str | None:
+    """Color only the action that should dominate the current screen."""
     if destructive:
         return "danger"
-    if callback in {"trial_free", "channel_bonus_check", "free_vpn"}:
+    if callback == "trial_free":
         return "success"
-    return "primary"
+    if callback in _PRIMARY_CALLBACKS or callback.startswith(_PRIMARY_PREFIXES):
+        return "primary"
+    return None
 
 
 def themed_button(*args, **kwargs) -> TelegramInlineKeyboardButton:
