@@ -570,7 +570,7 @@ _PRIMARY_CALLBACKS = frozenset({
     "my_keys", "buy_vpn", "partner", "ad_check_channel",
     "connection_guide", "trial_free",
 })
-_PRIMARY_PREFIXES = ("key_instructions:", "key_renew:", "ad_get_post:")
+_PRIMARY_PREFIXES = ("key_instructions:", "ad_get_post:")
 _SECONDARY_PREFIXES = (
     "devtier_", "support_topic:", "key_devices:",
     "key_device:", "key_settings:", "manage_payment_methods",
@@ -618,7 +618,7 @@ def _button_style(label: str, callback: str, *, destructive: bool, navigation: b
         return "success"
     if navigation:
         return None
-    if callback in {"partner_withdraw", "ad_check_channel"}:
+    if callback == "ad_check_channel":
         return "primary"
     if callback.startswith(_PRIMARY_PREFIXES):
         return "primary"

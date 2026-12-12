@@ -326,9 +326,9 @@ def key_detail_kb(
         except (RuntimeError, ValueError):
             connect_url = None
     connect_button = (
-        InlineKeyboardButton(text="Подключить", url=connect_url)
+        InlineKeyboardButton(text="Подключить VPN", url=connect_url, style="primary")
         if connect_url else
-        InlineKeyboardButton(text="Подключить", callback_data=f"key_instructions:{key_id}")
+        InlineKeyboardButton(text="Подключить VPN", callback_data=f"key_instructions:{key_id}", style="primary")
     )
     if is_active:
         kb.row(connect_button)
@@ -338,7 +338,7 @@ def key_detail_kb(
         )
     else:
         # An expired entitlement must not suggest that the tunnel is usable.
-        kb.row(InlineKeyboardButton(text="Продлить VPN", callback_data=f"key_renew:{key_id}"))
+        kb.row(InlineKeyboardButton(text="Продлить VPN", callback_data=f"key_renew:{key_id}", style="primary"))
         kb.row(InlineKeyboardButton(text="Устройства", callback_data=f"key_devices:{key_id}"))
     kb.row(InlineKeyboardButton(text="Настройки подписки", callback_data=f"key_settings:{key_id}"))
     if has_history:
@@ -374,7 +374,7 @@ def key_devices_kb(
         kb.row(*row)
     # Each visit to this screen loads fresh device data; no refresh button needed.
     if active and (current_limit is None or 0 < current_limit < 10):
-        kb.row(InlineKeyboardButton(text="Увеличить лимит устройств", callback_data=f"device_upgrade:{key_id}"))
+        kb.row(InlineKeyboardButton(text="Увеличить лимит устройств", callback_data=f"device_upgrade:{key_id}", style="primary"))
     kb.row(InlineKeyboardButton(text="← К подписке", callback_data=f"key_info:{key_id}"))
     return kb.as_markup()
 
@@ -400,14 +400,9 @@ def confirm_delete_device_kb(key_id: int, device_id: int) -> InlineKeyboardMarku
 def key_settings_kb(key_id: int) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     kb.row(InlineKeyboardButton(text="Оплата и автопродление", callback_data=f"manage_payment_methods:{key_id}"))
-    kb.row(
-        InlineKeyboardButton(text="История оплат", callback_data="payment_history"),
-        InlineKeyboardButton(text="Уведомления", callback_data="notification_settings"),
-    )
-    kb.row(InlineKeyboardButton(
-        text="Перевыпустить подписку",
-        callback_data=f"key_reissue_confirm:{key_id}",
-    ))
+    kb.row(InlineKeyboardButton(text="История оплат", callback_data="payment_history"))
+    kb.row(InlineKeyboardButton(text="Безопасность · перевыпустить ссылку", callback_data=f"key_reissue_confirm:{key_id}"))
+    kb.row(InlineKeyboardButton(text="Уведомления", callback_data="notification_settings"))
     # Deliberately do not expose destructive subscription deletion in the customer UI.
     kb.row(InlineKeyboardButton(text="← К подписке", callback_data=f"key_info:{key_id}"))
     return kb.as_markup()
@@ -442,13 +437,18 @@ def manage_payment_methods_kb(
     """Payment-methods screen. Only shows a card when one is really saved."""
     kb = InlineKeyboardBuilder()
     if has_card:
-        if not autorenew_active:
-            kb.row(InlineKeyboardButton(text="Включить автопродление", callback_data=f"autorenew_enable:{key_id}"))
-        kb.row(InlineKeyboardButton(
-            text="Отключить автопродление",
-            callback_data=f"autorenew_unbind_prompt:{key_id}",
-            style="danger",
-        ))
+        if autorenew_active:
+            kb.row(InlineKeyboardButton(
+                text="Отключить автопродление",
+                callback_data=f"autorenew_unbind_prompt:{key_id}",
+                style="danger",
+            ))
+        else:
+            kb.row(InlineKeyboardButton(
+                text="Включить автопродление",
+                callback_data=f"autorenew_enable:{key_id}",
+                style="primary",
+            ))
     else:
         renew_callback = f"key_renew:{key_id}" if key_id else "buy_vpn"
         kb.row(InlineKeyboardButton(text="Продлить вручную", callback_data=renew_callback))

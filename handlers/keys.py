@@ -793,8 +793,8 @@ def _get_payment_methods_text(
     if not card_title:
         return (
             "<b>Автопродление</b>\n\n"
-            "<blockquote>Не подключено. При оплате через ЮKassa оно включается автоматически. "
-            "Telegram Stars и CryptoBot — разовые платежи.</blockquote>"
+            "Не подключено. При оплате через ЮKassa оно включается автоматически. "
+            "Telegram Stars и CryptoBot — разовые платежи."
         )
 
     active = bool(sub and sub.get("status") == "active")
@@ -803,7 +803,7 @@ def _get_payment_methods_text(
     if active and sub.get("ambiguous_key"):
         return (
             "<b>Автопродление</b>\n\n"
-            f"<blockquote>Способ оплаты: <b>{escape(card_title)}</b></blockquote>\n"
+            f"Способ оплаты: <b>{escape(card_title)}</b>\n"
             "Нельзя однозначно выбрать подписку: возможно, их несколько. До уточнения новых списаний не будет."
         )
 
@@ -820,7 +820,7 @@ def _get_payment_methods_text(
         lines.append("Новых списаний не будет.")
         if expiry_str:
             lines.append(f"Доступ действует до <b>{expiry_str}</b>.")
-    return "<b>Автопродление</b>\n\n<blockquote>" + "\n".join(lines) + "</blockquote>"
+    return "<b>Автопродление</b>\n\n" + "\n".join(lines)
 
 
 async def _load_autorenew_context(user_id: int, key_id: int) -> tuple[dict | None, str, str]:
