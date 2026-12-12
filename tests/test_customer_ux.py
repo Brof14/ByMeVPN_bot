@@ -524,7 +524,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("key_delete:9", actions)
         self.assertIn("key_reissue_confirm:9", actions)
         reissue = next(button for row in markup.inline_keyboard for button in row if button.callback_data == "key_reissue_confirm:9")
-        self.assertEqual(reissue.text, "Перевыпустить подписку")
+        self.assertEqual(reissue.text, "Безопасность · перевыпустить ссылку")
         self.assertIsNone(reissue.url)
         self.assertIn("manage_payment_methods:9", actions)
 
@@ -625,7 +625,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             card_title="*1234", key_id=5, has_card=True, autorenew_active=False,
         ))
         self.assertIn("autorenew_enable:5", inactive)
-        self.assertIn("autorenew_unbind_prompt:5", inactive)
+        self.assertNotIn("autorenew_unbind_prompt:5", inactive)
 
 
 if __name__ == "__main__":
