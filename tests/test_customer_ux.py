@@ -276,8 +276,9 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             "Устройств по тарифу: <b>2</b>",
         )
         first_button = send.await_args.args[3].inline_keyboard[0][0]
-        self.assertEqual(first_button.text, "Подключить VPN")
-        self.assertTrue(first_button.url or first_button.callback_data)
+        self.assertEqual(first_button.text, "Моя подписка")
+        self.assertEqual(first_button.callback_data, "my_keys")
+        self.assertEqual(first_button.style, "primary")
 
     async def test_trial_delivery_edits_the_originating_screen(self):
         from subscription import _send_delivery_message
@@ -381,9 +382,9 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(rows[-1][1].callback_data, "support")
             buttons = [button for row in rows for button in row]
             by_action = {button.callback_data: button for button in buttons}
-            self.assertEqual(by_action["about"].style, "primary")
+            self.assertIsNone(by_action["about"].style)
             self.assertIn(by_action["buy_vpn"].style, {None, "primary"})
-            self.assertEqual(by_action["free_vpn"].style, "primary")
+            self.assertIsNone(by_action["free_vpn"].style)
         menu = main_menu_with_keys()
         self.assertEqual([len(row) for row in menu.inline_keyboard], [1, 1, 1, 2])
         self.assertEqual(menu.inline_keyboard[0][0].style, "primary")
@@ -578,11 +579,8 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         three_months = next(button for button in tariff_buttons if button.callback_data == "tariff_3_2")
         self.assertIn("3+1 мес. — 79 ₽/мес. · 316 ₽", three_months.text)
         self.assertEqual(three_months.icon_custom_emoji_id, "6023826881160157558")
-        self.assertEqual(three_months.style, "primary")
-        self.assertEqual(
-            [button.style for button in tariff_buttons],
-            ["primary", "primary", "primary", "primary"],
-        )
+        self.assertIsNone(three_months.style)
+        self.assertEqual([button.style for button in tariff_buttons], [None, None, None, None])
 
     async def test_saved_sbp_method_without_title_is_still_manageable(self):
         sub = {

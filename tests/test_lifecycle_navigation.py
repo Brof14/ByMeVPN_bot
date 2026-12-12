@@ -56,13 +56,13 @@ class CustomerNavigationTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("key_instructions:7", actions(detail))
         self.assertIn("key_devices:7", actions(detail))
 
-    def test_tiktok_guide_is_only_added_to_active_subscription_details(self):
+    def test_tiktok_guide_is_nested_under_connection_instructions(self):
         from keyboards import key_detail_kb, main_menu_with_keys
         active = actions(key_detail_kb(7))
         expired = actions(key_detail_kb(7, is_active=False))
         home = actions(main_menu_with_keys(trial_used=True))
 
-        self.assertIn("key_tiktok:7", active)
+        self.assertNotIn("key_tiktok:7", active)
         self.assertIn("key_renew:7", active)
         self.assertIn("key_devices:7", active)
         self.assertIn("key_settings:7", active)
