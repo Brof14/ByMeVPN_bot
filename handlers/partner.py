@@ -72,7 +72,7 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
         "<b>50%</b> с каждой его успешной оплаты в рублях (Telegram Stars не учитываются).</blockquote>\n\n"
         f"Переходы: <b>{total_clicks}</b>\n"
         f"Приглашено: <b>{registrations}</b> · оплатили: <b>{paid_referrals}</b>\n"
-        f"Доступно: <b>{balance_rub} ₽</b>"
+        f"Доступно к выводу: <b>{balance_rub} ₽</b>"
         f"{balance_note}"
         f"{pending_note}"
     )
