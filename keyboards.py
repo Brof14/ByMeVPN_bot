@@ -5,7 +5,7 @@ from bot_style import themed_button as InlineKeyboardButton
 
 from constants import (
     VALID_DEVICE_LIMITS, DEFAULT_DEVICE_LIMIT,
-    TARIFF_BONUS_MONTHS, get_monthly_display, get_price_for_months, validate_device_limit,
+    get_monthly_display, get_price_for_months, validate_device_limit,
 )
 from config import APP_PUBLIC_URL
 
@@ -19,8 +19,8 @@ def _customer_menu(*, has_subscription: bool, trial_used: bool) -> InlineKeyboar
         kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys"))
     elif not trial_used:
         kb.row(InlineKeyboardButton(text="3 дня бесплатно", callback_data="trial_free"))
-    kb.row(InlineKeyboardButton(text="Тарифы", callback_data="buy_vpn", style="primary"))
-    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
+    kb.row(InlineKeyboardButton(text="Тарифы", callback_data="buy_vpn"))
+    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn"))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
         InlineKeyboardButton(text="Поддержка", callback_data="support"),
@@ -61,7 +61,7 @@ def main_menu_active(
     kb.row(connect_button)
     # Device management belongs to the subscription details, not the home hub.
     kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys"))
-    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
+    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn"))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
         InlineKeyboardButton(text="Поддержка", callback_data="support"),
@@ -83,7 +83,7 @@ def main_menu_panel_active(
         if url:
             kb.row(InlineKeyboardButton(text="Подключить VPN", url=url))
     kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys"))
-    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
+    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn"))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
         InlineKeyboardButton(text="Поддержка", callback_data="support"),
@@ -100,8 +100,8 @@ def main_menu_expired(*, key_ids: list[int]) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     if key_ids:
         kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys"))
-    kb.row(InlineKeyboardButton(text="Тарифы", callback_data="buy_vpn", style="primary"))
-    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
+    kb.row(InlineKeyboardButton(text="Тарифы", callback_data="buy_vpn"))
+    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn"))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
         InlineKeyboardButton(text="Поддержка", callback_data="support"),
@@ -136,7 +136,7 @@ def authorized_user_menu() -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys"))
     kb.row(InlineKeyboardButton(text="Тарифы", callback_data="buy_vpn"))
-    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
+    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn"))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
         InlineKeyboardButton(text="Поддержка", callback_data="support"),
@@ -152,29 +152,20 @@ def tariff_selection_kb(
     devices = validate_device_limit(devices)
     kb = InlineKeyboardBuilder()
 
-    # The first tariff screen stays comparable and uncluttered. Device tiers
-    # are selected on the checkout screen, before a payment provider is chosen.
-    # including its advertised bonus months. Never hide the total to pay.
-    for months in (1, 3, 6, 12):
+    # Device tiers are selected at checkout. Only real paid periods are shown.
+    for months in (3, 6, 12):
         total_price, _ = get_price_for_months(months, devices)
         applies = discount_percent > 0 and (
             promo_tariff_months is None or promo_tariff_months == months
         )
-        included_months = months + TARIFF_BONUS_MONTHS[months]
         if applies:
             total_price = round(total_price * (100 - discount_percent) / 100)
-            monthly_display = round(total_price / included_months)
+            monthly_display = round(total_price / months)
         else:
             monthly_display = get_monthly_display(months, devices)
 
         total_label = f"{total_price:,}".replace(",", " ")
-        if months == 1:
-            label = f"1 мес. — {total_label} ₽"
-        else:
-            label = (
-                f"{months}+{TARIFF_BONUS_MONTHS[months]} мес. — "
-                f"{monthly_display} ₽/мес. · {total_label} ₽"
-            )
+        label = f"{months} мес. — {monthly_display} ₽/мес. · {total_label} ₽"
         if applies:
             label += f" · −{discount_percent}%"
         kb.row(InlineKeyboardButton(text=label, callback_data=f"tariff_{months}_{devices}"))
