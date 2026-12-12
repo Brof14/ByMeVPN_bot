@@ -28,7 +28,7 @@ CATALOG = {
         "days": days,
         "price_rub": get_price_for_months(months, devices)[0],
     }
-    for period, months, days in (("1m", 1, 30), ("3m", 3, 120), ("6m", 6, 240), ("12m", 12, 450))
+    for period, months, days in (("3m", 3, 90), ("6m", 6, 180), ("12m", 12, 360))
     for devices in (2, 5, 10)
 }
 
@@ -90,10 +90,11 @@ async def _db():
 
 def _catalog_response(devices: int = 2) -> dict[str, Any]:
     payment_enabled = os.getenv("MOBILE_V2_WEBHOOK_GUARD_ENABLED") == "1"
-    labels = {"1m": ("month", "1 месяц", 0, False),
-              "3m": ("quarter", "4 месяца (3+1)", 11, True),
-              "6m": ("half_year", "8 месяцев (6+2)", 22, False),
-              "12m": ("year", "15 месяцев (12+3)", 34, False)}
+    labels = {
+        "3m": ("quarter", "3 месяца", 11, True),
+        "6m": ("half_year", "6 месяцев", 22, False),
+        "12m": ("year", "12 месяцев", 34, False),
+    }
     plans = []
     for period, (desktop_code, name, discount, popular) in labels.items():
         options = [{"plan_code": f"{period}_d{d}", "devices": d,
