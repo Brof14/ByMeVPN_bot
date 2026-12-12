@@ -20,9 +20,6 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         with patch.dict("os.environ", {"BOT_PREMIUM_BUTTON_ICONS": "0"}):
             kb = tariff_selection_kb(devices=10)
         expected = [
-            ("devtier_2", "2 устр."),
-            ("devtier_5", "5 устр."),
-            ("devtier_10", "✓ 10 устр."),
             ("tariff_1_10", "1 мес. — 129 ₽"),
             ("tariff_3_10", "3+1 мес. — 119 ₽/мес. · 476 ₽"),
             ("tariff_6_10", "6+2 мес. — 109 ₽/мес. · 872 ₽"),
@@ -34,19 +31,17 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
             for row in kb.inline_keyboard for button in row
         ]
         self.assertEqual(actual, expected)
+        self.assertEqual(len(kb.inline_keyboard), 5)
+        checkout = __import__("keyboards").payment_kb(1485, 450, devices=10, months=12)
         self.assertEqual(
-            [button.callback_data for row in kb.inline_keyboard[:1] for button in row],
-            ["devtier_2", "devtier_5"],
-        )
-        self.assertEqual(
-            [button.callback_data for row in kb.inline_keyboard[1:2] for button in row],
-            ["devtier_10"],
+            [button.callback_data for button in checkout.inline_keyboard[0]],
+            ["tariff_12_2", "tariff_12_5", "tariff_12_10"],
         )
         intro = _tariff_intro(10, renewal=True)
         self.assertIn("<b>Продление подписки</b>", intro)
-        self.assertIn("Выберите количество устройств и срок подписки.", intro)
+        self.assertIn("Сохранится лимит: 10 устройств.", intro)
         self.assertNotIn("3+1", intro)
-        self.assertEqual(len(kb.inline_keyboard), 7)
+        self.assertEqual(len(kb.inline_keyboard), 5)
 
 
     def test_checkout_uses_bundles_and_discloses_future_charge(self):
