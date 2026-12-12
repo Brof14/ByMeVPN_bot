@@ -99,7 +99,7 @@ async def cb_gift_period(callback: CallbackQuery, bot: Bot, state: FSMContext):
     except (TypeError, ValueError):
         months = 0
     if months not in GIFT_MONTHS:
-        await callback.answer("Выберите срок из списка.", show_alert=True)
+        await safe_answer(callback, "Выберите срок из списка.", alert=True)
         return
 
     price, days = get_price_for_months(months, GIFT_DEVICES)
@@ -153,7 +153,7 @@ async def cb_gift_pay(callback: CallbackQuery, bot: Bot, state: FSMContext):
     except (TypeError, ValueError):
         months = 0
     if months not in GIFT_MONTHS:
-        await callback.answer("Неизвестный срок подарка.", show_alert=True)
+        await safe_answer(callback, "Неизвестный срок подарка.", alert=True)
         return
     if os.getenv("MOBILE_V2_WEBHOOK_GUARD_ENABLED") != "1":
         await send_with_photo(
@@ -193,7 +193,7 @@ async def cb_gift_pay(callback: CallbackQuery, bot: Bot, state: FSMContext):
             devices=GIFT_DEVICES,
             amount_rub=price,
             code=code,
-            design="friend",
+            design="largo",
             message="",
         )
         stable_key = hashlib.sha256(
@@ -270,7 +270,7 @@ async def cb_gift_my_orders(callback: CallbackQuery, bot: Bot):
             label = status_labels.get(status, "Статус уточняется")
             days = int(item.get("days") or 0)
             lines.append(
-                f"\n<blockquote><b>{_period_label(int(item.get('months') or 1))}</b> · {days} дней\n"
+                f"\n<blockquote><b>{_period_label(int(item.get('months') or 1) if int(item.get('months') or 1) in GIFT_MONTHS else 1)}</b> · {days} дней\n"
                 f"{label}"
                 + (
                     f"\nКод: <code>{escape(str(item['code']))}</code> — передайте получателю."
