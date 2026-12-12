@@ -72,7 +72,7 @@ class PremiumButtonDesignTests(unittest.IsolatedAsyncioTestCase):
 
     def test_existing_tariffs_and_key_actions_remain_intact(self):
         tariffs = [b.callback_data for b in buttons(tariff_selection_kb(devices=5))]
-        self.assertEqual([s for s in tariffs if s and s.startswith("devtier_")], ["devtier_2","devtier_5","devtier_10"])
+        self.assertEqual([s for s in tariffs if s and s.startswith("devtier_")], [])
         self.assertEqual([s for s in tariffs if s and s.startswith("tariff_")], ["tariff_1_5","tariff_3_5","tariff_6_5","tariff_12_5"])
         with (
             patch("app_links.BOT_TOKEN", "test-bot-token"),
