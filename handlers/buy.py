@@ -125,12 +125,9 @@ def _checkout_confirmation_text(data: dict) -> str:
         term += f" ({actual_days} дней с промокодом)"
     lines = [
         "<b>Подтверждение подписки</b>",
-        "",
-        "<blockquote>",
         f"Срок: <b>{term}</b>",
         f"Устройства: <b>{devices}</b>",
         f"К оплате: <b>{price_rub} ₽</b>",
-        "</blockquote>",
     ]
     original = int(data.get("original_price") or price_rub)
     if original > price_rub:
@@ -139,10 +136,9 @@ def _checkout_confirmation_text(data: dict) -> str:
         lines.append("Промокод для другого срока не применён.")
     lines.extend([
         "",
-        "<blockquote>При оплате через ЮKassa включается автопродление: "
-        f"<b>{recurring_price} ₽ каждые {recurring_days} дней</b> "
-        "после окончания оплаченного срока. Отключить его можно в настройках подписки.</blockquote>",
-        "<blockquote>Telegram Stars и CryptoBot — без автопродления.</blockquote>",
+        f"ЮKassa: автопродление — <b>{recurring_price} ₽ за {recurring_days} дней</b>. "
+        "Отключить его можно в настройках подписки.",
+        "Telegram Stars и CryptoBot — разовые платежи, без автопродления.",
         "",
         "Оплачивая подписку, вы принимаете "
         "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a> "
