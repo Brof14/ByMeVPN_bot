@@ -149,7 +149,7 @@ class FreeRewardAtomicityTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("my_keys", actions)
         self.assertIn("partner", actions)
         self.assertIn("ad_program", actions)
-        self.assertIn("gift_hub", actions)
+        self.assertNotIn("gift_hub", actions)
         self.assertEqual(len([b for row in send.await_args.args[3].inline_keyboard for b in row]), 4)
 
     async def test_panel_recovery_is_read_only_and_duplicate_safe(self):
