@@ -78,6 +78,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("тебе начислят +15 дней", share_text)
         self.assertNotIn("5352436388", share_text)
         self.assertIn("partner_withdraw", callbacks(partner_main_kb(link)))
+        self.assertIn("partner_payout_history", callbacks(partner_main_kb(link)))
 
 
     async def test_expired_precreated_panel_client_is_eligible_when_trial_is_unused(self):
