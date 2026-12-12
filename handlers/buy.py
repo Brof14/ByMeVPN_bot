@@ -100,7 +100,13 @@ def _promo_purchase_keyboard(months: int | None = None, devices: int = DEFAULT_D
 def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | None = None) -> str:
     """Show only what a customer needs before choosing a plan."""
     title = "Продление подписки" if renewal else "Тарифы ByMeVPN"
-    text = f"<b>{title}</b>\n\nВыберите количество устройств и срок подписки."
+    instruction = (
+        "Выберите срок подписки. Цена указана для 2 устройств; "
+        "лимит можно изменить перед оплатой."
+        if devices == DEFAULT_DEVICE_LIMIT and not renewal else
+        f"Выберите срок продления. Сохранится лимит: {devices} устройств."
+    )
+    text = f"<b>{title}</b>\n\n{instruction}"
     if promo_binding in (1, 3, 6, 12):
         bonus = TARIFF_BONUS_MONTHS[promo_binding]
         term = f"{promo_binding}+{bonus}" if bonus else "1"
@@ -161,6 +167,7 @@ async def _show_checkout(
         bot, callback, _checkout_confirmation_text(data),
         payment_kb(
             int(data["price_rub"]), int(data["days"]), devices=int(data["devices"]),
+            months=int(data["months"]),
         ),
         photo=PAYMENT,
     )
@@ -206,8 +213,13 @@ async def cb_buy_vpn(callback: CallbackQuery, bot: Bot, state: FSMContext):
     data = await state.get_data()
     promo_discount = data.get("promo_discount", 0)
     promo_binding = (data.get("promo_info") or {}).get("tariff_binding")
-    devices = validate_device_limit(data.get("devices", DEFAULT_DEVICE_LIMIT))
     renew_key_id = data.get("renew_key_id")
+    # New purchases always start with the standard two-device tariff. A renewal
+    # keeps the allowance already attached to the subscription being renewed.
+    devices = (
+        validate_device_limit(data.get("devices", DEFAULT_DEVICE_LIMIT))
+        if renew_key_id else DEFAULT_DEVICE_LIMIT
+    )
     await state.update_data(devices=devices)
     from database import log_analytics_event
     await log_analytics_event(callback.from_user.id, "tariffs_viewed", devices=devices)
