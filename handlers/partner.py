@@ -57,7 +57,6 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
     paid_referrals = int(stats.get("paid_clients", 0))
     total_clicks = int(stats.get("total_clicks", 0))
     balance_rub = int(stats.get("balance_rub", 0) or 0)
-    total_earned_rub = int(stats.get("total_earned_rub", 0) or 0)
 
     balance_note = (
         "\n\nБаланс отрицательный из-за возврата; новые комиссии сначала погасят эту сумму."
@@ -271,7 +270,7 @@ async def _edit_payout_status_message(
 
 
 @router.callback_query(F.data == "partner_withdraw")
-async def cb_partner_withdraw(callback: CallbackQuery):
+async def cb_partner_withdraw(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     from database import get_referral_balance
     balance = await get_referral_balance(callback.from_user.id)
@@ -290,7 +289,7 @@ async def cb_partner_withdraw(callback: CallbackQuery):
         [InlineKeyboardButton(text="История выплат", callback_data="partner_payout_history")],
         [InlineKeyboardButton(text="← К партнёрской программе", callback_data="partner")],
     ])
-    await send_with_photo(callback.bot, callback, text, InlineKeyboardMarkup(inline_keyboard=rows), photo=REFERRALS)
+    await send_with_photo(bot, callback, text, InlineKeyboardMarkup(inline_keyboard=rows), photo=REFERRALS)
 
 
 @router.callback_query(F.data == "partner_payout_start")
