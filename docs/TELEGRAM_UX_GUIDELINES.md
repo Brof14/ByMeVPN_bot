@@ -1,0 +1,94 @@
+# ByMeVPN Telegram UX system
+
+This document defines the customer-facing visual and interaction rules for the bot.
+It is intentionally specific to Telegram Bot API capabilities; do not imitate Mini App
+controls that the native chat client cannot render.
+
+## Visual direction
+
+- Minimal, premium, readable, consistent.
+- Navy foundation: `#101923`, secondary surface: `#182533`.
+- Blue action accent: `#287CCB`, brighter accent: `#55A7F2`.
+- Primary text: `#E5EAF0`.
+- Use the existing ByMeVPN shield mark and section artwork. Never substitute LargoVPN
+  artwork or introduce an unapproved mascot.
+- Every major section uses its own file from `assets/sections/`; do not map multiple
+  section constants to one shared image.
+
+## Button hierarchy
+
+- At most one primary action on a screen. Use Telegram `style="primary"`.
+- Use `style="success"` only for trial/reward claims.
+- Use `style="danger"` for destructive or security-sensitive actions.
+- Secondary navigation and equal-choice options stay neutral.
+- A screen with three equivalent payment providers should not arbitrarily highlight
+  one provider.
+- Keep back navigation neutral and place it last.
+
+## Message composition
+
+1. Section title.
+2. One short explanation.
+3. The key data (status, period, amount, allowance).
+4. Actions.
+5. A short note only when it changes the user's decision.
+
+Avoid repeated blockquotes. Reserve them for a material legal, security, or billing
+condition. Telegram does not expose a custom color property for ordinary message text
+or blockquotes; use button styles and concise text hierarchy instead.
+
+## Customer journeys
+
+### Home
+- New user: trial claim is the primary action.
+- Returning user without access: choose a tariff is primary.
+- Active subscription: connect is primary; subscription details are secondary.
+- Expired subscription: renew is primary.
+- Keep bonuses and support secondary.
+
+### Purchase
+1. Select subscription term on the tariff screen.
+2. Confirm device allowance (2 / 5 / 10); recalculate the quote.
+3. Select YooKassa, Telegram Stars, or CryptoBot.
+4. Show the total, term, device allowance, and billing conditions before payment.
+
+Do not change price calculation, tariff periods, bonus months, provider behavior,
+promo eligibility, or auto-renew rules as part of a visual change.
+
+### Subscription
+- Show status, remaining time, expiry date, and purchased device allowance.
+- Never show a misleading `used / total` device counter as the tariff allowance.
+- Connect, renew, devices, and settings are separate actions.
+- Payment, payment history, security/link rotation, and marketing notifications are
+  distinct settings groups.
+- Platform-specific setup instructions belong inside the relevant connection flow.
+
+### Rewards and support
+- Free days: channel subscription, referrals, and advertising.
+- Referral headline metrics: 50% commission in RUB (Telegram Stars excluded) and
+  +15 days for the first referred friend.
+- Referral balance and payout history are separate from invitation statistics.
+- FAQ starts with categories: connection, subscription, payment, account/other.
+- Advertising requirements and bonus tiers are separate screens.
+
+## Business invariants
+
+A UX-only change must not alter:
+- tariff prices or available periods;
+- trial duration or eligibility;
+- bonus days, referral percentage, or referral attribution;
+- payout threshold, approval, or payout behavior;
+- payment provider integration, idempotency, or auto-renew billing;
+- promo validation and discount calculation;
+- device limits, device deletion, or subscription reissue semantics.
+
+Do not claim an iOS ByMeVPN app or live server monitoring unless those capabilities
+are actually shipped and backed by data.
+
+## Validation
+
+- Run the full unit/regression suite and the signer contract workflow.
+- Exercise new, returning, active, expired, checkout, promo, payment failure, renewal,
+  device, referral, payout, FAQ, and advertising states.
+- Before final acceptance, compare real Telegram screenshots in light and dark client
+  themes. Code-level checks do not replace client-side visual QA.
