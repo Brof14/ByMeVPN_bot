@@ -209,7 +209,7 @@ def payment_kb(
         callback_data="pay_crypto",
     ))
     kb.row(InlineKeyboardButton(text="Есть промокод?", callback_data="promo_enter"))
-    kb.row(InlineKeyboardButton(text="← Назад", callback_data=f"devtier_{devices}"))
+    kb.row(InlineKeyboardButton(text="← Назад", callback_data="buy_vpn"))
     return kb.as_markup()
 
 
