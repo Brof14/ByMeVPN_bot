@@ -1,13 +1,16 @@
-"""Local artwork for the ByMeVPN Telegram bot's customer sections."""
+"""Local artwork for the ByMeVPN Telegram bot's customer sections.
 
+Each customer-facing section has its own branded banner. Keep names stable:
+handlers import these constants directly and Telegram caches the resulting
+photo IDs independently.
+"""
 from pathlib import Path
 
 _ASSETS = Path(__file__).resolve().parent / "assets" / "sections"
 
 
 def _asset(name: str) -> str:
-    # One compact shared banner makes Telegram file_id caching reusable.
-    return str(_ASSETS / "bymevpn.png")
+    return str(_ASSETS / f"{name}.png")
 
 
 MENU = _asset("menu")
@@ -31,8 +34,6 @@ PROMO_CODE = _asset("promo_code")
 LEGAL = _asset("legal")
 AUTO_RENEWAL = _asset("auto_renewal")
 
-# Keep the matching illustration on every customer-facing section. Repeated
-# navigation reuses Telegram's cached photo ID instead of uploading each time.
 _SECTION_ARTWORK = frozenset({
     MENU, SUPPORT, ABOUT, FREE_VPN, REFERRALS, MY_INVITATIONS, AD_PROGRAM,
     PLANS, KEY, DEVICES, CONNECTION, ANDROID, IPHONE, WINDOWS, LINUX,

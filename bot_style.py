@@ -610,13 +610,19 @@ def _icon_for(text: str, callback: str, *, copy: bool, destructive: bool, back: 
     return None
 
 
-def _button_style(label: str, callback: str, *, destructive: bool, navigation: bool) -> str:
-    """Keep every button colored: blue actions, green claims, red destructive actions."""
+def _button_style(label: str, callback: str, *, destructive: bool, navigation: bool) -> str | None:
+    """Use color as hierarchy: one primary action, neutral navigation, red danger."""
     if destructive:
         return "danger"
-    if callback in {"trial_free", "channel_bonus_check", "free_vpn"}:
+    if callback in {"trial_free", "channel_bonus_check"}:
         return "success"
-    return "primary"
+    if navigation:
+        return None
+    if callback in {"my_keys", "buy_vpn", "partner_withdraw", "ad_check_channel"}:
+        return "primary"
+    if callback.startswith(_PRIMARY_PREFIXES):
+        return "primary"
+    return None
 
 
 def themed_button(*args, **kwargs) -> TelegramInlineKeyboardButton:

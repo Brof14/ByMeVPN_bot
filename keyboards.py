@@ -13,14 +13,17 @@ _SUPPORT_URL = "https://t.me/ByMeVPNSupportBot"
 
 
 def _customer_menu(*, has_subscription: bool, trial_used: bool) -> InlineKeyboardMarkup:
-    """Single source of truth for every customer home menu."""
+    """One dominant action per home state; secondary navigation stays neutral."""
     kb = InlineKeyboardBuilder()
     if has_subscription:
-        kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys"))
+        kb.row(InlineKeyboardButton(text="Моя подписка", callback_data="my_keys", style="primary"))
+        kb.row(InlineKeyboardButton(text="Тарифы", callback_data="buy_vpn"))
     elif not trial_used:
-        kb.row(InlineKeyboardButton(text="3 дня бесплатно", callback_data="trial_free"))
-    kb.row(InlineKeyboardButton(text="Тарифы", callback_data="buy_vpn", style="primary"))
-    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
+        kb.row(InlineKeyboardButton(text="Получить 3 дня бесплатно", callback_data="trial_free", style="success"))
+        kb.row(InlineKeyboardButton(text="Тарифы", callback_data="buy_vpn"))
+    else:
+        kb.row(InlineKeyboardButton(text="Выбрать тариф", callback_data="buy_vpn", style="primary"))
+    kb.row(InlineKeyboardButton(text="Бонусы", callback_data="free_vpn"))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
         InlineKeyboardButton(text="Поддержка", callback_data="support"),
@@ -58,12 +61,14 @@ def main_menu_active(
         if connect_url else
         InlineKeyboardButton(text="Подключить VPN", callback_data=f"key_instructions:{key_id}")
     )
+    if connect_url:
+        connect_button = InlineKeyboardButton(text="Подключить VPN", url=connect_url, style="primary")
+    else:
+        connect_button = InlineKeyboardButton(text="Подключить VPN", callback_data=f"key_instructions:{key_id}", style="primary")
     kb.row(connect_button)
-    # Device management belongs to the subscription details, not the home hub.
-    kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys"))
-    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
+    kb.row(InlineKeyboardButton(text="Моя подписка", callback_data="my_keys"))
     kb.row(
-        InlineKeyboardButton(text="О сервисе", callback_data="about"),
+        InlineKeyboardButton(text="Бонусы", callback_data="free_vpn"),
         InlineKeyboardButton(text="Поддержка", callback_data="support"),
     )
     return kb.as_markup()
@@ -82,10 +87,9 @@ def main_menu_panel_active(
             url = ""
         if url:
             kb.row(InlineKeyboardButton(text="Подключить VPN", url=url))
-    kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys"))
-    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
+    kb.row(InlineKeyboardButton(text="Моя подписка", callback_data="my_keys"))
     kb.row(
-        InlineKeyboardButton(text="О сервисе", callback_data="about"),
+        InlineKeyboardButton(text="Бонусы", callback_data="free_vpn"),
         InlineKeyboardButton(text="Поддержка", callback_data="support"),
     )
     return kb.as_markup()
@@ -99,11 +103,11 @@ def main_menu_expired(*, key_ids: list[int]) -> InlineKeyboardMarkup:
     """
     kb = InlineKeyboardBuilder()
     if key_ids:
-        kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys"))
-    kb.row(InlineKeyboardButton(text="Тарифы", callback_data="buy_vpn", style="primary"))
-    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
+        kb.row(InlineKeyboardButton(text="Продлить подписку", callback_data="my_keys", style="primary"))
+    else:
+        kb.row(InlineKeyboardButton(text="Выбрать тариф", callback_data="buy_vpn", style="primary"))
     kb.row(
-        InlineKeyboardButton(text="О сервисе", callback_data="about"),
+        InlineKeyboardButton(text="Бонусы", callback_data="free_vpn"),
         InlineKeyboardButton(text="Поддержка", callback_data="support"),
     )
     return kb.as_markup()
@@ -134,11 +138,10 @@ def feedback_url() -> str:
 def authorized_user_menu() -> InlineKeyboardMarkup:
     """Compact navigation for signed-in app users."""
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys"))
+    kb.row(InlineKeyboardButton(text="Моя подписка", callback_data="my_keys", style="primary"))
     kb.row(InlineKeyboardButton(text="Тарифы", callback_data="buy_vpn"))
-    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
     kb.row(
-        InlineKeyboardButton(text="О сервисе", callback_data="about"),
+        InlineKeyboardButton(text="Бонусы", callback_data="free_vpn"),
         InlineKeyboardButton(text="Поддержка", callback_data="support"),
     )
     return kb.as_markup()
