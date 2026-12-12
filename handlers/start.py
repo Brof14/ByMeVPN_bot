@@ -991,6 +991,19 @@ _SUPPORT_TOPICS = {
         "и укажите дату, сумму и способ оплаты — специалист проверит операцию и подскажет дальнейшие действия. "
         "Не отправляйте полный номер карты, CVC или коды подтверждения."
     ),
+    "account": (
+        "Не получается войти в аккаунт",
+        "Откройте бота ByMeVPN и отправьте /start. Если подписка уже оформлена, "
+        "используйте тот же Telegram-аккаунт, с которого проходила оплата. "
+        "Если доступ не появился, напишите в поддержку."
+    ),
+}
+
+_SUPPORT_CATEGORIES = {
+    "connection": ("Подключение", ("connection", "not_connecting")),
+    "subscription": ("Подписка", ("devices", "link")),
+    "payment": ("Оплата", ("payment", "autorenew", "refund")),
+    "account": ("Аккаунт", ("account",)),
 }
 
 
@@ -1005,17 +1018,30 @@ def _support_center_keyboard() -> InlineKeyboardMarkup:
 
 def _support_faq_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="Как подключиться", callback_data="support_topic:connection"),
-         InlineKeyboardButton(text="Не подключается", callback_data="support_topic:not_connecting")],
-        [InlineKeyboardButton(text="Ещё устройство", callback_data="support_topic:devices"),
-         InlineKeyboardButton(text="Ссылка стала известна", callback_data="support_topic:link")],
-        [InlineKeyboardButton(text="Оплата и доступ", callback_data="support_topic:payment"),
-         InlineKeyboardButton(text="Автопродление", callback_data="support_topic:autorenew")],
-        [InlineKeyboardButton(text="Возврат средств", callback_data="support_topic:refund")],
+        [InlineKeyboardButton(text="Подключение", callback_data="support_category:connection")],
+        [InlineKeyboardButton(text="Подписка", callback_data="support_category:subscription")],
+        [InlineKeyboardButton(text="Оплата", callback_data="support_category:payment")],
+        [InlineKeyboardButton(text="Аккаунт", callback_data="support_category:account")],
         [InlineKeyboardButton(text="Моя подписка", callback_data="my_keys")],
         [InlineKeyboardButton(text="Написать в поддержку", url=support_url())],
         [InlineKeyboardButton(text="← К поддержке", callback_data="support")],
     ])
+
+
+def _support_category_keyboard(category: str) -> InlineKeyboardMarkup:
+    _, topics = _SUPPORT_CATEGORIES[category]
+    rows = [
+        [InlineKeyboardButton(
+            text=_SUPPORT_TOPICS[topic][0],
+            callback_data=f"support_topic:{topic}",
+        )]
+        for topic in topics
+    ]
+    rows.extend([
+        [InlineKeyboardButton(text="← Частые вопросы", callback_data="support_faq")],
+        [InlineKeyboardButton(text="Написать в поддержку", url=support_url())],
+    ])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 @router.callback_query(F.data == "support")
@@ -1033,9 +1059,29 @@ async def cb_support_faq(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "<b>Частые вопросы</b>\n\n"
-        "Выберите раздел — внутри собраны короткие инструкции."
+        "Выберите раздел — внутри собраны короткие инструкции.\n\n"
+        "Если платёж прошёл, а доступ не появился, не платите повторно. "
+        "Отключение автопродления не сокращает оплаченный срок."
     )
     await send_with_photo(bot, callback, text, _support_faq_keyboard(), photo=SUPPORT)
+
+
+@router.callback_query(F.data.startswith("support_category:"))
+async def cb_support_category(callback: CallbackQuery, bot: Bot):
+    await safe_answer(callback)
+    category = (callback.data or "").split(":", 1)[1]
+    item = _SUPPORT_CATEGORIES.get(category)
+    if not item:
+        await send_with_photo(
+            bot, callback, "Не удалось открыть этот раздел.",
+            _support_faq_keyboard(), photo=SUPPORT,
+        )
+        return
+    title, _ = item
+    await send_with_photo(
+        bot, callback, f"<b>{title}</b>\n\nВыберите вопрос.",
+        _support_category_keyboard(category), photo=SUPPORT,
+    )
 
 
 @router.callback_query(F.data.startswith("support_topic:"))
@@ -1060,6 +1106,7 @@ async def cb_support_topic(callback: CallbackQuery, bot: Bot):
         "autorenew": "subscription",
         "link": "account",
         "refund": "payment",
+        "account": "account",
     }[topic]
     text = f"<b>{title}</b>\n\n{body}"
     kb = InlineKeyboardMarkup(inline_keyboard=[
