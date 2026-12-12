@@ -56,15 +56,12 @@ def main_menu_active(
             connect_url = build_connect_page_url(subscription_url, user_id=user_id, key_id=key_id, link_seed=link_seed)
         except (RuntimeError, ValueError):
             connect_url = None
-    connect_button = (
-        InlineKeyboardButton(text="Подключить VPN", url=connect_url)
-        if connect_url else
-        InlineKeyboardButton(text="Подключить VPN", callback_data=f"key_instructions:{key_id}")
-    )
     if connect_url:
         connect_button = InlineKeyboardButton(text="Подключить VPN", url=connect_url, style="primary")
     else:
-        connect_button = InlineKeyboardButton(text="Подключить VPN", callback_data=f"key_instructions:{key_id}", style="primary")
+        connect_button = InlineKeyboardButton(
+            text="Подключить VPN", callback_data=f"key_instructions:{key_id}", style="primary",
+        )
     kb.row(connect_button)
     kb.row(InlineKeyboardButton(text="Моя подписка", callback_data="my_keys"))
     kb.row(
@@ -86,7 +83,7 @@ def main_menu_panel_active(
         except (RuntimeError, ValueError):
             url = ""
         if url:
-            kb.row(InlineKeyboardButton(text="Подключить VPN", url=url))
+            kb.row(InlineKeyboardButton(text="Подключить VPN", url=url, style="primary"))
     kb.row(InlineKeyboardButton(text="Моя подписка", callback_data="my_keys"))
     kb.row(
         InlineKeyboardButton(text="Бонусы", callback_data="free_vpn"),
