@@ -341,8 +341,6 @@ def key_detail_kb(
         kb.row(InlineKeyboardButton(text="Продлить VPN", callback_data=f"key_renew:{key_id}", style="primary"))
         kb.row(InlineKeyboardButton(text="Устройства", callback_data=f"key_devices:{key_id}"))
     kb.row(InlineKeyboardButton(text="Настройки подписки", callback_data=f"key_settings:{key_id}"))
-    if has_history:
-        kb.row(InlineKeyboardButton(text="История подписок", callback_data="key_history"))
     kb.row(InlineKeyboardButton(text="← Главное меню", callback_data="back_to_menu"))
     return kb.as_markup()
 
@@ -401,6 +399,7 @@ def key_settings_kb(key_id: int) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     kb.row(InlineKeyboardButton(text="Оплата и автопродление", callback_data=f"manage_payment_methods:{key_id}"))
     kb.row(InlineKeyboardButton(text="История оплат", callback_data="payment_history"))
+    kb.row(InlineKeyboardButton(text="История подписок", callback_data="key_history"))
     kb.row(InlineKeyboardButton(text="Безопасность · перевыпустить ссылку", callback_data=f"key_reissue_confirm:{key_id}"))
     kb.row(InlineKeyboardButton(text="Уведомления", callback_data="notification_settings"))
     # Deliberately do not expose destructive subscription deletion in the customer UI.

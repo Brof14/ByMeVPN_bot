@@ -527,6 +527,11 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(reissue.text, "Безопасность · перевыпустить ссылку")
         self.assertIsNone(reissue.url)
         self.assertIn("manage_payment_methods:9", actions)
+        self.assertNotIn("key_history", actions)
+        from keyboards import key_settings_kb
+        self.assertIn("key_history", [
+            button.callback_data for row in key_settings_kb(9).inline_keyboard for button in row
+        ])
 
     async def test_referral_offer_separates_rewards_link_and_statistics(self):
         from types import SimpleNamespace
