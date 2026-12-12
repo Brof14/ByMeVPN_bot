@@ -73,6 +73,16 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn("Политика конфиденциальности", message)
                 self.assertIn("Stars и CryptoBot — без автопродления.", message)
 
+    def test_payment_provider_screen_repeats_order_summary_without_quotes(self):
+        message = _payment_method_text({
+            "months": 3, "devices": 5, "price_rub": 534, "days": 120,
+        })
+        self.assertIn("3+1 мес.", message)
+        self.assertIn("Устройств: <b>5</b>", message)
+        self.assertIn("К оплате: <b>534 ₽</b>", message)
+        self.assertIn("534 ₽ каждые 120 дней", message)
+        self.assertNotIn("<blockquote>", message)
+
     def test_promo_discount_does_not_change_future_billing_disclosure(self):
         message = _checkout_confirmation_text({
             "months": 3, "devices": 2, "price_rub": 221, "days": 125,

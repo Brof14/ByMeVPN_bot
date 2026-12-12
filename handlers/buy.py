@@ -150,14 +150,22 @@ def _payment_method_text(data: dict) -> str:
     devices = int(data["devices"])
     price_rub = int(data["price_rub"])
     recurring_price, recurring_days = get_price_for_months(months, devices)
+    bonus = TARIFF_BONUS_MONTHS[months]
+    term = f"{months}+{bonus} мес." if bonus else "1 месяц"
+    actual_days = int(data.get("days") or recurring_days)
+    if actual_days != recurring_days:
+        term += f" · {actual_days} дней с промокодом"
     lines = [
         "<b>Способ оплаты</b>",
         "",
+        f"Срок: <b>{term}</b>",
+        f"Устройств: <b>{devices}</b>",
         f"К оплате: <b>{price_rub} ₽</b>",
         "",
-        "ЮKassa — автопродление. После оплаченного срока будет списываться "
-        f"<b>{recurring_price} ₽ каждые {recurring_days} дней</b>. Его можно отключить в настройках подписки.",
-        "Telegram Stars и CryptoBot — разовая оплата, без автопродления.",
+        "При оплате через ЮKassa включается автопродление. После окончания срока "
+        f"будет списываться <b>{recurring_price} ₽ каждые {recurring_days} дней</b>. "
+        "Отключить его можно в настройках подписки.",
+        "Stars и CryptoBot — без автопродления (разовая оплата).",
         "",
         "Продолжая, вы принимаете "
         "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a> "
