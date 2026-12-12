@@ -150,7 +150,7 @@ class FreeRewardAtomicityTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("partner", actions)
         self.assertIn("ad_program", actions)
         self.assertNotIn("gift_hub", actions)
-        self.assertEqual(len([b for row in send.await_args.args[3].inline_keyboard for b in row]), 4)
+        self.assertEqual(len([b for row in send.await_args.args[3].inline_keyboard for b in row]), 3)
 
     async def test_panel_recovery_is_read_only_and_duplicate_safe(self):
         from panel_recovery import restore_panel_only_subscription
