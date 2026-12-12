@@ -1054,7 +1054,9 @@ async def cb_support_faq(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "<b>Частые вопросы</b>\n\n"
-        "Выберите тему — откроется короткая инструкция."
+        "Выберите тему — откроется короткая инструкция.\n\n"
+        "<blockquote>Если платёж прошёл, но доступ не появился, не платите повторно. "
+        "Сначала проверьте статус подписки. Отключение автопродления не сокращает оплаченный срок.</blockquote>"
     )
     await send_with_photo(bot, callback, text, _support_faq_keyboard(), photo=SUPPORT)
 
