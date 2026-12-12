@@ -41,12 +41,21 @@ class TariffDesignTests(unittest.TestCase):
         )
         self.assertTrue(all(button.icon_custom_emoji_id for button in bonus_buttons))
 
-    def test_five_device_selector_is_short_and_three_plus_one_has_no_extra_claim(self):
-        keyboard = tariff_selection_kb(devices=5)
-        labels = {b.callback_data: b.text for b in buttons(keyboard)}
-        self.assertIn("5 устр.", labels["devtier_5"])
-        self.assertNotIn("оптимально", labels["devtier_5"].lower())
-        self.assertNotIn("выгодно", labels["tariff_3_5"].lower())
+    def test_device_allowance_is_selected_on_checkout_not_tariff_list(self):
+        keyboard = tariff_selection_kb(devices=2)
+        self.assertFalse(any((b.callback_data or "").startswith("devtier_") for b in buttons(keyboard)))
+        checkout = payment_kb(316, 120, devices=5, months=3)
+        labels = {b.callback_data: b.text for b in buttons(checkout)}
+        self.assertEqual(labels["tariff_3_5"], "✓ 5 устр.")
+        self.assertIn("tariff_3_2", labels)
+        self.assertIn("tariff_3_10", labels)
+
+    def test_rich_messages_collapse_blank_paragraph_spacing(self):
+        from bot_style import _html_with_explicit_line_breaks
+        self.assertEqual(
+            _html_with_explicit_line_breaks("Первая строка.\n\nВторая строка."),
+            "Первая строка.<br>Вторая строка.",
+        )
 
     def test_crypto_has_no_bitcoin_character(self):
         keyboard = payment_kb(316, 120, devices=2)
@@ -271,8 +280,8 @@ class AdForwardingTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(kb.inline_keyboard[2][0].icon_custom_emoji_id, "5771695636411847302")
 
 
-    async def test_support_hub_exposes_verified_faq_topics_and_contact(self):
-        from handlers.start import cb_support, cb_support_topic
+    async def test_support_hub_groups_topics_under_faq_and_keeps_contact(self):
+        from handlers.start import cb_support, cb_support_faq, cb_support_topic
         callback = SimpleNamespace(
             from_user=SimpleNamespace(id=123),
             data="support_topic:autorenew",
@@ -285,11 +294,16 @@ class AdForwardingTests(unittest.IsolatedAsyncioTestCase):
             await cb_support(callback, object())
             markup = send.await_args.args[3]
             labels = [button.text for row in markup.inline_keyboard for button in row]
-            self.assertIn("Как подключиться", labels)
-            self.assertIn("Не подключается", labels)
-            self.assertIn("Оплата и доступ", labels)
-            self.assertIn("Написать в поддержку", labels)
-            self.assertEqual(markup.inline_keyboard[-1][0].callback_data, "back_to_menu")
+            self.assertEqual(labels, ["Частые вопросы", "Написать в поддержку", "← Главное меню"])
+            self.assertEqual(markup.inline_keyboard[0][0].callback_data, "support_faq")
+            await cb_support_faq(callback, object())
+            faq_markup = send.await_args.args[3]
+            faq_labels = [button.text for row in faq_markup.inline_keyboard for button in row]
+            self.assertIn("Как подключиться", faq_labels)
+            self.assertIn("Не подключается", faq_labels)
+            self.assertIn("Оплата и доступ", faq_labels)
+            self.assertIn("Написать в поддержку", faq_labels)
+            self.assertEqual(faq_markup.inline_keyboard[-1][0].callback_data, "support")
             await cb_support_topic(callback, object())
             topic_text = send.await_args.args[2]
             self.assertIn("не сокращает уже оплаченный срок", topic_text)

@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import AsyncMock, patch
 from types import SimpleNamespace
 
-from bot_style import themed_button
+from bot_style import themed_button, ICON_IDS
 from keyboards import (
     main_menu_with_keys, main_menu_new_user, tariff_selection_kb,
     key_detail_kb, key_device_detail_kb,
@@ -24,7 +24,7 @@ class PremiumButtonDesignTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(by_callback["buy_vpn"].style, "primary")
         self.assertEqual(by_callback["my_keys"].icon_custom_emoji_id, "6005570495603282482")
         self.assertEqual(by_callback["buy_vpn"].icon_custom_emoji_id, "5983399041197675256")
-        self.assertEqual(by_callback["free_vpn"].icon_custom_emoji_id, "6023826881160157558")
+        self.assertEqual(by_callback["free_vpn"].icon_custom_emoji_id, ICON_IDS["free"])
 
     def test_support_and_about_are_available_and_colored(self):
         menu = main_menu_with_keys()
@@ -72,7 +72,7 @@ class PremiumButtonDesignTests(unittest.IsolatedAsyncioTestCase):
 
     def test_existing_tariffs_and_key_actions_remain_intact(self):
         tariffs = [b.callback_data for b in buttons(tariff_selection_kb(devices=5))]
-        self.assertEqual([s for s in tariffs if s and s.startswith("devtier_")], ["devtier_2","devtier_5","devtier_10"])
+        self.assertEqual([s for s in tariffs if s and s.startswith("devtier_")], [])
         self.assertEqual([s for s in tariffs if s and s.startswith("tariff_")], ["tariff_1_5","tariff_3_5","tariff_6_5","tariff_12_5"])
         with (
             patch("app_links.BOT_TOKEN", "test-bot-token"),

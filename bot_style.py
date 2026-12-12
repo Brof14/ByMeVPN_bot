@@ -292,11 +292,14 @@ def _rich_button_html(button) -> str | None:
 
 
 def _html_with_explicit_line_breaks(value: str) -> str:
-    """Convert newlines in HTML text nodes to visible breaks for Telegram Rich Messages."""
-    parts = re.split(r"(<[^>]+>)", value)
+    """Convert text newlines to compact Rich Message breaks without blank-line gaps."""
+    normalized = value.replace("\r\n", "\n").replace("\r", "\n")
+    # Telegram Rich Messages render consecutive <br> tags with excessive
+    # vertical spacing. Keep intentional line breaks, collapse blank paragraphs.
+    normalized = re.sub(r"\n{2,}", "\n", normalized).strip()
+    parts = re.split(r"(<[^>]+>)", normalized)
     return "".join(
-        part if part.startswith("<") else
-        part.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br>")
+        part if part.startswith("<") else part.replace("\n", "<br>")
         for part in parts
     )
 
@@ -460,17 +463,17 @@ _DESTRUCTIVE_PREFIXES = (
 _SECONDARY_CALLBACKS = frozenset({
     "about", "trouble", "legal", "partner_referrals_list",
     "partner_payout_history", "payment_history", "notification_settings",
-    "gift_hub", "gift_buy", "gift_redeem", "gift_my_orders",
     "ad_my_applications", "key_history",
 })
 
 _ACTION_ICONS = {
     "my_keys": "subscription",
     "buy_vpn": "plans",
-    "free_vpn": "gift",
+    "free_vpn": "free",
     "trial_free": "free",
     "about": "about",
     "faq": "support",
+    "support_faq": "support",
     "trouble": "support",
     "partner": "referrals",
     "partner_withdraw": "wallet",
@@ -478,10 +481,6 @@ _ACTION_ICONS = {
     "partner_payout_history": "history",
     "payment_history": "history",
     "notification_settings": "notifications_on",
-    "gift_hub": "gift",
-    "gift_buy": "gift",
-    "gift_redeem": "coupon",
-    "gift_my_orders": "history",
     "ad_program": "ads",
     "ad_check_channel": "check",
     "ad_bonus_tiers": "list",
@@ -586,6 +585,8 @@ def _icon_for(text: str, callback: str, *, copy: bool, destructive: bool, back: 
         return ICON_IDS["back"]
     if copy:
         return ICON_IDS["copy"]
+    if callback.startswith("tariff_") and "устр." in text.casefold():
+        return ICON_IDS["device_tier"]
     if callback.startswith("tariff_1_"):
         return ICON_IDS["tariff_1"]
     if callback.startswith(("tariff_3_", "tariff_6_", "tariff_12_")):

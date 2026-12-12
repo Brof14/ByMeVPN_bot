@@ -37,9 +37,8 @@ def partner_main_kb(link: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Пригласить друга", url=referral_share_url(link))],
         [InlineKeyboardButton(text="Скопировать ссылку", copy_text={"text": link})],
-        [InlineKeyboardButton(text="Баланс и вывод", callback_data="partner_withdraw")],
+        [InlineKeyboardButton(text="Баланс и выплаты", callback_data="partner_withdraw")],
         [InlineKeyboardButton(text="Мои приглашения", callback_data="partner_referrals_list")],
-        [InlineKeyboardButton(text="История выплат", callback_data="partner_payout_history")],
         [InlineKeyboardButton(text="← Назад", callback_data="free_vpn")],
     ])
 
@@ -58,26 +57,22 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
     paid_referrals = int(stats.get("paid_clients", 0))
     total_clicks = int(stats.get("total_clicks", 0))
     balance_rub = int(stats.get("balance_rub", 0) or 0)
-    total_earned_rub = int(stats.get("total_earned_rub", 0) or 0)
 
     balance_note = (
-        "\n\n<blockquote>Баланс отрицательный из-за возврата. Новые комиссии сначала погасят эту сумму.</blockquote>"
+        "\n\nБаланс отрицательный из-за возврата; новые комиссии сначала погасят эту сумму."
         if balance_rub < 0 else ""
     )
     pending_note = (
-        f"\n\nНачисление бонуса за {pending_rewards} приглашённого проверяется. Повторно отправлять ссылку не нужно."
+        f"\nНачисление бонуса за {pending_rewards} приглашённого проверяется."
         if pending_rewards else ""
     )
     text = (
         "<b>Партнёрская программа</b>\n\n"
-        "<blockquote><b>+15 дней</b> за первый запуск бота приглашённым другом.\n"
-        "<b>50%</b> от каждой его успешной оплаты в рублях.\n"
-        "Платежи в Telegram Stars в комиссию не входят.</blockquote>\n\n"
-        "<b>Ваша статистика</b>\n"
+        "<blockquote><b>+15 дней</b> за первого приглашённого.\n"
+        "<b>50%</b> с каждой его успешной оплаты в рублях (Telegram Stars не учитываются).</blockquote>\n\n"
         f"Переходы: <b>{total_clicks}</b>\n"
         f"Приглашено: <b>{registrations}</b> · оплатили: <b>{paid_referrals}</b>\n"
-        f"Доступно к выводу: <b>{balance_rub} ₽</b>\n"
-        f"Всего заработано: <b>{total_earned_rub} ₽</b>"
+        f"Доступно к выводу: <b>{balance_rub} ₽</b>"
         f"{balance_note}"
         f"{pending_note}"
     )
@@ -275,23 +270,43 @@ async def _edit_payout_status_message(
 
 
 @router.callback_query(F.data == "partner_withdraw")
-async def cb_partner_withdraw(callback: CallbackQuery, state: FSMContext):
+async def cb_partner_withdraw(callback: CallbackQuery, bot: Bot):
+    await safe_answer(callback)
+    from database import get_referral_balance
+    balance = await get_referral_balance(callback.from_user.id)
+    available = int(balance.get("balance", 0) or 0)
+    text = (
+        "<b>Баланс партнёра</b>\n\n"
+        f"Доступно к выводу: <b>{available} ₽</b>\n"
+        "Минимальная сумма заявки — <b>200 ₽</b>."
+    )
+    rows = []
+    if available >= 200:
+        rows.append([InlineKeyboardButton(text="Оформить вывод", callback_data="partner_payout_start", style="primary")])
+    else:
+        text += "\n\nБаланс пока не достиг минимальной суммы."
+    rows.extend([
+        [InlineKeyboardButton(text="История выплат", callback_data="partner_payout_history")],
+        [InlineKeyboardButton(text="← К партнёрской программе", callback_data="partner")],
+    ])
+    await send_with_photo(bot, callback, text, InlineKeyboardMarkup(inline_keyboard=rows), photo=REFERRALS)
+
+
+@router.callback_query(F.data == "partner_payout_start")
+async def cb_partner_payout_start(callback: CallbackQuery, state: FSMContext):
     await safe_answer(callback)
     from database import get_referral_balance
     balance = await get_referral_balance(callback.from_user.id)
     available = int(balance.get("balance", 0) or 0)
     if available < 200:
         await callback.message.answer(
-            f"<b>Доступно: {available} ₽</b>\n\n"
-            "<blockquote>Минимальная сумма вывода — <b>200 ₽</b>. "
-            "Когда баланс достигнет порога, можно будет оформить заявку на выплату.</blockquote>",
+            f"Доступно: <b>{available} ₽</b>. Минимальная сумма вывода — <b>200 ₽</b>.",
             parse_mode="HTML",
             reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="← К партнёрской программе", callback_data="partner")],
+                [InlineKeyboardButton(text="← К балансу", callback_data="partner_withdraw")],
             ]),
         )
         return
-
     await state.clear()
     await state.set_state(ReferralPayoutStates.amount)
     prompt = await callback.message.answer(
