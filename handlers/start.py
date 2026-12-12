@@ -365,23 +365,7 @@ async def _send_main_menu(
                     )
             else:
                 text = "<b>Подписка активна</b>\n\nОткройте «Подписка», чтобы подключить устройство или посмотреть срок действия."
-        # Show a real saved renewal state, not an alarming "unknown" label.
-        if len(active_keys) == 1:
-            try:
-                from database import get_auto_renew_subscription
-                renewal = await get_auto_renew_subscription(
-                    user_id, int(active_keys[0]["id"]),
-                )
-                if renewal:
-                    renewal_state = (
-                        "включено"
-                        if renewal.get("status") == "active"
-                        and renewal.get("payment_method_id")
-                        else "выключено"
-                    )
-                    text += f"\nАвтопродление: <b>{renewal_state}</b>"
-            except Exception:
-                logger.debug("Could not load renewal status on the home screen")
+        # Billing controls and renewal status belong inside subscription details.
         # Sign the HOME URL before rendering the keyboard. Telegram cannot
         # open an arbitrary HTTPS site through answerCallbackQuery.url; a real
         # URL button is required for one-tap navigation without extra messages.
@@ -948,15 +932,10 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "<b>ByMeVPN</b>\n\n"
-        "VPN для повседневного использования на телефоне и компьютере. "
-        "Управление подпиской и помощь доступны прямо в Telegram.\n\n"
-        "<blockquote><b>Скорость. Анонимность. Честность.</b></blockquote>\n\n"
-        "<b>Подключение</b>\n"
-        "Приложения доступны для Android и Windows. Для других платформ "
-        "используйте совместимый VPN-клиент и инструкцию на странице подключения.\n\n"
-        "<b>Подписка</b>\n"
-        "Лимиты — 2, 5 или 10 устройств. Перед оплатой бот показывает срок, "
-        "полную сумму и условия выбранного способа оплаты."
+        "VPN для телефона и компьютера. Подпиской и поддержкой можно управлять прямо в Telegram.\n\n"
+        "<b>Скорость. Анонимность. Честность.</b>\n\n"
+        "Приложения доступны для Android и Windows. Другие платформы подключаются через совместимый VPN-клиент.\n\n"
+        "Тарифы: 2, 5 или 10 устройств. Полная стоимость показывается до оплаты."
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -1054,9 +1033,7 @@ async def cb_support_faq(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "<b>Частые вопросы</b>\n\n"
-        "Выберите тему — откроется короткая инструкция.\n\n"
-        "<blockquote>Если платёж прошёл, но доступ не появился, не платите повторно. "
-        "Сначала проверьте статус подписки. Отключение автопродления не сокращает оплаченный срок.</blockquote>"
+        "Выберите раздел — внутри собраны короткие инструкции."
     )
     await send_with_photo(bot, callback, text, _support_faq_keyboard(), photo=SUPPORT)
 
@@ -1207,12 +1184,11 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
     text = (
         "<b>Бесплатные дни</b>\n\n"
         "<b>Подписка на канал</b>\n"
-        f"<blockquote>{channel_note}</blockquote>\n\n"
+        f"{channel_note}\n\n"
         "<b>Приглашения</b>\n"
-        "<blockquote>Пригласивший получает <b>+15 дней</b>, когда друг впервые запускает бота "
-        "по его ссылке. Дополнительно — <b>50% от каждой оплаты друга в рублях</b>.</blockquote>\n\n"
+        "+15 дней за первого приглашённого и 50% от его оплат в рублях.\n\n"
         "<b>Реклама</b>\n"
-        "<blockquote>Бонусные дни за публикацию официального поста ByMeVPN в своём канале.</blockquote>"
+        "VPN за публикацию официального поста ByMeVPN в своём канале."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         *reward_rows,
