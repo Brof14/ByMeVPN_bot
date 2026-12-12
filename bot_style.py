@@ -616,7 +616,11 @@ def _button_style(label: str, callback: str, *, destructive: bool, navigation: b
         return "danger"
     if callback == "trial_free":
         return "success"
-    if callback in _PRIMARY_CALLBACKS or callback.startswith(_PRIMARY_PREFIXES):
+    if (
+        callback in _PRIMARY_CALLBACKS
+        or callback.startswith(_PRIMARY_PREFIXES)
+        or label.strip().casefold() in {"подключить vpn", "пригласить друга"}
+    ):
         return "primary"
     return None
 
