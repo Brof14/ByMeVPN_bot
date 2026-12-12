@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, patch
 class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
     def test_single_yookassa_checkout_without_autorenew_toggle(self):
         from keyboards import payment_kb
-        buttons = [b for row in payment_kb(316, 120).inline_keyboard for b in row]
+        buttons = [b for row in payment_kb(237, 90).inline_keyboard for b in row]
         callbacks = [b.callback_data for b in buttons]
         self.assertEqual(callbacks.count("pay_yookassa"), 1)
         self.assertNotIn("pay_yookassa_autorenew", callbacks)
@@ -20,10 +20,9 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         with patch.dict("os.environ", {"BOT_PREMIUM_BUTTON_ICONS": "0"}):
             kb = tariff_selection_kb(devices=10)
         expected = [
-            ("tariff_1_10", "1 мес. — 129 ₽"),
-            ("tariff_3_10", "3+1 мес. — 119 ₽/мес. · 476 ₽"),
-            ("tariff_6_10", "6+2 мес. — 109 ₽/мес. · 872 ₽"),
-            ("tariff_12_10", "12+3 мес. — 99 ₽/мес. · 1 485 ₽"),
+            ("tariff_3_10", "3 мес. — 119 ₽/мес. · 357 ₽"),
+            ("tariff_6_10", "6 мес. — 109 ₽/мес. · 654 ₽"),
+            ("tariff_12_10", "12 мес. — 99 ₽/мес. · 1 188 ₽"),
             ("back_to_menu", "← Назад"),
         ]
         actual = [
@@ -31,8 +30,8 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
             for row in kb.inline_keyboard for button in row
         ]
         self.assertEqual(actual, expected)
-        self.assertEqual(len(kb.inline_keyboard), 5)
-        checkout = __import__("keyboards").payment_kb(1485, 450, devices=10, months=12)
+        self.assertEqual(len(kb.inline_keyboard), 4)
+        checkout = __import__("keyboards").payment_kb(1188, 360, devices=10, months=12)
         self.assertEqual(
             [button.callback_data for button in checkout.inline_keyboard[0]],
             ["tariff_12_2", "tariff_12_5", "tariff_12_10"],
@@ -47,14 +46,14 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
     def test_checkout_uses_bundles_and_discloses_future_charge(self):
         from handlers.buy import _checkout_confirmation_text
         base = {
-            "months": 3, "devices": 2, "price_rub": 316, "days": 120,
+            "months": 3, "devices": 2, "price_rub": 237, "days": 90,
             "checkout_autorenew_disclosed": True, "autorenew_enabled": True,
         }
         text = _checkout_confirmation_text(base)
-        self.assertIn("3+1 мес.", text)
-        self.assertIn("316 ₽", text)
-        self.assertIn("120 дней", text)
-        self.assertIn("316 ₽ каждые 120 дней", text)
+        self.assertIn("3 мес.", text)
+        self.assertIn("237 ₽", text)
+        self.assertIn("90 дней", text)
+        self.assertIn("237 ₽ каждые 90 дней", text)
         self.assertIn("условия автопродления", text)
         self.assertIn("Политика конфиденциальности", text)
         legacy_display = _checkout_confirmation_text({**base, "autorenew_enabled": False})
@@ -63,13 +62,13 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
     def test_promo_disclosure_shows_regular_future_billing_amount(self):
         from handlers.buy import _checkout_confirmation_text
         text = _checkout_confirmation_text({
-            "months": 3, "days": 125, "devices": 2, "price_rub": 221,
-            "original_price": 316,
+            "months": 3, "days": 95, "devices": 2, "price_rub": 166,
+            "original_price": 237,
             "checkout_autorenew_disclosed": True, "autorenew_enabled": True,
         })
-        self.assertIn("К оплате: <b>221 ₽</b>", text)
-        self.assertIn("Без промокода: <s>316 ₽</s>", text)
-        self.assertIn("316 ₽ каждые 120 дней", text)
+        self.assertIn("К оплате: <b>166 ₽</b>", text)
+        self.assertIn("Без промокода: <s>237 ₽</s>", text)
+        self.assertIn("237 ₽ каждые 90 дней", text)
 
     def test_recurring_quote_is_validated_and_legacy_terms_preserved(self):
         from webhook import _recurring_terms_for_saved_method
