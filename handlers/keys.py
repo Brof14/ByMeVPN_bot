@@ -338,20 +338,20 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
         for item in all_keys
     )
     status = "Подписка активна" if active else "Срок подписки закончился"
-    remaining_line = ""
+    status_lines = [f"<b>{status}</b>"]
     if active:
         days = max(1, (int(k["expiry"]) - now + 86399) // 86400)
         word = "день" if days % 10 == 1 and days % 100 != 11 else (
             "дня" if days % 10 in (2, 3, 4) and days % 100 not in (12, 13, 14)
             else "дней"
         )
-        remaining_line = f"Осталось: <b>{days} {word}</b>\n"
+        status_lines.append(f"Осталось: <b>{days} {word}</b>")
+    expiry_label = "Действует до" if active else "Истекла"
+    status_lines.append(f"{expiry_label}: <b>{fmt_expiry_msk(k['expiry'])}</b>")
     device_text = "\n".join(device_lines)
-    text = (
-        f"<b>{status}</b>\n\n"
-        f"{remaining_line}Действует до: <b>{fmt_expiry_msk(k['expiry'])}</b>"
-        + (f"\n{device_text}" if device_text else "")
-    )
+    text = "<blockquote>" + "\n".join(status_lines) + "</blockquote>"
+    if device_text:
+        text += f"\n\n{device_text}"
     link_seed = ""
     if subscription_url and active:
         try:
@@ -396,8 +396,7 @@ async def _key_devices_view(user_id: int, key: dict, page: int = 0) -> tuple[str
         allowance_line = "Лимит тарифа определяется выбранной подпиской."
     lines = [
         "<b>Устройства</b>",
-        allowance_line,
-        "Каждое подключённое устройство занимает одно место в лимите.",
+        f"<blockquote>{allowance_line}\nКаждое подключённое устройство занимает одно место в лимите.</blockquote>",
     ]
     if devices:
         lines.extend(["", "Выберите устройство для управления."])
@@ -793,8 +792,8 @@ def _get_payment_methods_text(
     if not card_title:
         return (
             "<b>Автопродление</b>\n\n"
-            "Не подключено. При оплате через ЮKassa оно включается автоматически. "
-            "Stars и CryptoBot — разовые платежи."
+            "<blockquote>Не подключено. При оплате через ЮKassa оно включается автоматически. "
+            "Telegram Stars и CryptoBot — разовые платежи.</blockquote>"
         )
 
     active = bool(sub and sub.get("status") == "active")
@@ -803,14 +802,12 @@ def _get_payment_methods_text(
     if active and sub.get("ambiguous_key"):
         return (
             "<b>Автопродление</b>\n\n"
-            f"Способ оплаты: <b>{escape(card_title)}</b>\n"
+            f"<blockquote>Способ оплаты: <b>{escape(card_title)}</b></blockquote>\n"
             "Нельзя однозначно выбрать подписку: возможно, их несколько. До уточнения новых списаний не будет."
         )
 
     status = "включено" if active else "выключено"
     lines = [
-        "<b>Автопродление</b>",
-        "",
         f"Статус: <b>{status.capitalize()}</b>",
         f"Способ оплаты: <b>{escape(card_title)}</b>",
     ]
@@ -822,7 +819,7 @@ def _get_payment_methods_text(
         lines.append("Новых списаний не будет.")
         if expiry_str:
             lines.append(f"Доступ действует до <b>{expiry_str}</b>.")
-    return "\n".join(lines)
+    return "<b>Автопродление</b>\n\n<blockquote>" + "\n".join(lines) + "</blockquote>"
 
 
 async def _load_autorenew_context(user_id: int, key_id: int) -> tuple[dict | None, str, str]:
