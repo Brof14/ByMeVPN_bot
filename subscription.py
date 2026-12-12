@@ -478,6 +478,7 @@ async def _deliver_key_unlocked(
                 if method == "ref_signup_bonus"
                 else "<b>Ваш приз ByMeVPN начислен</b>" if method == "giveaway_prize"
                 else "Бонус за рекламу активирован" if method == "ad_bonus"
+                else "<b>Подарок активирован</b>" if method == "gift"
                 else "<b>Подписка активирована</b>"
             )
             bonus_note = (
