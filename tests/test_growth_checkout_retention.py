@@ -22,8 +22,8 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         expected = [
             ("tariff_1_10", "1 месяц — 129 ₽"),
             ("tariff_3_10", "3 месяца — 119 ₽/мес. · 357 ₽"),
-            ("tariff_6_10", "6 мес. — 109 ₽/мес. · 654 ₽"),
-            ("tariff_12_10", "12 мес. — 99 ₽/мес. · 1 188 ₽"),
+            ("tariff_6_10", "6 месяцев — 109 ₽/мес. · 654 ₽"),
+            ("tariff_12_10", "12 месяцев — 99 ₽/мес. · 1 188 ₽"),
             ("back_to_menu", "← Назад"),
         ]
         actual = [
@@ -55,7 +55,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("237 ₽", text)
         self.assertIn("90 дней", text)
         self.assertIn("237 ₽ каждые 90 дней", text)
-        self.assertIn("условия автопродления", text)
+        self.assertIn("условия автоматического продления", text)
         self.assertIn("Политика конфиденциальности", text)
         legacy_display = _checkout_confirmation_text({**base, "autorenew_enabled": False})
         self.assertIn("ЮKassa — автоматическое списание", legacy_display)
