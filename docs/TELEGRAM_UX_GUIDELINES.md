@@ -18,13 +18,14 @@ controls that the native chat client cannot render.
 
 ## Button hierarchy
 
-- At most one primary action on a screen. Use Telegram `style="primary"`.
-- Use `style="success"` only for trial/reward claims.
-- Use `style="danger"` for destructive or security-sensitive actions.
-- Secondary navigation and equal-choice options stay neutral.
-- A screen with three equivalent payment providers should not arbitrarily highlight
-  one provider.
-- Keep back navigation neutral and place it last.
+- Use Telegram `style="primary"` (blue) as the default for customer actions,
+  navigation, tariff choices, and equivalent payment methods. Blue should be the
+  dominant button color throughout the customer flow.
+- Use `style="success"` (green) sparingly, only for trial activation or a reward
+  claim where green communicates a successful benefit.
+- Use `style="danger"` (red) only for destructive or security-sensitive actions.
+- Keep back navigation blue and place it last. Do not use green as the generic
+  fallback for ordinary buttons.
 
 ## Message composition
 
