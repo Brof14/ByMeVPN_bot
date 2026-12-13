@@ -157,7 +157,7 @@ def _payment_method_text(data: dict) -> str:
         "",
         "<blockquote>",
         f"Срок доступа: <b>{term}</b>",
-        f"Устройств одновременно: <b>до {devices}</b>",
+        f"Лимит устройств: <b>до {devices}</b>",
         f"Сейчас к оплате: <b>{price_rub} ₽</b>",
         "</blockquote>",
         "",
