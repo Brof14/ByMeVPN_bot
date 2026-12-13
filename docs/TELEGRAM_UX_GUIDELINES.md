@@ -12,8 +12,9 @@ controls that the native chat client cannot render.
 - Primary text: `#E5EAF0`.
 - Use the existing ByMeVPN shield mark and section artwork. Never substitute LargoVPN
   artwork or introduce an unapproved mascot.
-- Every major section uses its own file from `assets/sections/`; do not map multiple
-  section constants to one shared image.
+- Top-level customer sections use curated files from `assets/sections/`.
+  Related operational screens reuse their parent section's banner; do not create
+  a separate image for every intermediate step or a title-only duplicate.
 
 ## Button hierarchy
 

@@ -8,7 +8,7 @@ Customer messages should emphasize **current state → next action → optional 
 
 - Main navigation has exactly one definition in `keyboards._customer_menu`, with stable public wrappers.
 - Customer actions use `primary` blue; trial activation uses `success`; destructive actions use `danger`; navigation/back remains neutral. `bot_style.py` owns these rules and premium icon IDs.
-- `bot_assets.py` maps major customer sections to their own curated ByMeVPN artwork; compact operational screens may remain text-only. The bot owns no CSS or Telegram button geometry.
+- `bot_assets.py` maps major customer sections to curated ByMeVPN artwork; related subflows reuse a parent banner and compact operational screens may remain text-only. The bot owns no CSS or Telegram button geometry.
 - Do not quote backend details (UUID, Xray protocols, 3x-ui IDs) on marketing screens.
 - Use **Подписка**, **Тарифы**, **Бесплатные дни**, **Устройства** consistently.
 - The 2 / 5 / 10 device tiers, tariff prices, durations and bonus months remain controlled by `constants.py`.
