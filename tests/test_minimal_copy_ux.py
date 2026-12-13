@@ -187,7 +187,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIs(send.await_args.args[1], callback)
         self.assertEqual(send.await_args.kwargs["photo"], PAYMENT)
         self.assertIn("Подтверждение подписки", send.await_args.args[2])
-        self.assertIn("Устройств по тарифу", send.await_args.args[2])
+        self.assertIn("Лимит устройств", send.await_args.args[2])
         self.assertIn("checkout_payment", actions(send.await_args.args[3]))
 
     async def test_text_callback_edits_existing_message_without_link_preview(self):
