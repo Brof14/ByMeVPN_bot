@@ -633,9 +633,9 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
     async def test_saved_card_removal_prompt_matches_billing_state(self):
         from handlers.keys import cb_autorenew_unbind_prompt
 
-        for sub, expected in (
-            ({"status": "active"}, "Отключить автопродление?"),
-            ({"status": "cancelled"}, "Удалить сохранённый способ оплаты?"),
+        for sub, expected, button_label in (
+            ({"status": "active"}, "Отключить автопродление?", "Отключить автопродление"),
+            ({"status": "cancelled"}, "Удалить сохранённый способ оплаты?", "Удалить сохранённый способ оплаты"),
         ):
             callback = SimpleNamespace(
                 data="autorenew_unbind_prompt:5",
@@ -649,6 +649,8 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             ):
                 await cb_autorenew_unbind_prompt(callback, object())
             self.assertIn(expected, send.await_args.args[2])
+            markup = send.await_args.args[3]
+            self.assertEqual(markup.inline_keyboard[0][0].text, button_label)
 
 
 

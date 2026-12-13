@@ -418,10 +418,13 @@ def confirm_reissue_kb(key_id: int, challenge: str) -> InlineKeyboardMarkup:
     return kb.as_markup()
 
 
-def autorenew_cancel_confirm_kb(key_id: int) -> InlineKeyboardMarkup:
-    """Confirm disabling auto-renew. Cancelling NEVER revokes paid access."""
+def autorenew_cancel_confirm_kb(
+    key_id: int, *, remove_saved_method: bool = False,
+) -> InlineKeyboardMarkup:
+    """Confirm disabling auto-renew or removing an inactive saved payment method."""
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text="Отключить автопродление", callback_data=f"autorenew_unbind_confirm:{key_id}", style="danger"))
+    action = "Удалить сохранённый способ оплаты" if remove_saved_method else "Отключить автопродление"
+    kb.row(InlineKeyboardButton(text=action, callback_data=f"autorenew_unbind_confirm:{key_id}", style="danger"))
     kb.row(InlineKeyboardButton(text="← Назад", callback_data=f"manage_payment_methods:{key_id}"))
     return kb.as_markup()
 

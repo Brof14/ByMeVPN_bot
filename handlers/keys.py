@@ -874,7 +874,7 @@ async def cb_card_toggle_check(callback: CallbackQuery, bot: Bot):
 
 @router.callback_query(F.data.startswith("autorenew_unbind_prompt:"))
 async def cb_autorenew_unbind_prompt(callback: CallbackQuery, bot: Bot):
-    """Show confirmation for disabling auto-renew (access is NOT revoked)."""
+    """Confirm disabling auto-renew or removing an inactive saved payment method."""
     await safe_answer(callback)
     parts = callback.data.split(":")
     key_id = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 0
@@ -900,7 +900,11 @@ async def cb_autorenew_unbind_prompt(callback: CallbackQuery, bot: Bot):
     if expiry_str:
         warning += f" VPN продолжит работать до <b>{expiry_str}</b>."
     text = f"<b>{title}</b>\n\n{warning}"
-    await send_or_edit(bot, callback, text, autorenew_cancel_confirm_kb(key_id), photo=AUTO_RENEWAL)
+    await send_or_edit(
+        bot, callback, text,
+        autorenew_cancel_confirm_kb(key_id, remove_saved_method=not autorenew_active),
+        photo=AUTO_RENEWAL,
+    )
 
 
 async def _run_billing_change_under_lease(user_id: int, operation):
@@ -926,7 +930,7 @@ async def _run_billing_change_under_lease(user_id: int, operation):
 
 @router.callback_query(F.data.startswith("autorenew_unbind_confirm:"))
 async def cb_autorenew_unbind_confirm(callback: CallbackQuery, bot: Bot):
-    """Disable auto-renew. Paid access is preserved until the period ends."""
+    """Unlink the saved payment method while preserving any paid access."""
     await safe_answer(callback)
     parts = callback.data.split(":")
     key_id = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 0
@@ -948,7 +952,7 @@ async def cb_autorenew_unbind_confirm(callback: CallbackQuery, bot: Bot):
         logger.exception("Cannot safely unlink recurring payment method for user %d", user_id)
         await send_or_edit(
             bot, callback,
-            "Не удалось подтвердить отключение автопродления. "
+            "Не удалось подтвердить изменение способа оплаты. "
             "Проверьте статус подписки и повторите попытку.",
             key_settings_kb(key_id) if key_id > 0 else back_to_menu(),
             photo=AUTO_RENEWAL,
