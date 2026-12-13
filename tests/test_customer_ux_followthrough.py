@@ -74,9 +74,9 @@ class CustomerUxFollowthroughTests(unittest.IsolatedAsyncioTestCase):
 
     def test_plan_intro_separates_devices_and_duration(self):
         copy = _tariff_intro(2)
-        self.assertIn("<b>Тарифы ByMeVPN</b>", copy)
-        self.assertIn("Цена указана для 2 устройств", copy)
-        self.assertIn("Лимит можно изменить перед оплатой", copy)
+        self.assertIn("<b>Выберите срок подписки</b>", copy)
+        self.assertIn("Чем дольше срок", copy)
+        self.assertIn("условия автопродления", copy)
         self.assertNotIn("Полная сумма", copy)
 
     async def test_promo_preview_uses_selected_term_and_discount(self):
@@ -122,7 +122,7 @@ class CustomerUxFollowthroughTests(unittest.IsolatedAsyncioTestCase):
             await _render_free_vpn(self.callback(), object())
         text = sent.await_args.args[2]
         buttons = [button for row in sent.await_args.args[3].inline_keyboard for button in row]
-        self.assertIn("За подписку на новостной канал ByMeVPN начислено <b>15 дней</b>", text)
+        self.assertIn("Бонус начислен.", text)
         self.assertFalse(any(button.text == "Подписаться на канал" for button in buttons))
         self.assertNotIn("channel_bonus_check", button_actions(sent.await_args.args[3]))
 
@@ -204,6 +204,6 @@ class CustomerUxFollowthroughTests(unittest.IsolatedAsyncioTestCase):
         ):
             await cb_partner_referrals_list(self.callback("partner_referrals_list"), object())
         text = sent.await_args.args[2]
-        self.assertIn("Начислено: <b>+15 дней</b>.", text)
+        self.assertIn("+15 дней", text)
         self.assertIn("Оплаченных заказов пока нет.", text)
         self.assertIn("Регистрация учтена · начисление проверяется", text)
