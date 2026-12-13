@@ -558,6 +558,17 @@ async def _get_checkout_params(state: FSMContext, user_id: int) -> dict | None:
     }
 
 
+def _provider_link_cache_key(params: dict) -> str:
+    """Bind cached URLs to the exact confirmed order and recurring-consent choice."""
+    values = [
+        int(params["price_rub"]), int(params["days"]), int(params["months"]),
+        int(params["devices"]), str(params.get("promo_code") or ""),
+        int(params.get("renew_key_id") or 0),
+        bool(params.get("autorenew_enabled", True)),
+    ]
+    return hashlib.sha256(json.dumps(values, separators=(",", ":")).encode()).hexdigest()
+
+
 async def _prepare_provider_payment_links(
     bot: Bot, user_id: int, params: dict,
 ) -> tuple[dict[str, str], bool, list[str]]:
@@ -680,9 +691,14 @@ async def cb_checkout_payment(callback: CallbackQuery, bot: Bot, state: FSMConte
         return
     state_data = await state.get_data()
     data = {**state_data, **params}
+    cache_key = _provider_link_cache_key(params)
     cached_links = state_data.get("provider_links") or {}
     cached_until = int(state_data.get("provider_links_expires_at") or 0)
-    if cached_links and cached_until > int(time.time()):
+    if (
+        cached_links
+        and state_data.get("provider_links_cache_key") == cache_key
+        and cached_until > int(time.time())
+    ):
         links = {str(k): str(v) for k, v in cached_links.items() if v}
         recurring_enabled = bool(state_data.get("provider_yookassa_recurring", True))
         unavailable = []
@@ -693,6 +709,7 @@ async def cb_checkout_payment(callback: CallbackQuery, bot: Bot, state: FSMConte
         if links:
             await state.update_data(
                 provider_links=links,
+                provider_links_cache_key=cache_key,
                 provider_links_expires_at=int(time.time()) + 50 * 60,
                 provider_yookassa_recurring=recurring_enabled,
             )
