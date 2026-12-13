@@ -138,12 +138,11 @@ class RichMessageAdapterTests(unittest.IsolatedAsyncioTestCase):
 
         async def downstream(_bot, outgoing):
             captured.append(outgoing)
-            if len(captured) == 1:
-                raise TelegramBadRequest(method=outgoing, message="Rich messages are not supported")
-            return "fallback"
+            return "classic"
 
         result = await PremiumEmojiRequestMiddleware()(downstream, bot, method)
-        self.assertEqual(result, "fallback")
+        self.assertEqual(result, "classic")
+        self.assertEqual(len(captured), 1)
         self.assertIsInstance(captured[0], SendMessage)
         self.assertIsNotNone(captured[0].reply_markup)
 
