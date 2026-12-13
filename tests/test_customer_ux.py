@@ -551,7 +551,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         text = send.call_args.args[2]
         self.assertIn("<b>Партнёрская программа</b>", text)
         self.assertIn("15 бесплатных дней", text)
-        self.assertIn("<b>50%</b>", text)
+        self.assertIn("<b>50% с оплат</b>", text)
         self.assertIn("платежа друга в рублях", text)
         self.assertNotIn("Бонусами начислено:", text)
         self.assertIn("Регистраций по ссылке: <b>1</b> · оплатили: <b>1</b>", text)
