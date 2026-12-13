@@ -76,7 +76,7 @@ class CustomerUxFollowthroughTests(unittest.IsolatedAsyncioTestCase):
         copy = _tariff_intro(2)
         self.assertIn("<b>Тарифы ByMeVPN</b>", copy)
         self.assertIn("Цена указана для 2 устройств", copy)
-        self.assertIn("лимит можно изменить перед оплатой", copy)
+        self.assertIn("Лимит можно изменить перед оплатой", copy)
         self.assertNotIn("Полная сумма", copy)
 
     async def test_promo_preview_uses_selected_term_and_discount(self):
@@ -122,7 +122,7 @@ class CustomerUxFollowthroughTests(unittest.IsolatedAsyncioTestCase):
             await _render_free_vpn(self.callback(), object())
         text = sent.await_args.args[2]
         buttons = [button for row in sent.await_args.args[3].inline_keyboard for button in row]
-        self.assertIn("Бонус начислен", text)
+        self.assertIn("К подписке добавлено <b>15 дней</b>", text)
         self.assertFalse(any(button.text == "Подписаться на канал" for button in buttons))
         self.assertNotIn("channel_bonus_check", button_actions(sent.await_args.args[3]))
 
