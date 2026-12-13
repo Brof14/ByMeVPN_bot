@@ -1667,8 +1667,8 @@ async def cb_admin_del_key_confirm(callback: CallbackQuery, bot: Bot):
     from database import get_key_by_id
     k = await get_key_by_id(key_id)
     
-    if not k:
-        await callback.answer("Ключ не найден.", show_alert=True)
+    if not k or int(k.get("user_id") or 0) != user_id:
+        await safe_answer(callback, "Ключ не найден у этого пользователя.", alert=True)
         return
     
     # Show confirmation
@@ -3290,18 +3290,22 @@ async def cb_key_detail(callback: CallbackQuery):
         await safe_answer(callback, "Нет доступа.", alert=True); return
     await safe_answer(callback)
     
-    parts = callback.data.split(":")
-    key_id = int(parts[1])
-    user_id = int(parts[2])
+    try:
+        parts = callback.data.split(":")
+        if len(parts) != 3 or not all(part.isdecimal() for part in parts[1:]):
+            raise ValueError("invalid key detail callback")
+        key_id = int(parts[1])
+        user_id = int(parts[2])
+    except (TypeError, ValueError):
+        await safe_answer(callback, "Некорректная ссылка на ключ.", alert=True)
+        return
     
     from database import get_key_by_id
     key = await get_key_by_id(key_id)
     
-    if not key:
-        await callback.message.edit_text(
-            "❌ Ключ не найден.",
-            reply_markup=_back_kb()
-        ); return
+    if not key or int(key.get("user_id") or 0) != user_id:
+        await safe_answer(callback, "Ключ не найден у этого пользователя.", alert=True)
+        return
     
     import time
     now = int(time.time())
@@ -3415,16 +3419,24 @@ async def cb_key_add_days(callback: CallbackQuery):
         await safe_answer(callback, "Нет доступа.", alert=True); return
     await safe_answer(callback)
     
-    parts = callback.data.split(":")
-    key_id = int(parts[1])
-    user_id = int(parts[2])
-    days_to_add = int(parts[3])
+    try:
+        parts = callback.data.split(":")
+        if len(parts) != 4 or not all(part.isdecimal() for part in parts[1:]):
+            raise ValueError("invalid key extension callback")
+        key_id, user_id, days_to_add = map(int, parts[1:])
+    except (TypeError, ValueError):
+        await safe_answer(callback, "Некорректная ссылка на продление.", alert=True)
+        return
+    if days_to_add not in {7, 30, 90}:
+        await safe_answer(callback, "Недопустимый срок продления.", alert=True)
+        return
     
     from database import get_key_by_id, extend_key
     key = await get_key_by_id(key_id)
     
-    if not key:
-        await callback.answer("❌ Ключ не найден!", show_alert=True); return
+    if not key or int(key.get("user_id") or 0) != user_id:
+        await safe_answer(callback, "Ключ не найден у этого пользователя.", alert=True)
+        return
     
     # Extend the key
     success = await extend_key(key_id, days_to_add)
