@@ -227,7 +227,7 @@ def payment_provider_kb(
         ))
     if urls.get("stars"):
         kb.row(InlineKeyboardButton(
-            text=f"Telegram Stars · {price_rub} ⭐", url=urls["stars"], style="primary",
+            text=f"Telegram Stars · {price_rub}", url=urls["stars"], style="primary",
             icon_custom_emoji_id="5958376256788502078",
         ))
     if urls.get("cryptobot"):
@@ -254,7 +254,7 @@ def payment_kb(
         for count in (2, 5, 10)
     ])
     kb.row(InlineKeyboardButton(
-        text=f"Telegram Stars · {price_rub} зв.",
+        text=f"Telegram Stars · {price_rub}",
         callback_data="pay_stars",
     ))
     kb.row(InlineKeyboardButton(
