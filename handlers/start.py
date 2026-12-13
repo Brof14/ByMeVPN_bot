@@ -938,8 +938,7 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Документы", callback_data="legal")],
         [InlineKeyboardButton(text="Сайт ByMeVPN", url="https://bymevpn.duckdns.org")],
-        [InlineKeyboardButton(text="Новости", url="https://t.me/ByMeVPN", icon_custom_emoji_id=ICON_IDS["ads"]),
-         InlineKeyboardButton(text="Поддержка", callback_data="support")],
+        [InlineKeyboardButton(text="Новости", url="https://t.me/ByMeVPN", icon_custom_emoji_id=ICON_IDS["ads"])],
         [InlineKeyboardButton(text="← Назад", callback_data="back_to_menu")],
     ])
     await send_with_photo(bot, callback, text, kb, photo=ABOUT)
@@ -1238,8 +1237,8 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
         "Когда друг впервые запустит бота по вашей ссылке, вы получите <b>+15 дней</b>. "
         "Также начисляется <b>50% от каждой его оплаты в рублях</b>. Платежи Telegram Stars не учитываются.\n\n"
         "<b>Реклама</b>\n"
-        "Опубликуйте официальный пост ByMeVPN в своём канале и оставьте его на 30 дней. "
-        "После проверки начислим бесплатные дни по числу подписчиков."
+        "Разместите оригинальный пост ByMeVPN и оставьте его в канале на 30 дней. "
+        "Размер бонуса зависит от числа подписчиков; подробные условия — в разделе «Бонус за рекламу»."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         *reward_rows,
