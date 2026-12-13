@@ -63,7 +63,7 @@ def main_menu_active(
             text="Подключить VPN", callback_data=f"key_instructions:{key_id}", style="primary",
         )
     kb.row(connect_button)
-    kb.row(InlineKeyboardButton(text="Моя подписка", callback_data="my_keys", style="primary"))
+    kb.row(InlineKeyboardButton(text="Моя подписка", callback_data="my_keys", style="success"))
     kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="success"))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
