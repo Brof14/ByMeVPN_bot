@@ -887,10 +887,15 @@ def _recurring_terms_for_saved_method(metadata: dict, paid_amount: int, paid_day
         months = int(metadata.get("months", 0))
         if months not in (1, 3, 6, 12) or int(devices) not in VALID_DEVICE_LIMITS:
             return None
-        expected_amount, expected_days = get_price_for_months(months, devices)
-        if int(raw_amount) != expected_amount or int(raw_days) != expected_days:
+        expected_quotes = {
+            get_price_for_months(months, devices),
+        }
+        from constants import get_legacy_price_for_months
+        expected_quotes.add(get_legacy_price_for_months(months, devices))
+        quote = (int(raw_amount), int(raw_days))
+        if quote not in expected_quotes:
             return None
-        return expected_amount, expected_days
+        return quote
     except (ValueError, TypeError, OverflowError):
         return None
 
