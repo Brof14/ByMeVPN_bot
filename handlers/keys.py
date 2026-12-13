@@ -337,7 +337,6 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
         int(item.get("expiry") or 0) <= now and item.get("id") != key_id
         for item in all_keys
     )
-    status = "Подписка действует" if active else "Подписка завершена"
     status_lines = [f"<b>{'Подписка активна' if active else 'Подписка завершена'}</b>"]
     if active:
         days = max(1, (int(k["expiry"]) - now + 86399) // 86400)
