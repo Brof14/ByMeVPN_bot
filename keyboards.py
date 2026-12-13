@@ -222,7 +222,7 @@ def payment_provider_kb(
     ])
     if urls.get("yookassa"):
         kb.row(InlineKeyboardButton(
-            text=f"ЮKassa · {price_rub} ₽", url=urls["yookassa"], style="primary",
+            text=f"ЮKassa · основной · {price_rub} ₽", url=urls["yookassa"], style="primary",
             icon_custom_emoji_id="5927169041595634481",
         ))
     if urls.get("stars"):
