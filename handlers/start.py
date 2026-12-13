@@ -715,7 +715,7 @@ async def _trial_feedback(callback: CallbackQuery, message: str) -> None:
     await callback.message.answer(
         message,
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="Моя подписка", callback_data="my_keys")],
+            [InlineKeyboardButton(text="Подписка", callback_data="my_keys")],
             [InlineKeyboardButton(text="Тарифы", callback_data="buy_vpn")],
             [InlineKeyboardButton(text="Поддержка", url=support_url())],
         ]),
