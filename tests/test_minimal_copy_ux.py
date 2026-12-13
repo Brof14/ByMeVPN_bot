@@ -79,7 +79,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         })
         self.assertIn("3 месяца", message)
         self.assertIn("Устройств: <b>5</b>", message)
-        self.assertIn("К оплате: <b>297 ₽</b>", message)
+        self.assertIn("К оплате сейчас: <b>297 ₽</b>", message)
         self.assertIn("297 ₽ каждые 90 дней", message)
         self.assertNotIn("<blockquote>", message)
 
