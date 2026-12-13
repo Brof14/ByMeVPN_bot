@@ -1658,7 +1658,6 @@ async def cb_admin_del_key_confirm(callback: CallbackQuery, bot: Bot):
     """Show confirmation before deleting key."""
     if not _is_admin(callback.from_user.id):
         await safe_answer(callback, "Нет доступа.", alert=True); return
-    await safe_answer(callback)
     
     parts = callback.data.split(":")
     key_id = int(parts[1])
@@ -1670,6 +1669,7 @@ async def cb_admin_del_key_confirm(callback: CallbackQuery, bot: Bot):
     if not k or int(k.get("user_id") or 0) != user_id:
         await safe_answer(callback, "Ключ не найден у этого пользователя.", alert=True)
         return
+    await safe_answer(callback)
     
     # Show confirmation
     text = (
@@ -3288,7 +3288,6 @@ async def cb_key_detail(callback: CallbackQuery):
     """Show detailed key information with quick actions."""
     if not _is_admin(callback.from_user.id):
         await safe_answer(callback, "Нет доступа.", alert=True); return
-    await safe_answer(callback)
     
     try:
         parts = callback.data.split(":")
@@ -3306,6 +3305,7 @@ async def cb_key_detail(callback: CallbackQuery):
     if not key or int(key.get("user_id") or 0) != user_id:
         await safe_answer(callback, "Ключ не найден у этого пользователя.", alert=True)
         return
+    await safe_answer(callback)
     
     import time
     now = int(time.time())
@@ -3417,7 +3417,6 @@ async def cb_key_add_days(callback: CallbackQuery):
     """Quickly add days to existing key expiry."""
     if not _is_admin(callback.from_user.id):
         await safe_answer(callback, "Нет доступа.", alert=True); return
-    await safe_answer(callback)
     
     try:
         parts = callback.data.split(":")
@@ -3437,6 +3436,7 @@ async def cb_key_add_days(callback: CallbackQuery):
     if not key or int(key.get("user_id") or 0) != user_id:
         await safe_answer(callback, "Ключ не найден у этого пользователя.", alert=True)
         return
+    await safe_answer(callback)
     
     # Extend the key
     success = await extend_key(key_id, days_to_add)
