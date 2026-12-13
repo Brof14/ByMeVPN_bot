@@ -92,7 +92,7 @@ class SemanticPremiumEmojiTests(unittest.TestCase):
 
     def test_payment_methods_have_separate_branded_icons(self):
         with patch.dict(os.environ, {"BOT_PREMIUM_BUTTON_ICONS": "1"}):
-            marked = by_callback(payment_kb(316, 120))
+            marked = by_callback(payment_kb(237, 90))
         for cb, role in (("pay_stars", "stars"), ("pay_yookassa", "card"), ("pay_crypto", "crypto")):
             self.assertEqual(marked[cb].icon_custom_emoji_id, ICON_IDS[role])
         self.assertEqual(len({marked[cb].icon_custom_emoji_id for cb in ("pay_stars", "pay_yookassa", "pay_crypto")}), 3)
