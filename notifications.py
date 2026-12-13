@@ -119,9 +119,9 @@ async def _send_urgent_notification(bot: Bot, item: dict) -> bool:
     date_str = datetime.fromtimestamp(item["expiry"], timezone(timedelta(hours=3))).strftime("%d.%m.%Y в %H:%M МСК")
     if item.get("is_trial"):
         text = (
-            "<b>Пробный доступ заканчивается</b>\n\n"
+            "<b>Пробный период скоро закончится</b>\n\n"
             f"VPN будет работать до <b>{date_str}</b>. "
-            "Выберите тариф, чтобы продолжить пользоваться без перерыва.\n\n"
+            "Оформите подписку, чтобы продолжить пользоваться VPN без перерыва.\n\n"
             "Настройки сохранятся."
         )
         action = "Выбрать подписку"
