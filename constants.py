@@ -71,14 +71,14 @@ DEVICE_PRICE_EXTRA = {
 # Days included per subscription period
 TARIFF_DAYS = {
     1: 30,    # 1 мес.
-    3: 120,   # 3 мес. + 1 мес. 🎁
-    6: 240,   # 6 мес. + 2 мес. 🎁
-    12: 450,  # 12 мес. + 3 мес. 🎁
+    3: 90,    # 3 месяца
+    6: 180,   # 6 месяцев
+    12: 360,  # 12 месяцев
 }
 
 # The advertised monthly rate applies to every included month, including the
 # bonus period.  For example, 3 + 1 months at 79 ₽/month cost 4 × 79 ₽.
-TARIFF_BONUS_MONTHS = {1: 0, 3: 1, 6: 2, 12: 3}
+TARIFF_BONUS_MONTHS = {1: 0, 3: 0, 6: 0, 12: 0}
 
 # Canonical Telegram-channel advertising rewards for NEW applications.
 # Existing applications retain their stored bonus_months values.
@@ -135,7 +135,7 @@ def get_total_price(months: int, devices: int = DEFAULT_DEVICE_LIMIT) -> int:
     Formula: get_monthly_price(months, devices) * (paid months + bonus months)
     """
     m = months if months in BASE_MONTHLY_PRICES else 1
-    return get_monthly_price(m, devices) * (m + TARIFF_BONUS_MONTHS[m])
+    return get_monthly_price(m, devices) * m
 
 
 def get_tariff_days(months: int) -> int:
