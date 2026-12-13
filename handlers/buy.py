@@ -23,7 +23,7 @@ from aiogram.types import (
 from constants import (
     PRICE_CONFIG, PERIOD_LABELS, TRIAL_DAYS,
     VALID_DEVICE_LIMITS, DEFAULT_DEVICE_LIMIT, DEVICE_CONFIG,
-    TARIFF_BONUS_MONTHS, get_price_for_months, get_monthly_display, validate_device_limit,
+    get_price_for_months, get_monthly_display, validate_device_limit,
 )
 from config import PRICE_1_MONTH, DAYS_1M
 from states import BuyFlow, PromoFlow
