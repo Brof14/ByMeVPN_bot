@@ -345,9 +345,9 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
             "дня" if days % 10 in (2, 3, 4) and days % 100 not in (12, 13, 14)
             else "дней"
         )
-        status_lines.append(f"Осталось: <b>{days} {word}</b>")
+        status_lines.append(f"До окончания: <b>{days} {word}</b>")
     expiry_label = "Действует до" if active else "Истекла"
-    status_lines.append(f"{expiry_label}: <b>{fmt_expiry_msk(k['expiry'])}</b>")
+    status_lines.append(f"{('Дата окончания' if active else 'Дата окончания подписки')}: <b>{fmt_expiry_msk(k['expiry'])}</b>")
     device_text = "\n".join(device_lines)
     text = "\n".join(status_lines)
     if device_text:
