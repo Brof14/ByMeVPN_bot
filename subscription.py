@@ -41,13 +41,13 @@ def _activation_message(title: str, bonus_note: str, days: int, limit_ip: int, e
         "дня" if days % 10 in (2, 3, 4) and days % 100 not in (12, 13, 14)
         else "дней"
     )
-    expiry_line = f"Действует до: <b>{format_timestamp(expiry)[:10]}</b>\n" if expiry else ""
+    expiry_line = f"Подписка действует до: <b>{format_timestamp(expiry)[:10]}</b>\n" if expiry else ""
     return (
         f"{title}\n\n{bonus_note}"
-        f"Доступ: <b>{days} {word}</b>\n"
-        f"Устройства: <b>{limit_ip}</b>\n"
+        f"Срок подписки: <b>{days} {word}</b>\n"
+        f"Устройств по тарифу: <b>до {limit_ip}</b>\n"
         f"{expiry_line}\n"
-        "Нажмите «Подключить VPN», чтобы настроить устройство."
+        "Нажмите «Подключить VPN», чтобы добавить подписку на устройство."
     )
 
 
@@ -380,9 +380,9 @@ async def _deliver_key_unlocked(
                     f"{title}\n\n"
                     f"{bonus_note}"
                     f"Доступ продлён на <b>{days} дней</b>.\n"
-                    f"Устройства: <b>{limit_ip}</b>\n"
+                    f"Устройств по тарифу: <b>до {limit_ip}</b>\n"
                     f"Действует до: <b>{format_timestamp(new_expiry)[:10]}</b>\n\n"
-                    "Переподключать VPN не нужно."
+                    "Настраивать VPN заново не нужно."
                 )
                 
                 delivered = await _send_delivery_message(
