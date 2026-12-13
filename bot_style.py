@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 ICON_IDS: dict[str, str] = {
     "subscription": "6005570495603282482",  # key
     "plans": "5983399041197675256",         # shop
-    "free": "6023880246128810031",          # check
+    "free": "6023880246128810031",          # calendar for bonus days
     "gift": "6023826881160157558",          # one present icon reused for all bonus terms
     "feedback": "5879841310902324730",      # pencil
     "crypto": "5769403330761593044",        # wallet
@@ -66,7 +66,7 @@ ICON_IDS: dict[str, str] = {
     "legal": "6021741567163767583",         # document
     "notifications_on": "5909201569898827582",  # notification
     "notifications_off": "5872829476143894491", # ban/mute
-    "tariff_1": "6023880246128810031",      # calendar
+    "tariff_1": "5825794181183836432",      # check
     "warning": "5879813604068298387",       # exclamation
 }
 
