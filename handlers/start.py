@@ -243,7 +243,7 @@ def _remaining_days_label(expiry: int) -> str:
     word = "день" if days % 10 == 1 and days % 100 != 11 else (
         "дня" if days % 10 in (2, 3, 4) and days % 100 not in (12, 13, 14) else "дней"
     )
-    return f"Доступен ещё <b>{days} {word}</b>\n"
+    return f"Осталось <b>{days} {word}</b>\n"
 
 
 async def _send_main_menu(
@@ -325,15 +325,15 @@ async def _send_main_menu(
                     logger.warning("Could not read active panel subscription (%s)", type(exc).__name__)
             if device_count in {2, 5, 10}:
                 text = (
-                    f"<b>Подписка действует</b>\n\n"
+                    f"<b>Подписка активна</b>\n\n"
                     f"{remaining_text}"
-                    f"Устройств по тарифу: <b>до {device_count}</b>"
+                    f"Лимит: <b>до {device_count} устройств</b>"
                 )
             else:
                 text = (
-                    f"<b>Подписка действует</b>\n\n"
+                    f"<b>Подписка активна</b>\n\n"
                     f"{remaining_text}"
-                    "Количество устройств указано в разделе «Подписка»."
+                    "Лимит устройств указан в разделе «Подписка»."
                 )
         else:
             panel_client = None
@@ -347,18 +347,18 @@ async def _send_main_menu(
                 device_count = int(panel_client.get("limit_hwid") or 0)
                 if device_count in {2, 5, 10}:
                     text = (
-                        f"<b>Подписка действует</b>\n\n"
+                        f"<b>Подписка активна</b>\n\n"
                         f"{remaining_text}"
-                        f"Устройств по тарифу: <b>до {device_count}</b>"
+                        f"Лимит: <b>до {device_count} устройств</b>"
                     )
                 else:
                     text = (
-                        f"<b>Подписка действует</b>\n\n"
+                        f"<b>Подписка активна</b>\n\n"
                         f"{remaining_text}"
-                        "Количество устройств указано в разделе «Подписка»."
+                        "Лимит устройств указан в разделе «Подписка»."
                     )
             else:
-                text = "<b>Подписка действует</b>\n\nОткройте «Подписка», чтобы подключить устройство или посмотреть срок действия."
+                text = "<b>Подписка активна</b>\n\nОткройте раздел «Подписка», чтобы посмотреть срок действия и лимит устройств."
         # Sign the HOME URL before rendering the keyboard. Telegram cannot
         # open an arbitrary HTTPS site through answerCallbackQuery.url; a real
         # URL button is required for one-tap navigation without extra messages.
@@ -925,13 +925,12 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "<b>ByMeVPN</b>\n\n"
-        "VPN для телефона и компьютера. Управляйте подпиской и подключением прямо в Telegram.\n\n"
-        "<b>Подключение к привычным сайтам и сервисам.</b>\n\n"
+        "VPN для телефона и компьютера. Подключение и управление подпиской доступны через Telegram.\n\n"
         "<b>Приложения</b>\n"
-        "Установите приложение ByMeVPN на Android или Windows. На других устройствах используйте "
-        "совместимый VPN-клиент — инструкция будет на странице подключения.\n\n"
+        "Приложения ByMeVPN доступны для Android и Windows. На других устройствах можно использовать совместимый VPN-клиент. "
+        "Инструкция по подключению доступна в боте.\n\n"
         "<b>Подписка</b>\n"
-        "Выберите тариф на 2, 5 или 10 устройств. До оплаты вы увидите итоговую сумму, срок доступа и условия автопродления."
+        "Доступны тарифы на 2, 5 и 10 устройств. До оплаты вы увидите полную стоимость, срок действия и условия продления."
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -1042,7 +1041,7 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
 
     if channel_status == "awarded":
         reward_rows = []
-        channel_note = "К подписке добавлено <b>15 дней</b>."
+        channel_note = "За подписку на новостной канал ByMeVPN начислено <b>15 дней</b>."
         try:
             current_keys = await get_user_keys(user_id)
             latest = max(
@@ -1052,14 +1051,14 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
             if latest and int(latest.get("expiry") or 0) > int(time.time()):
                 from constants import format_timestamp
                 channel_note += (
-                    f" Доступ действует до <b>{format_timestamp(int(latest['expiry']))[:10]}</b>."
+                    f" Подписка действует до <b>{format_timestamp(int(latest['expiry']))[:10]}</b>."
                 )
         except Exception:
             logger.debug("Could not read the latest key expiry for user %d", user_id)
     elif channel_status == "revoked":
         reward_rows = []
         channel_note = (
-            "Бонус отменён: вы отписались от канала. Повторно получить его нельзя."
+            "Вы отписались от канала. Бонусные дни списаны; повторно получить их нельзя."
         )
     elif channel_status == "reserved":
         reward_rows = []
@@ -1074,20 +1073,19 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
             ),
         ]]
         channel_note = (
-            "Подпишитесь на официальный канал ByMeVPN и вернитесь сюда в бот — мы автоматически проверим подписку и добавим <b>15 дней</b>. "
-            "Если вы отпишетесь, оставшиеся бонусные дни будут отменены."
+            "Подпишитесь на новостной канал ByMeVPN. После проверки начислим <b>15 дней</b>. "
+            "При отписке бонусные дни будут списаны."
         )
 
     text = (
         "<b>Бесплатные дни</b>\n\n"
         "<b>Подписка на канал</b>\n"
-        f"{channel_note}\n\n"
+        f"{channel_note} При отписке бонусные дни будут списаны.\n\n"
         "<b>Приглашения</b>\n"
-        "За каждого нового пользователя, который впервые откроет бота по вашей ссылке, вы получите <b>15 дней</b>. "
-        "С каждой его оплаты в рублях начисляется <b>50% на партнёрский баланс</b>. Платежи Telegram Stars не учитываются.\n\n"
+        "За каждого нового пользователя, впервые запустившего бота по вашей ссылке, начисляется <b>15 дней</b>.\n\n"
         "<b>Реклама</b>\n"
-        "Разместите оригинальный пост ByMeVPN и оставьте его в канале на 30 дней. "
-        "Размер бонуса зависит от числа подписчиков; подробные условия — в разделе «Бонус за рекламу»."
+        "Разместите оригинальный пост ByMeVPN в своём Telegram-канале минимум на 30 дней. "
+        "За размещение можно получить от 1 до 12 месяцев подписки. Размер бонуса зависит от числа подписчиков."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         *reward_rows,
