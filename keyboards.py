@@ -204,13 +204,17 @@ def checkout_device_kb(months: int, devices: int = DEFAULT_DEVICE_LIMIT) -> Inli
     return kb.as_markup()
 
 
-def payment_provider_kb(price_rub: int) -> InlineKeyboardMarkup:
-    """Payment providers are shown only after the customer confirms the quote."""
+def payment_provider_kb(price_rub: int, provider_urls: dict[str, str] | None = None) -> InlineKeyboardMarkup:
+    """Render provider choices as direct payment links; never as intermediate callbacks."""
+    urls = provider_urls or {}
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text=f"ЮKassa · {price_rub} ₽", callback_data="pay_yookassa"))
-    kb.row(InlineKeyboardButton(text=f"Telegram Stars · {price_rub} зв.", callback_data="pay_stars"))
-    kb.row(InlineKeyboardButton(text=f"CryptoBot · {price_rub} ₽", callback_data="pay_crypto"))
-    kb.row(InlineKeyboardButton(text="← Изменить параметры", callback_data="checkout_edit"))
+    if urls.get("yookassa"):
+        kb.row(InlineKeyboardButton(text=f"ЮKassa · {price_rub} ₽", url=urls["yookassa"], style="primary"))
+    if urls.get("stars"):
+        kb.row(InlineKeyboardButton(text=f"Telegram Stars · {price_rub} зв.", url=urls["stars"], style="primary"))
+    if urls.get("cryptobot"):
+        kb.row(InlineKeyboardButton(text=f"CryptoBot · {price_rub} ₽", url=urls["cryptobot"], style="primary"))
+    kb.row(InlineKeyboardButton(text="← Изменить параметры", callback_data="checkout_edit", style="success"))
     return kb.as_markup()
 
 
