@@ -70,10 +70,10 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
         if pending_rewards else ""
     )
     text = (
-        "<b>Партнёрская программа</b>\n\n"
+        "<b>Приглашайте друзей</b>\n\n"
         "Поделитесь своей ссылкой и получайте вознаграждение за приглашённых пользователей.\n\n"
-        "<b>50% с оплат</b> — начисляем на баланс с каждого платежа друга в рублях. Telegram Stars не учитываются.\n"
-        "<b>15 бесплатных дней</b> — за первого друга, который впервые запустит бота по вашей ссылке.\n\n"
+        "<b>50% от платежей друзей</b> — начисляем на ваш баланс после оплаты подписки. Платежи в Telegram Stars не учитываются.\n"
+        "<b>+15 дней</b> — за каждого нового пользователя, который впервые запустит бота по вашей ссылке.\n\n"
         f"Регистраций по ссылке: <b>{registrations}</b> · оплатили: <b>{paid_referrals}</b>\n"
         f"Партнёрский баланс: <b>{balance_rub} ₽</b>"
         f"{balance_note}"
@@ -138,7 +138,7 @@ async def cb_partner_referrals_list(callback: CallbackQuery, bot: Bot):
     page = max(0, min(requested_page, pages - 1))
 
     if not referred_users:
-        text = "<b>Мои приглашения</b>\n\nПока никто не перешёл по вашей ссылке. Отправьте её друзьям — новые регистрации появятся здесь."
+        text = "<b>Мои приглашения</b>\n\nПока нет приглашённых пользователей. Поделитесь ссылкой — регистрации и начисления появятся здесь."
     else:
         lines = [
             "<b>Мои приглашения</b>",
@@ -279,7 +279,7 @@ async def cb_partner_withdraw(callback: CallbackQuery, bot: Bot):
     balance = await get_referral_balance(callback.from_user.id)
     available = int(balance.get("balance", 0) or 0)
     text = (
-        "<b>Баланс партнёра</b>\n\n"
+        "<b>Ваш баланс</b>\n\n"
         f"Доступно к выводу: <b>{available} ₽</b>\n"
         "Минимальная сумма для вывода — <b>200 ₽</b>."
     )
@@ -331,7 +331,7 @@ async def partner_payout_amount(message: Message, state: FSMContext):
     if not raw.isdigit():
         await _edit_payout_prompt(
             message, state,
-            "<b>Вывод средств</b>\n\nВведите целую сумму в рублях, например 500.",
+            "<b>Вывод средств</b>\n\nУкажите сумму целым числом в рублях.",
             reply_markup=_payout_cancel_kb(),
         )
         return

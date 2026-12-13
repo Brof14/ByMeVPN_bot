@@ -158,9 +158,9 @@ def render_app_open_page(deep_link: str) -> str:
 <main><section class="panel">
   <img class="logo" src="/app/logo" alt="Логотип ByMeVPN" width="132" height="132">
   <h1>Открываем приложение…</h1>
-  <p>Открываем ByMeVPN. Страница передаёт подписку в приложение; само открытие ещё не подтверждает подключение VPN.</p>
+  <p>Страница передаст вашу подписку в приложение ByMeVPN. После открытия приложения включите VPN — только тогда подключение будет установлено.</p>
   <a id="open-app" class="button" href="{escaped_link}">Открыть ByMeVPN</a>
-  <p class="hint">Если приложение не открылось, нажмите кнопку ещё раз. <a href="{install_url}">Скачать ByMeVPN для Android</a> · <a href="https://t.me/ByMeVPNSupportBot">Поддержка</a></p>
+  <p class="hint">Если приложение не открылось, нажмите кнопку ещё раз или установите его по ссылке ниже. <a href="{install_url}">Скачать ByMeVPN для Android</a> · <a href="https://t.me/ByMeVPNSupportBot">Поддержка</a></p>
 </section></main>
 <script>
 (function () {{

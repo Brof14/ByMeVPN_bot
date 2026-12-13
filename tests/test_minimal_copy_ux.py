@@ -69,7 +69,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
     def test_renewal_intro_is_one_instruction(self):
         self.assertEqual(
             _tariff_intro(10, renewal=True),
-            "<b>Продление подписки</b>\n\nВыберите срок продления. Лимит останется прежним: до 10 устройств.",
+            "<b>Продление подписки</b>\n\nВыберите срок продления. Текущий лимит сохранится — до 10 устройств.",
         )
 
     def test_full_checkout_discloses_recurring_charge_and_documents(self):
@@ -90,8 +90,8 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             "months": 3, "devices": 5, "price_rub": 297, "days": 90,
         })
         self.assertIn("3 месяца", message)
-        self.assertIn("Лимит устройств: <b>до 5</b>", message)
-        self.assertIn("Сейчас к оплате: <b>297 ₽</b>", message)
+        self.assertIn("Устройств: <b>до 5</b>", message)
+        self.assertIn("К оплате сейчас: <b>297 ₽</b>", message)
         self.assertIn("297 ₽ за следующие 90 дней", message)
         self.assertIn("<blockquote>", message)
 
@@ -158,7 +158,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
     def test_activation_uses_correct_day_word(self):
         for days, word in ((1, "день"), (2, "дня"), (3, "дня"), (11, "дней"), (21, "день"), (124, "дня")):
             self.assertIn(
-                f"Доступ: <b>{days} {word}</b>",
+                f"Срок подписки: <b>{days} {word}</b>",
                 _activation_message("<b>Подписка активирована</b>", "", days, 2),
             )
 
@@ -186,8 +186,8 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             await _show_checkout(object(), callback, object(), data)
         self.assertIs(send.await_args.args[1], callback)
         self.assertEqual(send.await_args.kwargs["photo"], PAYMENT)
-        self.assertIn("Подтверждение подписки", send.await_args.args[2])
-        self.assertIn("Лимит устройств", send.await_args.args[2])
+        self.assertIn("Ваш заказ", send.await_args.args[2])
+        self.assertIn("Устройств", send.await_args.args[2])
         self.assertIn("checkout_payment", actions(send.await_args.args[3]))
 
     async def test_text_callback_edits_existing_message_without_link_preview(self):

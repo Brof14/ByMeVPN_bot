@@ -36,7 +36,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
                     text = _tariff_intro(devices, renewal=renewal)
                     self.assertIn("<b>Продление подписки</b>" if renewal else "<b>Тарифы ByMeVPN</b>", text)
                     if renewal:
-                        self.assertIn(f"Лимит останется прежним: до {devices} устройств.", text)
+                        self.assertIn(f"Текущий лимит сохранится — до {devices} устройств.", text)
                     else:
                         self.assertIn("Цена указана для 2 устройств", text)
                     self.assertNotIn("Полная сумма указана", text)
@@ -271,12 +271,12 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(
             send.await_args.args[2],
-            "<b>Подписка активна</b>\n\n"
-            "До окончания: <b>1 день</b>\n"
+            "<b>Подписка действует</b>\n\n"
+            "Осталось: <b>1 день</b>\n"
             "Лимит устройств: <b>до 2</b>",
         )
         first_button = send.await_args.args[3].inline_keyboard[0][0]
-        self.assertEqual(first_button.text, "Моя подписка")
+        self.assertEqual(first_button.text, "Подписка")
         self.assertEqual(first_button.callback_data, "my_keys")
         self.assertEqual(first_button.style, "primary")
 
@@ -356,7 +356,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         menu = main_menu_with_keys(trial_used=True)
         self.assertEqual(
             [b.text for row in menu.inline_keyboard for b in row],
-            ["Моя подписка", "Тарифы", "Бесплатные дни", "О сервисе", "Поддержка"],
+            ["Подписка", "Тарифы и цены", "Бесплатные дни", "О ByMeVPN", "Поддержка"],
         )
 
     def test_tariff_screen_shows_terms_without_device_tier_controls(self):
@@ -376,7 +376,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
     def test_main_menu_uses_distinct_primary_and_secondary_actions(self):
         for markup in (main_menu_new_user(), main_menu_existing(), main_menu_with_keys()):
             rows = markup.inline_keyboard
-            self.assertEqual(rows[-1][0].text, "О сервисе")
+            self.assertEqual(rows[-1][0].text, "О ByMeVPN")
             self.assertEqual(rows[-1][0].callback_data, "about")
             self.assertEqual(rows[-1][1].text, "Поддержка")
             self.assertEqual(rows[-1][1].callback_data, "support")
@@ -549,10 +549,10 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             await cb_partner(callback, bot)
 
         text = send.call_args.args[2]
-        self.assertIn("<b>Партнёрская программа</b>", text)
-        self.assertIn("15 бесплатных дней", text)
-        self.assertIn("<b>50% с оплат</b>", text)
-        self.assertIn("платежа друга в рублях", text)
+        self.assertIn("<b>Приглашайте друзей</b>", text)
+        self.assertIn("+15 дней", text)
+        self.assertIn("<b>50% от платежей друзей</b>", text)
+        self.assertIn("после оплаты подписки", text)
         self.assertNotIn("Бонусами начислено:", text)
         self.assertIn("Регистраций по ссылке: <b>1</b> · оплатили: <b>1</b>", text)
         self.assertIn("Партнёрский баланс: <b>0 ₽</b>", text)

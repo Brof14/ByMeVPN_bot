@@ -31,7 +31,7 @@ class PremiumButtonDesignTests(unittest.IsolatedAsyncioTestCase):
         by_callback = {button.callback_data: button for button in buttons(menu) if button.callback_data}
         self.assertIn("about", by_callback)
         self.assertEqual(by_callback["about"].style, "primary")
-        self.assertEqual(menu.inline_keyboard[-1][0].text, "О сервисе")
+        self.assertEqual(menu.inline_keyboard[-1][0].text, "О ByMeVPN")
         self.assertEqual(menu.inline_keyboard[-1][1].text, "Поддержка")
         self.assertEqual(by_callback["support"].callback_data, "support")
         self.assertEqual(by_callback["my_keys"].style, "primary")

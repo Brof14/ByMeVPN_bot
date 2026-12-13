@@ -53,5 +53,5 @@ class TestNotificationMarketing(unittest.IsolatedAsyncioTestCase):
             await _send_warning_notification(bot, item)
 
         text = bot.send_message.await_args.args[1]
-        self.assertIn("Подписка активна до", text)
+        self.assertIn("Подписка действует до", text)
         self.assertNotIn("30% скидки", text)

@@ -45,7 +45,7 @@ button{width:100%;background:#158fff;color:#fff;border:0;border-radius:10px;
 padding:15px;font:600 16px system-ui;cursor:pointer}button:disabled{opacity:.6}
 #status{margin-top:18px}a{color:#8ad5ff}
 </style></head><body><main><h1>__TITLE__</h1>
-<p>Ссылка одноразовая и действует ограниченное время. Никому её не передавайте.</p>
+<p>Ссылка действует ограниченное время и может быть использована один раз. Не пересылайте её другим людям.</p>
 <form id="form">__INPUT__<button id="confirm" type="submit">__BUTTON__</button></form>
 <p id="status" role="status" aria-live="polite"></p>
 <p><a href="https://t.me/ByMeVPNSupportBot">Поддержка ByMeVPN</a></p>
@@ -66,8 +66,8 @@ form.addEventListener('submit',async(e)=>{
   if(!response.ok)throw new Error('expired');
   form.hidden=true;
   status.textContent=purpose==='reset'
-    ?'Пароль изменён. Все прежние сессии завершены. Войдите в приложение заново.'
-     :'Email подтверждён. Вернитесь в кабинет ByMeVPN и войдите, если потребуется.';
+    ?'Пароль обновлён. Все прежние сеансы завершены — войдите в аккаунт заново.'
+     :'Email подтверждён. Вернитесь в ByMeVPN. Если потребуется, войдите в аккаунт заново.';
  }catch(_){
   status.textContent='Не удалось подтвердить действие. Запросите новую ссылку в приложении.';
   button.disabled=false;

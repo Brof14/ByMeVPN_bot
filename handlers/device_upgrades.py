@@ -124,7 +124,7 @@ async def cb_upgrade_device_screen(callback: CallbackQuery, bot: Bot):
     current_word = "устройства" if old == 2 else "устройств"
     await send_with_photo(
         bot, callback,
-        f"<b>Увеличить лимит устройств</b>\n\n"
+        f"<b>Больше устройств</b>\n\n"
         f"Сейчас: <b>{old} {current_word}</b>\n"
         "Доплата зависит от оставшегося оплаченного срока. "
         "Срок подписки не изменится."
@@ -290,7 +290,7 @@ async def cb_device_upgrade_provider(callback: CallbackQuery, bot: Bot):
     )
     await send_with_photo(
         bot, callback,
-        f"<b>Доплата за устройства</b>\n\n"
+        f"<b>Увеличение лимита устройств</b>\n\n"
         f"Новый лимит: <b>{target}</b>\n"
         f"Сумма: <b>{quote} ₽</b>\n"
         "Срок подписки не изменится. После оплаты дождитесь подтверждения "
@@ -317,7 +317,7 @@ async def cb_device_upgrade_status(callback: CallbackQuery, bot: Bot):
         await _show_upgrade_error(bot, callback, "Проверка счёта сейчас недоступна.")
         return
     if not order:
-        text = "<b>Доплата не найдена</b>\n\nУ вас пока нет сохранённого счёта на дополнительные устройства."
+        text = "<b>Счёт не найден</b>\n\nУ вас пока нет активного заказа на увеличение лимита устройств."
     elif order["status"] == "fulfilled":
         text = (
             "<b>Доплата подтверждена</b>\n\n"
@@ -363,7 +363,7 @@ async def cb_device_upgrade_status(callback: CallbackQuery, bot: Bot):
         )
     else:
         text = (
-            "<b>Счёт больше не активен</b>\n\n"
+            "<b>Срок действия счёта истёк</b>\n\n"
             "Если деньги уже списались, не создавайте новый счёт — "
             "поддержка проверит оплату."
         )
