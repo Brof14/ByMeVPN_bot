@@ -179,7 +179,11 @@ async def cb_ad_program(callback: CallbackQuery, bot: Bot, state: FSMContext):
         "Сохраните публикацию на 30 дней. Бонус начислим после проверки поста; "
         "его размер зависит от числа подписчиков."
     )
-    applications = await get_user_ad_applications(user_id)
+    try:
+        applications = await get_user_ad_applications(user_id)
+    except Exception:
+        logger.exception("Could not load ad applications for user %s", user_id)
+        applications = []
     rows = [
         [InlineKeyboardButton(text="Начать · указать канал", callback_data="ad_check_channel", style="primary")],
     ]
