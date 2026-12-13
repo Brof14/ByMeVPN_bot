@@ -69,7 +69,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
     def test_renewal_intro_is_one_instruction(self):
         self.assertEqual(
             _tariff_intro(10, renewal=True),
-            "<b>Продление подписки</b>\n\nВыберите срок продления. Сохранится лимит: 10 устройств.",
+            "<b>Продление подписки</b>\n\nВыберите срок продления. Лимит останется прежним: до 10 устройств.",
         )
 
     def test_full_checkout_discloses_recurring_charge_and_documents(self):
@@ -92,7 +92,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("3 месяца", message)
         self.assertIn("Лимит устройств: <b>до 5</b>", message)
         self.assertIn("Сейчас к оплате: <b>297 ₽</b>", message)
-        self.assertIn("297 ₽ каждые 90 дней", message)
+        self.assertIn("297 ₽ за следующие 90 дней", message)
         self.assertIn("<blockquote>", message)
 
     def test_promo_discount_does_not_change_future_billing_disclosure(self):
