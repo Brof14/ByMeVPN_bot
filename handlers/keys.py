@@ -390,17 +390,17 @@ async def _key_devices_view(user_id: int, key: dict, page: int = 0) -> tuple[str
         if not device.get("model"):
             device["model"] = str(device.get("os") or "Устройство")
     if info.get("limit_hwid"):
-        allowance_line = f"По вашему тарифу: <b>до {int(info['limit_hwid'])} устройств</b>"
+        allowance_line = f"Лимит по тарифу: <b>до {int(info['limit_hwid'])} устройств</b>."
     else:
         allowance_line = "Лимит тарифа определяется выбранной подпиской."
     lines = [
         "<b>Подключённые устройства</b>",
-        allowance_line.replace("По вашему тарифу:", "Лимит по тарифу:"),
+        allowance_line,
         "Каждое подключённое устройство занимает одно место. Отключите устройство, которым больше не пользуетесь, чтобы освободить место.",
         "Выберите устройство, чтобы посмотреть его данные или отключить.",
     ]
     if devices:
-        lines.extend(["", "Выберите устройство, чтобы посмотреть его данные или отключить."])
+        lines.append("")
         pages = max(1, (len(devices) + 9) // 10)
         if pages > 1:
             lines.append(f"Страница {min(page + 1, pages)} из {pages}")
