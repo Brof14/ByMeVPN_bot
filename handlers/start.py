@@ -60,7 +60,7 @@ async def _handle_app_login(message: Message, user_id: int, user_name: str) -> N
     if state == "existing":
         await message.answer(
             "Для аккаунта уже создан клиент ByMeVPN. Пробный период доступен только аккаунтам без клиента. "
-            "Выберите тариф, чтобы продолжить.",
+            "Выберите подписку, чтобы получить доступ.",
             reply_markup=main_menu_existing(trial_used=True),
         )
         return
@@ -97,7 +97,7 @@ async def _handle_app_login(message: Message, user_id: int, user_name: str) -> N
                 # handover is correctly configured and verified.
                 logger.warning("Secure public app URL is not configured for user %d", user_id)
                 await message.answer(
-                    "<b>Вход в приложение ByMeVPN</b>\n\n"
+                    "<b>Вход в ByMeVPN</b>\n\n"
                     "Автоматический переход временно недоступен. "
                     "Для безопасности скопируйте ссылку входа и вставьте её в приложение.\n\n"
                     f"<code>{escape(app_url)}</code>",
@@ -113,9 +113,9 @@ async def _handle_app_login(message: Message, user_id: int, user_name: str) -> N
                 )
                 return
             await message.answer(
-                "<b>Вход в приложение ByMeVPN</b>\n\n"
-                "Нажмите «🚀 Открыть приложение» — ссылка передаст подписку в ByMeVPN. Подключение VPN подтвердите в приложении.\n\n"
-                "Если приложение не открылось, скопируйте ссылку ниже и вставьте её в ByMeVPN вручную.\n\n"
+                "<b>Вход в ByMeVPN</b>\n\n"
+                "Нажмите «Открыть приложение». Подписка добавится автоматически. Затем включите VPN в приложении.\n\n"
+                "Если приложение не открылось, скопируйте ссылку и добавьте её в ByMeVPN вручную.\n\n"
                 f"<code>{escape(app_url)}</code>",
                 parse_mode="HTML",
                 reply_markup=app_open_kb(redirect_url, app_url),
@@ -243,7 +243,7 @@ def _remaining_days_label(expiry: int) -> str:
     word = "день" if days % 10 == 1 and days % 100 != 11 else (
         "дня" if days % 10 in (2, 3, 4) and days % 100 not in (12, 13, 14) else "дней"
     )
-    return f"До окончания: <b>{days} {word}</b>\n"
+    return f"Доступен ещё <b>{days} {word}</b>\n"
 
 
 async def _send_main_menu(
@@ -279,21 +279,21 @@ async def _send_main_menu(
         if is_new_referral:
             text = (
                 "<b>ByMeVPN</b>\n\n"
-                "Приглашение учтено.\n\n"
-                "<b>3 дня бесплатно</b> — без оплаты и привязки карты."
+                "Вы пришли по приглашению.\n\n"
+                "<b>3 дня бесплатно</b>\nБез оплаты и банковской карты."
             )
         else:
             text = (
                 "<b>ByMeVPN</b>\n\n"
-                "VPN для телефона и компьютера.\n\n"
-                "<b>3 дня бесплатно</b> — без оплаты и привязки карты."
+                "VPN для повседневного использования на телефоне и компьютере.\n\n"
+                "<b>3 дня бесплатно</b>\nБез оплаты и банковской карты."
             )
         kb = main_menu_new_user()
     elif state == "existing":
         text = (
             "<b>С возвращением в ByMeVPN</b>\n\n"
             ""
-            "Выберите тариф, чтобы продолжить."
+            "Выберите подписку, чтобы получить доступ."
         )
         kb = main_menu_existing(trial_used=True)
     elif state == "expired":
@@ -325,15 +325,15 @@ async def _send_main_menu(
                     logger.warning("Could not read active panel subscription (%s)", type(exc).__name__)
             if device_count in {2, 5, 10}:
                 text = (
-                    f"<b>Подписка активна</b>\n\n"
+                    f"<b>Подписка действует</b>\n\n"
                     f"{remaining_text}"
-                    f"Лимит устройств: <b>до {device_count}</b>"
+                    f"Устройств по тарифу: <b>до {device_count}</b>"
                 )
             else:
                 text = (
-                    f"<b>Подписка активна</b>\n\n"
+                    f"<b>Подписка действует</b>\n\n"
                     f"{remaining_text}"
-                    "Лимит устройств можно посмотреть в разделе «Моя подписка»."
+                    "Количество устройств указано в разделе «Подписка»."
                 )
         else:
             panel_client = None
@@ -347,18 +347,18 @@ async def _send_main_menu(
                 device_count = int(panel_client.get("limit_hwid") or 0)
                 if device_count in {2, 5, 10}:
                     text = (
-                        f"<b>Подписка активна</b>\n\n"
+                        f"<b>Подписка действует</b>\n\n"
                         f"{remaining_text}"
-                        f"Лимит устройств: <b>до {device_count}</b>"
+                        f"Устройств по тарифу: <b>до {device_count}</b>"
                     )
                 else:
                     text = (
-                        f"<b>Подписка активна</b>\n\n"
+                        f"<b>Подписка действует</b>\n\n"
                         f"{remaining_text}"
-                        "Лимит устройств можно посмотреть в разделе «Моя подписка»."
+                        "Количество устройств указано в разделе «Подписка»."
                     )
             else:
-                text = "<b>Подписка активна</b>\n\nОткройте «Подписка», чтобы подключить устройство или посмотреть срок действия."
+                text = "<b>Подписка действует</b>\n\nОткройте «Подписка», чтобы подключить устройство или посмотреть срок действия."
         # Sign the HOME URL before rendering the keyboard. Telegram cannot
         # open an arbitrary HTTPS site through answerCallbackQuery.url; a real
         # URL button is required for one-tap navigation without extra messages.
@@ -926,12 +926,12 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
     text = (
         "<b>ByMeVPN</b>\n\n"
         "VPN для повседневного использования на телефоне и компьютере. Подключение, срок подписки и настройки доступны прямо в Telegram.\n\n"
-        "<b>Скорость. Анонимность. Честность.</b>\n\n"
+        "<b>Свободный доступ к привычным сайтам и сервисам.</b>\n\n"
         "<b>Приложения</b>\n"
         "Установите приложение ByMeVPN на Android или Windows. На других устройствах используйте "
         "совместимый VPN-клиент — инструкция будет на странице подключения.\n\n"
         "<b>Подписка</b>\n"
-        "Выберите лимит: 2, 5 или 10 устройств. До оплаты бот покажет полную стоимость, срок действия и условия автопродления."
+        "Выберите тариф на 2, 5 или 10 устройств. До оплаты вы увидите итоговую сумму, срок доступа и условия автопродления."
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -1048,7 +1048,7 @@ async def cb_support(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "<b>Поддержка</b>\n\n"
-        "Выберите категорию или напишите в поддержку."
+        "Выберите тему — так мы быстрее разберёмся с вашим вопросом."
     )
     await send_with_photo(bot, callback, text, _support_center_keyboard(), photo=SUPPORT)
 
@@ -1058,7 +1058,7 @@ async def cb_support_faq(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "<b>Частые вопросы</b>\n\n"
-        "Выберите тему — откроем короткую пошаговую инструкцию.\n\n"
+        "Выберите вопрос, чтобы открыть короткую инструкцию.\n\n"
         "Если доступ не появился после оплаты, не платите повторно: сначала откройте «Моя подписка» и проверьте статус платежа. "
         "Отключение автопродления не сокращает уже оплаченный срок."
     )
