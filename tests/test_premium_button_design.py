@@ -39,7 +39,7 @@ class PremiumButtonDesignTests(unittest.IsolatedAsyncioTestCase):
     def test_trial_and_destructive_actions_are_distinct(self):
         trial = buttons(main_menu_new_user())[0]
         self.assertEqual(trial.callback_data, "trial_free")
-        self.assertEqual(trial.style, "success")
+        self.assertEqual(trial.style, "primary")
         delete = themed_button(text="Удалить", callback_data="key_device_delete:5:10")
         back = themed_button(text="Назад", callback_data="back_to_menu")
         self.assertEqual(delete.style, "danger")
