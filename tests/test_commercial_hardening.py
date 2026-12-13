@@ -211,7 +211,7 @@ class FreeRewardAtomicityTests(unittest.IsolatedAsyncioTestCase):
             patch("handlers.keys.send_with_photo", new=AsyncMock()) as send,
         ):
             await cb_my_keys(callback, object())
-        self.assertIn("Подписка активна на сервере", send.await_args.args[2])
+        self.assertIn("Подписка действует", send.await_args.args[2])
         self.assertTrue(any(
             button.url and "ByMeVPNSupportBot" in button.url
             for row in send.await_args.args[3].inline_keyboard for button in row
