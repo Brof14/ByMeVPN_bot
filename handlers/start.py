@@ -1077,10 +1077,11 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
             "При отписке бонусные дни будут списаны."
         )
 
+    unsubscribe_note = " При отписке бонусные дни будут списаны." if channel_status in {"awarded", "reserved", None} else ""
     text = (
         "<b>Бесплатные дни</b>\n\n"
         "<b>Подписка на канал</b>\n"
-        f"{channel_note} При отписке бонусные дни будут списаны.\n\n"
+        f"{channel_note}{unsubscribe_note}\n\n"
         "<b>Приглашения</b>\n"
         "За каждого нового пользователя, впервые запустившего бота по вашей ссылке, начисляется <b>15 дней</b>.\n\n"
         "<b>Реклама</b>\n"
