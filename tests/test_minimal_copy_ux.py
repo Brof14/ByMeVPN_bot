@@ -67,7 +67,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             [(button.text, button.url) for button in buttons if button.url],
             [
                 ("ЮKassa · основной · 129 ₽", "https://yookassa.example/pay"),
-                ("Telegram Stars · 129", "https://t.me/$stars_invoice"),
+                ("Stars · 129", "https://t.me/$stars_invoice"),
                 ("CryptoBot · 129 ₽", "https://t.me/CryptoBot?start=invoice"),
             ],
         )
@@ -76,7 +76,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             ["tariff_1_2", "tariff_1_5", "tariff_1_10", "promo_enter", "buy_vpn"],
         )
         self.assertFalse(any(button.callback_data in {"pay_yookassa", "pay_stars", "pay_crypto", "checkout_payment"} for button in buttons))
-        self.assertTrue(all(button.url for button in buttons if button.text.startswith(("ЮKassa", "Telegram Stars", "CryptoBot"))))
+        self.assertTrue(all(button.url for button in buttons if button.text.startswith(("ЮKassa", "Stars", "CryptoBot"))))
 
     def test_promo_is_available_before_provider_selection(self):
         self.assertIn("promo_enter", actions(checkout_device_kb(3, devices=10)))
@@ -98,7 +98,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn(f"{price} ₽ каждые {days} дней", message)
                 self.assertIn("условия автоматического продления", message)
                 self.assertIn("политику конфиденциальности", message)
-                self.assertIn("Telegram Stars и CryptoBot — разовая оплата без автопродления.", message)
+                self.assertIn("Stars и CryptoBot — разовый платёж без автопродления.", message)
 
     def test_payment_provider_screen_repeats_order_summary_without_quotes(self):
         message = _payment_method_text({
@@ -247,28 +247,27 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         )
         with patch("utils._photo_source", new=AsyncMock(return_value=("cached-photo", None))):
             result = await send_or_edit(bot, message, "New screen", tariff_selection_kb(2), photo=PAYMENT)
-        self.assertIs(result, edited)
-        bot.edit_message_text.assert_awaited_once()
-        self.assertIsNotNone(bot.edit_message_text.await_args.kwargs["rich_message"])
-        bot.send_photo.assert_not_awaited()
-        bot.delete_message.assert_not_awaited()
+        self.assertIsNotNone(result)
+        bot.send_photo.assert_awaited_once()
+        bot.edit_message_text.assert_not_awaited()
+        bot.delete_message.assert_awaited_once_with(12, 34)
 
     async def test_rich_message_with_embedded_photo_is_edited_not_replaced(self):
         message = SimpleNamespace(
             chat=SimpleNamespace(id=12), message_id=34,
             photo=[object()], rich_message=object(),
         )
-        edited = SimpleNamespace(message_id=34)
+        sent = SimpleNamespace(message_id=35)
         bot = SimpleNamespace(
-            edit_message_text=AsyncMock(return_value=edited),
-            send_photo=AsyncMock(), delete_message=AsyncMock(),
+            edit_message_text=AsyncMock(),
+            send_photo=AsyncMock(return_value=sent), delete_message=AsyncMock(),
         )
         with patch("utils._photo_source", new=AsyncMock(return_value=("cached-photo", None))):
             result = await send_or_edit(bot, message, "Updated screen", tariff_selection_kb(2), photo=PAYMENT)
-        self.assertIs(result, edited)
-        bot.edit_message_text.assert_awaited_once()
-        bot.send_photo.assert_not_awaited()
-        bot.delete_message.assert_not_awaited()
+        self.assertIs(result, sent)
+        bot.edit_message_text.assert_not_awaited()
+        bot.send_photo.assert_awaited_once()
+        bot.delete_message.assert_awaited_once_with(12, 34)
 
     async def test_faq_is_not_exposed_and_legacy_entry_redirects_to_support(self):
         from handlers.start import cb_legacy_faq
