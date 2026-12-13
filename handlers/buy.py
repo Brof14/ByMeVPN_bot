@@ -678,10 +678,24 @@ async def cb_checkout_payment(callback: CallbackQuery, bot: Bot, state: FSMConte
     if not params:
         await _ask_tariff_again(bot, callback)
         return
-    data = {**(await state.get_data()), **params}
-    links, recurring_enabled, unavailable = await _prepare_provider_payment_links(
-        bot, callback.from_user.id, params,
-    )
+    state_data = await state.get_data()
+    data = {**state_data, **params}
+    cached_links = state_data.get("provider_links") or {}
+    cached_until = int(state_data.get("provider_links_expires_at") or 0)
+    if cached_links and cached_until > int(time.time()):
+        links = {str(k): str(v) for k, v in cached_links.items() if v}
+        recurring_enabled = bool(state_data.get("provider_yookassa_recurring", True))
+        unavailable = []
+    else:
+        links, recurring_enabled, unavailable = await _prepare_provider_payment_links(
+            bot, callback.from_user.id, params,
+        )
+        if links:
+            await state.update_data(
+                provider_links=links,
+                provider_links_expires_at=int(time.time()) + 50 * 60,
+                provider_yookassa_recurring=recurring_enabled,
+            )
     data["yookassa_recurring"] = recurring_enabled
     if not links:
         await send_with_photo(
@@ -697,7 +711,7 @@ async def cb_checkout_payment(callback: CallbackQuery, bot: Bot, state: FSMConte
         return
     notice = ""
     if unavailable:
-        notice = "\\n\\nВременно недоступно: " + ", ".join(unavailable) + "."
+        notice = "\n\nВременно недоступно: " + ", ".join(unavailable) + "."
     await send_with_photo(
         bot, callback, _payment_method_text(data) + notice,
         payment_provider_kb(int(params["price_rub"]), links),
