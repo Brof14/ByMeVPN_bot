@@ -84,7 +84,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
     def test_renewal_intro_is_one_instruction(self):
         self.assertEqual(
             _tariff_intro(10, renewal=True),
-            "<b>Продление подписки</b>\n\nВыберите срок. Лимит до 10 устройств сохранится.",
+            "📅 <b>Выберите срок подписки</b>\n\nЧем дольше срок, тем выгоднее каждый месяц.\n\nОплачивая заказ, вы принимаете <a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a>, <a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a> и <a href='https://telegra.ph/Soglashenie-ob-avtomaticheskom-prodlenii-podpiski-ByMeVPN-10-25'>условия автопродления</a>.",
         )
 
     def test_full_checkout_discloses_recurring_charge_and_documents(self):
@@ -96,16 +96,14 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 })
                 self.assertIn(f"К оплате: <b>{price} ₽</b>", message)
                 self.assertIn(f"{price} ₽ каждые {days} дней", message)
-                self.assertIn("условия автоматического продления", message)
-                self.assertIn("политику конфиденциальности", message)
                 self.assertIn("Stars и CryptoBot — разовый платёж без автопродления.", message)
 
     def test_payment_provider_screen_repeats_order_summary_without_quotes(self):
         message = _payment_method_text({
             "months": 3, "devices": 5, "price_rub": 297, "days": 90,
         })
-        self.assertIn("Срок подписки: <b>90 дней</b>", message)
-        self.assertIn("Устройств: <b>до 5</b>", message)
+        self.assertIn("Срок: 90 дней · До 5 устройств · Безлимит", message)
+        self.assertNotIn("условия автоматического продления", message)
         self.assertIn("К оплате: <b>297 ₽</b>", message)
         self.assertIn("297 ₽ каждые 90 дней", message)
         self.assertNotIn("<blockquote>", message)
