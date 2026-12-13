@@ -75,22 +75,22 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
 
     def test_payment_provider_screen_repeats_order_summary_without_quotes(self):
         message = _payment_method_text({
-            "months": 3, "devices": 5, "price_rub": 534, "days": 120,
+            "months": 3, "devices": 5, "price_rub": 297, "days": 90,
         })
-        self.assertIn("3+1 мес.", message)
+        self.assertIn("3 месяца", message)
         self.assertIn("Устройств: <b>5</b>", message)
-        self.assertIn("К оплате: <b>534 ₽</b>", message)
-        self.assertIn("396 ₽ каждые 120 дней", message)
+        self.assertIn("К оплате: <b>297 ₽</b>", message)
+        self.assertIn("297 ₽ каждые 90 дней", message)
         self.assertNotIn("<blockquote>", message)
 
     def test_promo_discount_does_not_change_future_billing_disclosure(self):
         message = _checkout_confirmation_text({
-            "months": 3, "devices": 2, "price_rub": 221, "days": 125,
-            "original_price": 316,
+            "months": 3, "devices": 2, "price_rub": 166, "days": 95,
+            "original_price": 237,
         })
         self.assertIn("К оплате: <b>221 ₽</b>", message)
-        self.assertIn("Без промокода: <s>316 ₽</s>", message)
-        self.assertIn("316 ₽ каждые 120 дней", message)
+        self.assertIn("Без промокода: <s>237 ₽</s>", message)
+        self.assertIn("237 ₽ каждые 90 дней", message)
 
     def test_activation_uses_correct_day_word(self):
         for days, word in ((1, "день"), (2, "дня"), (3, "дня"), (11, "дней"), (21, "день"), (124, "дня")):
