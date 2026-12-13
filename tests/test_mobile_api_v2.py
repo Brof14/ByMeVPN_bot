@@ -132,7 +132,7 @@ class TestMobileApiV2(unittest.TestCase):
         expected_prices = {
             2: (89, 237, 414, 708),
             5: (109, 297, 534, 948),
-            10: (129, 387, 654, 1188),
+            10: (129, 357, 654, 1188),
         }
         expected_days = (30, 90, 180, 360)
         for devices in (2, 5, 10):
