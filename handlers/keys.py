@@ -67,7 +67,7 @@ async def cmd_keys(message: Message, bot: Bot):
         return
     if not active_keys:
         await send_with_photo(bot, message,
-            "<b>История подписок</b>\n\nАктивной подписки сейчас нет. Выберите завершённую, чтобы открыть её данные.",
+            "<b>История подписок</b>\n\nАктивной подписки сейчас нет. Выберите прошлую подписку, чтобы посмотреть её данные.",
             key_history_kb(keys),
             photo=KEY,
         )
@@ -144,9 +144,9 @@ async def cb_my_keys(callback: CallbackQuery, bot: Bot):
                 ])
                 await send_with_photo(
                     bot, callback,
-                    "<b>Подписка активна на сервере</b>\n\n"
+                    "<b>Подписка действует</b>\n\n"
                     f"Действует до: <b>{format_timestamp(expires)[:10]}</b>\n"
-                    "Локальные данные требуют синхронизации. Повторно оплачивать не нужно.",
+                    "Данные подписки обновляются. Повторно оплачивать заказ не нужно.",
                     InlineKeyboardMarkup(inline_keyboard=buttons), photo=KEY,
                 )
                 return
@@ -330,7 +330,7 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
     subscription_url = k.get("key", "")
     device_limit = int(k.get("limit_ip") or 0)
     # Show the purchased allowance only. Never expose a "used of total" counter.
-    device_lines = [f"Можно подключить: <b>до {device_limit} устройств</b>"] if device_limit else []
+    device_lines = [f"По тарифу: <b>до {device_limit} устройств</b>"] if device_limit else []
 
     all_keys = await get_user_keys(user_id)
     has_history = any(
@@ -338,14 +338,14 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
         for item in all_keys
     )
     status = "Подписка активна" if active else "Срок подписки закончился"
-    status_lines = [f"<b>{status}</b>"]
+    status_lines = [f"<b>{'Подписка действует' if active else 'Подписка завершена'}</b>"]
     if active:
         days = max(1, (int(k["expiry"]) - now + 86399) // 86400)
         word = "день" if days % 10 == 1 and days % 100 != 11 else (
             "дня" if days % 10 in (2, 3, 4) and days % 100 not in (12, 13, 14)
             else "дней"
         )
-        status_lines.append(f"До окончания: <b>{days} {word}</b>")
+        status_lines.append(f"Осталось: <b>{days} {word}</b>")
     status_lines.append(f"{('Дата окончания' if active else 'Дата окончания подписки')}: <b>{fmt_expiry_msk(k['expiry'])}</b>")
     device_text = "\n".join(device_lines)
     text = "\n".join(status_lines)
@@ -396,16 +396,16 @@ async def _key_devices_view(user_id: int, key: dict, page: int = 0) -> tuple[str
     lines = [
         "<b>Устройства</b>",
         allowance_line,
-        "Каждое устройство с активным подключением занимает одно место. Удалите старое устройство, чтобы освободить место.",
+        "Каждое подключённое устройство занимает одно место по тарифу. Удалите ненужное устройство, чтобы освободить место.",
     ]
     if devices:
-        lines.extend(["", "Ниже — устройства, использующие вашу подписку. Выберите нужное, чтобы посмотреть сведения или отключить его."])
+        lines.extend(["", "Здесь показаны устройства, подключённые к вашей подписке. Выберите устройство, чтобы посмотреть сведения или удалить его."])
         pages = max(1, (len(devices) + 9) // 10)
         if pages > 1:
             lines.append(f"Страница {min(page + 1, pages)} из {pages}")
         lines.append("")
     else:
-        lines.extend(["", "Устройства появятся здесь после первого подключения."])
+        lines.extend(["", "Подключённые устройства появятся здесь."])
     return "\n".join(lines), key_devices_kb(
         key["id"], devices, page,
         current_limit=int(info.get("limit_hwid") or 0),
@@ -496,7 +496,7 @@ async def cb_key_device_delete_prompt(callback: CallbackQuery, bot: Bot):
         return
     await safe_answer(callback)
     text = (
-        "<b>Удалить это устройство?</b>\n\n"
+        "<b>Удалить устройство?</b>\n\n"
         "Устройство исчезнет из списка. Если VPN останется настроенным, "
         "оно может зарегистрироваться снова."
     )
