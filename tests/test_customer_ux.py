@@ -417,7 +417,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         buttons = [button for row in markup.inline_keyboard for button in row]
         self.assertIn("нового пользователя, впервые запустившего бота по вашей ссылке", text)
         self.assertNotIn("друг получает +15 дней", text.casefold())
-        self.assertIn("вернитесь сюда", text)
+        self.assertIn("После проверки начислим <b>15 дней</b>", text)
         self.assertEqual(len(buttons), 4)
         self.assertTrue(buttons[0].url.startswith("https://t.me/"))
         self.assertEqual(callbacks(markup), ["partner", "ad_program", "back_to_menu"])
