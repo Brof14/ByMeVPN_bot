@@ -207,6 +207,8 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(send.await_args.kwargs["photo"], PAYMENT)
         self.assertIn("Ваш заказ", send.await_args.args[2])
         self.assertIn("Устройств", send.await_args.args[2])
+        self.assertIn("Трафик: без ограничений", send.await_args.args[2])
+        self.assertIn("Итого:", send.await_args.args[2])
         self.assertTrue(any(button.url == "https://pay.example" for row in send.await_args.args[3].inline_keyboard for button in row))
 
     async def test_text_callback_edits_existing_message_without_link_preview(self):
@@ -258,24 +260,16 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         bot.send_photo.assert_not_awaited()
         bot.delete_message.assert_not_awaited()
 
-    async def test_faq_explains_existing_customer_flows_and_support_path(self):
-        from handlers.start import cb_faq
+    async def test_faq_is_not_exposed_and_legacy_entry_redirects_to_support(self):
+        from handlers.start import cb_legacy_faq
 
-        callback = SimpleNamespace()
-        with (
-            patch("handlers.start.safe_answer", new=AsyncMock()),
-            patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
-        ):
-            await cb_faq(callback, object())
-        text = send.await_args.args[2]
-        keyboard = send.await_args.args[3]
-        self.assertIn("не платите повторно", text)
-        self.assertIn("Отключение автопродления не сокращает", text)
-        self.assertNotIn("Подарить VPN", text)
-        self.assertNotIn("my_keys", actions(keyboard))
-        self.assertIn("support_category:payment", actions(keyboard))
-        from bot_assets import SUPPORT
-        self.assertEqual(send.await_args.kwargs["photo"], SUPPORT)
+        callback = SimpleNamespace(message=SimpleNamespace(answer=AsyncMock()))
+        with patch("handlers.start.safe_answer", new=AsyncMock()):
+            await cb_legacy_faq(callback)
+        callback.message.answer.assert_awaited_once()
+        button = callback.message.answer.await_args.kwargs["reply_markup"].inline_keyboard[0][0]
+        self.assertEqual(button.text, "Открыть поддержку")
+        self.assertEqual(button.url, "https://t.me/ByMeVPNSupportBot")
 
     async def test_payment_history_shows_only_the_current_users_ledger(self):
         from handlers.keys import cb_payment_history
