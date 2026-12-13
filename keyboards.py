@@ -201,8 +201,7 @@ def checkout_device_kb(months: int, devices: int = DEFAULT_DEVICE_LIMIT) -> Inli
         )
         for count in (2, 5, 10)
     ])
-    kb.row(InlineKeyboardButton(text="Продолжить", callback_data="checkout_payment", style="primary"))
-    kb.row(InlineKeyboardButton(text="Ввести промокод", callback_data="promo_enter"))
+    kb.row(InlineKeyboardButton(text="Промокод", callback_data="promo_enter"))
     kb.row(InlineKeyboardButton(text="← К тарифам", callback_data="buy_vpn"))
     return kb.as_markup()
 
