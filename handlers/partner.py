@@ -164,7 +164,7 @@ async def cb_partner_referrals_list(callback: CallbackQuery, bot: Bot):
             )
             lines.append(
                 f"\n<b>#{index}</b> · {format_timestamp(user['registration_date'])[:10]}\n"
-                f"{signup_status}\n{payment_status} · бонусные дни: <b>+{days}</b>"
+                f"{signup_status}\n{payment_status}\nБесплатные дни за регистрацию: <b>+{days}</b>"
             )
         text = "\n".join(lines)
     rows = []
