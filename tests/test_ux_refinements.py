@@ -37,7 +37,7 @@ class TariffDesignTests(unittest.TestCase):
         bonus_buttons = [b for b in buttons(premium) if b.callback_data and b.callback_data.startswith("tariff_") and not b.callback_data.startswith("tariff_1_")]
         self.assertEqual(
             [b.icon_custom_emoji_id for b in bonus_buttons],
-            ["6023826881160157558"] * 3,
+            ["5983399041197675256"] * 3,
         )
         self.assertTrue(all(button.icon_custom_emoji_id for button in bonus_buttons))
 
@@ -273,18 +273,17 @@ class AdForwardingTests(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(any(b.text in {"Тарифы", "Подключение"} for b in buttons(kb)))
                 self.assertEqual(
                     [[b.text for b in row] for row in kb.inline_keyboard],
-                    [["Документы"], ["Сайт ByMeVPN"], ["Новости"], ["← Назад"]],
+                    [["Документы"], ["Новости", "Сайт"], ["← Назад"]],
                 )
-                self.assertEqual(kb.inline_keyboard[1][0].url, "https://bymevpn.duckdns.org")
-                self.assertEqual(kb.inline_keyboard[2][0].url, "https://t.me/ByMeVPN")
+                self.assertEqual(kb.inline_keyboard[1][0].url, "https://t.me/ByMeVPN")
+                self.assertEqual(kb.inline_keyboard[1][1].url, "https://bymevpn.duckdns.org")
                 self.assertFalse(any(b.text == "Поддержка" for b in buttons(kb)))
 
 
-    async def test_support_hub_groups_topics_under_faq_and_keeps_contact(self):
-        from handlers.start import cb_support, cb_support_faq, cb_support_topic
+    async def test_support_is_a_direct_link_without_faq_navigation(self):
+        from handlers.start import cb_support
         callback = SimpleNamespace(
             from_user=SimpleNamespace(id=123),
-            data="support_topic:autorenew",
             message=SimpleNamespace(answer=AsyncMock()),
         )
         with (
@@ -292,48 +291,12 @@ class AdForwardingTests(unittest.IsolatedAsyncioTestCase):
             patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
         ):
             await cb_support(callback, object())
-            markup = send.await_args.args[3]
-            labels = [button.text for row in markup.inline_keyboard for button in row]
-            self.assertEqual(labels, ["Частые вопросы", "Написать в поддержку", "← Главное меню"])
-            self.assertEqual(markup.inline_keyboard[0][0].callback_data, "support_faq")
-            await cb_support_faq(callback, object())
-            faq_markup = send.await_args.args[3]
-            faq_labels = [button.text for row in faq_markup.inline_keyboard for button in row]
-            self.assertIn("Подключение", faq_labels)
-            self.assertIn("Подписка", faq_labels)
-            self.assertIn("Оплата", faq_labels)
-            self.assertIn("Аккаунт и другое", faq_labels)
-            self.assertIn("Написать в поддержку", faq_labels)
-            self.assertEqual(faq_markup.inline_keyboard[-1][0].callback_data, "support")
-            await cb_support_topic(callback, object())
-            topic_text = send.await_args.args[2]
-            self.assertIn("не сокращает уже оплаченный срок", topic_text)
-            topic_markup = send.await_args.args[3]
-            self.assertTrue(any(button.url == "https://t.me/ByMeVPNSupportBot?start=help_subscription"
-                                for row in topic_markup.inline_keyboard for button in row))
+        markup = send.await_args.args[3]
+        buttons_list = buttons(markup)
+        self.assertEqual([button.text for button in buttons_list], ["Открыть поддержку", "← В меню"])
+        self.assertEqual(buttons_list[0].url, "https://t.me/ByMeVPNSupportBot")
+        self.assertFalse(any("faq" in (button.callback_data or "") for button in buttons_list))
 
-    async def test_link_security_faq_matches_current_navigation_labels(self):
-        from handlers.start import _SUPPORT_TOPICS
-        title, body = _SUPPORT_TOPICS["link"]
-        self.assertIn("Настройки подписки", body)
-        self.assertIn("Обновить ссылку подписки", body)
-        self.assertNotIn("«Подписка» → «Подписка»", body)
-        self.assertNotIn("Перевыпустить подписку", body)
-
-    async def test_support_category_uses_real_line_breaks(self):
-        from handlers.start import cb_support_category
-        callback = SimpleNamespace(
-            data="support_category:connection",
-            from_user=SimpleNamespace(id=123),
-        )
-        with (
-            patch("handlers.start.safe_answer", new=AsyncMock()),
-            patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
-        ):
-            await cb_support_category(callback, object())
-        rendered = send.await_args.args[2]
-        self.assertIn("\n\nВыберите вопрос.", rendered)
-        self.assertNotIn("\\n", rendered)
 
     async def test_get_post_displays_forward_instruction_not_template(self):
         from handlers.ad_program import cb_ad_get_post

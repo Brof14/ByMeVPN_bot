@@ -26,7 +26,7 @@ def _customer_menu(*, has_subscription: bool, trial_used: bool) -> InlineKeyboar
     kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
     kb.row(
         InlineKeyboardButton(text="О ByMeVPN", callback_data="about"),
-        InlineKeyboardButton(text="Поддержка", callback_data="support"),
+        InlineKeyboardButton(text="Поддержка", url=support_url()),
     )
     return kb.as_markup()
 
@@ -67,7 +67,7 @@ def main_menu_active(
     kb.row(InlineKeyboardButton(text="Бонусы", callback_data="free_vpn", style="primary"))
     kb.row(
         InlineKeyboardButton(text="О ByMeVPN", callback_data="about"),
-        InlineKeyboardButton(text="Поддержка", callback_data="support"),
+        InlineKeyboardButton(text="Поддержка", url=support_url()),
     )
     return kb.as_markup()
 
@@ -92,7 +92,7 @@ def main_menu_panel_active(
     kb.row(InlineKeyboardButton(text="Бонусы", callback_data="free_vpn", style="primary"))
     kb.row(
         InlineKeyboardButton(text="О ByMeVPN", callback_data="about"),
-        InlineKeyboardButton(text="Поддержка", callback_data="support"),
+        InlineKeyboardButton(text="Поддержка", url=support_url()),
     )
     return kb.as_markup()
 
@@ -110,7 +110,7 @@ def main_menu_expired(*, key_ids: list[int]) -> InlineKeyboardMarkup:
         kb.row(InlineKeyboardButton(text="Выбрать подписку", callback_data="buy_vpn", style="primary"))
     kb.row(
         InlineKeyboardButton(text="Бонусы", callback_data="free_vpn", style="primary"),
-        InlineKeyboardButton(text="Поддержка", callback_data="support"),
+        InlineKeyboardButton(text="Поддержка", url=support_url()),
     )
     return kb.as_markup()
 
@@ -145,7 +145,7 @@ def authorized_user_menu() -> InlineKeyboardMarkup:
     kb.row(InlineKeyboardButton(text="Бонусы", callback_data="free_vpn", style="primary"))
     kb.row(
         InlineKeyboardButton(text="О ByMeVPN", callback_data="about"),
-        InlineKeyboardButton(text="Поддержка", callback_data="support"),
+        InlineKeyboardButton(text="Поддержка", url=support_url()),
     )
     return kb.as_markup()
 
@@ -180,7 +180,10 @@ def tariff_selection_kb(
             label = f"{months} мес. — {monthly_display} ₽/мес. · {total_label} ₽"
         if applies:
             label += f" · −{discount_percent}%"
-        kb.row(InlineKeyboardButton(text=label, callback_data=f"tariff_{months}_{devices}"))
+        kb.row(InlineKeyboardButton(
+            text=label, callback_data=f"tariff_{months}_{devices}",
+            icon_custom_emoji_id="5983399041197675256",
+        ))
 
     kb.row(InlineKeyboardButton(text="← Назад", callback_data="back_to_menu"))
     return kb.as_markup()
@@ -198,23 +201,42 @@ def checkout_device_kb(months: int, devices: int = DEFAULT_DEVICE_LIMIT) -> Inli
         )
         for count in (2, 5, 10)
     ])
-    kb.row(InlineKeyboardButton(text="Продолжить", callback_data="checkout_payment", style="primary"))
-    kb.row(InlineKeyboardButton(text="Ввести промокод", callback_data="promo_enter"))
+    kb.row(InlineKeyboardButton(text="Промокод", callback_data="promo_enter"))
     kb.row(InlineKeyboardButton(text="← К тарифам", callback_data="buy_vpn"))
     return kb.as_markup()
 
 
-def payment_provider_kb(price_rub: int, provider_urls: dict[str, str] | None = None) -> InlineKeyboardMarkup:
-    """Render provider choices as direct payment links; never as intermediate callbacks."""
+def payment_provider_kb(
+    price_rub: int, provider_urls: dict[str, str] | None = None, *,
+    months: int = 1, devices: int = DEFAULT_DEVICE_LIMIT,
+) -> InlineKeyboardMarkup:
+    """Single-screen checkout: device tiers and direct payment links together."""
     urls = provider_urls or {}
     kb = InlineKeyboardBuilder()
+    kb.row(*[
+        InlineKeyboardButton(
+            text=f"{'✓ ' if count == devices else ''}{count} устройств",
+            callback_data=f"tariff_{int(months)}_{count}",
+        )
+        for count in (2, 5, 10)
+    ])
     if urls.get("yookassa"):
-        kb.row(InlineKeyboardButton(text=f"ЮKassa · {price_rub} ₽", url=urls["yookassa"], style="primary"))
+        kb.row(InlineKeyboardButton(
+            text=f"ЮKassa · основной · {price_rub} ₽", url=urls["yookassa"], style="primary",
+            icon_custom_emoji_id="5927169041595634481",
+        ))
     if urls.get("stars"):
-        kb.row(InlineKeyboardButton(text=f"Telegram Stars · {price_rub} зв.", url=urls["stars"], style="primary"))
+        kb.row(InlineKeyboardButton(
+            text=f"Telegram Stars · {price_rub} ⭐", url=urls["stars"], style="primary",
+            icon_custom_emoji_id="5958376256788502078",
+        ))
     if urls.get("cryptobot"):
-        kb.row(InlineKeyboardButton(text=f"CryptoBot · {price_rub} ₽", url=urls["cryptobot"], style="primary"))
-    kb.row(InlineKeyboardButton(text="← Изменить параметры", callback_data="checkout_edit", style="primary"))
+        kb.row(InlineKeyboardButton(
+            text=f"CryptoBot · {price_rub} ₽", url=urls["cryptobot"], style="primary",
+            icon_custom_emoji_id="5769403330761593044",
+        ))
+    kb.row(InlineKeyboardButton(text="Промокод", callback_data="promo_enter"))
+    kb.row(InlineKeyboardButton(text="← К тарифам", callback_data="buy_vpn"))
     return kb.as_markup()
 
 
@@ -400,13 +422,13 @@ def confirm_delete_device_kb(key_id: int, device_id: int) -> InlineKeyboardMarku
 
 
 def key_settings_kb(key_id: int) -> InlineKeyboardMarkup:
+    """Only essential subscription controls; secondary tools stay out of the way."""
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text="Оплата и автопродление", callback_data=f"manage_payment_methods:{key_id}"))
-    kb.row(InlineKeyboardButton(text="История оплат", callback_data="payment_history"))
-    kb.row(InlineKeyboardButton(text="История подписок", callback_data="key_history"))
-    kb.row(InlineKeyboardButton(text="Обновить ссылку подписки", callback_data=f"key_reissue_confirm:{key_id}"))
-    kb.row(InlineKeyboardButton(text="Уведомления", callback_data="notification_settings"))
-    # Deliberately do not expose destructive subscription deletion in the customer UI.
+    kb.row(InlineKeyboardButton(
+        text="Оплата и автопродление",
+        callback_data=f"manage_payment_methods:{key_id}",
+        style="primary",
+    ))
     kb.row(InlineKeyboardButton(text="← К подписке", callback_data=f"key_info:{key_id}"))
     return kb.as_markup()
 

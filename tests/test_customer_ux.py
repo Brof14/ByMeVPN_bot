@@ -272,8 +272,8 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             send.await_args.args[2],
             "<b>Подписка действует</b>\n\n"
-            "Осталось: <b>1 день</b>\n"
-            "Лимит устройств: <b>до 2</b>",
+            "Доступен ещё <b>1 день</b>\n"
+            "Устройств по тарифу: <b>до 2</b>",
         )
         first_button = send.await_args.args[3].inline_keyboard[0][0]
         self.assertEqual(first_button.text, "Подписка")
@@ -379,7 +379,8 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(rows[-1][0].text, "О ByMeVPN")
             self.assertEqual(rows[-1][0].callback_data, "about")
             self.assertEqual(rows[-1][1].text, "Поддержка")
-            self.assertEqual(rows[-1][1].callback_data, "support")
+            self.assertIsNone(rows[-1][1].callback_data)
+            self.assertEqual(rows[-1][1].url, "https://t.me/ByMeVPNSupportBot")
             buttons = [button for row in rows for button in row]
             by_action = {button.callback_data: button for button in buttons}
             self.assertEqual(by_action["about"].style, "primary")
@@ -414,7 +415,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         text = send.call_args.args[2]
         markup = send.call_args.args[3]
         buttons = [button for row in markup.inline_keyboard for button in row]
-        self.assertIn("друг впервые запустит бота по вашей ссылке", text)
+        self.assertIn("нового пользователя, который впервые откроет бота по вашей ссылке", text)
         self.assertNotIn("друг получает +15 дней", text.casefold())
         self.assertIn("вернитесь сюда", text)
         self.assertEqual(len(buttons), 4)
@@ -514,7 +515,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             await _send_main_menu(SimpleNamespace(), SimpleNamespace(), 123, "Алексей", is_new_referral=True)
         welcome = send.call_args.args[2]
         self.assertIn("<b>ByMeVPN</b>", welcome)
-        self.assertIn("Приглашение учтено", welcome)
+        self.assertIn("Вы пришли по приглашению", welcome)
         self.assertIn("3 дня бесплатно", welcome)
 
     def test_key_settings_hide_destructive_action(self):
@@ -522,14 +523,10 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         actions = callbacks(markup)
         self.assertNotIn("rf_apps_guide:9", actions)
         self.assertNotIn("key_delete:9", actions)
-        self.assertIn("key_reissue_confirm:9", actions)
-        reissue = next(button for row in markup.inline_keyboard for button in row if button.callback_data == "key_reissue_confirm:9")
-        self.assertEqual(reissue.text, "Обновить ссылку подписки")
-        self.assertIsNone(reissue.url)
-        self.assertIn("manage_payment_methods:9", actions)
-        self.assertIn("key_history", [
-            button.callback_data for row in key_settings_kb(9).inline_keyboard for button in row
-        ])
+        self.assertNotIn("key_reissue_confirm:9", actions)
+        self.assertNotIn("payment_history", actions)
+        self.assertNotIn("key_history", actions)
+        self.assertEqual(actions, ["manage_payment_methods:9", "key_info:9"])
 
     async def test_referral_offer_separates_rewards_link_and_statistics(self):
         from types import SimpleNamespace
@@ -581,7 +578,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         ]
         three_months = next(button for button in tariff_buttons if button.callback_data == "tariff_3_2")
         self.assertIn("3 мес. — 79 ₽/мес. · 237 ₽", three_months.text)
-        self.assertEqual(three_months.icon_custom_emoji_id, "6023826881160157558")
+        self.assertEqual(three_months.icon_custom_emoji_id, "5983399041197675256")
         self.assertEqual(three_months.style, "primary")
         self.assertEqual([button.style for button in tariff_buttons], ["primary", "primary", "primary", "primary"])
 

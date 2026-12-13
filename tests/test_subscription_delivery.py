@@ -26,7 +26,7 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Устройств по тарифу: <b>до 2</b>", text)
         self.assertIn("Подписка действует до:", text)
         self.assertIn("Нажмите «Подключить VPN»", text)
-        self.assertIn("чтобы настроить устройство", text)
+        self.assertIn("чтобы добавить подписку на устройство", text)
         self.assertNotIn("Установите Happ", text)
         self.assertNotIn("<code>", text)
 

@@ -444,11 +444,8 @@ class TestBillingProvisioning(unittest.IsolatedAsyncioTestCase):
     # ------------------------------------------------------------------------
     # Test 11: Switching between text and photo screens uses the right edit path
     # ------------------------------------------------------------------------
-    def test_11_secondary_screens_are_text_only_but_landmarks_keep_photo(self):
-        """
-        Secondary screens are text-only; branded landmark screens keep photo.
-        """
-        from utils import send_or_edit, send_with_photo
+    def test_11_secondary_screens_reuse_the_original_menu_photo(self):
+        from utils import send_with_photo
         from unittest.mock import AsyncMock, MagicMock
         from aiogram.types import CallbackQuery, Message, PhotoSize
         from bot_assets import MENU
@@ -461,39 +458,25 @@ class TestBillingProvisioning(unittest.IsolatedAsyncioTestCase):
             bot.delete_message = AsyncMock()
             bot.send_message = AsyncMock()
             bot.send_photo = AsyncMock()
-
-            # Create mock message with a photo
             msg = MagicMock(spec=Message)
             msg.chat = MagicMock(id=12345)
             msg.message_id = 999
-            msg.photo = [MagicMock(spec=PhotoSize)]  # Has photo!
-
+            msg.photo = [MagicMock(spec=PhotoSize)]
             callback = MagicMock(spec=CallbackQuery)
             callback.message = msg
 
-            # Text-first destinations replace the old photo with a text screen.
-            await send_or_edit(bot, callback, "Updated caption 1")
-            bot.send_message.assert_awaited_once()
+            with patch("utils._photo_source", new=AsyncMock(return_value=("cached-photo-id", None))):
+                await send_with_photo(bot, callback, "Updated caption", photo=MENU)
+            bot.send_photo.assert_awaited_once()
+            self.assertEqual(bot.send_photo.await_args.kwargs["photo"], "cached-photo-id")
             bot.delete_message.assert_awaited_once_with(12345, 999)
-            bot.edit_message_caption.assert_not_awaited()
-
-            # Unapproved artwork becomes a text-first Rich Message candidate.
-            bot.delete_message.reset_mock()
-            bot.send_message.reset_mock()
-            await send_with_photo(bot, callback, "Updated caption 2", photo="https://example.test/banner.png")
             bot.edit_message_media.assert_not_awaited()
-            bot.send_message.assert_awaited_once()
-            bot.delete_message.assert_awaited_once_with(12345, 999)
-            bot.send_photo.assert_not_awaited()
 
-            # An approved landmark banner is sent as a new media-backed Rich Message candidate.
             bot.delete_message.reset_mock()
             bot.send_photo.reset_mock()
-            with patch("utils._photo_source", new=AsyncMock(return_value=("cached-photo-id", None))):
-                await send_with_photo(bot, callback, "Updated caption 3", photo=MENU)
-            bot.send_photo.assert_awaited_once()
-            bot.delete_message.assert_awaited_once_with(12345, 999)
-            bot.edit_message_media.assert_not_awaited()
+            await send_with_photo(bot, callback, "Text-only", photo="/tmp/not-approved.png")
+            bot.send_photo.assert_not_awaited()
+            bot.send_message.assert_awaited_once()
 
         asyncio.run(run_test())
 

@@ -39,7 +39,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         )
         intro = _tariff_intro(10, renewal=True)
         self.assertIn("<b>Продление подписки</b>", intro)
-        self.assertIn("Лимит останется прежним: до 10 устройств.", intro)
+        self.assertIn("Текущий лимит сохранится — до 10 устройств.", intro)
         self.assertNotIn("3+1", intro)
         self.assertEqual(len(kb.inline_keyboard), 5)
 
@@ -128,7 +128,7 @@ class RetentionQualityTests(unittest.IsolatedAsyncioTestCase):
         bot = SimpleNamespace(send_message=AsyncMock())
         with patch("notifications._get_active_autorenew", new=AsyncMock(return_value=None)):
             self.assertTrue(await _send_urgent_notification(bot, item))
-        self.assertIn("Пробный доступ", bot.send_message.await_args.args[1])
+        self.assertIn("Пробный период скоро закончится", bot.send_message.await_args.args[1])
         buttons = bot.send_message.await_args.kwargs["reply_markup"].inline_keyboard
         self.assertEqual(buttons[0][0].callback_data, "key_renew:4")
 

@@ -81,8 +81,7 @@ class SemanticPremiumEmojiTests(unittest.TestCase):
                     action = f"tariff_{months}_{devices}"
                     self.assertIn(action, marked)
                     icons.append(marked[action].icon_custom_emoji_id)
-                self.assertEqual(icons[0], ICON_IDS["tariff_1"])
-                self.assertEqual(icons[1:], [ICON_IDS["gift"]] * 3)
+                self.assertEqual(icons, [ICON_IDS["plans"]] * 4)
                 self.assertEqual(
                     [marked[f"tariff_{m}_{devices}"].style for m in (1, 3, 6, 12)],
                     ["primary", "primary", "primary", "primary"],
@@ -107,7 +106,8 @@ class SemanticPremiumEmojiTests(unittest.TestCase):
         self.assertEqual(buttons[0].style, "primary")
         self.assertTrue(all(b.style in {None, "primary", "success", "danger"} for b in buttons))
         self.assertGreaterEqual(sum(b.style == "primary" for b in buttons), 3)
-        self.assertEqual(kb.inline_keyboard[-1][-1].callback_data, "support")
+        self.assertIsNone(kb.inline_keyboard[-1][-1].callback_data)
+        self.assertEqual(kb.inline_keyboard[-1][-1].url, "https://t.me/ByMeVPNSupportBot")
 
     def test_secondary_action_keeps_neutral_style(self):
         button = themed_button(text="Тарифы", callback_data="buy_vpn", style=None)

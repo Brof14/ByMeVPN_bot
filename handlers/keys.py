@@ -330,7 +330,7 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
     subscription_url = k.get("key", "")
     device_limit = int(k.get("limit_ip") or 0)
     # Show the purchased allowance only. Never expose a "used of total" counter.
-    device_lines = [f"По тарифу: <b>до {device_limit} устройств</b>"] if device_limit else []
+    device_lines = [f"Устройств по тарифу: <b>{device_limit}</b>"] if device_limit else []
 
     all_keys = await get_user_keys(user_id)
     has_history = any(
@@ -338,7 +338,7 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
         for item in all_keys
     )
     status = "Подписка действует" if active else "Подписка завершена"
-    status_lines = [f"<b>{'Подписка действует' if active else 'Подписка завершена'}</b>"]
+    status_lines = [f"<b>{'Подписка активна' if active else 'Подписка завершена'}</b>"]
     if active:
         days = max(1, (int(k["expiry"]) - now + 86399) // 86400)
         word = "день" if days % 10 == 1 and days % 100 != 11 else (
@@ -346,7 +346,7 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
             else "дней"
         )
         status_lines.append(f"Осталось: <b>{days} {word}</b>")
-    status_lines.append(f"{('Дата окончания' if active else 'Дата окончания подписки')}: <b>{fmt_expiry_msk(k['expiry'])}</b>")
+    status_lines.append(f"До: <b>{fmt_expiry_msk(k['expiry'])}</b>")
     device_text = "\n".join(device_lines)
     text = "\n".join(status_lines)
     if device_text:
@@ -583,7 +583,7 @@ async def cb_key_settings(callback: CallbackQuery, bot: Bot):
         await safe_answer(callback, "Подписка не найдена.", alert=True)
         return
 
-    text = "<b>Управление подпиской</b>"
+    text = "<b>Настройки подписки</b>"
     await send_or_edit(bot, callback, text, key_settings_kb(key_id), photo=KEY)
 
 

@@ -106,8 +106,8 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
     instruction = (
         f"Выберите срок продления. Текущий лимит сохранится — до {devices} устройств."
         if renewal else
-        "Выберите срок подписки. Цена указана для тарифа на 2 устройства. "
-        "Количество устройств можно изменить перед оплатой."
+        "Выберите срок подписки. Цена указана для 2 устройств. "
+        "Лимит можно изменить перед оплатой."
     )
     text = f"<b>{title}</b>\n\n{instruction}"
     if promo_binding in (1, 3, 6, 12):
@@ -130,15 +130,16 @@ def _checkout_summary_text(data: dict) -> str:
         "<b>Ваш заказ</b>",
         "",
         f"Срок подписки: <b>{term}</b>",
+        f"Трафик: без ограничений",
         f"Устройств: <b>до {devices}</b>",
-        f"К оплате: <b>{price_rub} ₽</b>",
+        f"Итого: <b>{price_rub} ₽</b>",
     ]
     original = int(data.get("original_price") or price_rub)
     if original > price_rub:
         lines.append(f"Без промокода: <s>{original} ₽</s>")
     if data.get("promo_mismatch"):
         lines.append("Промокод для другого срока не применён.")
-    lines.extend(["", "Проверьте заказ. На следующем шаге выберите способ оплаты."])
+    lines.extend(["", "Выберите способ оплаты ниже."])
     return "\n".join(lines)
 
 
@@ -150,29 +151,27 @@ def _payment_method_text(data: dict) -> str:
     recurring_price, recurring_days = get_price_for_months(months, devices)
     term = "1 месяц" if months == 1 else f"{months} месяца" if months in (2, 3, 4) else f"{months} месяцев"
     actual_days = int(data.get("days") or recurring_days)
-    if actual_days != recurring_days:
-        term += f" · {actual_days} дней с промокодом"
     lines = [
-        "<b>Способ оплаты</b>",
+        "<b>Ваш заказ</b>",
         "",
-        "<blockquote>",
-        f"Срок подписки: <b>{term}</b>",
+        f"Подписка: {term}",
+        f"Срок: <b>{actual_days} дней</b>",
+        "Трафик: без ограничений",
         f"Устройств: <b>до {devices}</b>",
-        f"К оплате сейчас: <b>{price_rub} ₽</b>",
-        "</blockquote>",
+        f"Итого: <b>{price_rub} ₽</b>",
         "",
         (
-            "<b>ЮKassa</b> — оплата с автопродлением. После окончания оплаченного срока автоматически спишется "
-            f"<b>{recurring_price} ₽ за следующие {recurring_days} дней</b>. Автопродление можно отключить в любой момент в настройках подписки."
+            f"ЮKassa: автопродление — {recurring_price} ₽ за {recurring_days} дней. "
+            "Отключить можно в настройках подписки."
             if data.get("yookassa_recurring", True)
-            else "<b>ЮKassa</b> — разовый платёж. Автопродление для этого заказа не подключено."
+            else "ЮKassa: разовый платёж, без автопродления."
         ),
-        "<b>Telegram Stars</b> и <b>CryptoBot</b> — разовый платёж. Повторных списаний нет.",
+        "Telegram Stars и CryptoBot: разовый платёж.",
         "",
-        "Нажимая кнопку оплаты, вы принимаете "
-        "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a>, "
-        "соглашаетесь с <a href='https://telegra.ph/Soglashenie-ob-avtomaticheskom-prodlenii-podpiski-ByMeVPN-10-25'>условиями автопродления</a> "
-        "(для ЮKassa) и подтверждаете, что ознакомились с <a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политикой конфиденциальности</a>.",
+        "Оплачивая заказ, вы принимаете "
+        "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a> "
+        "и <a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a>. "
+        "Для ЮKassa действуют <a href='https://telegra.ph/Soglashenie-ob-avtomaticheskom-prodlenii-podpiski-ByMeVPN-10-25'>условия автопродления</a>.",
     ]
     original = int(data.get("original_price") or price_rub)
     if original > price_rub:
@@ -226,13 +225,58 @@ def _checkout_confirmation_text(data: dict) -> str:
 async def _show_checkout(
     bot: Bot, callback: CallbackQuery, state: FSMContext, data: dict | None = None,
 ) -> None:
+    """Render the complete order and direct payment choices on one screen."""
     if data is None:
         data = await state.get_data()
+    params = await _get_checkout_params(state, callback.from_user.id)
+    if not params:
+        await _ask_tariff_again(bot, callback)
+        return
+    cache_key = _provider_link_cache_key(params)
+    now = int(time.time())
+    cached = data.get("provider_links") or {}
+    if (
+        cached
+        and data.get("provider_links_cache_key") == cache_key
+        and int(data.get("provider_links_expires_at") or 0) > now
+    ):
+        links = {str(key): str(value) for key, value in cached.items() if value}
+        recurring = bool(data.get("provider_yookassa_recurring", True))
+        unavailable = []
+    else:
+        provider_params = {**params}
+        links, recurring, unavailable = await _prepare_provider_payment_links(
+            bot, callback.from_user.id, provider_params,
+        )
+        if links:
+            await state.update_data(
+                provider_links=links,
+                provider_links_cache_key=cache_key,
+                provider_links_expires_at=now + 50 * 60,
+                provider_yookassa_recurring=recurring,
+            )
+    view = {**data, **params, "yookassa_recurring": recurring}
+    notice = ""
+    if unavailable:
+        notice = "\n\nВременно недоступно: " + ", ".join(unavailable) + "."
+    if not links:
+        notice = "\n\nНе удалось подготовить оплату. Попробуйте ещё раз позже."
     await send_with_photo(
-        bot, callback, _checkout_summary_text(data),
-        checkout_device_kb(int(data["months"]), devices=int(data["devices"])),
+        bot, callback,
+        _payment_method_text(view) + notice,
+        payment_provider_kb(
+            int(params["price_rub"]), links,
+            months=int(params["months"]), devices=int(params["devices"]),
+        ),
         photo=PAYMENT,
     )
+    from database import log_analytics_event
+    for provider in links:
+        await log_analytics_event(
+            callback.from_user.id, "payment_link_prepared",
+            tariff=f"{params['months']}m", devices=params["devices"],
+            amount=params["price_rub"], payment_provider=provider,
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -249,7 +293,7 @@ async def cb_enter_promo(callback: CallbackQuery, bot: Bot, state: FSMContext):
     await state.set_state(PromoFlow.waiting_code)
     await send_with_photo(
         bot, callback,
-        "<b>Введите промокод</b>\n\nОтправьте код следующим сообщением.",
+        "<b>Промокод</b>\n\nОтправьте код следующим сообщением.",
         InlineKeyboardMarkup(inline_keyboard=[[
             InlineKeyboardButton(
                 text="← К оплате" if months in (1, 3, 6, 12) else "← К тарифам",

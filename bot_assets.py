@@ -13,17 +13,9 @@ def _asset(name: str) -> str:
 
 
 MENU = _asset("menu")
-SUPPORT = _asset("support")
-ABOUT = _asset("about")
-FREE_VPN = _asset("free_vpn")
-REFERRALS = _asset("referrals")
-AD_PROGRAM = _asset("ad_program")
-PLANS = _asset("plans")
-KEY = _asset("key")
-DEVICES = _asset("devices")
-CONNECTION = _asset("connection")
-RENEWAL = _asset("renewal")
-PAYMENT = _asset("payment")
+# One consistent image across the bot. MENU is the original main-screen artwork.
+SUPPORT = ABOUT = FREE_VPN = REFERRALS = AD_PROGRAM = MENU
+PLANS = KEY = DEVICES = CONNECTION = RENEWAL = PAYMENT = MENU
 
 # Related screens reuse the closest parent section instead of duplicating
 # the same banner with only a different baked-in heading.
@@ -36,12 +28,9 @@ PROMO_CODE = PLANS
 LEGAL = ABOUT
 AUTO_RENEWAL = PAYMENT
 
-_SECTION_ARTWORK = frozenset({
-    MENU, SUPPORT, ABOUT, FREE_VPN, REFERRALS, AD_PROGRAM, PLANS, KEY,
-    DEVICES, CONNECTION, RENEWAL, PAYMENT,
-})
+_SECTION_ARTWORK = frozenset({MENU})
 
 
 def display_artwork(photo: str | None) -> str | None:
-    """Return only a curated bundled ByMeVPN banner; reject arbitrary paths."""
-    return photo if photo in _SECTION_ARTWORK else None
+    """Use the original ByMeVPN artwork consistently on every illustrated screen."""
+    return MENU if photo in _SECTION_ARTWORK else None
