@@ -524,7 +524,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("key_delete:9", actions)
         self.assertIn("key_reissue_confirm:9", actions)
         reissue = next(button for row in markup.inline_keyboard for button in row if button.callback_data == "key_reissue_confirm:9")
-        self.assertEqual(reissue.text, "Безопасность · перевыпустить ссылку")
+        self.assertEqual(reissue.text, "Обновить ссылку подписки")
         self.assertIsNone(reissue.url)
         self.assertIn("manage_payment_methods:9", actions)
         self.assertIn("key_history", [
