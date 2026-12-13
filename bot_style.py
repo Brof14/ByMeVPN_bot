@@ -617,12 +617,12 @@ def _button_style(label: str, callback: str, *, destructive: bool, navigation: b
     if callback in {"trial_free", "channel_bonus_check"}:
         return "success"
     if navigation:
-        return None
+        return "primary"
     if callback == "ad_check_channel":
         return "primary"
     if callback.startswith(_PRIMARY_PREFIXES):
         return "primary"
-    return None
+    return "primary"
 
 
 def themed_button(*args, **kwargs) -> TelegramInlineKeyboardButton:
