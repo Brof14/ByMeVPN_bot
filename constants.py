@@ -130,7 +130,7 @@ def get_monthly_display(months: int, devices: int = DEFAULT_DEVICE_LIMIT) -> int
 def get_total_price(months: int, devices: int = DEFAULT_DEVICE_LIMIT) -> int:
     """
     Actual purchase price to be charged at payment.
-    The monthly rate is charged for every included month, including bonus months.
+    The monthly rate is charged for each selected month; no bonus months are added.
     Formula: get_monthly_price(months, devices) * selected months.
     """
     m = months if months in BASE_MONTHLY_PRICES else 1
