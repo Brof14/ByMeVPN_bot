@@ -1010,7 +1010,7 @@ async def get_user_real_subscription(
     expires_at = time.strftime("%Y-%m-%d %H:%M", time.localtime(expiry_ts))
     expires_at_utc = datetime.fromtimestamp(expiry_ts, tz=timezone.utc).isoformat(timespec="seconds")
 
-    period_code = {30: "1m", 120: "3m", 240: "6m", 450: "12m"}.get(days_count)
+    period_code = {30: "1m", 90: "3m", 180: "6m", 360: "12m"}.get(days_count)
     plan_code = f"{period_code}_d{device_limit}" if period_code else None
     active_devices = None
     if include_device_count:
