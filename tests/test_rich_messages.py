@@ -111,7 +111,6 @@ class RichMessageAdapterTests(unittest.IsolatedAsyncioTestCase):
             return "ok"
 
         await PremiumEmojiRequestMiddleware()(downstream, bot, method)
-        from aiogram.methods import SendPhoto
         self.assertIsInstance(captured[0], SendPhoto)
         self.assertIsNotNone(captured[0].reply_markup)
 
