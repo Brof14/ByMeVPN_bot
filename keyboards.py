@@ -5,7 +5,7 @@ from bot_style import themed_button as InlineKeyboardButton
 
 from constants import (
     VALID_DEVICE_LIMITS, DEFAULT_DEVICE_LIMIT,
-    TARIFF_BONUS_MONTHS, get_monthly_display, get_price_for_months, validate_device_limit,
+    get_monthly_display, get_price_for_months, validate_device_limit,
 )
 from config import APP_PUBLIC_URL
 
