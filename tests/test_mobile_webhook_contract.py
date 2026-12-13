@@ -22,12 +22,12 @@ class TestMobileWebhookContract(unittest.IsolatedAsyncioTestCase):
             patch.object(webhook, "_mobile_v2_yookassa_order_matches", new=AsyncMock(return_value=False)) as legacy_order,
         ):
             valid = await webhook._mobile_yookassa_order_matches_for_payment(
-                payment, "api-invoice-test", 987654321, 120, 5, 396,
+                payment, "api-invoice-test", 987654321, 90, 5, 297,
                 {"mobile_v2": "1", "mobile_api_checkout": "1", "plan_code": "3m_d5"},
             )
         self.assertTrue(valid)
         api_order.assert_awaited_once_with(
-            "api-invoice-test", 987654321, 120, 5, 396,
+            "api-invoice-test", 987654321, 90, 5, 297,
             {"mobile_v2": "1", "mobile_api_checkout": "1", "plan_code": "3m_d5"},
         )
         legacy_order.assert_not_awaited()
@@ -73,7 +73,7 @@ class TestMobileWebhookContract(unittest.IsolatedAsyncioTestCase):
             webhook, "_mobile_yookassa_order_matches", new=AsyncMock(return_value=True),
         ) as api_order:
             valid = await webhook._mobile_yookassa_order_matches_for_payment(
-                payment, "api-invoice-test", 987654321, 120, 5, 396,
+                payment, "api-invoice-test", 987654321, 90, 5, 297,
                 {"mobile_v2": "1", "mobile_api_checkout": "1"},
             )
         self.assertFalse(valid)
@@ -123,7 +123,7 @@ class TestMobileWebhookContract(unittest.IsolatedAsyncioTestCase):
             "database.get_mobile_payment_request_by_invoice", new=AsyncMock(return_value=order),
         ) as lookup:
             valid = await webhook._mobile_yookassa_order_matches(
-                "invoice-test", 987654321, 120, 5, 396,
+                "invoice-test", 987654321, 90, 5, 297,
                 metadata,
             )
             wrong_owner = await webhook._mobile_yookassa_order_matches(
@@ -135,7 +135,7 @@ class TestMobileWebhookContract(unittest.IsolatedAsyncioTestCase):
                 metadata,
             )
             wrong_tier = await webhook._mobile_yookassa_order_matches(
-                "invoice-test", 987654321, 120, 5, 396,
+                "invoice-test", 987654321, 90, 5, 297,
                 {**metadata, "plan_code": "3m_d10"},
             )
         self.assertTrue(valid)
