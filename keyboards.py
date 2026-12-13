@@ -174,10 +174,11 @@ def tariff_selection_kb(
             monthly_display = get_monthly_display(months, devices)
 
         total_label = f"{total_price:,}".replace(",", " ")
+        period_label = {1: "1 месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}[months]
         if months == 1:
-            label = f"1 мес. — {total_label} ₽"
+            label = f"{period_label} — {total_label} ₽"
         else:
-            label = f"{months} мес. — {monthly_display} ₽/мес. · {total_label} ₽"
+            label = f"{period_label} — {monthly_display} ₽/мес. · {total_label} ₽"
         if applies:
             label += f" · −{discount_percent}%"
         kb.row(InlineKeyboardButton(
@@ -227,7 +228,7 @@ def payment_provider_kb(
         ))
     if urls.get("stars"):
         kb.row(InlineKeyboardButton(
-            text=f"Telegram Stars · {price_rub} ⭐", url=urls["stars"], style="primary",
+            text=f"Telegram Stars · {price_rub}", url=urls["stars"], style="primary",
             icon_custom_emoji_id="5958376256788502078",
         ))
     if urls.get("cryptobot"):
@@ -254,7 +255,7 @@ def payment_kb(
         for count in (2, 5, 10)
     ])
     kb.row(InlineKeyboardButton(
-        text=f"Telegram Stars · {price_rub} зв.",
+        text=f"Telegram Stars · {price_rub}",
         callback_data="pay_stars",
     ))
     kb.row(InlineKeyboardButton(

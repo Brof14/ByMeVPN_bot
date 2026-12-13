@@ -104,7 +104,7 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
     """Show only what a customer needs before choosing a plan."""
     title = "Продление подписки" if renewal else "Тарифы ByMeVPN"
     instruction = (
-        f"Выберите срок продления. Текущий лимит сохранится — до {devices} устройств."
+        f"Выберите срок. Лимит до {devices} устройств сохранится."
         if renewal else
         "Выберите срок подписки. Цена указана для 2 устройств. "
         "Лимит можно изменить перед оплатой."
@@ -117,87 +117,25 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
 
 
 def _checkout_summary_text(data: dict) -> str:
-    """A compact order summary; provider details belong on the next screen."""
-    months = int(data["months"])
-    devices = int(data["devices"])
-    price_rub = int(data["price_rub"])
-    term = "1 месяц" if months == 1 else f"{months} месяца" if months in (2, 3, 4) else f"{months} месяцев"
-    actual_days = int(data.get("days") or get_price_for_months(months, devices)[1])
-    standard_days = get_price_for_months(months, devices)[1]
-    if actual_days != standard_days:
-        term += f" · {actual_days} дней с промокодом"
-    lines = [
-        "<b>Ваш заказ</b>",
-        "",
-        f"Срок подписки: <b>{term}</b>",
-        f"Трафик: без ограничений",
-        f"Устройств: <b>до {devices}</b>",
-        f"Итого: <b>{price_rub} ₽</b>",
-    ]
-    original = int(data.get("original_price") or price_rub)
-    if original > price_rub:
-        lines.append(f"Без промокода: <s>{original} ₽</s>")
-    if data.get("promo_mismatch"):
-        lines.append("Промокод для другого срока не применён.")
-    lines.extend(["", "Выберите способ оплаты ниже."])
-    return "\n".join(lines)
+    """Keep the legacy summary helper aligned with the canonical checkout copy."""
+    return _payment_method_text(data)
 
 
 def _payment_method_text(data: dict) -> str:
-    """Show the order total and recurring terms in short, separated blocks."""
+    """Show the order total, billing terms and legal disclosures in one screen."""
     months = int(data["months"])
     devices = int(data["devices"])
     price_rub = int(data["price_rub"])
     recurring_price, recurring_days = get_price_for_months(months, devices)
-    term = "1 месяц" if months == 1 else f"{months} месяца" if months in (2, 3, 4) else f"{months} месяцев"
     actual_days = int(data.get("days") or recurring_days)
     lines = [
         "<b>Ваш заказ</b>",
         "",
-        f"Подписка: {term}",
-        f"Срок: <b>{actual_days} дней</b>",
-        "Трафик: без ограничений",
+        f"Срок подписки: <b>{actual_days} дней</b>",
         f"Устройств: <b>до {devices}</b>",
-        f"Итого: <b>{price_rub} ₽</b>",
+        "Трафик: без ограничений",
         "",
-        (
-            f"ЮKassa: автопродление — {recurring_price} ₽ за {recurring_days} дней. "
-            "Отключить можно в настройках подписки."
-            if data.get("yookassa_recurring", True)
-            else "ЮKassa: разовый платёж, без автопродления."
-        ),
-        "Telegram Stars и CryptoBot: разовый платёж.",
-        "",
-        "Оплачивая заказ, вы принимаете "
-        "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a> "
-        "и <a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a>. "
-        "Для ЮKassa действуют <a href='https://telegra.ph/Soglashenie-ob-avtomaticheskom-prodlenii-podpiski-ByMeVPN-10-25'>условия автопродления</a>.",
-    ]
-    original = int(data.get("original_price") or price_rub)
-    if original > price_rub:
-        lines.insert(6, f"Без промокода: <s>{original} ₽</s>")
-    return "\n".join(lines)
-
-
-def _checkout_confirmation_text(data: dict) -> str:
-    """Concise checkout copy with full future billing and legal disclosures."""
-    months = int(data["months"])
-    devices = int(data["devices"])
-    price_rub = int(data["price_rub"])
-    term = "1 месяц" if months == 1 else f"{months} месяца" if months in (2, 3, 4) else f"{months} месяцев"
-    recurring_price, recurring_days = get_price_for_months(months, devices)
-    actual_days = int(data.get("days") or recurring_days)
-    if actual_days != recurring_days:
-        # A free-days promotion must be visible in the checkout summary.
-        term += f" ({actual_days} дней с промокодом)"
-    lines = [
-        "<b>Ваш заказ</b>",
-        "",
-        "<blockquote>",
-        f"Срок: <b>{term}</b>",
-        f"Устройства: <b>{devices}</b>",
         f"К оплате: <b>{price_rub} ₽</b>",
-        "</blockquote>",
     ]
     original = int(data.get("original_price") or price_rub)
     if original > price_rub:
@@ -206,20 +144,28 @@ def _checkout_confirmation_text(data: dict) -> str:
         lines.append("Промокод для другого срока не применён.")
     lines.extend([
         "",
-        "<blockquote>При оплате через ЮKassa включается автопродление: "
-        f"<b>{recurring_price} ₽ каждые {recurring_days} дней</b> "
-        "после окончания оплаченного срока. Отключить его можно в настройках подписки.</blockquote>",
-        "<blockquote>Telegram Stars и CryptoBot — без автопродления.</blockquote>",
+        "<b>Способы оплаты</b>",
         "",
-        "Перед оплатой ознакомьтесь с "
-        "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a> "
-        "и <a href='https://telegra.ph/Soglashenie-ob-avtomaticheskom-prodlenii-podpiski-ByMeVPN-10-25'>условия автопродления</a> "
-        "(для ЮKassa). "
-        "<a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>Политика конфиденциальности</a>.",
+        (
+            f"ЮKassa — автоматическое списание {recurring_price} ₽ каждые {recurring_days} дней. "
+            "Отключить автопродление можно в настройках подписки."
+            if data.get("yookassa_recurring", True)
+            else "ЮKassa — разовая оплата без автопродления."
+        ),
+        "Telegram Stars и CryptoBot — разовая оплата без автопродления.",
         "",
-        "<b>Выберите способ оплаты:</b>",
+        "Оплачивая заказ, вы принимаете "
+        "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>публичную оферту</a> "
+        "и <a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a>. "
+        "При оплате через ЮKassa также действуют "
+        "<a href='https://telegra.ph/Soglashenie-ob-avtomaticheskom-prodlenii-podpiski-ByMeVPN-10-25'>условия автоматического продления</a>.",
     ])
     return "\n".join(lines)
+
+
+def _checkout_confirmation_text(data: dict) -> str:
+    """Compatibility wrapper for callers using the previous helper name."""
+    return _payment_method_text(data)
 
 
 async def _show_checkout(

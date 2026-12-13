@@ -58,8 +58,8 @@ class CommercialNavigationTests(unittest.TestCase):
         menu = tariff_selection_kb(devices=2)
         labels = {b.callback_data: b.text for row in menu.inline_keyboard for b in row}
         for months, label, total in (
-            (1, "1 мес.", 89), (3, "3 мес.", 237),
-            (6, "6 мес.", 414), (12, "12 мес.", 708)
+            (1, "1 месяц", 89), (3, "3 месяца", 237),
+            (6, "6 месяцев", 414), (12, "12 месяцев", 708)
         ):
             text = labels[f"tariff_{months}_2"]
             self.assertIn(label, text)
@@ -211,7 +211,7 @@ class FreeRewardAtomicityTests(unittest.IsolatedAsyncioTestCase):
             patch("handlers.keys.send_with_photo", new=AsyncMock()) as send,
         ):
             await cb_my_keys(callback, object())
-        self.assertIn("Подписка действует", send.await_args.args[2])
+        self.assertIn("Подписка активна", send.await_args.args[2])
         self.assertTrue(any(
             button.url and "ByMeVPNSupportBot" in button.url
             for row in send.await_args.args[3].inline_keyboard for button in row

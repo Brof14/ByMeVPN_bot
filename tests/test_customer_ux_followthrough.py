@@ -122,7 +122,7 @@ class CustomerUxFollowthroughTests(unittest.IsolatedAsyncioTestCase):
             await _render_free_vpn(self.callback(), object())
         text = sent.await_args.args[2]
         buttons = [button for row in sent.await_args.args[3].inline_keyboard for button in row]
-        self.assertIn("К подписке добавлено <b>15 дней</b>", text)
+        self.assertIn("За подписку на новостной канал ByMeVPN начислено <b>15 дней</b>", text)
         self.assertFalse(any(button.text == "Подписаться на канал" for button in buttons))
         self.assertNotIn("channel_bonus_check", button_actions(sent.await_args.args[3]))
 
@@ -204,6 +204,6 @@ class CustomerUxFollowthroughTests(unittest.IsolatedAsyncioTestCase):
         ):
             await cb_partner_referrals_list(self.callback("partner_referrals_list"), object())
         text = sent.await_args.args[2]
-        self.assertIn("+15 дней начислены", text)
-        self.assertIn("Пока не было оплаченных заказов", text)
+        self.assertIn("Начислено: <b>+15 дней</b>.", text)
+        self.assertIn("Оплаченных заказов пока нет.", text)
         self.assertIn("Регистрация учтена · начисление проверяется", text)
