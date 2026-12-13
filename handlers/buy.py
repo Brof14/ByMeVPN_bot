@@ -104,7 +104,7 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
     """Show only what a customer needs before choosing a plan."""
     title = "Продление подписки" if renewal else "Тарифы ByMeVPN"
     instruction = (
-        f"Выберите срок продления. Сохранится лимит: {devices} устройств."
+        f"Выберите срок продления. Лимит останется прежним: до {devices} устройств."
         if renewal else
         "Выберите срок подписки. Цена указана для 2 устройств; "
         "лимит можно изменить перед оплатой."
