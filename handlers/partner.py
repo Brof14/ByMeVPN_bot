@@ -283,7 +283,7 @@ async def cb_partner_withdraw(callback: CallbackQuery, bot: Bot):
     text = (
         "💰 <b>Партнёрский баланс</b>\n\n"
         f"Доступно к выводу: <b>{available} ₽</b>\n\n"
-        "Минимальная сумма вывода — <b>200 ₽>."
+        "Минимальная сумма вывода — <b>200 ₽</b>."
     )
     rows = []
     if available >= 200:
