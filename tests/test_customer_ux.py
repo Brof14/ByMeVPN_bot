@@ -630,6 +630,27 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertIn("autorenew_enable:5", inactive)
         self.assertIn("autorenew_unbind_prompt:5", inactive)
 
+    async def test_saved_card_removal_prompt_matches_billing_state(self):
+        from handlers.keys import cb_autorenew_unbind_prompt
+
+        for sub, expected in (
+            ({"status": "active"}, "Отключить автопродление?"),
+            ({"status": "cancelled"}, "Удалить сохранённый способ оплаты?"),
+        ):
+            callback = SimpleNamespace(
+                data="autorenew_unbind_prompt:5",
+                from_user=SimpleNamespace(id=123),
+            )
+            with (
+                patch("handlers.keys.safe_answer", new=AsyncMock()),
+                patch("handlers.keys._load_autorenew_context",
+                      new=AsyncMock(return_value=(sub, "*1234", "31.12.2026"))),
+                patch("handlers.keys.send_or_edit", new=AsyncMock()) as send,
+            ):
+                await cb_autorenew_unbind_prompt(callback, object())
+            self.assertIn(expected, send.await_args.args[2])
+
+
 
 if __name__ == "__main__":
     unittest.main()
