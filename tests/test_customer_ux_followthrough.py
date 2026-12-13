@@ -93,8 +93,8 @@ class CustomerUxFollowthroughTests(unittest.IsolatedAsyncioTestCase):
         ):
             self.assertTrue(await _activate_promo_code(object(), event, state, "sale20"))
         text = sent.await_args.args[2]
-        self.assertIn("253 ₽", text)
-        self.assertIn("120 дней", text)
+        self.assertIn("190 ₽", text)
+        self.assertIn("90 дней", text)
         state.update_data.assert_awaited_once()
 
     async def test_free_bonus_reserved_state_has_no_manual_check_action(self):
