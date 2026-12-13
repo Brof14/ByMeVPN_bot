@@ -33,7 +33,7 @@ class TestSectionArtwork(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(path.is_file(), name)
             self.assertEqual(bot_assets.display_artwork(str(path)), str(path), name)
             data = path.read_bytes()
-            self.assertTrue(data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"), name)
+            self.assertTrue(data.startswith(b"\x89PNG\r\n\x1a\n"), name)
             self.assertGreaterEqual(len(data), 100_000, name)
             width = int.from_bytes(data[16:20], "big")
             height = int.from_bytes(data[20:24], "big")
