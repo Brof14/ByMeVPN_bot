@@ -174,7 +174,7 @@ async def cb_ad_program(callback: CallbackQuery, bot: Bot, state: FSMContext):
     await log_ad_analytics_event(user_id, "ad_offer_view")
 
     text = (
-        "<b>VPN за рекламу</b>\n\n"
+        "<b>Бонус за рекламу</b>\n\n"
         "Разместите в своём Telegram-канале оригинальный рекламный пост ByMeVPN.\n\n"
         "Оставьте публикацию доступной не менее 30 дней. После проверки размещения бонус начислим сразу; "
         "его размер зависит от числа подписчиков канала."
@@ -232,7 +232,7 @@ async def cb_ad_check_channel(callback: CallbackQuery, bot: Bot, state: FSMConte
     if pending_apps:
         text = (
             "<b>Заявка уже начата</b>\n\n"
-            "Чтобы не создавать повторную, продолжите текущую или дождитесь проверки."
+            "Новая заявка не нужна. Продолжите текущую или дождитесь проверки."
         )
         kb = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="Посмотреть статус", callback_data="ad_my_applications")],
@@ -243,7 +243,7 @@ async def cb_ad_check_channel(callback: CallbackQuery, bot: Bot, state: FSMConte
 
     text = (
         "<b>Ваш канал</b>\n\n"
-        "Пришлите @username канала или ссылку-приглашение.\n"
+        "Отправьте @username канала или ссылку-приглашение.\n"
         "Например: <code>@mychannel</code> или <code>https://t.me/+…</code>\n\n"
         "Для приватного канала укажите примерное число подписчиков — заявку проверит администратор. "
         "Добавлять бота в администраторы не требуется."
@@ -384,7 +384,7 @@ async def _create_application_and_reply(
             f"Канал: <b>{escape(str(chat_title))}</b>\n"
             f"👥 Подписчиков: <b>{subscriber_count}</b>{' (указано вами)' if manual_count else ''}\n"
             f"Возможный бонус: <b>{bonus_months} мес.</b>\n\n"
-            "После проверки канала перешлите официальный пост из @ByMeVPN."
+            "После проверки канала вы сможете опубликовать официальный пост ByMeVPN."
         )
         kb = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="Посмотреть статус", callback_data="ad_my_applications")],
@@ -539,7 +539,7 @@ async def cb_ad_get_post(callback: CallbackQuery, bot: Bot):
     text = (
         "<b>Рекламный пост</b>\n\n"
         "Перешлите оригинальный пост из @ByMeVPN без изменений.\n\n"
-        "Отправьте ссылку на пересланное сообщение и оставьте публикацию на 30 дней."
+        "Отправьте ссылку на опубликованный пост. Не удаляйте его минимум 30 дней."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(
@@ -573,7 +573,7 @@ async def cb_ad_submit_post(callback: CallbackQuery, bot: Bot, state: FSMContext
 
     text = (
         "<b>Ссылка на репост</b>\n\n"
-        "Отправьте ссылку на пересланный пост в вашем канале.\n"
+        "Отправьте ссылку на пост, опубликованный в вашем канале.\n"
         "Например: <code>https://t.me/mychannel/123</code>"
     )
 
