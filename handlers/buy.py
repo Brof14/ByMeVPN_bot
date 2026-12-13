@@ -130,8 +130,9 @@ def _checkout_summary_text(data: dict) -> str:
         "<b>Ваш заказ</b>",
         "",
         f"Срок подписки: <b>{term}</b>",
+        f"Трафик: без ограничений",
         f"Устройств: <b>до {devices}</b>",
-        f"К оплате: <b>{price_rub} ₽</b>",
+        f"Итого: <b>{price_rub} ₽</b>",
     ]
     original = int(data.get("original_price") or price_rub)
     if original > price_rub:
@@ -256,9 +257,9 @@ async def _show_checkout(
     view = {**data, **params, "yookassa_recurring": recurring}
     notice = ""
     if unavailable:
-        notice = "\\n\\nВременно недоступно: " + ", ".join(unavailable) + "."
+        notice = "\n\nВременно недоступно: " + ", ".join(unavailable) + "."
     if not links:
-        notice = "\\n\\nНе удалось подготовить оплату. Попробуйте ещё раз позже."
+        notice = "\n\nНе удалось подготовить оплату. Попробуйте ещё раз позже."
     await send_with_photo(
         bot, callback,
         _payment_method_text(view) + notice,
