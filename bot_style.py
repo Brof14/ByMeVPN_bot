@@ -323,7 +323,8 @@ def rich_message_html(text: str, markup: InlineKeyboardMarkup | None) -> str | N
     return (body + ("<br>" if body else "") + "".join(rows))
 
 def _rich_message_enabled() -> bool:
-    return os.getenv("BOT_RICH_MESSAGES_ENABLED", "1").strip().lower() not in {"0", "false", "no", "off"}
+    """Rich Messages are disabled; use classic Telegram messages and inline keyboards."""
+    return False
 
 
 
