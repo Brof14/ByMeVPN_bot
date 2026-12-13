@@ -1,4 +1,5 @@
 """Screen art policy: retain bundled images but render only landmark banners."""
+import hashlib
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -36,9 +37,24 @@ class TestSectionArtwork(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(names), 20)
         paths = [Path(getattr(bot_assets, name)) for name in names]
         self.assertEqual(len({path.name for path in paths}), 20)
+        image_bytes = []
         for name, path in zip(names, paths):
             self.assertTrue(path.is_file(), name)
             self.assertEqual(bot_assets.display_artwork(str(path)), str(path), name)
+            data = path.read_bytes()
+            self.assertTrue(data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"), name)
+            self.assertGreaterEqual(len(data), 100_000, name)
+            width = int.from_bytes(data[16:20], "big")
+            height = int.from_bytes(data[20:24], "big")
+            self.assertGreaterEqual(width, 1200, name)
+            self.assertGreaterEqual(height, 400, name)
+            image_bytes.append(data)
+
+        digests = {hashlib.sha256(data).digest() for data in image_bytes}
+        self.assertEqual(
+            len(digests), len(image_bytes),
+            "Different section names must not hide byte-identical artwork",
+        )
 
     async def test_free_days_hub_uses_its_banner(self):
         from handlers.start import cb_free_vpn
