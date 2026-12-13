@@ -404,7 +404,7 @@ def key_settings_kb(key_id: int) -> InlineKeyboardMarkup:
     kb.row(InlineKeyboardButton(text="Оплата и автопродление", callback_data=f"manage_payment_methods:{key_id}"))
     kb.row(InlineKeyboardButton(text="История оплат", callback_data="payment_history"))
     kb.row(InlineKeyboardButton(text="История подписок", callback_data="key_history"))
-    kb.row(InlineKeyboardButton(text="Безопасность · перевыпустить ссылку", callback_data=f"key_reissue_confirm:{key_id}"))
+    kb.row(InlineKeyboardButton(text="Обновить ссылку подписки", callback_data=f"key_reissue_confirm:{key_id}"))
     kb.row(InlineKeyboardButton(text="Уведомления", callback_data="notification_settings"))
     # Deliberately do not expose destructive subscription deletion in the customer UI.
     kb.row(InlineKeyboardButton(text="← К подписке", callback_data=f"key_info:{key_id}"))
