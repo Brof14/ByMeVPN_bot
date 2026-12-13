@@ -147,7 +147,7 @@ async def process_email(message: Message, state: FSMContext):
     # Check for cancel command
     if email.lower() == '/cancel':
         await state.clear()
-        await message.answer("Действие отменено. Вы вернулись в главное меню.")
+        await message.answer("Вход отменён.")
         # Return to main menu
         from handlers.start import _send_main_menu
         await _send_main_menu(message.bot, message, message.from_user.id, message.from_user.first_name or "друг")
@@ -169,7 +169,7 @@ async def process_email(message: Message, state: FSMContext):
 
     if not existing_user:
         await message.answer(
-            f"Аккаунт с таким email не найден. Проверьте адрес или обратитесь в поддержку {SUPPORT_USERNAME}",
+            f"Аккаунт с таким email не найден. Проверьте адрес или напишите в поддержку {SUPPORT_USERNAME}",
             reply_markup=back_to_menu()
         )
         await state.clear()
@@ -187,7 +187,7 @@ async def process_email(message: Message, state: FSMContext):
 
     if not email_sent:
         await message.answer(
-            "Не удалось отправить письмо. Попробуйте позже или обратитесь в поддержку.",
+            "Не удалось отправить письмо. Попробуйте ещё раз позже или напишите в поддержку.",
             reply_markup=back_to_menu()
         )
         await state.clear()
@@ -204,7 +204,7 @@ async def process_email(message: Message, state: FSMContext):
 
     # Send confirmation message with exact text as specified
     await message.answer(
-        f"Мы отправили код входа на {email}. Введите его одним сообщением. Для отмены отправьте /cancel."
+        f"Код для входа отправлен на {email}. Введите его следующим сообщением. Код действует 5 минут. Чтобы отменить вход, отправьте /cancel."
     )
 
 
@@ -220,7 +220,7 @@ async def process_code(message: Message, state: FSMContext):
     # Check for cancel command
     if code_input.lower() == '/cancel':
         await state.clear()
-        await message.answer("Действие отменено. Вы вернулись в главное меню.")
+        await message.answer("Вход отменён.")
         # Return to main menu
         from handlers.start import _send_main_menu
         await _send_main_menu(message.bot, message, message.from_user.id, message.from_user.first_name or "друг")
@@ -233,7 +233,7 @@ async def process_code(message: Message, state: FSMContext):
 
     if not email or not existing_user_id:
         await message.answer(
-            "Сессия истекла. Пожалуйста, начните авторизацию заново.",
+            "Время ожидания истекло. Начните вход заново.",
             reply_markup=back_to_menu()
         )
         await state.clear()
@@ -284,7 +284,7 @@ async def cmd_cancel(message: Message, state: FSMContext):
     current_state = await state.get_state()
     if current_state and current_state.startswith("EmailAuth"):
         await state.clear()
-        await message.answer("Действие отменено. Вы вернулись в главное меню.")
+        await message.answer("Вход отменён.")
         # Return to main menu
         from handlers.start import _send_main_menu
         await _send_main_menu(message.bot, message, message.from_user.id, message.from_user.first_name or "друг")
