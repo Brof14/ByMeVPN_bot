@@ -110,7 +110,7 @@ def main_menu_expired(*, key_ids: list[int]) -> InlineKeyboardMarkup:
         kb.row(InlineKeyboardButton(text="Выбрать подписку", callback_data="buy_vpn", style="primary"))
     kb.row(
         InlineKeyboardButton(text="Бонусы", callback_data="free_vpn", style="primary"),
-        InlineKeyboardButton(text="Поддержка", callback_data="support"),
+        InlineKeyboardButton(text="Поддержка", url=support_url()),
     )
     return kb.as_markup()
 
