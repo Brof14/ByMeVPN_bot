@@ -36,7 +36,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
                     text = _tariff_intro(devices, renewal=renewal)
                     self.assertIn("<b>Продление подписки</b>" if renewal else "<b>Тарифы ByMeVPN</b>", text)
                     if renewal:
-                        self.assertIn(f"Текущий лимит сохранится — до {devices} устройств.", text)
+                        self.assertIn(f"Лимит до {devices} устройств сохранится.", text)
                     else:
                         self.assertIn("Цена указана для 2 устройств", text)
                     self.assertNotIn("Полная сумма указана", text)
@@ -415,7 +415,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         text = send.call_args.args[2]
         markup = send.call_args.args[3]
         buttons = [button for row in markup.inline_keyboard for button in row]
-        self.assertIn("нового пользователя, который впервые откроет бота по вашей ссылке", text)
+        self.assertIn("нового пользователя, впервые запустившего бота по вашей ссылке", text)
         self.assertNotIn("друг получает +15 дней", text.casefold())
         self.assertIn("вернитесь сюда", text)
         self.assertEqual(len(buttons), 4)
@@ -578,7 +578,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             if button.callback_data and button.callback_data.startswith("tariff_")
         ]
         three_months = next(button for button in tariff_buttons if button.callback_data == "tariff_3_2")
-        self.assertIn("3 мес. — 79 ₽/мес. · 237 ₽", three_months.text)
+        self.assertIn("3 месяца — 79 ₽/мес. · 237 ₽", three_months.text)
         self.assertEqual(three_months.icon_custom_emoji_id, "5983399041197675256")
         self.assertEqual(three_months.style, "primary")
         self.assertEqual([button.style for button in tariff_buttons], ["primary", "primary", "primary", "primary"])
