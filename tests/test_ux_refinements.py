@@ -175,9 +175,9 @@ class AdForwardingTests(unittest.IsolatedAsyncioTestCase):
         ):
             await cb_ad_program(callback, object(), state)
         text = send.await_args.args[2]
-        self.assertIn("После проверки бонус будет начислен на ваш аккаунт", text)
-        self.assertIn("оригинальный рекламный пост ByMeVPN", text)
-        self.assertIn("30 дней", text)
+        self.assertIn("После проверки бонус зачислится на аккаунт", text)
+        self.assertIn("пост о ByMeVPN", text)
+        self.assertIn("минимум месяц", text)
         actions = [b.callback_data for b in buttons(send.await_args.args[3])]
         self.assertIn("ad_check_channel", actions)
         self.assertNotIn("partner", actions)
