@@ -145,7 +145,7 @@ async def cb_my_keys(callback: CallbackQuery, bot: Bot):
                 await send_with_photo(
                     bot, callback,
                     "<b>Подписка действует</b>\n\n"
-                    f"Действует до: <b>{format_timestamp(expires)[:10]}</b>\n"
+                    f"Доступен до: <b>{format_timestamp(expires)[:10]}</b>\n"
                     "Данные подписки обновляются. Повторно оплачивать заказ не нужно.",
                     InlineKeyboardMarkup(inline_keyboard=buttons), photo=KEY,
                 )
@@ -161,7 +161,7 @@ async def cb_my_keys(callback: CallbackQuery, bot: Bot):
             ])
         else:
             text = (
-                "Пока нет активной подписки.\n\n"
+                "Сейчас у вас нет активной подписки.\n\n"
                 "Выберите тариф или получите дополнительные дни в разделе «Бесплатные дни»."
             )
             keyboard = InlineKeyboardMarkup(inline_keyboard=[
@@ -337,7 +337,7 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
         int(item.get("expiry") or 0) <= now and item.get("id") != key_id
         for item in all_keys
     )
-    status = "Подписка активна" if active else "Срок подписки закончился"
+    status = "Подписка действует" if active else "Подписка завершена"
     status_lines = [f"<b>{'Подписка действует' if active else 'Подписка завершена'}</b>"]
     if active:
         days = max(1, (int(k["expiry"]) - now + 86399) // 86400)
