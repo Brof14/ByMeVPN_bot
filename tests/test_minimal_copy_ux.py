@@ -94,7 +94,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 message = _checkout_confirmation_text({
                     "months": months, "devices": devices, "price_rub": price, "days": days,
                 })
-                self.assertIn(f"К оплате: <b>{price} ₽</b>", message)
+                self.assertIn(f"<b>К оплате: {price} ₽</b>", message)
                 self.assertIn(f"{price} ₽ каждые {days} дней", message)
                 self.assertIn("Stars и CryptoBot — разовый платёж без автопродления.", message)
 
@@ -104,7 +104,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         })
         self.assertIn("Срок: 90 дней · До 5 устройств · Безлимит", message)
         self.assertNotIn("условия автоматического продления", message)
-        self.assertIn("К оплате: <b>297 ₽</b>", message)
+        self.assertIn("<b>К оплате: 297 ₽</b>", message)
         self.assertIn("297 ₽ каждые 90 дней", message)
         self.assertNotIn("<blockquote>", message)
 
@@ -113,7 +113,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             "months": 3, "devices": 2, "price_rub": 166, "days": 95,
             "original_price": 237,
         })
-        self.assertIn("К оплате: <b>166 ₽</b>", message)
+        self.assertIn("<b>К оплате: 166 ₽</b>", message)
         self.assertIn("Без промокода: <s>237 ₽</s>", message)
         self.assertIn("237 ₽ каждые 90 дней", message)
 
@@ -213,9 +213,9 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             await _show_checkout(object(), callback, state, data)
         self.assertIs(send.await_args.args[1], callback)
         self.assertEqual(send.await_args.kwargs["photo"], PAYMENT)
-        self.assertIn("Ваш заказ", send.await_args.args[2])
+        self.assertIn("Подписка на 1 месяц", send.await_args.args[2])
         self.assertIn("Устройств", send.await_args.args[2])
-        self.assertIn("Трафик: без ограничений", send.await_args.args[2])
+        self.assertIn("Безлимит", send.await_args.args[2])
         self.assertIn("К оплате:", send.await_args.args[2])
         self.assertTrue(any(button.url == "https://pay.example" for row in send.await_args.args[3].inline_keyboard for button in row))
 
