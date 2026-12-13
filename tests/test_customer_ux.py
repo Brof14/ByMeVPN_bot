@@ -42,7 +42,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
                     self.assertNotIn("Полная сумма указана", text)
 
     def test_tariff_copy_preserves_promo_duration_suffix(self):
-        self.assertIn("Промокод: тариф 3+1 мес.", _tariff_intro(2, promo_binding=3))
+        self.assertIn("Промокод: тариф 3 мес.", _tariff_intro(2, promo_binding=3))
 
     async def test_bot_identity_helper_uses_aiogram_cache_when_available(self):
         from utils import get_cached_bot_info
@@ -580,10 +580,10 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             if button.callback_data and button.callback_data.startswith("tariff_")
         ]
         three_months = next(button for button in tariff_buttons if button.callback_data == "tariff_3_2")
-        self.assertIn("3+1 мес. — 79 ₽/мес. · 316 ₽", three_months.text)
+        self.assertIn("3 мес. — 79 ₽/мес. · 237 ₽", three_months.text)
         self.assertEqual(three_months.icon_custom_emoji_id, "6023826881160157558")
-        self.assertIsNone(three_months.style)
-        self.assertEqual([button.style for button in tariff_buttons], [None, None, None, None])
+        self.assertEqual(three_months.style, "success")
+        self.assertEqual([button.style for button in tariff_buttons], ["success", "success", "success", "success"])
 
     async def test_saved_sbp_method_without_title_is_still_manageable(self):
         sub = {
