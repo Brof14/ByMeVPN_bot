@@ -150,12 +150,11 @@ def _payment_method_text(data: dict) -> str:
     recurring_price, recurring_days = get_price_for_months(months, devices)
     term = "1 месяц" if months == 1 else f"{months} месяца" if months in (2, 3, 4) else f"{months} месяцев"
     actual_days = int(data.get("days") or recurring_days)
-    if actual_days != recurring_days:
-        term += f" · {actual_days} дней с промокодом"
     lines = [
         "<b>Ваш заказ</b>",
         "",
-        f"Подписка на {term} · {actual_days} дней",
+        f"Подписка: {term}",
+        f"Срок: <b>{actual_days} дней</b>",
         f"Устройств: <b>до {devices}</b>",
         f"К оплате: <b>{price_rub} ₽</b>",
         "",
