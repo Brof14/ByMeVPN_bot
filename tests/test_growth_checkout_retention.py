@@ -21,9 +21,9 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
             kb = tariff_selection_kb(devices=10)
         expected = [
             ("tariff_1_10", "1 мес. — 129 ₽"),
-            ("tariff_3_10", "3+1 мес. — 119 ₽/мес. · 476 ₽"),
-            ("tariff_6_10", "6+2 мес. — 109 ₽/мес. · 872 ₽"),
-            ("tariff_12_10", "12+3 мес. — 99 ₽/мес. · 1 485 ₽"),
+            ("tariff_3_10", "3 мес. — 119 ₽/мес. · 357 ₽"),
+            ("tariff_6_10", "6 мес. — 109 ₽/мес. · 654 ₽"),
+            ("tariff_12_10", "12 мес. — 99 ₽/мес. · 1 188 ₽"),
             ("back_to_menu", "← Назад"),
         ]
         actual = [
