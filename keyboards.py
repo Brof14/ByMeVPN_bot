@@ -23,7 +23,7 @@ def _customer_menu(*, has_subscription: bool, trial_used: bool) -> InlineKeyboar
         kb.row(InlineKeyboardButton(text="Тарифы", callback_data="buy_vpn"))
     else:
         kb.row(InlineKeyboardButton(text="Выбрать тариф", callback_data="buy_vpn", style="primary"))
-    kb.row(InlineKeyboardButton(text="Бонусы", callback_data="free_vpn"))
+    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="success"))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
         InlineKeyboardButton(text="Поддержка", callback_data="support"),
@@ -63,9 +63,10 @@ def main_menu_active(
             text="Подключить VPN", callback_data=f"key_instructions:{key_id}", style="primary",
         )
     kb.row(connect_button)
-    kb.row(InlineKeyboardButton(text="Моя подписка", callback_data="my_keys"))
+    kb.row(InlineKeyboardButton(text="Моя подписка", callback_data="my_keys", style="primary"))
+    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="success"))
     kb.row(
-        InlineKeyboardButton(text="Бонусы", callback_data="free_vpn"),
+        InlineKeyboardButton(text="О сервисе", callback_data="about"),
         InlineKeyboardButton(text="Поддержка", callback_data="support"),
     )
     return kb.as_markup()
@@ -88,8 +89,9 @@ def main_menu_panel_active(
         kb.row(InlineKeyboardButton(text="Моя подписка", callback_data="my_keys"))
     else:
         kb.row(InlineKeyboardButton(text="Моя подписка", callback_data="my_keys", style="primary"))
+    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="success"))
     kb.row(
-        InlineKeyboardButton(text="Бонусы", callback_data="free_vpn"),
+        InlineKeyboardButton(text="О сервисе", callback_data="about"),
         InlineKeyboardButton(text="Поддержка", callback_data="support"),
     )
     return kb.as_markup()
@@ -107,7 +109,7 @@ def main_menu_expired(*, key_ids: list[int]) -> InlineKeyboardMarkup:
     else:
         kb.row(InlineKeyboardButton(text="Выбрать тариф", callback_data="buy_vpn", style="primary"))
     kb.row(
-        InlineKeyboardButton(text="Бонусы", callback_data="free_vpn"),
+        InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="success"),
         InlineKeyboardButton(text="Поддержка", callback_data="support"),
     )
     return kb.as_markup()
@@ -141,7 +143,7 @@ def authorized_user_menu() -> InlineKeyboardMarkup:
     kb.row(InlineKeyboardButton(text="Моя подписка", callback_data="my_keys", style="primary"))
     kb.row(InlineKeyboardButton(text="Тарифы", callback_data="buy_vpn"))
     kb.row(
-        InlineKeyboardButton(text="Бонусы", callback_data="free_vpn"),
+        InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="success"),
         InlineKeyboardButton(text="Поддержка", callback_data="support"),
     )
     return kb.as_markup()
@@ -163,7 +165,7 @@ def tariff_selection_kb(
         applies = discount_percent > 0 and (
             promo_tariff_months is None or promo_tariff_months == months
         )
-        included_months = months + TARIFF_BONUS_MONTHS[months]
+        included_months = months
         if applies:
             total_price = round(total_price * (100 - discount_percent) / 100)
             monthly_display = round(total_price / included_months)
@@ -174,10 +176,7 @@ def tariff_selection_kb(
         if months == 1:
             label = f"1 мес. — {total_label} ₽"
         else:
-            label = (
-                f"{months}+{TARIFF_BONUS_MONTHS[months]} мес. — "
-                f"{monthly_display} ₽/мес. · {total_label} ₽"
-            )
+            label = f"{months} мес. — {monthly_display} ₽/мес. · {total_label} ₽"
         if applies:
             label += f" · −{discount_percent}%"
         kb.row(InlineKeyboardButton(text=label, callback_data=f"tariff_{months}_{devices}"))
