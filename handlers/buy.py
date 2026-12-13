@@ -135,7 +135,7 @@ def _payment_method_text(data: dict) -> str:
         f"Устройств: <b>до {devices}</b>",
         "Трафик: без ограничений",
         "",
-        f"<b>К оплате: {price_rub} ₽</b>",
+        f"К оплате: <b>{price_rub} ₽</b>",
     ]
     original = int(data.get("original_price") or price_rub)
     if original > price_rub:
