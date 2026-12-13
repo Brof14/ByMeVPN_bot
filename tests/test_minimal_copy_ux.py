@@ -104,6 +104,19 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Без промокода: <s>237 ₽</s>", message)
         self.assertIn("237 ₽ каждые 90 дней", message)
 
+    def test_provider_link_cache_key_changes_with_order(self):
+        from handlers.buy import _provider_link_cache_key
+        base = {
+            "price_rub": 297, "days": 90, "months": 3, "devices": 5,
+            "promo_code": "", "renew_key_id": None, "autorenew_enabled": True,
+        }
+        changed = {**base, "months": 6, "days": 180, "price_rub": 534}
+        self.assertNotEqual(_provider_link_cache_key(base), _provider_link_cache_key(changed))
+        self.assertNotEqual(
+            _provider_link_cache_key(base),
+            _provider_link_cache_key({**base, "promo_code": "WELCOME"}),
+        )
+
     async def test_provider_links_are_created_and_persisted_before_display(self):
         from handlers.buy import _prepare_provider_payment_links
 
