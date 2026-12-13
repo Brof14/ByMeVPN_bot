@@ -36,7 +36,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
                     text = _tariff_intro(devices, renewal=renewal)
                     self.assertIn("<b>Продление подписки</b>" if renewal else "<b>Тарифы ByMeVPN</b>", text)
                     if renewal:
-                        self.assertIn(f"Сохранится лимит: {devices} устройств.", text)
+                        self.assertIn(f"Лимит останется прежним: до {devices} устройств.", text)
                     else:
                         self.assertIn("Цена указана для 2 устройств", text)
                     self.assertNotIn("Полная сумма указана", text)
