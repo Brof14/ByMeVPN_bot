@@ -414,7 +414,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         text = send.call_args.args[2]
         markup = send.call_args.args[3]
         buttons = [button for row in markup.inline_keyboard for button in row]
-        self.assertIn("Пригласивший получает <b>+15 дней</b>", text)
+        self.assertIn("друг впервые запустит бота по вашей ссылке", text)
         self.assertNotIn("друг получает +15 дней", text.casefold())
         self.assertIn("вернитесь сюда", text)
         self.assertEqual(len(buttons), 4)
