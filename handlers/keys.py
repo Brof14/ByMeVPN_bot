@@ -935,13 +935,15 @@ async def cb_autorenew_unbind_confirm(callback: CallbackQuery, bot: Bot):
     from database import unlink_auto_renew_payment_method
     from aiogram.types import InlineKeyboardMarkup
 
-    try:
+    async def unlink_saved_method():
         sub, _, _ = await _load_autorenew_context(user_id, key_id)
-        was_active = bool(sub and sub.get("status") == "active")
-        res = await _run_billing_change_under_lease(
-            user_id,
-            lambda: unlink_auto_renew_payment_method(user_id, key_id if key_id > 0 else None),
+        result = await unlink_auto_renew_payment_method(
+            user_id, key_id if key_id > 0 else None,
         )
+        return {**result, "was_active_before": bool(sub and sub.get("status") == "active")}
+
+    try:
+        res = await _run_billing_change_under_lease(user_id, unlink_saved_method)
     except Exception:
         logger.exception("Cannot safely unlink recurring payment method for user %d", user_id)
         await send_or_edit(
@@ -953,6 +955,7 @@ async def cb_autorenew_unbind_confirm(callback: CallbackQuery, bot: Bot):
         )
         return
 
+    was_active = bool(res.pop("was_active_before", False))
     expiry_str = ""
     if res.get("expires_at"):
         expiry_str = fmt_date(res["expires_at"])
