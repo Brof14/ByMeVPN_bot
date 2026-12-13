@@ -128,7 +128,7 @@ class RetentionQualityTests(unittest.IsolatedAsyncioTestCase):
         bot = SimpleNamespace(send_message=AsyncMock())
         with patch("notifications._get_active_autorenew", new=AsyncMock(return_value=None)):
             self.assertTrue(await _send_urgent_notification(bot, item))
-        self.assertIn("Пробный доступ", bot.send_message.await_args.args[1])
+        self.assertIn("Пробный период скоро закончится", bot.send_message.await_args.args[1])
         buttons = bot.send_message.await_args.kwargs["reply_markup"].inline_keyboard
         self.assertEqual(buttons[0][0].callback_data, "key_renew:4")
 
