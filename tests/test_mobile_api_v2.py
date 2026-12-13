@@ -130,11 +130,11 @@ class TestMobileApiV2(unittest.TestCase):
 
     def test_catalog_uses_tier_bound_plan_codes_and_android_response_fields(self):
         expected_prices = {
-            2: (89, 316, 552, 885),
-            5: (109, 396, 712, 1185),
-            10: (129, 476, 872, 1485),
+            2: (89, 237, 414, 708),
+            5: (109, 297, 534, 948),
+            10: (129, 387, 654, 1188),
         }
-        expected_days = (30, 120, 240, 450)
+        expected_days = (30, 90, 180, 360)
         for devices in (2, 5, 10):
             with self.subTest(devices=devices):
                 response = self.client.get(
