@@ -81,7 +81,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Устройств: <b>5</b>", message)
         self.assertIn("К оплате сейчас: <b>297 ₽</b>", message)
         self.assertIn("297 ₽ каждые 90 дней", message)
-        self.assertNotIn("<blockquote>", message)
+        self.assertIn("<blockquote>", message)
 
     def test_promo_discount_does_not_change_future_billing_disclosure(self):
         message = _checkout_confirmation_text({
