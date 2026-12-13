@@ -144,8 +144,8 @@ async def cb_my_keys(callback: CallbackQuery, bot: Bot):
                 ])
                 await send_with_photo(
                     bot, callback,
-                    "<b>Подписка действует</b>\n\n"
-                    f"Доступен до: <b>{format_timestamp(expires)[:10]}</b>\n"
+                    "<b>Подписка активна</b>\n\n"
+                    f"Действует до: <b>{format_timestamp(expires)[:10]}</b>\n"
                     "Данные подписки обновляются. Повторно оплачивать заказ не нужно.",
                     InlineKeyboardMarkup(inline_keyboard=buttons), photo=KEY,
                 )
