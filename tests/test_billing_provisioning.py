@@ -337,9 +337,9 @@ class TestBillingProvisioning(unittest.IsolatedAsyncioTestCase):
         #
         # total_prices (including bonus months):
         #             1 мес   3 мес   6 мес   12 мес
-        # 2 devices      89     316     552      885
-        # 5 devices     109     396     712     1185
-        # 10 devices    129     476     872     1485
+        # 2 devices      89     237     414      708
+        # 5 devices     109     297     534      948
+        # 10 devices    129     387     654     1188
 
         expected_matrix = {
             2: {
