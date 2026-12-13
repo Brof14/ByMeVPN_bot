@@ -76,8 +76,7 @@ TARIFF_DAYS = {
     12: 360,  # 12 месяцев
 }
 
-# The advertised monthly rate applies to every included month, including the
-# bonus period.  For example, 3 + 1 months at 79 ₽/month cost 4 × 79 ₽.
+# Compatibility map for legacy checkout data. New purchases have no bonus months.
 TARIFF_BONUS_MONTHS = {1: 0, 3: 0, 6: 0, 12: 0}
 
 # Canonical Telegram-channel advertising rewards for NEW applications.
@@ -132,7 +131,7 @@ def get_total_price(months: int, devices: int = DEFAULT_DEVICE_LIMIT) -> int:
     """
     Actual purchase price to be charged at payment.
     The monthly rate is charged for every included month, including bonus months.
-    Formula: get_monthly_price(months, devices) * (paid months + bonus months)
+    Formula: get_monthly_price(months, devices) * selected months.
     """
     m = months if months in BASE_MONTHLY_PRICES else 1
     return get_monthly_price(m, devices) * m
