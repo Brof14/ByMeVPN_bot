@@ -174,10 +174,11 @@ def tariff_selection_kb(
             monthly_display = get_monthly_display(months, devices)
 
         total_label = f"{total_price:,}".replace(",", " ")
+        period_label = {1: "1 месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}[months]
         if months == 1:
-            label = f"1 мес. — {total_label} ₽"
+            label = f"{period_label} — {total_label} ₽"
         else:
-            label = f"{months} мес. — {monthly_display} ₽/мес. · {total_label} ₽"
+            label = f"{period_label} — {monthly_display} ₽/мес. · {total_label} ₽"
         if applies:
             label += f" · −{discount_percent}%"
         kb.row(InlineKeyboardButton(
