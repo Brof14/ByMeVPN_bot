@@ -243,7 +243,7 @@ def _remaining_days_label(expiry: int) -> str:
     word = "день" if days % 10 == 1 and days % 100 != 11 else (
         "дня" if days % 10 in (2, 3, 4) and days % 100 not in (12, 13, 14) else "дней"
     )
-    return f"Осталось <b>{days} {word}</b>\n"
+    return f"До окончания: <b>{days} {word}</b>\n"
 
 
 async def _send_main_menu(
@@ -327,7 +327,7 @@ async def _send_main_menu(
                 text = (
                     f"<b>Подписка активна</b>\n\n"
                     f"{remaining_text}"
-                    f"Устройств по тарифу: <b>{device_count}</b>"
+                    f"Лимит устройств: <b>до {device_count}</b>"
                 )
             else:
                 text = (
@@ -346,11 +346,10 @@ async def _send_main_menu(
                 remaining_text = _remaining_days_label(int(panel_client["expiry_time"]) // 1000)
                 device_count = int(panel_client.get("limit_hwid") or 0)
                 if device_count in {2, 5, 10}:
-                    device_word = "устройство" if device_count == 1 else "устройства" if device_count <= 4 else "устройств"
                     text = (
                         f"<b>Подписка активна</b>\n\n"
                         f"{remaining_text}"
-                        f"Устройств по тарифу: <b>{device_count}</b>"
+                        f"Лимит устройств: <b>до {device_count}</b>"
                     )
                 else:
                     text = (
