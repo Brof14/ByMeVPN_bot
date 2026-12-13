@@ -156,8 +156,9 @@ def _payment_method_text(data: dict) -> str:
         "",
         f"Подписка: {term}",
         f"Срок: <b>{actual_days} дней</b>",
+        "Трафик: без ограничений",
         f"Устройств: <b>до {devices}</b>",
-        f"К оплате: <b>{price_rub} ₽</b>",
+        f"Итого: <b>{price_rub} ₽</b>",
         "",
         (
             f"ЮKassa: автопродление — {recurring_price} ₽ за {recurring_days} дней. "
