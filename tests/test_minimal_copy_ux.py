@@ -158,7 +158,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
     def test_activation_uses_correct_day_word(self):
         for days, word in ((1, "день"), (2, "дня"), (3, "дня"), (11, "дней"), (21, "день"), (124, "дня")):
             self.assertIn(
-                f"Доступ: <b>{days} {word}</b>",
+                f"Срок подписки: <b>{days} {word}</b>",
                 _activation_message("<b>Подписка активирована</b>", "", days, 2),
             )
 
