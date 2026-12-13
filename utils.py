@@ -200,23 +200,9 @@ async def send_or_edit(
     photo = display_artwork(photo)
     reply_markup = normalize_navigation(reply_markup)
     msg = target.message if isinstance(target, CallbackQuery) else target
-    legacy_photo = bool(getattr(msg, "photo", None)) and not bool(getattr(msg, "rich_message", None))
+    legacy_photo = bool(getattr(msg, "photo", None))
     if photo:
-        # Rich text screens can be edited in place, including when adding or
-        # replacing embedded artwork. Only legacy photo messages need a one-time
-        # replacement because editMessageText cannot convert a classic photo.
-        if not legacy_photo:
-            source, cache_key = await _photo_source(photo, bot)
-            rich = _rich_photo_message(text, reply_markup, source) if reply_markup else None
-            if rich is not None:
-                edited = await bot.edit_message_text(
-                    chat_id=msg.chat.id,
-                    message_id=msg.message_id,
-                    rich_message=rich,
-                )
-                await _remember_photo_file_id(cache_key, edited, bot)
-                return edited
-
+        # Classic Telegram photo + caption + inline keyboard; Rich Messages are disabled.
         sent = await send_photo_message(bot, msg.chat.id, photo, text, reply_markup)
         if sent.message_id != msg.message_id:
             try:
