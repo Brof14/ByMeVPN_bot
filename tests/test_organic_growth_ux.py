@@ -27,7 +27,7 @@ class ConversionUXTests(unittest.TestCase):
                     self.assertIn(f"{rubles // months} ₽/мес.", text)
                     self.assertIn(f"· {total} ₽", text)
                 else:
-                    self.assertEqual(text, f"1 мес. — {total} ₽")
+                    self.assertEqual(text, f"1 месяц — {total} ₽")
 
 
 class OrganicGrowthMetricsTests(unittest.IsolatedAsyncioTestCase):
