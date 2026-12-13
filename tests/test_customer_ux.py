@@ -383,7 +383,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             buttons = [button for row in rows for button in row]
             by_action = {button.callback_data: button for button in buttons}
             self.assertEqual(by_action["about"].style, "success")
-            self.assertIn(by_action["buy_vpn"].style, {None, "primary"})
+            self.assertIn(by_action["buy_vpn"].style, {"success", "primary"})
             self.assertEqual(by_action["free_vpn"].style, "success")
         menu = main_menu_with_keys()
         self.assertEqual([len(row) for row in menu.inline_keyboard], [1, 1, 1, 2])
