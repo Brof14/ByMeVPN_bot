@@ -37,7 +37,7 @@ class TariffDesignTests(unittest.TestCase):
         bonus_buttons = [b for b in buttons(premium) if b.callback_data and b.callback_data.startswith("tariff_") and not b.callback_data.startswith("tariff_1_")]
         self.assertEqual(
             [b.icon_custom_emoji_id for b in bonus_buttons],
-            ["6023826881160157558"] * 3,
+            ["5983399041197675256"] * 3,
         )
         self.assertTrue(all(button.icon_custom_emoji_id for button in bonus_buttons))
 
