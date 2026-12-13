@@ -22,15 +22,31 @@ class CustomerNavigationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(actions(main_menu_expired(key_ids=[7, 8]))[0], "my_keys")
         self.assertNotIn("key_renew:7", actions(main_menu_expired(key_ids=[7, 8])))
 
-    def test_expired_without_key_never_shows_renewal_action(self):
-        for key_ids in ([],):
-            self.assertFalse(any(
-                action and action.startswith("key_renew:")
-                for action in actions(main_menu_expired(key_ids=list(key_ids)))
-            ))
+    def test_expired_without_key_can_choose_plan_without_renewal(self):
+        markup = main_menu_expired(key_ids=[])
+        self.assertEqual(actions(markup)[0], "buy_vpn")
+        self.assertFalse(any(
+            action and action.startswith("key_renew:")
+            for action in actions(markup)
+        ))
 
     def test_expired_no_key_can_choose_plan(self):
         self.assertEqual(actions(main_menu_expired(key_ids=[]))[0], "buy_vpn")
+
+    async def test_expired_home_renews_single_subscription_directly(self):
+        from handlers.start import _send_main_menu
+        user = SimpleNamespace()
+        with (
+            patch("handlers.start._user_state", new=AsyncMock(return_value="expired")),
+            patch("handlers.start.get_user_keys", new=AsyncMock(return_value=[
+                {"id": 7, "expiry": 100},
+            ])),
+            patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
+        ):
+            await _send_main_menu(object(), user, 123, "Аня")
+        keys = actions(send.await_args.args[3])
+        self.assertEqual(keys[0], "key_renew:7")
+        self.assertNotIn("trial_free", keys)
 
     async def test_expired_home_points_to_subscription_details(self):
         from handlers.start import _send_main_menu
