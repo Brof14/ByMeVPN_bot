@@ -116,9 +116,9 @@ class TestMobileWebhookContract(unittest.IsolatedAsyncioTestCase):
     async def test_yookassa_accepts_only_exact_owner_plan_and_server_terms(self):
         order = {
             "user_id": 987654321, "request_id": "request-test", "plan_code": "3m",
-            "provider": "yookassa", "devices": 5, "amount_rub": 396, "payment_id": "invoice-test",
+            "provider": "yookassa", "devices": 5, "amount_rub": 297, "payment_id": "invoice-test",
         }
-        metadata = {"plan_code": "3m_d5", "amount_rub": "396", "days": "120", "months": "3"}
+        metadata = {"plan_code": "3m_d5", "amount_rub": "297", "days": "90", "months": "3"}
         with patch(
             "database.get_mobile_payment_request_by_invoice", new=AsyncMock(return_value=order),
         ) as lookup:
@@ -127,11 +127,11 @@ class TestMobileWebhookContract(unittest.IsolatedAsyncioTestCase):
                 metadata,
             )
             wrong_owner = await webhook._mobile_yookassa_order_matches(
-                "invoice-test", 123, 120, 5, 396,
+                "invoice-test", 123, 90, 5, 297,
                 metadata,
             )
             wrong_price = await webhook._mobile_yookassa_order_matches(
-                "invoice-test", 987654321, 120, 5, 1,
+                "invoice-test", 987654321, 90, 5, 1,
                 metadata,
             )
             wrong_tier = await webhook._mobile_yookassa_order_matches(
@@ -167,7 +167,7 @@ class TestMobileWebhookContract(unittest.IsolatedAsyncioTestCase):
             "provider": "crypto", "devices": 10, "amount_rub": 872,
             "payment_id": "crypto-invoice-test",
         }
-        pending = {"user_id": 987654321, "days": 240, "devices": 10, "amount_rub": 872}
+        pending = {"user_id": 987654321, "days": 180, "devices": 10, "amount_rub": 654}
         with patch(
             "database.get_mobile_payment_request_by_invoice", new=AsyncMock(return_value=order),
         ):
