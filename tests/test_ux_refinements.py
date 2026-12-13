@@ -175,7 +175,7 @@ class AdForwardingTests(unittest.IsolatedAsyncioTestCase):
         ):
             await cb_ad_program(callback, object(), state)
         text = send.await_args.args[2]
-        self.assertIn("Бонус начислим после проверки поста", text)
+        self.assertIn("После проверки размещения бонус начислим сразу", text)
         self.assertIn("официальный рекламный пост", text)
         self.assertIn("30 дней", text)
         actions = [b.callback_data for b in buttons(send.await_args.args[3])]
@@ -273,11 +273,11 @@ class AdForwardingTests(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(any(b.text in {"Тарифы", "Подключение"} for b in buttons(kb)))
                 self.assertEqual(
                     [[b.text for b in row] for row in kb.inline_keyboard],
-                    [["Документы"], ["Сайт ByMeVPN"], ["Новости", "Поддержка"], ["← Назад"]],
+                    [["Документы"], ["Сайт ByMeVPN"], ["Новости"], ["← Назад"]],
                 )
                 self.assertEqual(kb.inline_keyboard[1][0].url, "https://bymevpn.duckdns.org")
                 self.assertEqual(kb.inline_keyboard[2][0].url, "https://t.me/ByMeVPN")
-                self.assertEqual(kb.inline_keyboard[2][0].icon_custom_emoji_id, "5771695636411847302")
+                self.assertFalse(any(b.text == "Поддержка" for b in buttons(kb)))
 
 
     async def test_support_hub_groups_topics_under_faq_and_keeps_contact(self):
