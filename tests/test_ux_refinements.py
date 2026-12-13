@@ -316,7 +316,7 @@ class AdForwardingTests(unittest.IsolatedAsyncioTestCase):
         from handlers.start import _SUPPORT_TOPICS
         title, body = _SUPPORT_TOPICS["link"]
         self.assertIn("Настройки подписки", body)
-        self.assertIn("Безопасность · перевыпустить ссылку", body)
+        self.assertIn("Обновить ссылку подписки", body)
         self.assertNotIn("«Подписка» → «Подписка»", body)
         self.assertNotIn("Перевыпустить подписку", body)
 
