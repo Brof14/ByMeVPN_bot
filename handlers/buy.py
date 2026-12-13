@@ -170,7 +170,6 @@ def _payment_method_text(data: dict) -> str:
         "<b>Способы оплаты</b>",
         "",
         "Оплачивая заказ, вы принимаете "
-        "Оплачивая заказ, вы принимаете "
         "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>публичную оферту</a> "
         "и <a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a>. "
         "При оплате через ЮKassa также действуют "
