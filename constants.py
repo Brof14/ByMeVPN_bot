@@ -142,6 +142,16 @@ def get_tariff_days(months: int) -> int:
     return TARIFF_DAYS.get(months, TARIFF_DAYS[1])
 
 
+LEGACY_TARIFF_BONUS_MONTHS = {1: 0, 3: 1, 6: 2, 12: 3}
+LEGACY_TARIFF_DAYS = {1: 30, 3: 120, 6: 240, 12: 450}
+
+
+def get_legacy_price_for_months(months: int, devices: int = DEFAULT_DEVICE_LIMIT) -> tuple[int, int]:
+    """Return the original quote for already-created orders and existing consent."""
+    m = months if months in BASE_MONTHLY_PRICES else 1
+    return get_monthly_price(m, devices) * (m + LEGACY_TARIFF_BONUS_MONTHS[m]), LEGACY_TARIFF_DAYS[m]
+
+
 def get_price_for_months(months: int, devices: int = DEFAULT_DEVICE_LIMIT) -> tuple[int, int]:
     """
     Get actual total price and total days for a given subscription period and device tier.
