@@ -77,7 +77,12 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
             "months": "3", "auto_renew_recurring_price_rub": "237",
             "auto_renew_recurring_days": "90",
         }
-        self.assertEqual(_recurring_terms_for_saved_method(quote, 221, 125, 2), (237, 90))
+        self.assertEqual(_recurring_terms_for_saved_method(quote, 166, 95, 2), (237, 90))
+        legacy_quote = {
+            "months": "3", "auto_renew_recurring_price_rub": "316",
+            "auto_renew_recurring_days": "120",
+        }
+        self.assertEqual(_recurring_terms_for_saved_method(legacy_quote, 316, 120, 2), (316, 120))
         self.assertIsNone(_recurring_terms_for_saved_method(
             {**quote, "auto_renew_recurring_price_rub": "221"}, 221, 125, 2
         ))
