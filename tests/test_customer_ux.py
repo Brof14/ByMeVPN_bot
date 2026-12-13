@@ -271,9 +271,9 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(
             send.await_args.args[2],
-            "<b>Подписка действует</b>\n\n"
-            "Доступен ещё <b>1 день</b>\n"
-            "Устройств по тарифу: <b>до 2</b>",
+            "<b>Подписка активна</b>\n\n"
+            "Осталось <b>1 день</b>\n"
+            "Лимит: <b>до 2 устройств</b>",
         )
         first_button = send.await_args.args[3].inline_keyboard[0][0]
         self.assertEqual(first_button.text, "Подписка")
@@ -546,13 +546,14 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             await cb_partner(callback, bot)
 
         text = send.call_args.args[2]
-        self.assertIn("<b>Приглашайте друзей</b>", text)
+        self.assertIn("<b>Партнёрская программа</b>", text)
         self.assertIn("+15 дней", text)
-        self.assertIn("<b>50% от платежей друзей</b>", text)
-        self.assertIn("после оплаты подписки", text)
+        self.assertIn("<b>50% от оплат</b>", text)
+        self.assertIn("после оплаты", text)
         self.assertNotIn("Бонусами начислено:", text)
-        self.assertIn("Регистраций по ссылке: <b>1</b> · оплатили: <b>1</b>", text)
-        self.assertIn("Партнёрский баланс: <b>0 ₽</b>", text)
+        self.assertIn("Регистраций: 1", text)
+        self.assertIn("Оплатили подписку: 1", text)
+        self.assertIn("Партнёрский баланс: 0 ₽", text)
         buttons = [b for row in send.call_args.args[3].inline_keyboard for b in row]
         copied = next(b for b in buttons if b.text == "Скопировать ссылку")
         self.assertEqual(copied.copy_text.text, "https://t.me/ByMeVPNbot?start=123")
