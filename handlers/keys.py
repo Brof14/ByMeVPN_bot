@@ -346,7 +346,6 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
             else "дней"
         )
         status_lines.append(f"До окончания: <b>{days} {word}</b>")
-    expiry_label = "Действует до" if active else "Истекла"
     status_lines.append(f"{('Дата окончания' if active else 'Дата окончания подписки')}: <b>{fmt_expiry_msk(k['expiry'])}</b>")
     device_text = "\n".join(device_lines)
     text = "\n".join(status_lines)
