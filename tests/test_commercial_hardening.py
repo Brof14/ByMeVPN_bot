@@ -32,7 +32,7 @@ class CommercialNavigationTests(unittest.TestCase):
                 self.assertIn("free_vpn", callbacks(keyboard))
                 self.assertTrue(all(b.style in (None, "primary", "success", "danger") for b in buttons))
                 free = next(b for b in buttons if b.callback_data == "free_vpn")
-                self.assertIsNone(free.style)
+                self.assertEqual(free.style, "success")
                 self.assertLessEqual(sum(b.style == "primary" for b in buttons), 1)
 
     def test_devices_live_inside_subscription_and_actions_are_grouped(self):
@@ -58,8 +58,8 @@ class CommercialNavigationTests(unittest.TestCase):
         menu = tariff_selection_kb(devices=2)
         labels = {b.callback_data: b.text for row in menu.inline_keyboard for b in row}
         for months, label, total in (
-            (1, "1 мес.", 89), (3, "3+1 мес.", 316),
-            (6, "6+2 мес.", 552), (12, "12+3 мес.", 885)
+            (1, "1 мес.", 89), (3, "3 мес.", 237),
+            (6, "6 мес.", 414), (12, "12 мес.", 708)
         ):
             text = labels[f"tariff_{months}_2"]
             self.assertIn(label, text)
