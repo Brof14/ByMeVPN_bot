@@ -80,7 +80,7 @@ class TestMiniAppGiftCheckout(_MiniAppProductTestCase):
         self.assertEqual(result["invoice_id"], "pay-gift-1")
         self.assertTrue(result["code"])
         self.assertEqual(result["days"], 180)
-        self.assertEqual(result["amount_rub"], 552)
+        self.assertEqual(result["amount_rub"], 414)
         self.assertEqual(create.await_args.kwargs["extra_metadata"]["purpose"], "gift")
         attach.assert_awaited_once()
 
@@ -292,7 +292,7 @@ class TestMiniAppGiftWebhookBranch(unittest.IsolatedAsyncioTestCase):
         payment = {
             "id": "pay-gift-9",
             "status": "succeeded",
-            "amount": {"value": "552.00", "currency": "RUB"},
+            "amount": {"value": "414.00", "currency": "RUB"},
             "metadata": {
                 "service": "bymevpn", "user_id": "100", "days": "180", "devices": "2",
                 "months": "6", "amount_rub": "414", "purpose": "gift",
@@ -320,7 +320,7 @@ class TestMiniAppGiftWebhookBranch(unittest.IsolatedAsyncioTestCase):
         payment = {
             "id": "pay-gift-10",
             "status": "succeeded",
-            # A one-ruble invoice cannot pay a 552-ruble gift.
+            # A one-ruble invoice cannot pay a 414-ruble gift.
             "amount": {"value": "1.00", "currency": "RUB"},
             "metadata": {"purpose": "gift", "gift_code": "LLLLL-MMMMM"},
         }
