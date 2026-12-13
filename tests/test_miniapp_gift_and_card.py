@@ -51,7 +51,7 @@ class _MiniAppProductTestCase(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(self.db.close)
 
     async def _paid_gift(self, buyer: int = 100, code: str = "ABCDE-12345"):
-        await miniapp_gifts.create_gift_order(buyer, "6m", 6, 240, 2, 552, code)
+        await miniapp_gifts.create_gift_order(buyer, "6m", 6, 180, 2, 414, code)
         await miniapp_gifts.mark_gift_paid("invoice-" + code, code)
         return code
 
@@ -79,7 +79,7 @@ class TestMiniAppGiftCheckout(_MiniAppProductTestCase):
             result = await api_router.miniapp_gift_checkout(payload, 100)
         self.assertEqual(result["invoice_id"], "pay-gift-1")
         self.assertTrue(result["code"])
-        self.assertEqual(result["days"], 240)
+        self.assertEqual(result["days"], 180)
         self.assertEqual(result["amount_rub"], 552)
         self.assertEqual(create.await_args.kwargs["extra_metadata"]["purpose"], "gift")
         attach.assert_awaited_once()
@@ -95,7 +95,7 @@ class TestMiniAppGiftCheckout(_MiniAppProductTestCase):
 class TestMiniAppGiftConfirmation(_MiniAppProductTestCase):
     async def test_code_stays_unusable_until_the_provider_confirms_the_invoice(self):
         code = "AAAAA-BBBBB"
-        await miniapp_gifts.create_gift_order(100, "6m", 6, 240, 2, 552, code)
+        await miniapp_gifts.create_gift_order(100, "6m", 6, 180, 2, 414, code)
         await miniapp_gifts.attach_gift_invoice(code, "inv-1")
         payload = api_router.MiniAppGiftInvoiceRequest(invoice_id="inv-1")
         with patch("payments.get_yookassa_payment_status", new=AsyncMock(return_value="pending")):
@@ -106,7 +106,7 @@ class TestMiniAppGiftConfirmation(_MiniAppProductTestCase):
 
     async def test_provider_success_marks_the_gift_as_paid(self):
         code = "CCCCC-DDDDD"
-        await miniapp_gifts.create_gift_order(100, "6m", 6, 240, 2, 552, code)
+        await miniapp_gifts.create_gift_order(100, "6m", 6, 180, 2, 414, code)
         await miniapp_gifts.attach_gift_invoice(code, "inv-2")
         payload = api_router.MiniAppGiftInvoiceRequest(invoice_id="inv-2")
         with patch("payments.get_yookassa_payment_status", new=AsyncMock(return_value="succeeded")):
@@ -116,7 +116,7 @@ class TestMiniAppGiftConfirmation(_MiniAppProductTestCase):
         self.assertEqual(gift["status"], "paid")
 
     async def test_invoice_of_another_account_is_not_visible(self):
-        await miniapp_gifts.create_gift_order(100, "6m", 6, 240, 2, 552, "EEEEE-FFFFF")
+        await miniapp_gifts.create_gift_order(100, "6m", 6, 180, 2, 414, "EEEEE-FFFFF")
         await miniapp_gifts.attach_gift_invoice("EEEEE-FFFFF", "inv-3")
         payload = api_router.MiniAppGiftInvoiceRequest(invoice_id="inv-3")
         with self.assertRaises(HTTPException) as ctx:
@@ -127,7 +127,7 @@ class TestMiniAppGiftConfirmation(_MiniAppProductTestCase):
 class TestMiniAppGiftRedeem(_MiniAppProductTestCase):
     async def test_unpaid_gift_cannot_be_redeemed(self):
         code = "GGGGG-HHHHH"
-        await miniapp_gifts.create_gift_order(100, "6m", 6, 240, 2, 552, code)
+        await miniapp_gifts.create_gift_order(100, "6m", 6, 180, 2, 414, code)
         payload = api_router.MiniAppGiftRedeemRequest(code=code)
         with self.assertRaises(HTTPException) as ctx:
             await api_router.miniapp_gift_redeem(payload, _request(with_bot=True), 200)
@@ -146,8 +146,8 @@ class TestMiniAppGiftRedeem(_MiniAppProductTestCase):
         with patch("subscription.deliver_key", new=AsyncMock(return_value=True)) as deliver:
             result = await api_router.miniapp_gift_redeem(payload, _request(with_bot=True), 200)
         self.assertEqual(result["status"], "redeemed")
-        self.assertEqual(result["days"], 240)
-        self.assertEqual(deliver.await_args.kwargs["days"], 240)
+        self.assertEqual(result["days"], 180)
+        self.assertEqual(deliver.await_args.kwargs["days"], 180)
         self.assertEqual(deliver.await_args.kwargs["user_id"], 200)
         gift = await miniapp_gifts.get_gift_by_code(code)
         self.assertEqual(gift["status"], "redeemed")
@@ -283,7 +283,7 @@ class TestMiniAppGiftWebhookBranch(unittest.IsolatedAsyncioTestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         self.addCleanup(db.close)
-        await miniapp_gifts.create_gift_order(100, "6m", 6, 240, 2, 552, "JJJJJ-KKKKK")
+        await miniapp_gifts.create_gift_order(100, "6m", 6, 180, 2, 414, "JJJJJ-KKKKK")
         await miniapp_gifts.attach_gift_invoice("JJJJJ-KKKKK", "pay-gift-9")
         bot = MagicMock()
         bot.send_message = AsyncMock()
@@ -294,8 +294,8 @@ class TestMiniAppGiftWebhookBranch(unittest.IsolatedAsyncioTestCase):
             "status": "succeeded",
             "amount": {"value": "552.00", "currency": "RUB"},
             "metadata": {
-                "service": "bymevpn", "user_id": "100", "days": "240", "devices": "2",
-                "months": "6", "amount_rub": "552", "purpose": "gift",
+                "service": "bymevpn", "user_id": "100", "days": "180", "devices": "2",
+                "months": "6", "amount_rub": "414", "purpose": "gift",
             },
         }
         with patch("database.record_payment_idempotent", new=AsyncMock(return_value=(True, 1))):
@@ -311,7 +311,7 @@ class TestMiniAppGiftWebhookBranch(unittest.IsolatedAsyncioTestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         self.addCleanup(db.close)
-        await miniapp_gifts.create_gift_order(100, "6m", 6, 240, 2, 552, "LLLLL-MMMMM")
+        await miniapp_gifts.create_gift_order(100, "6m", 6, 180, 2, 414, "LLLLL-MMMMM")
         await miniapp_gifts.attach_gift_invoice("LLLLL-MMMMM", "pay-gift-10")
         bot = MagicMock()
         bot.send_message = AsyncMock()
