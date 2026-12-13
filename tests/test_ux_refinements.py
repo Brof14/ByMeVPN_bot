@@ -26,8 +26,8 @@ class TariffDesignTests(unittest.TestCase):
         keyboard = tariff_selection_kb(devices=2)
         labels = {b.callback_data: b.text for b in buttons(keyboard)}
         self.assertIn("3 месяца", labels["tariff_3_2"])
-        self.assertIn("6 мес.", labels["tariff_6_2"])
-        self.assertIn("12 мес.", labels["tariff_12_2"])
+        self.assertIn("6 месяцев", labels["tariff_6_2"])
+        self.assertIn("12 месяцев", labels["tariff_12_2"])
         self.assertIn("59 ₽/мес.", labels["tariff_12_2"])
         discounted = {b.callback_data: b.text for b in buttons(tariff_selection_kb(devices=2, discount_percent=100))}
         self.assertNotIn("Выгоднее", discounted["tariff_12_2"])
