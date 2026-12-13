@@ -45,7 +45,7 @@ class PremiumButtonDesignTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(delete.style, "danger")
         self.assertEqual(back.style, "primary")
 
-    def test_legacy_back_buttons_are_red(self):
+    def test_legacy_back_buttons_use_blue_navigation_style(self):
         with patch.dict(os.environ, {"BOT_PREMIUM_BUTTON_ICONS": "1"}):
             for title in ("🔙 Главное меню", "🏠 Главное меню", "← Назад", "◀️ Назад"):
                 button = themed_button(text=title, callback_data="admin_menu")
