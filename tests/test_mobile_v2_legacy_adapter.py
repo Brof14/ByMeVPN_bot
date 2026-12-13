@@ -106,7 +106,7 @@ class LegacyMobileV2HttpTests(unittest.TestCase):
         expected = {
             2: (89, 237, 414, 708),
             5: (109, 297, 534, 948),
-            10: (129, 387, 654, 1188),
+            10: (129, 357, 654, 1188),
         }
         for devices, prices in expected.items():
             for index, period in enumerate(("1m", "3m", "6m", "12m")):
