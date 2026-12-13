@@ -160,7 +160,7 @@ def _payment_method_text(data: dict) -> str:
         "При оплате через ЮKassa также действуют "
         "<a href='https://telegra.ph/Soglashenie-ob-avtomaticheskom-prodlenii-podpiski-ByMeVPN-10-25'>условия автоматического продления</a>.",
     ])
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def _checkout_confirmation_text(data: dict) -> str:
