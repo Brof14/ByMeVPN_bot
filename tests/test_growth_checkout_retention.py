@@ -56,7 +56,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("90 дней", text)
         self.assertIn("237 ₽ каждые 90 дней", text)
         self.assertIn("условия автоматического продления", text)
-        self.assertIn("Политика конфиденциальности", text)
+        self.assertIn("политику конфиденциальности", text)
         legacy_display = _checkout_confirmation_text({**base, "autorenew_enabled": False})
         self.assertIn("ЮKassa — автоматическое списание", legacy_display)
 
