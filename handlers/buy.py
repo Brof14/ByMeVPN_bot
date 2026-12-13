@@ -104,7 +104,7 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
     """Show only what a customer needs before choosing a plan."""
     title = "Продление подписки" if renewal else "Тарифы ByMeVPN"
     instruction = (
-        f"Выберите срок продления. Текущий лимит сохранится — до {devices} устройств."
+        f"Выберите срок. Лимит до {devices} устройств сохранится."
         if renewal else
         "Выберите срок подписки. Цена указана для 2 устройств. "
         "Лимит можно изменить перед оплатой."
@@ -154,24 +154,27 @@ def _payment_method_text(data: dict) -> str:
     lines = [
         "<b>Ваш заказ</b>",
         "",
-        f"Подписка: {term}",
-        f"Срок: <b>{actual_days} дней</b>",
-        "Трафик: без ограничений",
+        f"Срок подписки: <b>{actual_days} дней</b>",
         f"Устройств: <b>до {devices}</b>",
-        f"Итого: <b>{price_rub} ₽</b>",
+        "Трафик: без ограничений",
+        f"К оплате: <b>{price_rub} ₽</b>",
         "",
         (
-            f"ЮKassa: автопродление — {recurring_price} ₽ за {recurring_days} дней. "
-            "Отключить можно в настройках подписки."
+            f"ЮKassa — автоматическое списание {recurring_price} ₽ каждые {recurring_days} дней. "
+            "Отключить автопродление можно в настройках подписки."
             if data.get("yookassa_recurring", True)
             else "ЮKassa: разовый платёж, без автопродления."
         ),
-        "Telegram Stars и CryptoBot: разовый платёж.",
+        "Telegram Stars и CryptoBot — разовая оплата без автопродления.",
+        "",
+        "<b>Способы оплаты</b>",
         "",
         "Оплачивая заказ, вы принимаете "
-        "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a> "
+        "Оплачивая заказ, вы принимаете "
+        "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>публичную оферту</a> "
         "и <a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a>. "
-        "Для ЮKassa действуют <a href='https://telegra.ph/Soglashenie-ob-avtomaticheskom-prodlenii-podpiski-ByMeVPN-10-25'>условия автопродления</a>.",
+        "При оплате через ЮKassa также действуют "
+        "<a href='https://telegra.ph/Soglashenie-ob-avtomaticheskom-prodlenii-podpiski-ByMeVPN-10-25'>условия автоматического продления</a>.",
     ]
     original = int(data.get("original_price") or price_rub)
     if original > price_rub:
