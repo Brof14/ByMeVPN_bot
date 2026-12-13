@@ -32,8 +32,8 @@ class CommercialNavigationTests(unittest.TestCase):
                 self.assertIn("free_vpn", callbacks(keyboard))
                 self.assertTrue(all(b.style in (None, "primary", "success", "danger") for b in buttons))
                 free = next(b for b in buttons if b.callback_data == "free_vpn")
-                self.assertEqual(free.style, "success")
-                self.assertLessEqual(sum(b.style == "primary" for b in buttons), 1)
+                self.assertEqual(free.style, "primary")
+                self.assertGreaterEqual(sum(b.style == "primary" for b in buttons), 3)
 
     def test_devices_live_inside_subscription_and_actions_are_grouped(self):
         home = main_menu_active(42)
@@ -240,7 +240,7 @@ class AutomatedGrowthTests(unittest.IsolatedAsyncioTestCase):
             for button in row
         ]
         self.assertTrue(all(style in (None, "primary", "success", "danger") for style in styles))
-        self.assertLessEqual(styles.count("primary"), 1)
+        self.assertGreaterEqual(styles.count("primary"), 3)
 
     async def test_opted_out_user_never_receives_growth_offer(self):
         from notifications import _referral_nudge_pass
