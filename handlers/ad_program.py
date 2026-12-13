@@ -67,12 +67,13 @@ class AdProgramFlow(StatesGroup):
 def _bonus_tier_lines() -> str:
     """Public reward description driven by the same tiers as actual grants."""
     def month_word(value: int) -> str:
-        return "месяц" if value == 1 else "месяца" if value in (2, 3, 4) else "месяцев"
+        return "год" if value == 12 else "месяц" if value == 1 else "месяца" if value in (2, 3, 4) else "месяцев"
 
     lines = []
     for minimum, maximum, months in AD_BONUS_TIERS:
         count_range = f"{minimum}–{maximum}" if maximum is not None else f"от {minimum}"
-        lines.append(f"{count_range} подписчиков — {months} {month_word(months)}")
+        reward = "год" if months == 12 else f"{months} {month_word(months)}"
+        lines.append(f"{count_range} подписчиков — {reward}")
     return "\n".join(lines)
 
 
@@ -174,10 +175,9 @@ async def cb_ad_program(callback: CallbackQuery, bot: Bot, state: FSMContext):
     await log_ad_analytics_event(user_id, "ad_offer_view")
 
     text = (
-        "<b>Бонус за рекламу ByMeVPN</b>\n\n"
-        "Разместите оригинальный рекламный пост ByMeVPN в своём Telegram-канале.\n\n"
-        "Публикация должна оставаться доступной не менее 30 дней.\n\n"
-        "После проверки бонус будет начислен на ваш аккаунт. Его размер зависит от числа подписчиков канала."
+        "📣 <b>Бонус за пост в канале</b>\n\n"
+        "Разместите пост о ByMeVPN в своём Telegram-канале и получите от 1 месяца до года подписки.\n\n"
+        "Пост должен оставаться в канале минимум месяц. После проверки бонус зачислится на аккаунт — срок зависит от числа подписчиков."
     )
     try:
         applications = await get_user_ad_applications(user_id)
@@ -201,15 +201,14 @@ async def cb_ad_bonus_tiers(callback: CallbackQuery, bot: Bot):
     """Show campaign rewards only on request, not on the first screen."""
     await safe_answer(callback)
     text = (
-        "<b>Размер бонуса</b>\n\n"
+        "📊 <b>Размер бонуса</b>\n\n"
+        "Выгода зависит от числа подписчиков в вашем канале.\n\n"
         f"{_bonus_tier_lines()}\n\n"
-        "<b>Условия</b>\n\n"
+        "<b>Условия</b>\n"
         "• Один бонус на один канал.\n"
-        "• Пост должен быть оригинальным и посвящён ByMeVPN.\n"
-        "• После проверки бонус начисляется сразу.\n"
-        "• Публикация должна оставаться доступной не менее 30 дней.\n\n"
-        "Для каналов с 1–49 и от 350 подписчиков предусмотрена дополнительная проверка.\n\n"
-        "Для ранее поданных заявок действуют условия, установленные на момент подачи."
+        "• Живой, оригинальный пост о ByMeVPN.\n"
+        "• Срок размещения — не меньше месяца.\n"
+        "• Начисляем сразу после проверки. Для каналов до 50 и от 350 подписчиков проверка ручная. Для старых заявок действуют условия на момент подачи."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Проверить канал", callback_data="ad_check_channel")],
@@ -243,11 +242,8 @@ async def cb_ad_check_channel(callback: CallbackQuery, bot: Bot, state: FSMConte
         return
 
     text = (
-        "<b>Укажите Telegram-канал</b>\n\n"
-        "Отправьте @username канала или ссылку-приглашение.\n\n"
-        "Например: <code>@mychannel</code> или <code>https://t.me/+…</code>\n\n"
-        "Для приватного канала укажите примерное количество подписчиков. Заявку проверит администратор.\n\n"
-        "Добавлять бота в администраторы канала не нужно."
+        "📣 <b>Укажите Telegram-канал</b>\n\n"
+        "Пришлите ссылку на канал или его @username."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Отмена", callback_data="ad_program")],

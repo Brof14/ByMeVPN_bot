@@ -70,16 +70,14 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
         if pending_rewards else ""
     )
     text = (
-        "<b>Партнёрская программа</b>\n\n"
-        "Делитесь своей ссылкой и получайте вознаграждение за приглашённых пользователей.\n\n"
-        "<b>50% от оплат</b>\n"
-        "Получайте 50% от каждой оплаты приглашённого пользователя в рублях. Начисление поступает на партнёрский баланс после оплаты. Telegram Stars не учитываются.\n\n"
-        "<b>15 дней за приглашение</b>\n"
-        "За каждого нового пользователя, который впервые запустит бота по вашей ссылке.\n\n"
+        "🤝 <b>Партнёрская программа</b>\n\n"
+        "<b>50% от оплат в рублях и +15 дней за каждого друга.</b>\n\n"
+        "• <b>50% с оплат.</b> Начисляем 50% с каждой оплаты приглашённого пользователя в рублях. Telegram Stars не учитываются.\n\n"
+        "• <b>+15 дней за друга.</b> За каждого нового человека, который запустит бота по вашей ссылке.\n\n"
         "<b>Ваша статистика</b>\n"
-        f"Регистраций: {registrations}\n"
-        f"Оплатили подписку: {paid_referrals}\n\n"
-        f"Партнёрский баланс: {balance_rub} ₽"
+        f"Перешло по ссылке: {registrations}\n"
+        f"Оплатили: {paid_referrals}\n"
+        f"Баланс: {balance_rub} ₽"
         f"{balance_note}"
         f"{pending_note}"
     )
@@ -100,7 +98,7 @@ async def cb_partner_payout_history(callback: CallbackQuery, bot: Bot):
     page = min(page, pages - 1)
     current = history[page * page_size:(page + 1) * page_size]
     if not current:
-        text = "<b>История выплат</b>\n\nЗаявок на вывод пока нет.\n\nЗдесь будут отображаться ваши заявки и их статусы."
+        text = "🕒 <b>История выплат</b>\n\nЗаявок на вывод пока нет.\n\nЗдесь будут отображаться ваши заявки на вывод и их статус."
     else:
         labels = {"pending": "На проверке", "completed": "Выплачено", "cancelled": "Отменено"}
         lines = [f"<b>История выплат</b>\nСтраница {page + 1} из {pages}"]
@@ -143,12 +141,11 @@ async def cb_partner_referrals_list(callback: CallbackQuery, bot: Bot):
     page = max(0, min(requested_page, pages - 1))
 
     if not referred_users:
-        text = "<b>Мои приглашения</b>\n\nВсего регистраций: 0\nСтраница 1 из 1\n\nПриглашённых пользователей пока нет.\n\nВсего начислено за приглашения: 0 дней."
+        text = "👥 <b>Мои приглашения</b>\n\nВсего регистраций: 0 · Страница 1 из 1\n\nПриглашённых пользователей пока нет.\n\nВсего начислено за приглашения: 0 дней."
     else:
         lines = [
-            "<b>Мои приглашения</b>",
-            f"Всего регистраций: <b>{total}</b>",
-            f"Страница {page + 1} из {pages}",
+            "👥 <b>Мои приглашения</b>",
+            f"Всего регистраций: {total} · Страница {page + 1} из {pages}",
         ]
         for index, user in enumerate(
             referred_users[page * page_size:(page + 1) * page_size],
@@ -156,7 +153,7 @@ async def cb_partner_referrals_list(callback: CallbackQuery, bot: Bot):
         ):
             days = max(0, int(user.get("bonus_days_awarded") or 0))
             signup_status = (
-                f"Начислено: <b>+{days} дней</b>."
+                f"+{days} дней"
                 if user.get("signup_bonus_awarded")
                 else "Регистрация учтена · начисление проверяется."
             )
@@ -168,8 +165,7 @@ async def cb_partner_referrals_list(callback: CallbackQuery, bot: Bot):
                 else "Оплаченных заказов пока нет."
             )
             lines.append(
-                f"\n<b>#{index} · {format_timestamp(user['registration_date'])[:10]}</b>\n"
-                f"{signup_status}\n{payment_status}"
+                f"\n<b>#{index} · {format_timestamp(user['registration_date'])[:10]}</b> — {signup_status}\n{payment_status}"
             )
         lines.append(f"\nВсего начислено за приглашения: {total_days} дней.")
         text = "\n".join(lines)
@@ -285,9 +281,9 @@ async def cb_partner_withdraw(callback: CallbackQuery, bot: Bot):
     balance = await get_referral_balance(callback.from_user.id)
     available = int(balance.get("balance", 0) or 0)
     text = (
-        "<b>Партнёрский баланс</b>\n\n"
+        "💰 <b>Партнёрский баланс</b>\n\n"
         f"Доступно к выводу: <b>{available} ₽</b>\n\n"
-        "Минимальная сумма для вывода — <b>200 ₽</b>."
+        "Минимальная сумма вывода — <b>200 ₽</b>."
     )
     rows = []
     if available >= 200:

@@ -9,7 +9,7 @@ _ASSETS = Path(__file__).resolve().parent / "assets" / "sections"
 
 
 def _asset(name: str) -> str:
-    return str(_ASSETS / f"{name}.png")
+    return str(_ASSETS / f"{name}.webp")
 
 
 MENU = _asset("menu")

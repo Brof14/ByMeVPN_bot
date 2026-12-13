@@ -29,8 +29,10 @@ class TestSectionArtwork(unittest.IsolatedAsyncioTestCase):
         self.assertEqual({path for path in paths}, {Path(bot_assets.MENU)})
         self.assertTrue(Path(bot_assets.MENU).is_file())
         data = Path(bot_assets.MENU).read_bytes()
-        self.assertTrue(data.startswith(b"\x89PNG\r\n\x1a\n"))
-        self.assertGreaterEqual(len(data), 100_000)
+        self.assertTrue(data.startswith(b"RIFF") and data[8:12] == b"WEBP")
+        self.assertGreaterEqual(len(data), 4_000)
+        section_images = list(Path(bot_assets.MENU).parent.glob("*"))
+        self.assertEqual([path.name for path in section_images if path.is_file()], ["menu.webp"])
         self.assertEqual(bot_assets.display_artwork(str(Path(bot_assets.MENU))), bot_assets.MENU)
         self.assertIsNone(bot_assets.display_artwork("/tmp/not-a-section-image.png"))
 
@@ -64,7 +66,7 @@ class TestSectionArtwork(unittest.IsolatedAsyncioTestCase):
         ):
             await cb_buy_vpn(callback, object(), state)
         self.assertEqual(send.call_args.kwargs["photo"], bot_assets.PLANS)
-        self.assertIn("Цена указана для 2 устройств", send.call_args.args[2])
+        self.assertIn("Чем дольше срок", send.call_args.args[2])
 
     async def test_key_renewal_screen_uses_renewal_artwork(self):
         from handlers.keys import cb_key_renew

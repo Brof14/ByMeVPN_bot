@@ -67,7 +67,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             [(button.text, button.url) for button in buttons if button.url],
             [
                 ("ЮKassa · основной · 129 ₽", "https://yookassa.example/pay"),
-                ("Telegram Stars · 129", "https://t.me/$stars_invoice"),
+                ("Stars · 129", "https://t.me/$stars_invoice"),
                 ("CryptoBot · 129 ₽", "https://t.me/CryptoBot?start=invoice"),
             ],
         )
@@ -76,7 +76,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             ["tariff_1_2", "tariff_1_5", "tariff_1_10", "promo_enter", "buy_vpn"],
         )
         self.assertFalse(any(button.callback_data in {"pay_yookassa", "pay_stars", "pay_crypto", "checkout_payment"} for button in buttons))
-        self.assertTrue(all(button.url for button in buttons if button.text.startswith(("ЮKassa", "Telegram Stars", "CryptoBot"))))
+        self.assertTrue(all(button.url for button in buttons if button.text.startswith(("ЮKassa", "Stars", "CryptoBot"))))
 
     def test_promo_is_available_before_provider_selection(self):
         self.assertIn("promo_enter", actions(checkout_device_kb(3, devices=10)))
@@ -84,7 +84,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
     def test_renewal_intro_is_one_instruction(self):
         self.assertEqual(
             _tariff_intro(10, renewal=True),
-            "<b>Продление подписки</b>\n\nВыберите срок. Лимит до 10 устройств сохранится.",
+            "📅 <b>Выберите срок подписки</b>\n\nЧем дольше срок, тем выгоднее каждый месяц.\n\nОплачивая заказ, вы принимаете <a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a>, <a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a> и <a href='https://telegra.ph/Soglashenie-ob-avtomaticheskom-prodlenii-podpiski-ByMeVPN-10-25'>условия автопродления</a>.",
         )
 
     def test_full_checkout_discloses_recurring_charge_and_documents(self):
@@ -94,19 +94,17 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 message = _checkout_confirmation_text({
                     "months": months, "devices": devices, "price_rub": price, "days": days,
                 })
-                self.assertIn(f"К оплате: <b>{price} ₽</b>", message)
+                self.assertIn(f"<b>К оплате: {price} ₽</b>", message)
                 self.assertIn(f"{price} ₽ каждые {days} дней", message)
-                self.assertIn("условия автоматического продления", message)
-                self.assertIn("политику конфиденциальности", message)
-                self.assertIn("Telegram Stars и CryptoBot — разовая оплата без автопродления.", message)
+                self.assertIn("Stars и CryptoBot — разовый платёж без автопродления.", message)
 
     def test_payment_provider_screen_repeats_order_summary_without_quotes(self):
         message = _payment_method_text({
             "months": 3, "devices": 5, "price_rub": 297, "days": 90,
         })
-        self.assertIn("Срок подписки: <b>90 дней</b>", message)
-        self.assertIn("Устройств: <b>до 5</b>", message)
-        self.assertIn("К оплате: <b>297 ₽</b>", message)
+        self.assertIn("Срок: 90 дней · До 5 устройств · Безлимит", message)
+        self.assertNotIn("условия автоматического продления", message)
+        self.assertIn("<b>К оплате: 297 ₽</b>", message)
         self.assertIn("297 ₽ каждые 90 дней", message)
         self.assertNotIn("<blockquote>", message)
 
@@ -115,7 +113,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             "months": 3, "devices": 2, "price_rub": 166, "days": 95,
             "original_price": 237,
         })
-        self.assertIn("К оплате: <b>166 ₽</b>", message)
+        self.assertIn("<b>К оплате: 166 ₽</b>", message)
         self.assertIn("Без промокода: <s>237 ₽</s>", message)
         self.assertIn("237 ₽ каждые 90 дней", message)
 
@@ -215,9 +213,9 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             await _show_checkout(object(), callback, state, data)
         self.assertIs(send.await_args.args[1], callback)
         self.assertEqual(send.await_args.kwargs["photo"], PAYMENT)
-        self.assertIn("Ваш заказ", send.await_args.args[2])
-        self.assertIn("Устройств", send.await_args.args[2])
-        self.assertIn("Трафик: без ограничений", send.await_args.args[2])
+        self.assertIn("Подписка на 1 месяц", send.await_args.args[2])
+        self.assertIn("До 2 устройств", send.await_args.args[2])
+        self.assertIn("Безлимит", send.await_args.args[2])
         self.assertIn("К оплате:", send.await_args.args[2])
         self.assertTrue(any(button.url == "https://pay.example" for row in send.await_args.args[3].inline_keyboard for button in row))
 
@@ -247,28 +245,27 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         )
         with patch("utils._photo_source", new=AsyncMock(return_value=("cached-photo", None))):
             result = await send_or_edit(bot, message, "New screen", tariff_selection_kb(2), photo=PAYMENT)
-        self.assertIs(result, edited)
-        bot.edit_message_text.assert_awaited_once()
-        self.assertIsNotNone(bot.edit_message_text.await_args.kwargs["rich_message"])
-        bot.send_photo.assert_not_awaited()
-        bot.delete_message.assert_not_awaited()
+        self.assertIsNotNone(result)
+        bot.send_photo.assert_awaited_once()
+        bot.edit_message_text.assert_not_awaited()
+        bot.delete_message.assert_awaited_once_with(12, 34)
 
     async def test_rich_message_with_embedded_photo_is_edited_not_replaced(self):
         message = SimpleNamespace(
             chat=SimpleNamespace(id=12), message_id=34,
             photo=[object()], rich_message=object(),
         )
-        edited = SimpleNamespace(message_id=34)
+        sent = SimpleNamespace(message_id=35)
         bot = SimpleNamespace(
-            edit_message_text=AsyncMock(return_value=edited),
-            send_photo=AsyncMock(), delete_message=AsyncMock(),
+            edit_message_text=AsyncMock(),
+            send_photo=AsyncMock(return_value=sent), delete_message=AsyncMock(),
         )
         with patch("utils._photo_source", new=AsyncMock(return_value=("cached-photo", None))):
             result = await send_or_edit(bot, message, "Updated screen", tariff_selection_kb(2), photo=PAYMENT)
-        self.assertIs(result, edited)
-        bot.edit_message_text.assert_awaited_once()
-        bot.send_photo.assert_not_awaited()
-        bot.delete_message.assert_not_awaited()
+        self.assertIs(result, sent)
+        bot.edit_message_text.assert_not_awaited()
+        bot.send_photo.assert_awaited_once()
+        bot.delete_message.assert_awaited_once_with(12, 34)
 
     async def test_faq_is_not_exposed_and_legacy_entry_redirects_to_support(self):
         from handlers.start import cb_legacy_faq

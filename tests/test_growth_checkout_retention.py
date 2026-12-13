@@ -38,8 +38,8 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
             ["tariff_12_2", "tariff_12_5", "tariff_12_10"],
         )
         intro = _tariff_intro(10, renewal=True)
-        self.assertIn("<b>Продление подписки</b>", intro)
-        self.assertIn("Лимит до 10 устройств сохранится.", intro)
+        self.assertIn("<b>Выберите срок подписки</b>", intro)
+        self.assertIn("Чем дольше срок", intro)
         self.assertNotIn("3+1", intro)
         self.assertEqual(len(kb.inline_keyboard), 5)
 
@@ -51,12 +51,12 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
             "checkout_autorenew_disclosed": True, "autorenew_enabled": True,
         }
         text = _checkout_confirmation_text(base)
-        self.assertIn("Срок подписки: <b>90 дней</b>", text)
+        self.assertIn("Срок: 90 дней · До 2 устройств · Безлимит", text)
         self.assertIn("237 ₽", text)
         self.assertIn("90 дней", text)
         self.assertIn("237 ₽ каждые 90 дней", text)
-        self.assertIn("условия автоматического продления", text)
-        self.assertIn("политику конфиденциальности", text)
+        self.assertNotIn("условия автоматического продления", text)
+        self.assertNotIn("политику конфиденциальности", text)
         legacy_display = _checkout_confirmation_text({**base, "autorenew_enabled": False})
         self.assertIn("ЮKassa — автоматическое списание", legacy_display)
 
@@ -67,7 +67,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
             "original_price": 237,
             "checkout_autorenew_disclosed": True, "autorenew_enabled": True,
         })
-        self.assertIn("К оплате: <b>221 ₽</b>", text)
+        self.assertIn("<b>К оплате: 221 ₽</b>", text)
         self.assertIn("Без промокода: <s>237 ₽</s>", text)
         self.assertIn("237 ₽ каждые 90 дней", text)
 

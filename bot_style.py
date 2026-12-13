@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 ICON_IDS: dict[str, str] = {
     "subscription": "6005570495603282482",  # key
     "plans": "5983399041197675256",         # shop
-    "free": "5825794181183836432",          # check
+    "free": "6023880246128810031",          # calendar for bonus days
     "gift": "6023826881160157558",          # one present icon reused for all bonus terms
     "feedback": "5879841310902324730",      # pencil
     "crypto": "5769403330761593044",        # wallet
@@ -66,7 +66,7 @@ ICON_IDS: dict[str, str] = {
     "legal": "6021741567163767583",         # document
     "notifications_on": "5909201569898827582",  # notification
     "notifications_off": "5872829476143894491", # ban/mute
-    "tariff_1": "6023880246128810031",      # calendar
+    "tariff_1": "5825794181183836432",      # check
     "warning": "5879813604068298387",       # exclamation
 }
 
@@ -87,7 +87,7 @@ PREMIUM_EMOJI_IDS = {
     "🔄": ICON_IDS["refresh"], "📞": ICON_IDS["support"],
     "👤": ICON_IDS["profile"], "🌐": ICON_IDS["connect"],
     "🎫": ICON_IDS["coupon"], "📣": ICON_IDS["ads"],
-    "⭐": ICON_IDS["stars"], "✏️": ICON_IDS["feedback"],
+    "⭐": ICON_IDS["stars"], "🧾": ICON_IDS["legal"], "✏️": ICON_IDS["feedback"],
     "🗑️": ICON_IDS["delete"], "🔔": ICON_IDS["notifications_on"],
     "📋": ICON_IDS["list"], "🏠": ICON_IDS["back"],
     "🔙": ICON_IDS["back"], "💎": ICON_IDS["plans"],
@@ -323,7 +323,8 @@ def rich_message_html(text: str, markup: InlineKeyboardMarkup | None) -> str | N
     return (body + ("<br>" if body else "") + "".join(rows))
 
 def _rich_message_enabled() -> bool:
-    return os.getenv("BOT_RICH_MESSAGES_ENABLED", "1").strip().lower() not in {"0", "false", "no", "off"}
+    """Rich Messages are disabled; use classic Telegram messages and inline keyboards."""
+    return False
 
 
 

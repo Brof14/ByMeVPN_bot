@@ -35,11 +35,10 @@ class PremiumEmojiMiddlewareTests(unittest.IsolatedAsyncioTestCase):
         result = await PremiumEmojiRequestMiddleware()(downstream, bot, method)
         self.assertEqual(result, "ok")
         rendered = captured["method"]
-        self.assertIsInstance(rendered, SendRichMessage)
-        self.assertIn("<tg-emoji", rendered.rich_message.html)
-        self.assertIn("Бонус", rendered.rich_message.html)
-        self.assertIn('type="callback_data"', rendered.rich_message.html)
-        self.assertIn(f'emoji-id="{ICON_IDS["gift"]}"', rendered.rich_message.html)
+        self.assertIsInstance(rendered, SendMessage)
+        self.assertIn('emoji-id="5805532930662996322"', rendered.text)
+        self.assertIn("Бонус", rendered.reply_markup.inline_keyboard[0][0].text)
+        self.assertEqual(rendered.reply_markup.inline_keyboard[0][0].icon_custom_emoji_id, ICON_IDS["gift"])
 
     async def test_text_with_explicit_entities_is_left_untouched(self):
         method = SendMessage(chat_id=1, text="✅", entities=[MessageEntity(type="bold", offset=0, length=1)])

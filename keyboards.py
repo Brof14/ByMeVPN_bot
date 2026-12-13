@@ -64,7 +64,7 @@ def main_menu_active(
         )
     kb.row(connect_button)
     kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys", style="primary"))
-    kb.row(InlineKeyboardButton(text="Бонусы", callback_data="free_vpn", style="primary"))
+    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary", icon_custom_emoji_id="6023880246128810031"))
     kb.row(
         InlineKeyboardButton(text="О ByMeVPN", callback_data="about"),
         InlineKeyboardButton(text="Поддержка", url=support_url()),
@@ -228,7 +228,7 @@ def payment_provider_kb(
         ))
     if urls.get("stars"):
         kb.row(InlineKeyboardButton(
-            text=f"Telegram Stars · {price_rub}", url=urls["stars"], style="primary",
+            text=f"Stars · {price_rub}", url=urls["stars"], style="primary",
             icon_custom_emoji_id="5958376256788502078",
         ))
     if urls.get("cryptobot"):
@@ -255,7 +255,7 @@ def payment_kb(
         for count in (2, 5, 10)
     ])
     kb.row(InlineKeyboardButton(
-        text=f"Telegram Stars · {price_rub}",
+        text=f"Stars · {price_rub}",
         callback_data="pay_stars",
     ))
     kb.row(InlineKeyboardButton(

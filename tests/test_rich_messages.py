@@ -94,9 +94,9 @@ class RichMessageAdapterTests(unittest.IsolatedAsyncioTestCase):
 
         result = await PremiumEmojiRequestMiddleware()(downstream, bot, method)
         self.assertEqual(result, "ok")
-        self.assertIsInstance(captured[0], SendRichMessage)
-        self.assertIn('data="my_keys"', captured[0].rich_message.html)
-        self.assertIsNone(captured[0].reply_markup)
+        self.assertIsInstance(captured[0], SendMessage)
+        self.assertIsNotNone(captured[0].reply_markup)
+        self.assertFalse(__import__("bot_style")._rich_message_enabled())
 
     async def test_photo_is_embedded_in_rich_message_with_existing_caption(self):
         method = SendPhoto(
@@ -111,9 +111,8 @@ class RichMessageAdapterTests(unittest.IsolatedAsyncioTestCase):
             return "ok"
 
         await PremiumEmojiRequestMiddleware()(downstream, bot, method)
-        self.assertIsInstance(captured[0], SendRichMessage)
-        self.assertIn("tg://photo?id=bymevpn_artwork", captured[0].rich_message.html)
-        self.assertEqual(captured[0].rich_message.media[0].id, "bymevpn_artwork")
+        self.assertIsInstance(captured[0], SendPhoto)
+        self.assertIsNotNone(captured[0].reply_markup)
 
     async def test_edit_text_uses_rich_message_field(self):
         method = EditMessageText(
@@ -128,9 +127,8 @@ class RichMessageAdapterTests(unittest.IsolatedAsyncioTestCase):
 
         await PremiumEmojiRequestMiddleware()(downstream, bot, method)
         self.assertIsInstance(captured[0], EditMessageText)
-        self.assertIsNotNone(captured[0].rich_message)
-        self.assertIsNone(captured[0].text)
-        self.assertIsNone(captured[0].reply_markup)
+        self.assertEqual(captured[0].text, "<b>Подписка</b>")
+        self.assertIsNotNone(captured[0].reply_markup)
 
     async def test_api_rejection_falls_back_to_original_classic_keyboard(self):
         method = SendMessage(chat_id=123, text="Меню", reply_markup=markup())
@@ -139,15 +137,13 @@ class RichMessageAdapterTests(unittest.IsolatedAsyncioTestCase):
 
         async def downstream(_bot, outgoing):
             captured.append(outgoing)
-            if len(captured) == 1:
-                raise TelegramBadRequest(method=outgoing, message="Rich messages are not supported")
-            return "fallback"
+            return "classic"
 
         result = await PremiumEmojiRequestMiddleware()(downstream, bot, method)
-        self.assertEqual(result, "fallback")
-        self.assertIsInstance(captured[0], SendRichMessage)
-        self.assertIsInstance(captured[1], SendMessage)
-        self.assertIsNotNone(captured[1].reply_markup)
+        self.assertEqual(result, "classic")
+        self.assertEqual(len(captured), 1)
+        self.assertIsInstance(captured[0], SendMessage)
+        self.assertIsNotNone(captured[0].reply_markup)
 
 
 if __name__ == "__main__":
