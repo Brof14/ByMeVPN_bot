@@ -346,7 +346,7 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
             else "дней"
         )
         status_lines.append(f"Осталось: <b>{days} {word}</b>")
-    status_lines.append(f"До: <b>{fmt_expiry_msk(k['expiry'])}</b>")
+    status_lines.append(f"Действует до: <b>{fmt_expiry_msk(k['expiry'])}</b>")
     device_text = "\n".join(device_lines)
     text = "\n".join(status_lines)
     if device_text:
@@ -394,12 +394,13 @@ async def _key_devices_view(user_id: int, key: dict, page: int = 0) -> tuple[str
     else:
         allowance_line = "Лимит тарифа определяется выбранной подпиской."
     lines = [
-        "<b>Устройства</b>",
-        allowance_line,
-        "Каждое подключённое устройство занимает одно место по тарифу. Удалите ненужное устройство, чтобы освободить место.",
+        "<b>Подключённые устройства</b>",
+        allowance_line.replace("По вашему тарифу:", "Лимит по тарифу:"),
+        "Каждое подключённое устройство занимает одно место. Отключите устройство, которым больше не пользуетесь, чтобы освободить место.",
+        "Выберите устройство, чтобы посмотреть его данные или отключить.",
     ]
     if devices:
-        lines.extend(["", "Здесь показаны устройства, подключённые к вашей подписке. Выберите устройство, чтобы посмотреть сведения или удалить его."])
+        lines.extend(["", "Выберите устройство, чтобы посмотреть его данные или отключить."])
         pages = max(1, (len(devices) + 9) // 10)
         if pages > 1:
             lines.append(f"Страница {min(page + 1, pages)} из {pages}")
@@ -469,12 +470,13 @@ async def cb_key_device(callback: CallbackQuery, bot: Bot):
         system = " ".join(part for part in (device["os"], device["os_version"]) if part)
         last_seen = _time_ago(device["last_seen"]) if device["last_seen"] else "неизвестно"
         text = (
-            "<b>📱 Устройство</b>\n"
-            f"🔗 {name}\n"
-            f"⚙️ Система: {escape(system or 'не определена')}\n"
-            f"🕒 Последняя активность: {last_seen}\n\n"
-            "Не узнаёте это устройство? Удалите его, чтобы закрыть ему доступ и освободить место в лимите. "
-            "Если нужна помощь, напишите в поддержку."
+            "<b>Информация об устройстве</b>\n"
+            f"Устройство: {escape(name)}\n"
+            f"Система: {escape(system or 'не определена')}\n"
+            f"Последняя активность: {last_seen}\n\n"
+            "Если вы не узнаёте устройство или больше им не пользуетесь, отключите его. "
+            "Доступ к VPN на нём будет закрыт, а место в тарифе освободится.\n\n"
+            "Если возникнут вопросы, обратитесь в поддержку."
         )
         await send_or_edit(bot, callback, text, key_device_detail_kb(key_id, device_id), photo=DEVICES)
     except Exception:
