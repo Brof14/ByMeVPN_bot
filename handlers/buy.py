@@ -169,10 +169,10 @@ def _payment_method_text(data: dict) -> str:
         ),
         "<b>Telegram Stars</b> и <b>CryptoBot</b> — разовая оплата, повторных списаний нет.",
         "",
-        "Нажимая способ оплаты, вы подтверждаете согласие с "
+        "Нажимая кнопку оплаты, вы принимаете "
         "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a>, "
-        "<a href='https://telegra.ph/Soglashenie-ob-avtomaticheskom-prodlenii-podpiski-ByMeVPN-10-25'>условия автопродления</a> "
-        "(для ЮKassa) и <a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a>.",
+        "соглашаетесь с <a href='https://telegra.ph/Soglashenie-ob-avtomaticheskom-prodlenii-podpiski-ByMeVPN-10-25'>условиями автопродления</a> "
+        "(для ЮKassa) и подтверждаете, что ознакомились с <a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политикой конфиденциальности</a>.",
     ]
     original = int(data.get("original_price") or price_rub)
     if original > price_rub:
