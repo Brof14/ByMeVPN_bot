@@ -111,8 +111,7 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
     )
     text = f"<b>{title}</b>\n\n{instruction}"
     if promo_binding in (1, 3, 6, 12):
-        bonus = TARIFF_BONUS_MONTHS[promo_binding]
-        term = f"{promo_binding}+{bonus}" if bonus else "1"
+        term = str(promo_binding)
         text += f"\n\nПромокод: тариф {term} мес."
     return text
 
@@ -122,8 +121,7 @@ def _checkout_summary_text(data: dict) -> str:
     months = int(data["months"])
     devices = int(data["devices"])
     price_rub = int(data["price_rub"])
-    bonus = TARIFF_BONUS_MONTHS[months]
-    term = f"{months}+{bonus} мес." if bonus else "1 месяц"
+    term = "1 месяц" if months == 1 else f"{months} месяца" if months in (2, 3, 4) else f"{months} месяцев"
     actual_days = int(data.get("days") or get_price_for_months(months, devices)[1])
     standard_days = get_price_for_months(months, devices)[1]
     if actual_days != standard_days:
@@ -150,8 +148,7 @@ def _payment_method_text(data: dict) -> str:
     devices = int(data["devices"])
     price_rub = int(data["price_rub"])
     recurring_price, recurring_days = get_price_for_months(months, devices)
-    bonus = TARIFF_BONUS_MONTHS[months]
-    term = f"{months}+{bonus} мес." if bonus else "1 месяц"
+    term = "1 месяц" if months == 1 else f"{months} месяца" if months in (2, 3, 4) else f"{months} месяцев"
     actual_days = int(data.get("days") or recurring_days)
     if actual_days != recurring_days:
         term += f" · {actual_days} дней с промокодом"
@@ -184,8 +181,7 @@ def _checkout_confirmation_text(data: dict) -> str:
     months = int(data["months"])
     devices = int(data["devices"])
     price_rub = int(data["price_rub"])
-    bonus = TARIFF_BONUS_MONTHS[months]
-    term = f"{months}+{bonus} мес." if bonus else "1 месяц"
+    term = "1 месяц" if months == 1 else f"{months} месяца" if months in (2, 3, 4) else f"{months} месяцев"
     recurring_price, recurring_days = get_price_for_months(months, devices)
     actual_days = int(data.get("days") or recurring_days)
     if actual_days != recurring_days:
