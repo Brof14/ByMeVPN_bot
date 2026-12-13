@@ -104,6 +104,44 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Без промокода: <s>237 ₽</s>", message)
         self.assertIn("237 ₽ каждые 90 дней", message)
 
+    async def test_provider_links_are_created_and_persisted_before_display(self):
+        from handlers.buy import _prepare_provider_payment_links
+
+        bot = SimpleNamespace(create_invoice_link=AsyncMock(return_value="https://t.me/$stars"))
+        params = {
+            "price_rub": 297, "days": 90, "months": 3, "devices": 5,
+            "promo_code": "", "renew_key_id": None, "autorenew_enabled": True,
+        }
+        lease = {"token": "lease-token", "idempotency_key": "stable-idempotency-key"}
+        with (
+            patch("database.claim_yookassa_checkout_attempt", new=AsyncMock(return_value=lease)),
+            patch("database.release_yookassa_checkout_attempt", new=AsyncMock()) as release,
+            patch("handlers.buy.create_yookassa_payment", new=AsyncMock(return_value={
+                "payment_url": "https://yookassa.example/pay", "recurring_requested": True,
+            })) as yookassa,
+            patch("handlers.buy.create_crypto_payment", new=AsyncMock(return_value=(
+                "https://t.me/CryptoBot?start=invoice", "invoice-123",
+            ))) as crypto,
+            patch("database.add_crypto_pending", new=AsyncMock()) as save_crypto,
+        ):
+            links, recurring, unavailable = await _prepare_provider_payment_links(bot, 123, params)
+
+        self.assertEqual(links, {
+            "yookassa": "https://yookassa.example/pay",
+            "stars": "https://t.me/$stars",
+            "cryptobot": "https://t.me/CryptoBot?start=invoice",
+        })
+        self.assertTrue(recurring)
+        self.assertEqual(unavailable, [])
+        self.assertEqual(yookassa.await_args.kwargs["idempotency_key"], "stable-idempotency-key")
+        release.assert_awaited_once_with(123, "lease-token")
+        bot.create_invoice_link.assert_awaited_once()
+        self.assertEqual(bot.create_invoice_link.await_args.kwargs["currency"], "XTR")
+        save_crypto.assert_awaited_once_with(
+            "invoice-123", 123, 90, 5, 297, payload="123:90:5:",
+        )
+        crypto.assert_awaited_once()
+
     def test_activation_uses_correct_day_word(self):
         for days, word in ((1, "день"), (2, "дня"), (3, "дня"), (11, "дней"), (21, "день"), (124, "дня")):
             self.assertIn(
