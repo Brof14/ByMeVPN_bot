@@ -29,8 +29,8 @@ class TestSectionArtwork(unittest.IsolatedAsyncioTestCase):
         self.assertEqual({path for path in paths}, {Path(bot_assets.MENU)})
         self.assertTrue(Path(bot_assets.MENU).is_file())
         data = Path(bot_assets.MENU).read_bytes()
-        self.assertTrue(data.startswith(b"RIFF") and data[8:12] == b"WEBP")
-        self.assertGreaterEqual(len(data), 5_000)
+        self.assertTrue(data.startswith(b"\x89PNG\r\n\x1a\n"))
+        self.assertGreaterEqual(len(data), 100_000)
         self.assertEqual(bot_assets.display_artwork(str(Path(bot_assets.MENU))), bot_assets.MENU)
         self.assertIsNone(bot_assets.display_artwork("/tmp/not-a-section-image.png"))
 
