@@ -28,7 +28,7 @@ CATALOG = {
         "days": days,
         "price_rub": get_price_for_months(months, devices)[0],
     }
-    for period, months, days in (("1m", 1, 30), ("3m", 3, 120), ("6m", 6, 240), ("12m", 12, 450))
+    for period, months, days in (("1m", 1, 30), ("3m", 3, 90), ("6m", 6, 180), ("12m", 12, 360))
     for devices in (2, 5, 10)
 }
 
