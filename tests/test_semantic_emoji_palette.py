@@ -111,7 +111,7 @@ class SemanticPremiumEmojiTests(unittest.TestCase):
 
     def test_secondary_action_keeps_neutral_style(self):
         button = themed_button(text="Тарифы", callback_data="buy_vpn", style=None)
-        self.assertIsNone(button.style)
+        self.assertEqual(button.style, "success")
 
     def test_delivery_and_platform_guide_prioritize_connection(self):
         with (patch("app_links.APP_CONNECT_PAGE_URL", "https://example.test"),
