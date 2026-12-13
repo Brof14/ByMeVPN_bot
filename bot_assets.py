@@ -33,4 +33,4 @@ _SECTION_ARTWORK = frozenset({MENU})
 
 def display_artwork(photo: str | None) -> str | None:
     """Use the original ByMeVPN artwork consistently on every illustrated screen."""
-    return MENU if photo else None
+    return MENU if photo in _SECTION_ARTWORK else None
