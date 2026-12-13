@@ -34,11 +34,11 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             for renewal in (False, True):
                 with self.subTest(devices=devices, renewal=renewal):
                     text = _tariff_intro(devices, renewal=renewal)
-                    self.assertIn("<b>Продление подписки</b>" if renewal else "<b>Тарифы ByMeVPN</b>", text)
+                    self.assertIn("<b>Выберите срок подписки</b>", text)
                     if renewal:
-                        self.assertIn(f"Лимит до {devices} устройств сохранится.", text)
+                        self.assertIn("Чем дольше срок", text)
                     else:
-                        self.assertIn("Цена указана для 2 устройств", text)
+                        self.assertIn("Чем дольше срок", text)
                     self.assertNotIn("Полная сумма указана", text)
 
     def test_tariff_copy_preserves_promo_duration_suffix(self):
@@ -415,7 +415,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         text = send.call_args.args[2]
         markup = send.call_args.args[3]
         buttons = [button for row in markup.inline_keyboard for button in row]
-        self.assertIn("нового пользователя, впервые запустившего бота по вашей ссылке", text)
+        self.assertIn("+15 дней за каждого нового пользователя", text)
         self.assertNotIn("друг получает +15 дней", text.casefold())
         self.assertIn("После проверки начислим <b>15 дней</b>", text)
         self.assertEqual(len(buttons), 4)
@@ -547,13 +547,13 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
 
         text = send.call_args.args[2]
         self.assertIn("<b>Партнёрская программа</b>", text)
-        self.assertIn("<b>15 дней за приглашение</b>", text)
-        self.assertIn("<b>50% от оплат</b>", text)
-        self.assertIn("после оплаты", text)
+        self.assertIn("+15 дней за друга", text)
+        self.assertIn("50% с каждой оплаты приглашённого пользователя в рублях", text)
+        self.assertIn("Telegram Stars не учитываются", text)
         self.assertNotIn("Бонусами начислено:", text)
-        self.assertIn("Регистраций: 1", text)
-        self.assertIn("Оплатили подписку: 1", text)
-        self.assertIn("Партнёрский баланс: 0 ₽", text)
+        self.assertIn("Перешло по ссылке: 1", text)
+        self.assertIn("Оплатили: 1", text)
+        self.assertIn("Баланс: 0 ₽", text)
         buttons = [b for row in send.call_args.args[3].inline_keyboard for b in row]
         copied = next(b for b in buttons if b.text == "Скопировать ссылку")
         self.assertEqual(copied.copy_text.text, "https://t.me/ByMeVPNbot?start=123")
