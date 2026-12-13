@@ -1041,7 +1041,7 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
 
     if channel_status == "awarded":
         reward_rows = []
-        channel_note = "За подписку на новостной канал ByMeVPN начислено <b>15 дней</b>."
+        channel_note = "Бонус начислен."
         try:
             current_keys = await get_user_keys(user_id)
             latest = max(
@@ -1051,21 +1051,16 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
             if latest and int(latest.get("expiry") or 0) > int(time.time()):
                 from constants import format_timestamp
                 channel_note += (
-                    f" Подписка действует до <b>{format_timestamp(int(latest['expiry']))[:10]}</b>."
+                    f" Действует до <b>{format_timestamp(int(latest['expiry']))[:10]}</b>."
                 )
         except Exception:
             logger.debug("Could not read the latest key expiry for user %d", user_id)
     elif channel_status == "revoked":
         reward_rows = []
-        channel_note = (
-            "Вы отписались от канала. Бонусные дни списаны; повторно получить их нельзя."
-        )
+        channel_note = "Бонус отозван после отписки от канала."
     elif channel_status == "reserved":
         reward_rows = []
-        channel_note = (
-            "Подписка подтверждена, начисление проверяется. "
-            "Повторно нажимать ничего не нужно."
-        )
+        channel_note = "Подписка подтверждена, начисление проверяется."
     else:
         reward_rows = [[
             InlineKeyboardButton(
@@ -1073,16 +1068,15 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
             ),
         ]]
         channel_note = (
-            "Подпишитесь на новостной канал ByMeVPN. После проверки начислим <b>15 дней</b>. "
-            "При отписке бонусные дни будут списаны."
+            "Подпишитесь на канал ByMeVPN. После проверки начислим 15 дней. "
+            "При отписке бонус будет списан."
         )
 
-    unsubscribe_note = " При отписке бонусные дни будут списаны." if channel_status in {"awarded", "reserved"} else ""
     text = (
         "🎁 <b>Бесплатные дни</b>\n\n"
         "Бонусные дни и выплаты за простые действия.\n\n"
         "• <b>Приглашения.</b> 50% с оплат друзей и +15 дней за каждого нового пользователя по вашей ссылке.\n\n"
-        f"• <b>Подписка на канал.</b> +15 дней за подписку на канал ByMeVPN. {channel_note}{unsubscribe_note}\n\n"
+        f"• <b>Подписка на канал.</b> +15 дней за подписку на канал ByMeVPN. {channel_note}\n\n"
         "• <b>Реклама.</b> От 1 месяца до года за пост о ByMeVPN в вашем Telegram-канале сроком от месяца."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
