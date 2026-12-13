@@ -77,7 +77,7 @@ async def _send_autorenew_upcoming(bot: Bot, item: dict, sub: dict) -> None:
     }.get((sub.get("payment_method_type") or "").lower(), "сохранённый способ оплаты")
 
     text = (
-        "<b>Скоро автопродление</b>\n\n"
+        "<b>Скоро продление подписки</b>\n\n"
         f"Списание: <b>{date_str}</b>\n"
         f"Сумма: <b>{charge_label}</b> за {sub.get('days') or 30} дней ({devices} устр.)\n"
         f"Способ оплаты: {pm_title}\n\n"
@@ -127,7 +127,7 @@ async def _send_urgent_notification(bot: Bot, item: dict) -> bool:
         action = "Выбрать подписку"
     else:
         text = (
-            f"<b>Подписка заканчивается через {days_left} {get_day_word(days_left)}</b>\n\n"
+            f"<b>Подписка закончится через {days_left} {get_day_word(days_left)}</b>\n\n"
             f"VPN будет работать до <b>{date_str}</b>. Продлите сейчас — срок добавится к текущему, "
             "а настройки сохранятся."
         )
@@ -150,10 +150,10 @@ async def _send_warning_notification(bot: Bot, item: dict) -> bool:
     date_str = datetime.fromtimestamp(item["expiry"], timezone(timedelta(hours=3))).strftime("%d.%m.%Y в %H:%M МСК")
     days_left = max(1, (int(item["expiry"]) - int(time.time()) + 86399) // 86400)
     text = (
-        f"<b>Подписка активна до {date_str}</b>\n\n"
+        f"<b>Подписка действует до {date_str}</b>\n\n"
         f"Осталось {days_left} {get_day_word(days_left)}. "
         "При продлении ключ и настройки останутся прежними.\n\n"
-        "Выберите удобный срок продления."
+        "Выберите срок продления."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Продлить подписку", callback_data=_renewal_callback(item), style="primary")],
