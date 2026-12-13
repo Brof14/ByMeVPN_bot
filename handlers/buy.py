@@ -40,7 +40,7 @@ from database import (
 )
 from utils import send_with_photo, send_or_edit, safe_answer
 from bot_assets import PLANS, RENEWAL, PAYMENT, PROMO_CODE
-from bot_style import ICON_IDS, themed_button as InlineKeyboardButton
+from bot_style import themed_button as InlineKeyboardButton
 
 logger = logging.getLogger(__name__)
 router = Router()
