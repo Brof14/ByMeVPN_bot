@@ -628,7 +628,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             card_title="*1234", key_id=5, has_card=True, autorenew_active=False,
         ))
         self.assertIn("autorenew_enable:5", inactive)
-        self.assertNotIn("autorenew_unbind_prompt:5", inactive)
+        self.assertIn("autorenew_unbind_prompt:5", inactive)
 
 
 if __name__ == "__main__":

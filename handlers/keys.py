@@ -887,10 +887,19 @@ async def cb_autorenew_unbind_prompt(callback: CallbackQuery, bot: Bot):
         await send_or_edit(bot, callback, text, kb, photo=AUTO_RENEWAL)
         return
 
-    warning = "Новых списаний не будет."
+    autorenew_active = bool(sub and sub.get("status") == "active")
+    if autorenew_active:
+        title = "Отключить автопродление?"
+        warning = "Новых списаний не будет. Сохранённый способ оплаты будет отвязан."
+    else:
+        title = "Удалить сохранённый способ оплаты?"
+        warning = (
+            "Автопродление уже выключено. После удаления этот способ нельзя будет "
+            "использовать для будущих автоматических списаний."
+        )
     if expiry_str:
         warning += f" VPN продолжит работать до <b>{expiry_str}</b>."
-    text = f"<b>Отключить автопродление?</b>\n\n{warning}"
+    text = f"<b>{title}</b>\n\n{warning}"
     await send_or_edit(bot, callback, text, autorenew_cancel_confirm_kb(key_id), photo=AUTO_RENEWAL)
 
 
@@ -927,6 +936,8 @@ async def cb_autorenew_unbind_confirm(callback: CallbackQuery, bot: Bot):
     from aiogram.types import InlineKeyboardMarkup
 
     try:
+        sub, _, _ = await _load_autorenew_context(user_id, key_id)
+        was_active = bool(sub and sub.get("status") == "active")
         res = await _run_billing_change_under_lease(
             user_id,
             lambda: unlink_auto_renew_payment_method(user_id, key_id if key_id > 0 else None),
@@ -955,9 +966,10 @@ async def cb_autorenew_unbind_confirm(callback: CallbackQuery, bot: Bot):
     if not res.get("unlinked"):
         text = "Для этой подписки сохранённый способ оплаты не найден. Проверьте настройки других подписок."
     else:
+        title = "Автопродление отключено" if was_active else "Сохранённый способ оплаты удалён"
         text = (
-            "<b>Автопродление отключено</b>\n\n"
-            "По отключённому автопродлению новых списаний не будет. Проверьте настройки других подписок.\n"
+            f"<b>{title}</b>\n\n"
+            "Новых автоматических списаний не будет. Проверьте настройки других подписок.\n"
             f"{keep_line}\n\n"
             "Автопродление можно подключить снова при следующей оплате через ЮKassa."
         )

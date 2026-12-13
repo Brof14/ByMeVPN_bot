@@ -448,6 +448,11 @@ def manage_payment_methods_kb(
                 callback_data=f"autorenew_enable:{key_id}",
                 style="primary",
             ))
+            kb.row(InlineKeyboardButton(
+                text="Удалить сохранённый способ оплаты",
+                callback_data=f"autorenew_unbind_prompt:{key_id}",
+                style="danger",
+            ))
     else:
         renew_callback = f"key_renew:{key_id}" if key_id else "buy_vpn"
         kb.row(InlineKeyboardButton(text="Продлить вручную", callback_data=renew_callback))
