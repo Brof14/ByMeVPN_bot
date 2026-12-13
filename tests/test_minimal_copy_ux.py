@@ -60,8 +60,12 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 ("CryptoBot · 129 ₽", "https://t.me/CryptoBot?start=invoice"),
             ],
         )
-        self.assertEqual(actions(kb), ["checkout_edit"])
-        self.assertFalse(any(button.callback_data in {"pay_yookassa", "pay_stars", "pay_crypto"} for button in buttons))
+        self.assertEqual(
+            actions(kb),
+            ["tariff_1_2", "tariff_1_5", "tariff_1_10", "promo_enter", "buy_vpn"],
+        )
+        self.assertFalse(any(button.callback_data in {"pay_yookassa", "pay_stars", "pay_crypto", "checkout_payment"} for button in buttons))
+        self.assertTrue(all(button.url for button in buttons if button.text.startswith(("ЮKassa", "Telegram Stars", "CryptoBot"))))
 
     def test_promo_is_available_before_provider_selection(self):
         self.assertIn("promo_enter", actions(checkout_device_kb(3, devices=10)))
@@ -91,9 +95,9 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         })
         self.assertIn("3 месяца", message)
         self.assertIn("Устройств: <b>до 5</b>", message)
-        self.assertIn("К оплате сейчас: <b>297 ₽</b>", message)
-        self.assertIn("297 ₽ за следующие 90 дней", message)
-        self.assertIn("<blockquote>", message)
+        self.assertIn("К оплате: <b>297 ₽</b>", message)
+        self.assertIn("297 ₽ за 90 дней", message)
+        self.assertNotIn("<blockquote>", message)
 
     def test_promo_discount_does_not_change_future_billing_disclosure(self):
         message = _checkout_confirmation_text({
@@ -180,15 +184,29 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(send.await_args.kwargs["photo"], PROMO_CODE)
 
     async def test_checkout_confirmation_keeps_photo_and_edits_current_screen(self):
-        callback = SimpleNamespace()
+        callback = SimpleNamespace(from_user=SimpleNamespace(id=123))
         data = {"months": 1, "devices": 2, "price_rub": 79, "days": 30}
-        with patch("handlers.buy.send_with_photo", new=AsyncMock()) as send:
-            await _show_checkout(object(), callback, object(), data)
+        state = SimpleNamespace(
+            get_data=AsyncMock(return_value=data),
+            update_data=AsyncMock(),
+        )
+        with (
+            patch("handlers.buy._get_checkout_params", new=AsyncMock(return_value={
+                **data, "promo_code": "", "renew_key_id": None, "autorenew_enabled": True,
+            })),
+            patch("handlers.buy._provider_link_cache_key", return_value="key"),
+            patch("handlers.buy._prepare_provider_payment_links", new=AsyncMock(return_value=(
+                {"yookassa": "https://pay.example"}, True, [],
+            ))),
+            patch("handlers.buy.send_with_photo", new=AsyncMock()) as send,
+            patch("database.log_analytics_event", new=AsyncMock()),
+        ):
+            await _show_checkout(object(), callback, state, data)
         self.assertIs(send.await_args.args[1], callback)
         self.assertEqual(send.await_args.kwargs["photo"], PAYMENT)
         self.assertIn("Ваш заказ", send.await_args.args[2])
         self.assertIn("Устройств", send.await_args.args[2])
-        self.assertIn("checkout_payment", actions(send.await_args.args[3]))
+        self.assertTrue(any(button.url == "https://pay.example" for row in send.await_args.args[3].inline_keyboard for button in row))
 
     async def test_text_callback_edits_existing_message_without_link_preview(self):
         callback = SimpleNamespace(chat=SimpleNamespace(id=12), message_id=34, photo=None)
