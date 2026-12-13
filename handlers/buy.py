@@ -104,7 +104,7 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
     """Show only what a customer needs before choosing a plan."""
     title = "Продление подписки" if renewal else "Тарифы ByMeVPN"
     instruction = (
-        f"Выберите срок продления. Лимит останется прежним: до {devices} устройств."
+        f"Выберите срок продления. Текущий лимит сохранится — до {devices} устройств."
         if renewal else
         "Выберите срок подписки. Цена указана для 2 устройств; "
         "лимит можно изменить перед оплатой."
@@ -127,18 +127,18 @@ def _checkout_summary_text(data: dict) -> str:
     if actual_days != standard_days:
         term += f" · {actual_days} дней с промокодом"
     lines = [
-        "<b>Подтверждение подписки</b>",
+        "<b>Ваш заказ</b>",
         "",
-        f"Срок доступа: <b>{term}</b>",
-        f"Лимит устройств: <b>до {devices}</b>",
-        f"Итого к оплате: <b>{price_rub} ₽</b>",
+        f"Срок подписки: <b>{term}</b>",
+        f"Устройств: <b>до {devices}</b>",
+        f"К оплате: <b>{price_rub} ₽</b>",
     ]
     original = int(data.get("original_price") or price_rub)
     if original > price_rub:
         lines.append(f"Без промокода: <s>{original} ₽</s>")
     if data.get("promo_mismatch"):
         lines.append("Промокод для другого срока не применён.")
-    lines.extend(["", "Проверьте срок, лимит устройств и итоговую сумму. Следующий шаг — выбор способа оплаты."])
+    lines.extend(["", "Проверьте заказ. На следующем шаге выберите способ оплаты."])
     return "\n".join(lines)
 
 
@@ -153,21 +153,21 @@ def _payment_method_text(data: dict) -> str:
     if actual_days != recurring_days:
         term += f" · {actual_days} дней с промокодом"
     lines = [
-        "<b>Выберите способ оплаты</b>",
+        "<b>Способ оплаты</b>",
         "",
         "<blockquote>",
-        f"Срок доступа: <b>{term}</b>",
-        f"Лимит устройств: <b>до {devices}</b>",
-        f"Сейчас к оплате: <b>{price_rub} ₽</b>",
+        f"Срок подписки: <b>{term}</b>",
+        f"Устройств: <b>до {devices}</b>",
+        f"К оплате сейчас: <b>{price_rub} ₽</b>",
         "</blockquote>",
         "",
         (
             "<b>ЮKassa</b> — оплата с автопродлением. После окончания оплаченного срока автоматически спишется "
-            f"<b>{recurring_price} ₽ за следующие {recurring_days} дней</b>. Автопродление можно отключить в настройках подписки."
+            f"<b>{recurring_price} ₽ за следующие {recurring_days} дней</b>. Автопродление можно отключить в любой момент в настройках подписки."
             if data.get("yookassa_recurring", True)
             else "<b>ЮKassa</b> — разовый платёж. Автопродление для этого заказа не подключено."
         ),
-        "<b>Telegram Stars</b> и <b>CryptoBot</b> — разовая оплата, повторных списаний нет.",
+        "<b>Telegram Stars</b> и <b>CryptoBot</b> — разовый платёж. Повторных списаний нет.",
         "",
         "Нажимая кнопку оплаты, вы принимаете "
         "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a>, "
@@ -192,7 +192,7 @@ def _checkout_confirmation_text(data: dict) -> str:
         # A free-days promotion must be visible in the checkout summary.
         term += f" ({actual_days} дней с промокодом)"
     lines = [
-        "<b>Подтверждение подписки</b>",
+        "<b>Ваш заказ</b>",
         "",
         "<blockquote>",
         f"Срок: <b>{term}</b>",
@@ -249,7 +249,7 @@ async def cb_enter_promo(callback: CallbackQuery, bot: Bot, state: FSMContext):
     await state.set_state(PromoFlow.waiting_code)
     await send_with_photo(
         bot, callback,
-        "<b>Промокод</b>\n\nОтправьте код одним сообщением.",
+        "<b>Введите промокод</b>\n\nОтправьте код следующим сообщением.",
         InlineKeyboardMarkup(inline_keyboard=[[
             InlineKeyboardButton(
                 text="← К оплате" if months in (1, 3, 6, 12) else "← К тарифам",
@@ -806,7 +806,7 @@ async def cb_select_period_legacy(callback: CallbackQuery, bot: Bot, state: FSMC
     await safe_answer(callback)
     await send_with_photo(
         bot, callback,
-        "<b>Выберите срок подписки</b>\n\nЦена на кнопке указана за месяц. Итоговую сумму покажем перед оплатой.",
+        "<b>Выберите срок подписки</b>\n\nНа кнопке указана стоимость всего срока. Итоговую сумму вы увидите до оплаты.",
         tariff_selection_kb(),
         photo=PLANS,
     )
