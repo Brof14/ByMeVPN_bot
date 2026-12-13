@@ -654,5 +654,37 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
 
 
 
+
+class AdApplicationCallbackValidationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_malformed_customer_application_callbacks_are_rejected(self):
+        from handlers.ad_program import cb_ad_get_post, cb_ad_submit_post
+
+        cases = (
+            ("ad_get_post:not-a-number", cb_ad_get_post, False),
+            ("ad_submit_post:999999999999999999999999999999999999", cb_ad_submit_post, True),
+        )
+        for callback_data, handler, needs_state in cases:
+            callback = SimpleNamespace(data=callback_data, from_user=SimpleNamespace(id=123))
+            with (
+                patch("handlers.ad_program.safe_answer", new=AsyncMock()) as answer,
+                patch("handlers.ad_program.get_ad_application_by_id", new=AsyncMock()) as lookup,
+            ):
+                if needs_state:
+                    await handler(callback, MagicMock(), MagicMock())
+                else:
+                    await handler(callback, MagicMock())
+            answer.assert_awaited_once_with(callback, "Неверный номер заявки.", alert=True)
+            lookup.assert_not_awaited()
+
+    def test_application_callback_id_parser_rejects_invalid_values(self):
+        from handlers.ad_program import _parse_application_callback_id
+
+        self.assertEqual(_parse_application_callback_id("ad_get_post:42"), 42)
+        self.assertEqual(_parse_application_callback_id("ad_submit_post:7"), 7)
+        for value in ("ad_get_post:0", "ad_get_post:-1", "ad_get_post:x",
+                      "ad_submit_post:999999999999999999999999999999999999",
+                      "other:42", "ad_get_post:"):
+            self.assertIsNone(_parse_application_callback_id(value))
+
 if __name__ == "__main__":
     unittest.main()
