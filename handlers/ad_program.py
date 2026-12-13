@@ -76,6 +76,20 @@ def _bonus_tier_lines() -> str:
     return "\n".join(lines)
 
 
+def _parse_application_callback_id(callback_data: str) -> int | None:
+    """Parse an application ID from a customer callback without raising."""
+    prefix, separator, raw_id = callback_data.partition(":")
+    if prefix not in {"ad_get_post", "ad_submit_post"} or not separator:
+        return None
+    if not raw_id.isascii() or not raw_id.isdecimal():
+        return None
+    try:
+        app_id = int(raw_id)
+    except (TypeError, ValueError):
+        return None
+    return app_id if 0 < app_id <= 2**63 - 1 else None
+
+
 # Statuses that mean "user is working on the application" (only one allowed)
 _ACTIVE_APP_STATUSES = ("draft", "channel_pending", "waiting_for_post", "post_submitted", "active_30_days", "grant_pending")
 
@@ -493,8 +507,11 @@ async def msg_ad_channel_input(message: Message, bot: Bot, state: FSMContext):
 @router.callback_query(F.data.startswith("ad_get_post:"))
 async def cb_ad_get_post(callback: CallbackQuery, bot: Bot):
     """Show the original-channel post link, never copy-paste advertising text."""
+    app_id = _parse_application_callback_id(callback.data)
+    if app_id is None:
+        await safe_answer(callback, "Неверный номер заявки.", alert=True)
+        return
     await safe_answer(callback)
-    app_id = int(callback.data.split(":")[1])
     app = await get_ad_application_by_id(app_id)
     if not app or app["user_id"] != callback.from_user.id:
         await safe_answer(callback, "Заявка не найдена.", alert=True)
@@ -533,8 +550,11 @@ async def cb_ad_get_post(callback: CallbackQuery, bot: Bot):
 @router.callback_query(F.data.startswith("ad_submit_post:"))
 async def cb_ad_submit_post(callback: CallbackQuery, bot: Bot, state: FSMContext):
     """Start post URL submission flow."""
+    app_id = _parse_application_callback_id(callback.data)
+    if app_id is None:
+        await safe_answer(callback, "Неверный номер заявки.", alert=True)
+        return
     await safe_answer(callback)
-    app_id = int(callback.data.split(":")[1])
 
     app = await get_ad_application_by_id(app_id)
     if not app or app["user_id"] != callback.from_user.id:
