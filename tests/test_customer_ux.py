@@ -356,7 +356,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         menu = main_menu_with_keys(trial_used=True)
         self.assertEqual(
             [b.text for row in menu.inline_keyboard for b in row],
-            ["Моя подписка", "Тарифы", "Бонусы", "О сервисе", "Поддержка"],
+            ["Моя подписка", "Тарифы", "Бесплатные дни", "О сервисе", "Поддержка"],
         )
 
     def test_tariff_screen_shows_terms_without_device_tier_controls(self):
