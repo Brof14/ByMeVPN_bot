@@ -292,7 +292,7 @@ async def cb_enter_promo(callback: CallbackQuery, bot: Bot, state: FSMContext):
     await state.set_state(PromoFlow.waiting_code)
     await send_with_photo(
         bot, callback,
-        "<b>Введите промокод</b>\n\nОтправьте код следующим сообщением.",
+        "<b>Промокод</b>\n\nОтправьте код следующим сообщением.",
         InlineKeyboardMarkup(inline_keyboard=[[
             InlineKeyboardButton(
                 text="← К оплате" if months in (1, 3, 6, 12) else "← К тарифам",
