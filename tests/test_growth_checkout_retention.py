@@ -39,7 +39,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         )
         intro = _tariff_intro(10, renewal=True)
         self.assertIn("<b>Продление подписки</b>", intro)
-        self.assertIn("Сохранится лимит: 10 устройств.", intro)
+        self.assertIn("Лимит останется прежним: до 10 устройств.", intro)
         self.assertNotIn("3+1", intro)
         self.assertEqual(len(kb.inline_keyboard), 5)
 
