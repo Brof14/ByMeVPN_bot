@@ -74,7 +74,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
     def test_renewal_intro_is_one_instruction(self):
         self.assertEqual(
             _tariff_intro(10, renewal=True),
-            "<b>Продление подписки</b>\n\nВыберите срок продления. Текущий лимит сохранится — до 10 устройств.",
+            "<b>Продление подписки</b>\n\nВыберите срок. Лимит до 10 устройств сохранится.",
         )
 
     def test_full_checkout_discloses_recurring_charge_and_documents(self):
@@ -86,18 +86,18 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 })
                 self.assertIn(f"К оплате: <b>{price} ₽</b>", message)
                 self.assertIn(f"{price} ₽ каждые {days} дней", message)
-                self.assertIn("условия автопродления", message)
-                self.assertIn("Политика конфиденциальности", message)
-                self.assertIn("Stars и CryptoBot — без автопродления.", message)
+                self.assertIn("условия автоматического продления", message)
+                self.assertIn("политику конфиденциальности", message)
+                self.assertIn("Telegram Stars и CryptoBot — разовая оплата без автопродления.", message)
 
     def test_payment_provider_screen_repeats_order_summary_without_quotes(self):
         message = _payment_method_text({
             "months": 3, "devices": 5, "price_rub": 297, "days": 90,
         })
-        self.assertIn("3 месяца", message)
+        self.assertIn("Срок подписки: <b>90 дней</b>", message)
         self.assertIn("Устройств: <b>до 5</b>", message)
-        self.assertIn("Итого: <b>297 ₽</b>", message)
-        self.assertIn("297 ₽ за 90 дней", message)
+        self.assertIn("К оплате: <b>297 ₽</b>", message)
+        self.assertIn("297 ₽ каждые 90 дней", message)
         self.assertNotIn("<blockquote>", message)
 
     def test_promo_discount_does_not_change_future_billing_disclosure(self):
