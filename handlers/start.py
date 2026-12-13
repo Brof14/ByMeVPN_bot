@@ -1187,7 +1187,7 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
 
     if channel_status == "awarded":
         reward_rows = []
-        channel_note = "Бонус начислен: <b>+15 дней</b>."
+        channel_note = "К подписке добавлено <b>15 дней</b>."
         try:
             current_keys = await get_user_keys(user_id)
             latest = max(
@@ -1204,7 +1204,7 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
     elif channel_status == "revoked":
         reward_rows = []
         channel_note = (
-            "Бонус отозван после отписки. Повторное начисление не предусмотрено."
+            "Бонус отменён: вы отписались от канала. Повторно получить его нельзя."
         )
     elif channel_status == "reserved":
         reward_rows = []
@@ -1228,7 +1228,7 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
         "<b>Подписка на канал</b>\n"
         f"{channel_note}\n\n"
         "<b>Приглашения</b>\n"
-        "Когда друг впервые запустит бота по вашей ссылке, вам добавят <b>15 дней</b>. "
+        "За каждого нового пользователя, который впервые откроет бота по вашей ссылке, вы получите <b>15 дней</b>. "
         "С каждой его оплаты в рублях начисляется <b>50% на партнёрский баланс</b>. Платежи Telegram Stars не учитываются.\n\n"
         "<b>Реклама</b>\n"
         "Разместите оригинальный пост ByMeVPN и оставьте его в канале на 30 дней. "
