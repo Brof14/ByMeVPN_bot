@@ -44,7 +44,7 @@ class TariffDesignTests(unittest.TestCase):
     def test_device_allowance_is_selected_on_checkout_not_tariff_list(self):
         keyboard = tariff_selection_kb(devices=2)
         self.assertFalse(any((b.callback_data or "").startswith("devtier_") for b in buttons(keyboard)))
-        checkout = payment_kb(316, 120, devices=5, months=3)
+        checkout = payment_kb(297, 90, devices=5, months=3)
         labels = {b.callback_data: b.text for b in buttons(checkout)}
         self.assertEqual(labels["tariff_3_5"], "✓ 5 устр.")
         self.assertIn("tariff_3_2", labels)
@@ -58,7 +58,7 @@ class TariffDesignTests(unittest.TestCase):
         )
 
     def test_crypto_has_no_bitcoin_character(self):
-        keyboard = payment_kb(316, 120, devices=2)
+        keyboard = payment_kb(237, 90, devices=2)
         crypto = next(b for b in buttons(keyboard) if b.callback_data == "pay_crypto")
         self.assertEqual(crypto.text, "CryptoBot · 237 ₽")
         self.assertEqual(buttons(keyboard)[-1].text, "← Назад")
