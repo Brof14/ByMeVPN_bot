@@ -250,9 +250,9 @@ PRICE_6_MONTHS = get_total_price(6, 2)   # 552 ₽ (69 * 8)
 PRICE_12_MONTHS = get_total_price(12, 2) # 885 ₽ (59 * 15)
 
 DAYS_1M  = TARIFF_DAYS[1]   # 30
-DAYS_3M  = TARIFF_DAYS[3]   # 120
-DAYS_6M  = TARIFF_DAYS[6]   # 240
-DAYS_12M = TARIFF_DAYS[12]  # 450
+DAYS_3M  = TARIFF_DAYS[3]   # 90
+DAYS_6M  = TARIFF_DAYS[6]   # 180
+DAYS_12M = TARIFF_DAYS[12]  # 360
 
 # ============================================================================
 # Logging
