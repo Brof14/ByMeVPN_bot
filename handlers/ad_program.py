@@ -190,7 +190,7 @@ async def cb_ad_program(callback: CallbackQuery, bot: Bot, state: FSMContext):
     if applications:
         rows.append([InlineKeyboardButton(text="Мои заявки", callback_data="ad_my_applications")])
     rows.extend([
-        [InlineKeyboardButton(text="Размер бонуса", callback_data="ad_bonus_tiers", style="success")],
+        [InlineKeyboardButton(text="Размер бонуса", callback_data="ad_bonus_tiers", style="primary")],
         [InlineKeyboardButton(text="← Назад", callback_data="free_vpn")],
     ])
     await send_with_photo(bot, callback, text, InlineKeyboardMarkup(inline_keyboard=rows))
