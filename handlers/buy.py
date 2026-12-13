@@ -102,14 +102,14 @@ def _promo_purchase_keyboard(months: int | None = None, devices: int = DEFAULT_D
 
 def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | None = None) -> str:
     """Show only what a customer needs before choosing a plan."""
-    title = "Продление подписки" if renewal else "Тарифы ByMeVPN"
-    instruction = (
-        f"Выберите срок. Лимит до {devices} устройств сохранится."
-        if renewal else
-        "Выберите срок подписки. Цена указана для 2 устройств. "
-        "Лимит можно изменить перед оплатой."
+    text = (
+        "📅 <b>Выберите срок подписки</b>\n\n"
+        "Чем дольше срок, тем выгоднее каждый месяц.\n\n"
+        "Оплачивая заказ, вы принимаете "
+        "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a>, "
+        "<a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a> "
+        "и <a href='https://telegra.ph/Soglashenie-ob-avtomaticheskom-prodlenii-podpiski-ByMeVPN-10-25'>условия автопродления</a>."
     )
-    text = f"<b>{title}</b>\n\n{instruction}"
     if promo_binding in (1, 3, 6, 12):
         term = str(promo_binding)
         text += f"\n\nПромокод: тариф {term} мес."
@@ -128,14 +128,13 @@ def _payment_method_text(data: dict) -> str:
     price_rub = int(data["price_rub"])
     recurring_price, recurring_days = get_price_for_months(months, devices)
     actual_days = int(data.get("days") or recurring_days)
+    month_word = "месяц" if months == 1 else "месяца" if months in (2, 3, 4) else "месяцев"
     lines = [
-        "<b>Ваш заказ</b>",
+        f"🧾 <b>Подписка на {months} {month_word}</b>",
         "",
-        f"Срок подписки: <b>{actual_days} дней</b>",
-        f"Устройств: <b>до {devices}</b>",
-        "Трафик: без ограничений",
+        f"Срок: {actual_days} дней · До {devices} устройств · Безлимит",
         "",
-        f"К оплате: <b>{price_rub} ₽</b>",
+        f"<b>К оплате: {price_rub} ₽</b>",
     ]
     original = int(data.get("original_price") or price_rub)
     if original > price_rub:
@@ -152,13 +151,8 @@ def _payment_method_text(data: dict) -> str:
             if data.get("yookassa_recurring", True)
             else "ЮKassa — разовая оплата без автопродления."
         ),
-        "Telegram Stars и CryptoBot — разовая оплата без автопродления.",
-        "",
-        "Оплачивая заказ, вы принимаете "
-        "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>публичную оферту</a> "
-        "и <a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a>. "
-        "При оплате через ЮKassa также действуют "
-        "<a href='https://telegra.ph/Soglashenie-ob-avtomaticheskom-prodlenii-podpiski-ByMeVPN-10-25'>условия автоматического продления</a>.",
+        "Stars и CryptoBot — разовый платёж без автопродления.",
+
     ])
     return "\n".join(lines)
 
