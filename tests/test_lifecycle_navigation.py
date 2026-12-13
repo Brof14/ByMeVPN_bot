@@ -11,19 +11,19 @@ def actions(markup):
 
 
 class CustomerNavigationTests(unittest.IsolatedAsyncioTestCase):
-    def test_expired_single_key_goes_to_subscription_details(self):
+    def test_expired_single_key_renews_directly(self):
         markup = main_menu_expired(key_ids=[7])
-        self.assertEqual(actions(markup)[0], "my_keys")
-        self.assertNotIn("key_renew:7", actions(markup))
+        self.assertEqual(actions(markup)[0], "key_renew:7")
         self.assertNotIn("trial_free", actions(markup))
         self.assertIn("free_vpn", actions(markup))
         self.assertEqual(markup.inline_keyboard[-1][-1].callback_data, "support")
 
     def test_expired_multiple_keys_choose_subscription_first(self):
         self.assertEqual(actions(main_menu_expired(key_ids=[7, 8]))[0], "my_keys")
+        self.assertNotIn("key_renew:7", actions(main_menu_expired(key_ids=[7, 8])))
 
-    def test_expired_home_never_shows_renewal_action(self):
-        for key_ids in ([7], [7, 8], []):
+    def test_expired_without_key_never_shows_renewal_action(self):
+        for key_ids in ([],):
             self.assertFalse(any(
                 action and action.startswith("key_renew:")
                 for action in actions(main_menu_expired(key_ids=list(key_ids)))

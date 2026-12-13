@@ -96,13 +96,13 @@ def main_menu_panel_active(
 
 
 def main_menu_expired(*, key_ids: list[int]) -> InlineKeyboardMarkup:
-    """When access has ended, point customers to their subscription or tariffs.
-
-    Renewal itself stays inside subscription details, keeping the home menu
-    consistent for expired, trial, and paid accounts.
-    """
+    """Make renewal one tap away when exactly one expired key is unambiguous."""
     kb = InlineKeyboardBuilder()
-    if key_ids:
+    if len(key_ids) == 1:
+        kb.row(InlineKeyboardButton(
+            text="Продлить подписку", callback_data=f"key_renew:{key_ids[0]}", style="primary",
+        ))
+    elif key_ids:
         kb.row(InlineKeyboardButton(text="Продлить подписку", callback_data="my_keys", style="primary"))
     else:
         kb.row(InlineKeyboardButton(text="Выбрать тариф", callback_data="buy_vpn", style="primary"))
