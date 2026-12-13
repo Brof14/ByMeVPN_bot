@@ -317,6 +317,7 @@ class AdForwardingTests(unittest.IsolatedAsyncioTestCase):
         title, body = _SUPPORT_TOPICS["link"]
         self.assertIn("Настройки подписки", body)
         self.assertIn("Безопасность · перевыпустить ссылку", body)
+        self.assertNotIn("«Подписка» → «Подписка»", body)
         self.assertNotIn("Перевыпустить подписку", body)
 
     async def test_support_category_uses_real_line_breaks(self):
