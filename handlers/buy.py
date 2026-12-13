@@ -720,8 +720,8 @@ async def cb_checkout_payment(callback: CallbackQuery, bot: Bot, state: FSMConte
             "Не удалось подготовить способы оплаты. Попробуйте позже или обратитесь в поддержку.",
             InlineKeyboardMarkup(inline_keyboard=[
                 [InlineKeyboardButton(text="Повторить", callback_data="checkout_payment", style="primary")],
-                [InlineKeyboardButton(text="Поддержка", url=support_url("payment"), style="success")],
-                [InlineKeyboardButton(text="← Изменить параметры", callback_data="checkout_edit", style="success")],
+                [InlineKeyboardButton(text="Поддержка", url=support_url("payment"), style="primary")],
+                [InlineKeyboardButton(text="← Изменить параметры", callback_data="checkout_edit", style="primary")],
             ]),
             photo=PAYMENT,
         )
