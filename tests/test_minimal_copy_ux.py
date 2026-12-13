@@ -37,6 +37,16 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 button.web_app is not None
                 for row in kb.inline_keyboard for button in row
             ))
+        ten_device_labels = [button.text for row in tariff_selection_kb(10).inline_keyboard for button in row]
+        self.assertEqual(
+            ten_device_labels[:4],
+            [
+                "1 месяц — 129 ₽",
+                "3 месяца — 119 ₽/мес. · 357 ₽",
+                "6 месяцев — 109 ₽/мес. · 654 ₽",
+                "12 месяцев — 99 ₽/мес. · 1 188 ₽",
+            ],
+        )
         checkout = checkout_device_kb(3, devices=5)
         self.assertEqual(
             [callback for callback in actions(checkout) if callback.startswith("tariff_")],
@@ -208,7 +218,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Ваш заказ", send.await_args.args[2])
         self.assertIn("Устройств", send.await_args.args[2])
         self.assertIn("Трафик: без ограничений", send.await_args.args[2])
-        self.assertIn("Итого:", send.await_args.args[2])
+        self.assertIn("К оплате:", send.await_args.args[2])
         self.assertTrue(any(button.url == "https://pay.example" for row in send.await_args.args[3].inline_keyboard for button in row))
 
     async def test_text_callback_edits_existing_message_without_link_preview(self):
