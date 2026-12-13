@@ -308,6 +308,7 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
             patch("xui_client.get_xui_client_details", new=AsyncMock(return_value=None)),
             patch("subscription.create_xui_user", new=AsyncMock(return_value=xui_result)) as create_user,
             patch("subscription.add_key", new=AsyncMock(return_value=42)) as add_key,
+            patch("subscription.log_analytics_event", new=AsyncMock()) as analytics,
         ):
             result = await subscription.deliver_key(
                 bot=bot,
@@ -333,6 +334,14 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
         )
         bot.send_photo.assert_awaited_once()
         bot.send_message.assert_not_awaited()
+        analytics.assert_awaited_once_with(
+            user_id=5283200584,
+            event_type="key_issued",
+            tariff="30 days",
+            devices=5,
+            amount=0,
+            payment_provider="admin_grant",
+        )
 
     async def test_missing_client_uuid_never_saves_subscription_url_as_uuid(self):
         bot = MagicMock()

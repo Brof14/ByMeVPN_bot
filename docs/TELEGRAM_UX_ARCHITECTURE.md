@@ -66,6 +66,36 @@ test navigation in Telegram mobile and desktop and verify payment callbacks, 3x-
 provisioning, free trials, device removal and subscription continuity against staging
 services. Do not deploy simply because a UI-only PR was merged.
 
+## Product analytics and measurement
+
+The existing analytics_events table is the source for funnel events; no separate
+analytics database or additional personal profile fields are required.
+
+Events currently emitted by the bot include:
+- bot_started — each /start entry (not every message or callback).
+- free_trial_activated — trial activation confirmed by the panel.
+- key_issued — a new subscription key persisted after successful provisioning.
+- subscription_created / subscription_renewed — paid subscription creation and renewal.
+- first_connection — the first connection observed through 3x-ui; this is not a
+  per-session connection counter.
+- source_visit, referral_nudge_attempted, and referral_nudge_sent.
+
+Metric definitions:
+- Activation Rate: users with first_connection within 7 days of first bot_started
+  divided by new users in that start cohort.
+- Trial-to-Paid Conversion: trial users with a subsequent subscription_created
+  within 30 days divided by users with free_trial_activated.
+- Renewal Rate and Churn Rate must use subscription/payment records as denominators;
+  do not infer them from notification delivery.
+- D1/D7/D30 retention is not yet reliable: bot_started only records /start, while
+  most returning users interact through existing callback messages. A general daily
+  activity event is not currently emitted.
+- setup_completed, support_requested, and a recurring vpn_connected event are not
+  claimed. A click on an external support link is not observable from this bot;
+  first_connection is a one-time panel observation.
+
+Keep these limitations visible in reports. Do not treat notification sends, menu views,
+or an external link click as proof of product activation or retention.
 ## Premium button icons
 
 Source: [Zulut30/premium-telegram-emoji — emoji-catalog.md @ 294d22c](https://github.com/Zulut30/premium-telegram-emoji/blob/294d22ccde378dbfba4597317453cbd3715659b2/references/emoji-catalog.md), mainly the minimalist `TgAndroidIcons` pack.
