@@ -104,16 +104,16 @@ class LegacyMobileV2HttpTests(unittest.TestCase):
         self.assertFalse(response.json()["purchase_enabled"])
         plans = response.json()["plans"]
         expected = {
-            2: (89, 316, 552, 885),
-            5: (109, 396, 712, 1185),
-            10: (129, 476, 872, 1485),
+            2: (89, 237, 414, 708),
+            5: (109, 297, 534, 948),
+            10: (129, 387, 654, 1188),
         }
         for devices, prices in expected.items():
             for index, period in enumerate(("1m", "3m", "6m", "12m")):
                 option = plans[index]["device_options"][(2, 5, 10).index(devices)]
                 self.assertEqual(option, {"plan_code": f"{period}_d{devices}", "devices": devices,
                                           "price_rub": prices[index],
-                                          "days": (30, 120, 240, 450)[index]})
+                                          "days": (30, 90, 180, 360)[index]})
         self.assertTrue(all(plan["purchase_enabled"] is False for plan in plans))
 
         selected = self.client.get("/api/v1/mobile/v2/plans?devices=10").json()["plans"]
