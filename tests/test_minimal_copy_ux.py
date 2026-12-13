@@ -45,11 +45,23 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("✓ 5 устройств", next(button.text for row in checkout.inline_keyboard for button in row if button.callback_data == "tariff_3_5"))
         self.assertIn("checkout_payment", actions(checkout))
 
-    def test_provider_selection_is_a_separate_screen(self):
-        callbacks = actions(payment_provider_kb(129))
-        self.assertEqual(callbacks, ["pay_yookassa", "pay_stars", "pay_crypto", "checkout_edit"])
-        self.assertNotIn("promo_enter", callbacks)
-        self.assertNotIn("tariff_3_5", callbacks)
+    def test_provider_selection_uses_direct_payment_urls(self):
+        kb = payment_provider_kb(129, {
+            "yookassa": "https://yookassa.example/pay",
+            "stars": "https://t.me/$stars_invoice",
+            "cryptobot": "https://t.me/CryptoBot?start=invoice",
+        })
+        buttons = [button for row in kb.inline_keyboard for button in row]
+        self.assertEqual(
+            [(button.text, button.url) for button in buttons if button.url],
+            [
+                ("ЮKassa · 129 ₽", "https://yookassa.example/pay"),
+                ("Telegram Stars · 129 зв.", "https://t.me/$stars_invoice"),
+                ("CryptoBot · 129 ₽", "https://t.me/CryptoBot?start=invoice"),
+            ],
+        )
+        self.assertEqual(actions(kb), ["checkout_edit"])
+        self.assertFalse(any(button.callback_data in {"pay_yookassa", "pay_stars", "pay_crypto"} for button in buttons))
 
     def test_promo_is_available_before_provider_selection(self):
         self.assertIn("promo_enter", actions(checkout_device_kb(3, devices=10)))
