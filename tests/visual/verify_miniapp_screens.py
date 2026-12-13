@@ -73,9 +73,9 @@ PLANS = {
     "purchase_enabled": True,
     "plans": [
         {"code": "1m_d2", "name": "1 месяц", "price": "89 ₽", "price_rub": 89, "days": 30, "devices": 2},
-        {"code": "3m_d2", "name": "4 месяца (3+1)", "price": "316 ₽", "price_rub": 316, "days": 120, "devices": 2},
-        {"code": "6m_d2", "name": "8 месяцев (6+2)", "price": "552 ₽", "price_rub": 552, "days": 240, "devices": 2},
-        {"code": "12m_d2", "name": "15 месяцев (12+3)", "price": "885 ₽", "price_rub": 885, "days": 450, "devices": 2},
+        {"code": "3m_d2", "name": "3 месяца", "price": "237 ₽", "price_rub": 237, "days": 90, "devices": 2},
+        {"code": "6m_d2", "name": "6 месяцев", "price": "414 ₽", "price_rub": 414, "days": 180, "devices": 2},
+        {"code": "12m_d2", "name": "12 месяцев", "price": "708 ₽", "price_rub": 708, "days": 360, "devices": 2},
     ],
 }
 GIVEAWAY = {
