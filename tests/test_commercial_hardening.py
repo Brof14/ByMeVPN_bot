@@ -19,7 +19,7 @@ def callbacks(keyboard):
 
 
 class CommercialNavigationTests(unittest.TestCase):
-    def test_every_home_state_has_colored_free_days(self):
+    def test_every_home_state_has_neutral_secondary_free_days(self):
         states = (
             main_menu_new_user(), main_menu_existing(trial_used=True),
             main_menu_with_keys(), main_menu_active(42),
@@ -30,9 +30,10 @@ class CommercialNavigationTests(unittest.TestCase):
             with self.subTest(rows=len(keyboard.inline_keyboard)):
                 buttons = [b for row in keyboard.inline_keyboard for b in row]
                 self.assertIn("free_vpn", callbacks(keyboard))
-                self.assertTrue(all(b.style in ("primary", "success", "danger") for b in buttons))
+                self.assertTrue(all(b.style in (None, "primary", "success", "danger") for b in buttons))
                 free = next(b for b in buttons if b.callback_data == "free_vpn")
-                self.assertEqual(free.style, "primary")
+                self.assertIsNone(free.style)
+                self.assertLessEqual(sum(b.style == "primary" for b in buttons), 1)
 
     def test_devices_live_inside_subscription_and_actions_are_grouped(self):
         home = main_menu_active(42)
@@ -233,11 +234,13 @@ class AutomatedGrowthTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("partner", buttons)
         self.assertIn("free_vpn", buttons)
         self.assertIn("marketing_optout", buttons)
-        self.assertTrue(all(
-            button.style in ("primary", "success", "danger")
+        styles = [
+            button.style
             for row in bot.send_message.await_args.kwargs["reply_markup"].inline_keyboard
             for button in row
-        ))
+        ]
+        self.assertTrue(all(style in (None, "primary", "success", "danger") for style in styles))
+        self.assertLessEqual(styles.count("primary"), 1)
 
     async def test_opted_out_user_never_receives_growth_offer(self):
         from notifications import _referral_nudge_pass

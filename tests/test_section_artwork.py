@@ -1,4 +1,5 @@
 """Screen art policy: retain bundled images but render only landmark banners."""
+import hashlib
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -8,36 +9,40 @@ import bot_assets
 
 
 class TestSectionArtwork(unittest.IsolatedAsyncioTestCase):
-    def test_each_section_uses_its_requested_artwork(self):
-        names = (
-            "MENU", "SUPPORT", "ABOUT", "FREE_VPN", "REFERRALS", "MY_INVITATIONS",
-            "AD_PROGRAM", "PLANS", "KEY", "DEVICES", "CONNECTION", "ANDROID",
-            "IPHONE", "WINDOWS", "LINUX", "RENEWAL", "PAYMENT", "PROMO_CODE",
-            "LEGAL", "AUTO_RENEWAL",
-        )
-        landmarks = set(names)
+    def test_major_sections_render_and_related_flows_reuse_thematic_artwork(self):
+        names = ["MENU","SUPPORT","ABOUT","FREE_VPN","REFERRALS","MY_INVITATIONS","AD_PROGRAM","PLANS","KEY","DEVICES","CONNECTION","ANDROID","IPHONE","WINDOWS","LINUX","RENEWAL","PAYMENT","PROMO_CODE","LEGAL","AUTO_RENEWAL"]
+        major = ["MENU","SUPPORT","ABOUT","FREE_VPN","REFERRALS","AD_PROGRAM","PLANS","KEY","DEVICES","CONNECTION","RENEWAL","PAYMENT"]
+        allowed = {getattr(bot_assets, name) for name in major}
         for name in names:
             photo = getattr(bot_assets, name)
-            self.assertEqual(
-                bot_assets.display_artwork(photo),
-                photo if name in landmarks else None,
-                name,
-            )
+            self.assertEqual(bot_assets.display_artwork(photo), photo if photo in allowed else None, name)
         self.assertIsNone(bot_assets.display_artwork("/tmp/not-a-section-image.png"))
 
+    def test_related_screens_alias_their_parent_section_artwork(self):
+        aliases = [["MY_INVITATIONS","REFERRALS"],["ANDROID","CONNECTION"],["IPHONE","CONNECTION"],["WINDOWS","CONNECTION"],["LINUX","CONNECTION"],["PROMO_CODE","PLANS"],["LEGAL","ABOUT"],["AUTO_RENEWAL","PAYMENT"]]
+        for alias, parent in aliases:
+            self.assertEqual(getattr(bot_assets, alias), getattr(bot_assets, parent))
 
-    def test_one_shared_artwork_is_bundled_for_twenty_sections(self):
-        names = (
-            "MENU", "SUPPORT", "ABOUT", "FREE_VPN", "REFERRALS", "MY_INVITATIONS",
-            "AD_PROGRAM", "PLANS", "KEY", "DEVICES", "CONNECTION", "ANDROID",
-            "IPHONE", "WINDOWS", "LINUX", "RENEWAL", "PAYMENT", "PROMO_CODE",
-            "LEGAL", "AUTO_RENEWAL",
-        )
-        self.assertEqual(len(names), 20)
-        self.assertEqual(len({Path(getattr(bot_assets, name)).name for name in names}), 1)
-        for name in names:
-            path = Path(getattr(bot_assets, name))
+    def test_major_section_artwork_has_unique_content_and_valid_dimensions(self):
+        names = ["MENU","SUPPORT","ABOUT","FREE_VPN","REFERRALS","AD_PROGRAM","PLANS","KEY","DEVICES","CONNECTION","RENEWAL","PAYMENT"]
+        self.assertEqual(len(names), 12)
+        paths = [Path(getattr(bot_assets, name)) for name in names]
+        self.assertEqual(len({path.name for path in paths}), len(names))
+        image_bytes = []
+        for name, path in zip(names, paths):
             self.assertTrue(path.is_file(), name)
+            self.assertEqual(bot_assets.display_artwork(str(path)), str(path), name)
+            data = path.read_bytes()
+            self.assertTrue(data.startswith(b"\x89PNG\r\n\x1a\n"), name)
+            self.assertGreaterEqual(len(data), 100_000, name)
+            width = int.from_bytes(data[16:20], "big")
+            height = int.from_bytes(data[20:24], "big")
+            self.assertGreaterEqual(width, 1200, name)
+            self.assertGreaterEqual(height, 400, name)
+            image_bytes.append(data)
+        digests = {hashlib.sha256(data).digest() for data in image_bytes}
+        self.assertEqual(len(digests), len(image_bytes),
+                         "Different section names must not hide byte-identical artwork")
 
     async def test_free_days_hub_uses_its_banner(self):
         from handlers.start import cb_free_vpn

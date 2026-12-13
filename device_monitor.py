@@ -31,28 +31,29 @@ async def _check_user(bot: Bot, user_id: int, semaphore: asyncio.Semaphore) -> N
             if not pending:
                 return
             key_id = active_keys[0]["id"]
-            markup = InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="Мои устройства", callback_data=f"key_devices:{key_id}")],
-                [InlineKeyboardButton(text="Увеличить лимит", callback_data=f"device_upgrade:{key_id}")],
-            ])
             devices_used = len(state["devices"])
             device_limit = int(state.get("limit_hwid") or 0)
             for index, device in enumerate(pending):
                 name = html.escape(device.get("model") or device.get("user_agent") or "Устройство")
                 system = " ".join(part for part in (device.get("os"), device.get("os_version")) if part)
-                system_label = f" ({html.escape(system)})" if system else ""
+                system_label = f" · {html.escape(system)}" if system else ""
                 message = (
-                    "📱 <b>Новое устройство</b>\n"
-                    f"🔗 {name}{system_label}\n\n"
-                    "⚠️ Не узнаёте устройство? Напишите в поддержку — поможем проверить подключение."
+                    "<b>Новое устройство подключено</b>\n\n"
+                    f"{name}{system_label}\n\n"
+                    "Если вы не узнаёте это устройство, откройте «Настройки подписки» → "
+                    "«Безопасность» и перевыпустите ссылку."
                 )
-                # A zero HWID limit means unlimited; only append this notice
-                # once when the latest newly detected device fills the quota.
+                rows = [
+                    [InlineKeyboardButton(text="Мои устройства", callback_data=f"key_devices:{key_id}", style="primary")],
+                    [InlineKeyboardButton(text="Настройки подписки", callback_data=f"key_settings:{key_id}")],
+                ]
+                # Zero means unlimited. Show the purchased allowance, never a
+                # "used / total" counter that can be mistaken for the plan.
                 if device_limit > 0 and devices_used >= device_limit and index == len(pending) - 1:
-                    message += (
-                        f"\n\n✅ Лимит устройств достигнут: {devices_used} из {device_limit}. "
-                        "Чтобы подключить больше устройств, откройте кнопку «Увеличить лимит»."
-                    )
+                    word = "устройство" if device_limit == 1 else "устройства" if 2 <= device_limit <= 4 else "устройств"
+                    message += f"\n\nЛимит тарифа: <b>{device_limit} {word}</b>."
+                    rows.append([InlineKeyboardButton(text="Увеличить лимит", callback_data=f"device_upgrade:{key_id}")])
+                markup = InlineKeyboardMarkup(inline_keyboard=rows)
                 try:
                     await bot.send_message(user_id, message, reply_markup=markup)
                     await mark_hwid_device_notified(user_id, device["id"])

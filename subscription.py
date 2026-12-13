@@ -565,6 +565,14 @@ async def _deliver_key_unlocked(
             user_id, subscription_url, config_name, client_uuid, days, limit_ip,
             expiry=target_expiry,
         )
+        await log_analytics_event(
+            user_id=user_id,
+            event_type="key_issued",
+            tariff=f"{days} days",
+            devices=limit_ip,
+            amount=amount if is_paid else 0,
+            payment_provider=method,
+        )
         if user_result.get("created_new_client"):
             await database.schedule_connection_reminder(key_id, traffic_baseline=0)
 

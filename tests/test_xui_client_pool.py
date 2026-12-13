@@ -422,8 +422,8 @@ class TestXuiClientPool(unittest.IsolatedAsyncioTestCase):
                 await device_monitor._check_user(bot, user_id, asyncio.Semaphore(1))
             return bot.send_message.await_args.args[1]
 
-        self.assertIn("Лимит устройств достигнут: 1 из 1", await run(1))
-        self.assertNotIn("Лимит устройств достигнут", await run(0))
+        self.assertIn("Лимит тарифа: <b>1 устройство</b>", await run(1))
+        self.assertNotIn("Лимит тарифа:", await run(0))
 
 
 class TestDeleteXuiUser(unittest.IsolatedAsyncioTestCase):

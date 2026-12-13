@@ -570,7 +570,7 @@ _PRIMARY_CALLBACKS = frozenset({
     "my_keys", "buy_vpn", "partner", "ad_check_channel",
     "connection_guide", "trial_free",
 })
-_PRIMARY_PREFIXES = ("key_instructions:", "key_renew:", "ad_get_post:")
+_PRIMARY_PREFIXES = ("key_instructions:", "ad_get_post:")
 _SECONDARY_PREFIXES = (
     "devtier_", "support_topic:", "key_devices:",
     "key_device:", "key_settings:", "manage_payment_methods",
@@ -610,13 +610,19 @@ def _icon_for(text: str, callback: str, *, copy: bool, destructive: bool, back: 
     return None
 
 
-def _button_style(label: str, callback: str, *, destructive: bool, navigation: bool) -> str:
-    """Keep every button colored: blue actions, green claims, red destructive actions."""
+def _button_style(label: str, callback: str, *, destructive: bool, navigation: bool) -> str | None:
+    """Use color as hierarchy: one primary action, neutral navigation, red danger."""
     if destructive:
         return "danger"
-    if callback in {"trial_free", "channel_bonus_check", "free_vpn"}:
+    if callback in {"trial_free", "channel_bonus_check"}:
         return "success"
-    return "primary"
+    if navigation:
+        return None
+    if callback == "ad_check_channel":
+        return "primary"
+    if callback.startswith(_PRIMARY_PREFIXES):
+        return "primary"
+    return None
 
 
 def themed_button(*args, **kwargs) -> TelegramInlineKeyboardButton:

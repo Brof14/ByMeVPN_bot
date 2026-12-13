@@ -2,7 +2,7 @@
 import os
 import unittest
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from keyboards import (
     main_menu_new_user,
@@ -273,12 +273,12 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             send.await_args.args[2],
             "<b>Подписка активна</b>\n\n"
             "Осталось <b>1 день</b>\n"
-            "Действует до <b>09.03.2027</b>\n"
-            "Устройства: <b>2 устройства</b>",
+            "Устройств по тарифу: <b>2</b>",
         )
         first_button = send.await_args.args[3].inline_keyboard[0][0]
-        self.assertEqual(first_button.text, "Подписка")
+        self.assertEqual(first_button.text, "Моя подписка")
         self.assertEqual(first_button.callback_data, "my_keys")
+        self.assertEqual(first_button.style, "primary")
 
     async def test_trial_delivery_edits_the_originating_screen(self):
         from subscription import _send_delivery_message
@@ -356,7 +356,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         menu = main_menu_with_keys(trial_used=True)
         self.assertEqual(
             [b.text for row in menu.inline_keyboard for b in row],
-            ["Подписка", "Тарифы", "Бесплатные дни", "О сервисе", "Поддержка"],
+            ["Моя подписка", "Тарифы", "Бонусы", "О сервисе", "Поддержка"],
         )
 
     def test_tariff_screen_shows_terms_without_device_tier_controls(self):
@@ -382,9 +382,9 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(rows[-1][1].callback_data, "support")
             buttons = [button for row in rows for button in row]
             by_action = {button.callback_data: button for button in buttons}
-            self.assertEqual(by_action["about"].style, "primary")
+            self.assertIsNone(by_action["about"].style)
             self.assertIn(by_action["buy_vpn"].style, {None, "primary"})
-            self.assertEqual(by_action["free_vpn"].style, "primary")
+            self.assertIsNone(by_action["free_vpn"].style)
         menu = main_menu_with_keys()
         self.assertEqual([len(row) for row in menu.inline_keyboard], [1, 1, 1, 2])
         self.assertEqual(menu.inline_keyboard[0][0].style, "primary")
@@ -416,7 +416,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         buttons = [button for row in markup.inline_keyboard for button in row]
         self.assertIn("Пригласивший получает <b>+15 дней</b>", text)
         self.assertNotIn("друг получает +15 дней", text.casefold())
-        self.assertIn("вернитесь в главное меню", text)
+        self.assertIn("вернитесь сюда", text)
         self.assertEqual(len(buttons), 4)
         self.assertTrue(buttons[0].url.startswith("https://t.me/"))
         self.assertEqual(callbacks(markup), ["partner", "ad_program", "back_to_menu"])
@@ -524,9 +524,12 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("key_delete:9", actions)
         self.assertIn("key_reissue_confirm:9", actions)
         reissue = next(button for row in markup.inline_keyboard for button in row if button.callback_data == "key_reissue_confirm:9")
-        self.assertEqual(reissue.text, "Перевыпустить подписку")
+        self.assertEqual(reissue.text, "Безопасность · перевыпустить ссылку")
         self.assertIsNone(reissue.url)
         self.assertIn("manage_payment_methods:9", actions)
+        self.assertIn("key_history", [
+            button.callback_data for row in key_settings_kb(9).inline_keyboard for button in row
+        ])
 
     async def test_referral_offer_separates_rewards_link_and_statistics(self):
         from types import SimpleNamespace
@@ -579,11 +582,8 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         three_months = next(button for button in tariff_buttons if button.callback_data == "tariff_3_2")
         self.assertIn("3+1 мес. — 79 ₽/мес. · 316 ₽", three_months.text)
         self.assertEqual(three_months.icon_custom_emoji_id, "6023826881160157558")
-        self.assertEqual(three_months.style, "primary")
-        self.assertEqual(
-            [button.style for button in tariff_buttons],
-            ["primary", "primary", "primary", "primary"],
-        )
+        self.assertIsNone(three_months.style)
+        self.assertEqual([button.style for button in tariff_buttons], [None, None, None, None])
 
     async def test_saved_sbp_method_without_title_is_still_manageable(self):
         sub = {
@@ -630,6 +630,61 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertIn("autorenew_enable:5", inactive)
         self.assertIn("autorenew_unbind_prompt:5", inactive)
 
+    async def test_saved_card_removal_prompt_matches_billing_state(self):
+        from handlers.keys import cb_autorenew_unbind_prompt
+
+        for sub, expected, button_label in (
+            ({"status": "active"}, "Отключить автопродление?", "Отключить автопродление"),
+            ({"status": "cancelled"}, "Удалить сохранённый способ оплаты?", "Удалить сохранённый способ оплаты"),
+        ):
+            callback = SimpleNamespace(
+                data="autorenew_unbind_prompt:5",
+                from_user=SimpleNamespace(id=123),
+            )
+            with (
+                patch("handlers.keys.safe_answer", new=AsyncMock()),
+                patch("handlers.keys._load_autorenew_context",
+                      new=AsyncMock(return_value=(sub, "*1234", "31.12.2026"))),
+                patch("handlers.keys.send_or_edit", new=AsyncMock()) as send,
+            ):
+                await cb_autorenew_unbind_prompt(callback, object())
+            self.assertIn(expected, send.await_args.args[2])
+            markup = send.await_args.args[3]
+            self.assertEqual(markup.inline_keyboard[0][0].text, button_label)
+
+
+
+
+class AdApplicationCallbackValidationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_malformed_customer_application_callbacks_are_rejected(self):
+        from handlers.ad_program import cb_ad_get_post, cb_ad_submit_post
+
+        cases = (
+            ("ad_get_post:not-a-number", cb_ad_get_post, False),
+            ("ad_submit_post:999999999999999999999999999999999999", cb_ad_submit_post, True),
+        )
+        for callback_data, handler, needs_state in cases:
+            callback = SimpleNamespace(data=callback_data, from_user=SimpleNamespace(id=123))
+            with (
+                patch("handlers.ad_program.safe_answer", new=AsyncMock()) as answer,
+                patch("handlers.ad_program.get_ad_application_by_id", new=AsyncMock()) as lookup,
+            ):
+                if needs_state:
+                    await handler(callback, MagicMock(), MagicMock())
+                else:
+                    await handler(callback, MagicMock())
+            answer.assert_awaited_once_with(callback, "Неверный номер заявки.", alert=True)
+            lookup.assert_not_awaited()
+
+    def test_application_callback_id_parser_rejects_invalid_values(self):
+        from handlers.ad_program import _parse_application_callback_id
+
+        self.assertEqual(_parse_application_callback_id("ad_get_post:42"), 42)
+        self.assertEqual(_parse_application_callback_id("ad_submit_post:7"), 7)
+        for value in ("ad_get_post:0", "ad_get_post:-1", "ad_get_post:x",
+                      "ad_submit_post:999999999999999999999999999999999999",
+                      "other:42", "ad_get_post:"):
+            self.assertIsNone(_parse_application_callback_id(value))
 
 if __name__ == "__main__":
     unittest.main()

@@ -89,6 +89,7 @@ async def _send_autorenew_upcoming(bot: Bot, item: dict, sub: dict) -> None:
         [InlineKeyboardButton(
             text="Отключить автопродление",
             callback_data=f"autorenew_unbind_prompt:{key_id}",
+            style="danger",
         )],
         [InlineKeyboardButton(text="Подписка", callback_data="my_keys")],
         [InlineKeyboardButton(text="Поддержка", url="https://t.me/ByMeVPNSupportBot")],
@@ -132,7 +133,7 @@ async def _send_urgent_notification(bot: Bot, item: dict) -> bool:
         )
         action = "Продлить подписку"
     kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text=action, callback_data=_renewal_callback(item))],
+        [InlineKeyboardButton(text=action, callback_data=_renewal_callback(item), style="primary")],
         [InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn")],
     ])
     await bot.send_message(item["user_id"], text, parse_mode="HTML", reply_markup=kb)
@@ -155,7 +156,7 @@ async def _send_warning_notification(bot: Bot, item: dict) -> bool:
         "Выберите удобный срок продления."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="Продлить подписку", callback_data=_renewal_callback(item))],
+        [InlineKeyboardButton(text="Продлить подписку", callback_data=_renewal_callback(item), style="primary")],
         [InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn")],
     ])
     await bot.send_message(item["user_id"], text, parse_mode="HTML", reply_markup=kb)
@@ -195,7 +196,7 @@ async def _send_winback_notification(bot: Bot, item: dict) -> bool:
         "От предложений можно отказаться кнопкой ниже."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="Продлить подписку", callback_data=_renewal_callback(item))],
+        [InlineKeyboardButton(text="Продлить подписку", callback_data=_renewal_callback(item), style="primary")],
         [InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn")],
         [InlineKeyboardButton(text="Сообщить причину ухода", callback_data="winback_feedback")],
         [InlineKeyboardButton(text="Не присылать предложения", callback_data="marketing_optout")],

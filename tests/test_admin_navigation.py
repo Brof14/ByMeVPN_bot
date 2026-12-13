@@ -84,5 +84,50 @@ class AdminNavigationTests(unittest.IsolatedAsyncioTestCase):
         answer.assert_awaited_once_with(callback, "Нет доступа.", alert=True)
 
 
+    async def test_admin_key_detail_rejects_a_stale_or_mismatched_owner_id(self):
+        from handlers.admin import cb_key_detail
+        callback = SimpleNamespace(
+            data="admin_key_detail:42:123",
+            from_user=SimpleNamespace(id=1),
+            message=SimpleNamespace(edit_text=AsyncMock()),
+        )
+        with (
+            patch("handlers.admin._is_admin", return_value=True),
+            patch("handlers.admin.safe_answer", new=AsyncMock()) as answer,
+            patch("database.get_key_by_id", new=AsyncMock(return_value={"id": 42, "user_id": 456})),
+        ):
+            await cb_key_detail(callback)
+        answer.assert_awaited_once_with(callback, "Ключ не найден у этого пользователя.", alert=True)
+        callback.message.edit_text.assert_not_awaited()
+
+    async def test_admin_quick_extension_rejects_mismatched_owner_and_unapproved_days(self):
+        from handlers.admin import cb_key_add_days
+        callback = SimpleNamespace(
+            data="admin_key_add_days:42:123:30",
+            from_user=SimpleNamespace(id=1),
+            message=SimpleNamespace(edit_text=AsyncMock()),
+        )
+        with (
+            patch("handlers.admin._is_admin", return_value=True),
+            patch("handlers.admin.safe_answer", new=AsyncMock()) as answer,
+            patch("database.get_key_by_id", new=AsyncMock(return_value={"id": 42, "user_id": 456})),
+            patch("database.extend_key", new=AsyncMock()) as extend,
+        ):
+            await cb_key_add_days(callback)
+        answer.assert_awaited_once_with(callback, "Ключ не найден у этого пользователя.", alert=True)
+        extend.assert_not_awaited()
+
+        callback.data = "admin_key_add_days:42:456:365"
+        with (
+            patch("handlers.admin._is_admin", return_value=True),
+            patch("handlers.admin.safe_answer", new=AsyncMock()) as answer,
+            patch("database.get_key_by_id", new=AsyncMock()) as lookup,
+            patch("database.extend_key", new=AsyncMock()) as extend,
+        ):
+            await cb_key_add_days(callback)
+        answer.assert_awaited_once_with(callback, "Недопустимый срок продления.", alert=True)
+        lookup.assert_not_awaited()
+        extend.assert_not_awaited()
+
 if __name__ == "__main__":
     unittest.main()

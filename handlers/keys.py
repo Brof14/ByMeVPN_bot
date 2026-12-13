@@ -27,7 +27,7 @@ from keyboards import (
 from utils import send_with_photo, send_or_edit, send_text_screen, safe_answer
 from constants import format_timestamp as fmt_date, format_days_left as fmt_days_left, format_expiry_msk as fmt_expiry_msk
 from states import BuyFlow
-from bot_assets import KEY, DEVICES, RENEWAL, AUTO_RENEWAL
+from bot_assets import KEY, DEVICES, RENEWAL, AUTO_RENEWAL, PAYMENT, IPHONE
 from bot_style import themed_button as InlineKeyboardButton
 
 logger = logging.getLogger(__name__)
@@ -290,7 +290,7 @@ async def cb_payment_history(callback: CallbackQuery, bot: Bot):
     if navigation:
         rows.append(navigation)
     rows.append([InlineKeyboardButton(text="← К подписке", callback_data="my_keys")])
-    await send_with_photo(bot, callback, text, InlineKeyboardMarkup(inline_keyboard=rows), photo=KEY)
+    await send_with_photo(bot, callback, text, InlineKeyboardMarkup(inline_keyboard=rows), photo=PAYMENT)
 
 
 @router.callback_query(F.data == "key_history")
@@ -349,7 +349,7 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
     expiry_label = "Действует до" if active else "Истекла"
     status_lines.append(f"{expiry_label}: <b>{fmt_expiry_msk(k['expiry'])}</b>")
     device_text = "\n".join(device_lines)
-    text = "<blockquote>" + "\n".join(status_lines) + "</blockquote>"
+    text = "\n".join(status_lines)
     if device_text:
         text += f"\n\n{device_text}"
     link_seed = ""
@@ -396,7 +396,8 @@ async def _key_devices_view(user_id: int, key: dict, page: int = 0) -> tuple[str
         allowance_line = "Лимит тарифа определяется выбранной подпиской."
     lines = [
         "<b>Устройства</b>",
-        f"<blockquote>{allowance_line}\nКаждое подключённое устройство занимает одно место в лимите.</blockquote>",
+        allowance_line,
+        "Каждое подключённое устройство занимает одно место в лимите.",
     ]
     if devices:
         lines.extend(["", "Выберите устройство для управления."])
@@ -758,7 +759,7 @@ async def cb_key_reissue(callback: CallbackQuery, bot: Bot, state: FSMContext):
     text, keyboard = await _key_info_content(callback.from_user.id, updated)
     await send_or_edit(
         bot, callback,
-        "<b>Подписка перевыпущена</b>\nСтарая ссылка отключена. Откройте «Подключить» и добавьте новую подписку в приложение.\n\n" + text,
+        "<b>Ссылка обновлена</b>\nСтарая ссылка отключена. Откройте «Подключить VPN» и добавьте новую подписку в приложение.\n\n" + text,
         keyboard, photo=KEY,
     )
 
@@ -792,8 +793,8 @@ def _get_payment_methods_text(
     if not card_title:
         return (
             "<b>Автопродление</b>\n\n"
-            "<blockquote>Не подключено. При оплате через ЮKassa оно включается автоматически. "
-            "Telegram Stars и CryptoBot — разовые платежи.</blockquote>"
+            "Не подключено. При оплате через ЮKassa оно включается автоматически. "
+            "Telegram Stars и CryptoBot — разовые платежи."
         )
 
     active = bool(sub and sub.get("status") == "active")
@@ -802,7 +803,7 @@ def _get_payment_methods_text(
     if active and sub.get("ambiguous_key"):
         return (
             "<b>Автопродление</b>\n\n"
-            f"<blockquote>Способ оплаты: <b>{escape(card_title)}</b></blockquote>\n"
+            f"Способ оплаты: <b>{escape(card_title)}</b>\n"
             "Нельзя однозначно выбрать подписку: возможно, их несколько. До уточнения новых списаний не будет."
         )
 
@@ -819,7 +820,7 @@ def _get_payment_methods_text(
         lines.append("Новых списаний не будет.")
         if expiry_str:
             lines.append(f"Доступ действует до <b>{expiry_str}</b>.")
-    return "<b>Автопродление</b>\n\n<blockquote>" + "\n".join(lines) + "</blockquote>"
+    return "<b>Автопродление</b>\n\n" + "\n".join(lines)
 
 
 async def _load_autorenew_context(user_id: int, key_id: int) -> tuple[dict | None, str, str]:
@@ -873,7 +874,7 @@ async def cb_card_toggle_check(callback: CallbackQuery, bot: Bot):
 
 @router.callback_query(F.data.startswith("autorenew_unbind_prompt:"))
 async def cb_autorenew_unbind_prompt(callback: CallbackQuery, bot: Bot):
-    """Show confirmation for disabling auto-renew (access is NOT revoked)."""
+    """Confirm disabling auto-renew or removing an inactive saved payment method."""
     await safe_answer(callback)
     parts = callback.data.split(":")
     key_id = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 0
@@ -886,11 +887,24 @@ async def cb_autorenew_unbind_prompt(callback: CallbackQuery, bot: Bot):
         await send_or_edit(bot, callback, text, kb, photo=AUTO_RENEWAL)
         return
 
-    warning = "Новых списаний не будет."
+    autorenew_active = bool(sub and sub.get("status") == "active")
+    if autorenew_active:
+        title = "Отключить автопродление?"
+        warning = "Новых списаний не будет. Сохранённый способ оплаты будет отвязан."
+    else:
+        title = "Удалить сохранённый способ оплаты?"
+        warning = (
+            "Автопродление уже выключено. После удаления этот способ нельзя будет "
+            "использовать для будущих автоматических списаний."
+        )
     if expiry_str:
         warning += f" VPN продолжит работать до <b>{expiry_str}</b>."
-    text = f"<b>Отключить автопродление?</b>\n\n{warning}"
-    await send_or_edit(bot, callback, text, autorenew_cancel_confirm_kb(key_id), photo=AUTO_RENEWAL)
+    text = f"<b>{title}</b>\n\n{warning}"
+    await send_or_edit(
+        bot, callback, text,
+        autorenew_cancel_confirm_kb(key_id, remove_saved_method=not autorenew_active),
+        photo=AUTO_RENEWAL,
+    )
 
 
 async def _run_billing_change_under_lease(user_id: int, operation):
@@ -916,7 +930,7 @@ async def _run_billing_change_under_lease(user_id: int, operation):
 
 @router.callback_query(F.data.startswith("autorenew_unbind_confirm:"))
 async def cb_autorenew_unbind_confirm(callback: CallbackQuery, bot: Bot):
-    """Disable auto-renew. Paid access is preserved until the period ends."""
+    """Unlink the saved payment method while preserving any paid access."""
     await safe_answer(callback)
     parts = callback.data.split(":")
     key_id = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 0
@@ -925,22 +939,27 @@ async def cb_autorenew_unbind_confirm(callback: CallbackQuery, bot: Bot):
     from database import unlink_auto_renew_payment_method
     from aiogram.types import InlineKeyboardMarkup
 
-    try:
-        res = await _run_billing_change_under_lease(
-            user_id,
-            lambda: unlink_auto_renew_payment_method(user_id, key_id if key_id > 0 else None),
+    async def unlink_saved_method():
+        sub, _, _ = await _load_autorenew_context(user_id, key_id)
+        result = await unlink_auto_renew_payment_method(
+            user_id, key_id if key_id > 0 else None,
         )
+        return {**result, "was_active_before": bool(sub and sub.get("status") == "active")}
+
+    try:
+        res = await _run_billing_change_under_lease(user_id, unlink_saved_method)
     except Exception:
         logger.exception("Cannot safely unlink recurring payment method for user %d", user_id)
         await send_or_edit(
             bot, callback,
-            "Не удалось подтвердить отключение автопродления. "
+            "Не удалось подтвердить изменение способа оплаты. "
             "Проверьте статус подписки и повторите попытку.",
             key_settings_kb(key_id) if key_id > 0 else back_to_menu(),
             photo=AUTO_RENEWAL,
         )
         return
 
+    was_active = bool(res.pop("was_active_before", False))
     expiry_str = ""
     if res.get("expires_at"):
         expiry_str = fmt_date(res["expires_at"])
@@ -954,9 +973,10 @@ async def cb_autorenew_unbind_confirm(callback: CallbackQuery, bot: Bot):
     if not res.get("unlinked"):
         text = "Для этой подписки сохранённый способ оплаты не найден. Проверьте настройки других подписок."
     else:
+        title = "Автопродление отключено" if was_active else "Сохранённый способ оплаты удалён"
         text = (
-            "<b>Автопродление отключено</b>\n\n"
-            "По отключённому автопродлению новых списаний не будет. Проверьте настройки других подписок.\n"
+            f"<b>{title}</b>\n\n"
+            "Новых автоматических списаний не будет. Проверьте настройки других подписок.\n"
             f"{keep_line}\n\n"
             "Автопродление можно подключить снова при следующей оплате через ЮKassa."
         )
@@ -1097,9 +1117,13 @@ async def _open_connect_page(callback: CallbackQuery, key_id: int | None = None)
     if callback.message:
         await callback.message.answer(
             "Откройте страницу подключения:",
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
-                InlineKeyboardButton(text="Подключить VPN", url=url),
-            ]]),
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="Подключить VPN", url=url, style="primary")],
+                *(
+                    [[InlineKeyboardButton(text="TikTok на iPhone", callback_data=f"key_tiktok:{int(key['id'])}")]]
+                    if key and int(key.get("expiry") or 0) > int(time.time()) else []
+                ),
+            ]),
         )
 
 
@@ -1148,7 +1172,7 @@ async def cb_tiktok_iphone_guide(callback: CallbackQuery, bot: Bot):
     keyboard = InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(text="← К подписке", callback_data=f"key_info:{key_id}")
     ]])
-    await send_or_edit(bot, callback, text, keyboard, photo=KEY)
+    await send_or_edit(bot, callback, text, keyboard, photo=IPHONE)
 
 
 # ---------------------------------------------------------------------------
