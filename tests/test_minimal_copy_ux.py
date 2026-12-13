@@ -43,7 +43,8 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             ["tariff_3_2", "tariff_3_5", "tariff_3_10"],
         )
         self.assertIn("✓ 5 устройств", next(button.text for row in checkout.inline_keyboard for button in row if button.callback_data == "tariff_3_5"))
-        self.assertIn("checkout_payment", actions(checkout))
+        self.assertIn("promo_enter", actions(checkout))
+        self.assertNotIn("checkout_payment", actions(checkout))
 
     def test_provider_selection_uses_direct_payment_urls(self):
         kb = payment_provider_kb(129, {
