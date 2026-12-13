@@ -72,7 +72,8 @@ def _bonus_tier_lines() -> str:
     lines = []
     for minimum, maximum, months in AD_BONUS_TIERS:
         count_range = f"{minimum}–{maximum}" if maximum is not None else f"от {minimum}"
-        lines.append(f"{count_range} подписчиков — {months} {month_word(months)}")
+        reward = "год" if months == 12 else f"{months} {month_word(months)}"
+        lines.append(f"{count_range} подписчиков — {reward}")
     return "\n".join(lines)
 
 
