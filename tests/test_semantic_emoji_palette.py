@@ -85,14 +85,14 @@ class SemanticPremiumEmojiTests(unittest.TestCase):
                 self.assertEqual(icons[1:], [ICON_IDS["gift"]] * 3)
                 self.assertEqual(
                     [marked[f"tariff_{m}_{devices}"].style for m in (1, 3, 6, 12)],
-                    [None, None, None, None],
+                    ["success", "success", "success", "success"],
                 )
                 self.assertIn("₽", marked[f"tariff_3_{devices}"].text)
                 self.assertNotIn("🎁", marked[f"tariff_3_{devices}"].text)
 
     def test_payment_methods_have_separate_branded_icons(self):
         with patch.dict(os.environ, {"BOT_PREMIUM_BUTTON_ICONS": "1"}):
-            marked = by_callback(payment_kb(316, 120))
+            marked = by_callback(payment_kb(237, 90))
         for cb, role in (("pay_stars", "stars"), ("pay_yookassa", "card"), ("pay_crypto", "crypto")):
             self.assertEqual(marked[cb].icon_custom_emoji_id, ICON_IDS[role])
         self.assertEqual(len({marked[cb].icon_custom_emoji_id for cb in ("pay_stars", "pay_yookassa", "pay_crypto")}), 3)
@@ -111,7 +111,7 @@ class SemanticPremiumEmojiTests(unittest.TestCase):
 
     def test_secondary_action_keeps_neutral_style(self):
         button = themed_button(text="Тарифы", callback_data="buy_vpn", style=None)
-        self.assertIsNone(button.style)
+        self.assertEqual(button.style, "success")
 
     def test_delivery_and_platform_guide_prioritize_connection(self):
         with (patch("app_links.APP_CONNECT_PAGE_URL", "https://example.test"),

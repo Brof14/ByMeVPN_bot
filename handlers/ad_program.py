@@ -179,14 +179,21 @@ async def cb_ad_program(callback: CallbackQuery, bot: Bot, state: FSMContext):
         "Сохраните публикацию на 30 дней. Бонус начислим после проверки поста; "
         "его размер зависит от числа подписчиков."
     )
-    kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="Начать · указать канал", callback_data="ad_check_channel")],
-        [InlineKeyboardButton(text="Мои заявки", callback_data="ad_my_applications")],
-        [InlineKeyboardButton(text="Размер бонуса", callback_data="ad_bonus_tiers")],
+    try:
+        applications = await get_user_ad_applications(user_id)
+    except Exception:
+        logger.exception("Could not load ad applications for user %s", user_id)
+        applications = []
+    rows = [
+        [InlineKeyboardButton(text="Начать · указать канал", callback_data="ad_check_channel", style="primary")],
+    ]
+    if applications:
+        rows.append([InlineKeyboardButton(text="Мои заявки", callback_data="ad_my_applications")])
+    rows.extend([
+        [InlineKeyboardButton(text="Размер бонуса", callback_data="ad_bonus_tiers", style="success")],
         [InlineKeyboardButton(text="← Назад", callback_data="free_vpn")],
     ])
-
-    await send_with_photo(bot, callback, text, kb)
+    await send_with_photo(bot, callback, text, InlineKeyboardMarkup(inline_keyboard=rows))
 
 
 @router.callback_query(F.data == "ad_bonus_tiers")

@@ -25,13 +25,13 @@ class TariffDesignTests(unittest.TestCase):
     def test_tariffs_show_monthly_rates_and_highlight_bonus_months(self):
         keyboard = tariff_selection_kb(devices=2)
         labels = {b.callback_data: b.text for b in buttons(keyboard)}
-        self.assertIn("3+1 мес.", labels["tariff_3_2"])
-        self.assertIn("6+2 мес.", labels["tariff_6_2"])
-        self.assertIn("12+3 мес.", labels["tariff_12_2"])
+        self.assertIn("3 мес.", labels["tariff_3_2"])
+        self.assertIn("6 мес.", labels["tariff_6_2"])
+        self.assertIn("12 мес.", labels["tariff_12_2"])
         self.assertIn("59 ₽/мес.", labels["tariff_12_2"])
         discounted = {b.callback_data: b.text for b in buttons(tariff_selection_kb(devices=2, discount_percent=100))}
         self.assertNotIn("Выгоднее", discounted["tariff_12_2"])
-        self.assertIn("· 316 ₽", labels["tariff_3_2"])
+        self.assertIn("· 237 ₽", labels["tariff_3_2"])
         with patch.dict(os.environ, {"BOT_PREMIUM_BUTTON_ICONS": "1"}):
             premium = tariff_selection_kb(devices=2)
         bonus_buttons = [b for b in buttons(premium) if b.callback_data and b.callback_data.startswith("tariff_") and not b.callback_data.startswith("tariff_1_")]
@@ -44,7 +44,7 @@ class TariffDesignTests(unittest.TestCase):
     def test_device_allowance_is_selected_on_checkout_not_tariff_list(self):
         keyboard = tariff_selection_kb(devices=2)
         self.assertFalse(any((b.callback_data or "").startswith("devtier_") for b in buttons(keyboard)))
-        checkout = payment_kb(316, 120, devices=5, months=3)
+        checkout = payment_kb(297, 90, devices=5, months=3)
         labels = {b.callback_data: b.text for b in buttons(checkout)}
         self.assertEqual(labels["tariff_3_5"], "✓ 5 устр.")
         self.assertIn("tariff_3_2", labels)
@@ -58,9 +58,9 @@ class TariffDesignTests(unittest.TestCase):
         )
 
     def test_crypto_has_no_bitcoin_character(self):
-        keyboard = payment_kb(316, 120, devices=2)
+        keyboard = payment_kb(237, 90, devices=2)
         crypto = next(b for b in buttons(keyboard) if b.callback_data == "pay_crypto")
-        self.assertEqual(crypto.text, "CryptoBot · 316 ₽")
+        self.assertEqual(crypto.text, "CryptoBot · 237 ₽")
         self.assertEqual(buttons(keyboard)[-1].text, "← Назад")
 
     def test_back_is_always_last_separate_row(self):

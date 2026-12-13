@@ -23,7 +23,7 @@ from aiogram.types import (
 from constants import (
     PRICE_CONFIG, PERIOD_LABELS, TRIAL_DAYS,
     VALID_DEVICE_LIMITS, DEFAULT_DEVICE_LIMIT, DEVICE_CONFIG,
-    TARIFF_BONUS_MONTHS, get_price_for_months, get_monthly_display, validate_device_limit,
+    get_price_for_months, get_monthly_display, validate_device_limit,
 )
 from config import PRICE_1_MONTH, DAYS_1M
 from states import BuyFlow, PromoFlow
@@ -111,8 +111,7 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
     )
     text = f"<b>{title}</b>\n\n{instruction}"
     if promo_binding in (1, 3, 6, 12):
-        bonus = TARIFF_BONUS_MONTHS[promo_binding]
-        term = f"{promo_binding}+{bonus}" if bonus else "1"
+        term = str(promo_binding)
         text += f"\n\nПромокод: тариф {term} мес."
     return text
 
@@ -122,8 +121,7 @@ def _checkout_summary_text(data: dict) -> str:
     months = int(data["months"])
     devices = int(data["devices"])
     price_rub = int(data["price_rub"])
-    bonus = TARIFF_BONUS_MONTHS[months]
-    term = f"{months}+{bonus} мес." if bonus else "1 месяц"
+    term = "1 месяц" if months == 1 else f"{months} месяца" if months in (2, 3, 4) else f"{months} месяцев"
     actual_days = int(data.get("days") or get_price_for_months(months, devices)[1])
     standard_days = get_price_for_months(months, devices)[1]
     if actual_days != standard_days:
@@ -145,37 +143,40 @@ def _checkout_summary_text(data: dict) -> str:
 
 
 def _payment_method_text(data: dict) -> str:
-    """Explain recurring billing only at the moment the customer chooses a provider."""
+    """Show the order total and recurring terms in short, separated blocks."""
     months = int(data["months"])
     devices = int(data["devices"])
     price_rub = int(data["price_rub"])
     recurring_price, recurring_days = get_price_for_months(months, devices)
-    bonus = TARIFF_BONUS_MONTHS[months]
-    term = f"{months}+{bonus} мес." if bonus else "1 месяц"
+    term = "1 месяц" if months == 1 else f"{months} месяца" if months in (2, 3, 4) else f"{months} месяцев"
     actual_days = int(data.get("days") or recurring_days)
     if actual_days != recurring_days:
         term += f" · {actual_days} дней с промокодом"
     lines = [
-        "<b>Способ оплаты</b>",
+        "<b>Выберите способ оплаты</b>",
         "",
+        "<blockquote>",
         f"Срок: <b>{term}</b>",
         f"Устройств: <b>{devices}</b>",
-        f"К оплате: <b>{price_rub} ₽</b>",
+        f"К оплате сейчас: <b>{price_rub} ₽</b>",
+        "</blockquote>",
         "",
-        "При оплате через ЮKassa включается автопродление. После окончания срока "
-        f"будет списываться <b>{recurring_price} ₽ каждые {recurring_days} дней</b>. "
-        "Отключить его можно в настройках подписки.",
-        "Stars и CryptoBot — без автопродления (разовая оплата).",
+        (
+            "<b>ЮKassa</b> — автопродление. После окончания срока будет списываться "
+            f"<b>{recurring_price} ₽ каждые {recurring_days} дней</b>. Отключить его можно в настройках подписки."
+            if data.get("yookassa_recurring", True)
+            else "<b>ЮKassa</b> — разовая оплата. Автопродление для этого платежа недоступно."
+        ),
+        "<b>Telegram Stars и CryptoBot</b> — разовая оплата без автопродления.",
         "",
         "Продолжая, вы принимаете "
-        "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a> "
-        "и <a href='https://telegra.ph/Soglashenie-ob-avtomaticheskom-prodlenii-podpiski-ByMeVPN-10-25'>условия автопродления</a> "
-        "(для ЮKassa). "
-        "<a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>Политика конфиденциальности</a>.",
+        "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a>, "
+        "<a href='https://telegra.ph/Soglashenie-ob-avtomaticheskom-prodlenii-podpiski-ByMeVPN-10-25'>условия автопродления</a> "
+        "(для ЮKassa) и <a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a>.",
     ]
     original = int(data.get("original_price") or price_rub)
     if original > price_rub:
-        lines.insert(4, f"Без промокода: <s>{original} ₽</s>")
+        lines.insert(6, f"Без промокода: <s>{original} ₽</s>")
     return "\n".join(lines)
 
 
@@ -184,8 +185,7 @@ def _checkout_confirmation_text(data: dict) -> str:
     months = int(data["months"])
     devices = int(data["devices"])
     price_rub = int(data["price_rub"])
-    bonus = TARIFF_BONUS_MONTHS[months]
-    term = f"{months}+{bonus} мес." if bonus else "1 месяц"
+    term = "1 месяц" if months == 1 else f"{months} месяца" if months in (2, 3, 4) else f"{months} месяцев"
     recurring_price, recurring_days = get_price_for_months(months, devices)
     actual_days = int(data.get("days") or recurring_days)
     if actual_days != recurring_days:
@@ -558,6 +558,127 @@ async def _get_checkout_params(state: FSMContext, user_id: int) -> dict | None:
     }
 
 
+def _provider_link_cache_key(params: dict) -> str:
+    """Bind cached URLs to the exact confirmed order and recurring-consent choice."""
+    values = [
+        int(params["price_rub"]), int(params["days"]), int(params["months"]),
+        int(params["devices"]), str(params.get("promo_code") or ""),
+        int(params.get("renew_key_id") or 0),
+        bool(params.get("autorenew_enabled", True)),
+    ]
+    return hashlib.sha256(json.dumps(values, separators=(",", ":")).encode()).hexdigest()
+
+
+async def _prepare_provider_payment_links(
+    bot: Bot, user_id: int, params: dict,
+) -> tuple[dict[str, str], bool, list[str]]:
+    """Create and persist provider invoices before exposing direct URL buttons.
+
+    A URL is returned only after the provider invoice can be reconciled locally.
+    Stars carry a self-validating immutable payload; its successful update is
+    recorded idempotently by the existing payment handler.
+    """
+    price_rub = int(params["price_rub"])
+    days = int(params["days"])
+    months = int(params["months"])
+    devices = int(params["devices"])
+    promo_code = str(params.get("promo_code") or "")
+    renew_key_id = params.get("renew_key_id")
+    links: dict[str, str] = {}
+    unavailable: list[str] = []
+    user_id = int(user_id)
+
+    next_charge_rub, next_charge_days = get_price_for_months(months, devices)
+    save_method = bool(params.get("autorenew_enabled", True))
+    fingerprint = hashlib.sha256(json.dumps(
+        [price_rub, days, months, devices, promo_code, renew_key_id or 0, save_method],
+        separators=(",", ":"), ensure_ascii=False,
+    ).encode("utf-8")).hexdigest()
+
+    # YooKassa invoice: reuse the existing cross-worker lease and durable pending ledger.
+    from database import claim_yookassa_checkout_attempt, release_yookassa_checkout_attempt
+    lease = None
+    try:
+        lease = await claim_yookassa_checkout_attempt(user_id, fingerprint)
+        if lease:
+            created = await create_yookassa_payment(
+                price_rub, f"ByMeVPN {days} дней ({devices} устр.)", user_id,
+                days, devices, promo_code=promo_code, months=months,
+                extra_metadata={
+                    **({"key_id": renew_key_id} if renew_key_id else {}),
+                    **({
+                        "auto_renew_consent": "1",
+                        "auto_renew_recurring_price_rub": str(next_charge_rub),
+                        "auto_renew_recurring_days": str(next_charge_days),
+                    } if save_method else {}),
+                },
+                save_payment_method=save_method,
+                return_payment_details=True,
+                idempotency_key=lease["idempotency_key"],
+            )
+            if isinstance(created, dict) and created.get("payment_url"):
+                links["yookassa"] = str(created["payment_url"])
+                params["yookassa_recurring"] = bool(created.get("recurring_requested", save_method))
+            elif isinstance(created, str) and created:
+                links["yookassa"] = created
+                params["yookassa_recurring"] = save_method
+            else:
+                unavailable.append("ЮKassa")
+        else:
+            unavailable.append("ЮKassa")
+    except Exception as exc:
+        logger.warning("Could not prepare YooKassa link for %s (%s)", user_id, type(exc).__name__)
+        unavailable.append("ЮKassa")
+    finally:
+        if lease:
+            try:
+                await release_yookassa_checkout_attempt(user_id, lease["token"])
+            except Exception:
+                logger.exception("Could not release YooKassa invoice lease for %s", user_id)
+
+    # Telegram Stars invoice link. Payload is immutable and validated at pre-checkout.
+    try:
+        issued_at = int(time.time())
+        payload = f"stars_{user_id}_{days}_{devices}_{months}_{promo_code}_{issued_at}"
+        stars_url = await bot.create_invoice_link(
+            title=f"ByMeVPN — {days} дней",
+            description=f"Подписка на {days} дней, до {devices} устройств",
+            payload=payload,
+            provider_token="",
+            currency="XTR",
+            prices=[LabeledPrice(label=f"VPN на {days} дней", amount=price_rub)],
+        )
+        if stars_url:
+            links["stars"] = str(stars_url)
+        else:
+            unavailable.append("Telegram Stars")
+    except Exception as exc:
+        logger.warning("Could not prepare Stars invoice link for %s (%s)", user_id, type(exc).__name__)
+        unavailable.append("Telegram Stars")
+
+    # CryptoBot invoice: persist its ID before making the URL visible.
+    try:
+        result = await create_crypto_payment(
+            price_rub, f"ByMeVPN {days} дней ({devices} устр.)", user_id,
+            days, devices, promo_code=promo_code,
+        )
+        if result:
+            url, invoice_id = result
+            from database import add_crypto_pending
+            await add_crypto_pending(
+                invoice_id, user_id, days, devices, price_rub,
+                payload=crypto_invoice_payload(user_id, days, devices, promo_code),
+            )
+            links["cryptobot"] = str(url)
+        else:
+            unavailable.append("CryptoBot")
+    except Exception as exc:
+        logger.warning("Could not prepare CryptoBot link for %s (%s)", user_id, type(exc).__name__)
+        unavailable.append("CryptoBot")
+
+    return links, bool(params.get("yookassa_recurring", save_method)), unavailable
+
+
 @router.callback_query(F.data == "checkout_payment")
 async def cb_checkout_payment(callback: CallbackQuery, bot: Bot, state: FSMContext):
     """Validate the displayed quote again before exposing payment providers."""
@@ -568,12 +689,58 @@ async def cb_checkout_payment(callback: CallbackQuery, bot: Bot, state: FSMConte
     if not params:
         await _ask_tariff_again(bot, callback)
         return
-    data = {**(await state.get_data()), **params}
+    state_data = await state.get_data()
+    data = {**state_data, **params}
+    cache_key = _provider_link_cache_key(params)
+    cached_links = state_data.get("provider_links") or {}
+    cached_until = int(state_data.get("provider_links_expires_at") or 0)
+    if (
+        cached_links
+        and state_data.get("provider_links_cache_key") == cache_key
+        and cached_until > int(time.time())
+    ):
+        links = {str(k): str(v) for k, v in cached_links.items() if v}
+        recurring_enabled = bool(state_data.get("provider_yookassa_recurring", True))
+        unavailable = []
+    else:
+        links, recurring_enabled, unavailable = await _prepare_provider_payment_links(
+            bot, callback.from_user.id, params,
+        )
+        if links:
+            await state.update_data(
+                provider_links=links,
+                provider_links_cache_key=cache_key,
+                provider_links_expires_at=int(time.time()) + 50 * 60,
+                provider_yookassa_recurring=recurring_enabled,
+            )
+    data["yookassa_recurring"] = recurring_enabled
+    if not links:
+        await send_with_photo(
+            bot, callback,
+            "Не удалось подготовить способы оплаты. Попробуйте позже или обратитесь в поддержку.",
+            InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="Повторить", callback_data="checkout_payment", style="primary")],
+                [InlineKeyboardButton(text="Поддержка", url=support_url("payment"), style="success")],
+                [InlineKeyboardButton(text="← Изменить параметры", callback_data="checkout_edit", style="success")],
+            ]),
+            photo=PAYMENT,
+        )
+        return
+    notice = ""
+    if unavailable:
+        notice = "\n\nВременно недоступно: " + ", ".join(unavailable) + "."
     await send_with_photo(
-        bot, callback, _payment_method_text(data),
-        payment_provider_kb(int(params["price_rub"])),
+        bot, callback, _payment_method_text(data) + notice,
+        payment_provider_kb(int(params["price_rub"]), links),
         photo=PAYMENT,
     )
+    from database import log_analytics_event
+    for provider in links:
+        await log_analytics_event(
+            callback.from_user.id, "payment_link_prepared",
+            tariff=f"{params['months']}m", devices=params["devices"],
+            amount=params["price_rub"], payment_provider=provider,
+        )
 
 
 @router.callback_query(F.data == "checkout_edit")

@@ -42,7 +42,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
                     self.assertNotIn("Полная сумма указана", text)
 
     def test_tariff_copy_preserves_promo_duration_suffix(self):
-        self.assertIn("Промокод: тариф 3+1 мес.", _tariff_intro(2, promo_binding=3))
+        self.assertIn("Промокод: тариф 3 мес.", _tariff_intro(2, promo_binding=3))
 
     async def test_bot_identity_helper_uses_aiogram_cache_when_available(self):
         from utils import get_cached_bot_info
@@ -356,7 +356,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         menu = main_menu_with_keys(trial_used=True)
         self.assertEqual(
             [b.text for row in menu.inline_keyboard for b in row],
-            ["Моя подписка", "Тарифы", "Бонусы", "О сервисе", "Поддержка"],
+            ["Моя подписка", "Тарифы", "Бесплатные дни", "О сервисе", "Поддержка"],
         )
 
     def test_tariff_screen_shows_terms_without_device_tier_controls(self):
@@ -382,9 +382,9 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(rows[-1][1].callback_data, "support")
             buttons = [button for row in rows for button in row]
             by_action = {button.callback_data: button for button in buttons}
-            self.assertIsNone(by_action["about"].style)
-            self.assertIn(by_action["buy_vpn"].style, {None, "primary"})
-            self.assertIsNone(by_action["free_vpn"].style)
+            self.assertEqual(by_action["about"].style, "success")
+            self.assertIn(by_action["buy_vpn"].style, {"success", "primary"})
+            self.assertEqual(by_action["free_vpn"].style, "success")
         menu = main_menu_with_keys()
         self.assertEqual([len(row) for row in menu.inline_keyboard], [1, 1, 1, 2])
         self.assertEqual(menu.inline_keyboard[0][0].style, "primary")
@@ -414,7 +414,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         text = send.call_args.args[2]
         markup = send.call_args.args[3]
         buttons = [button for row in markup.inline_keyboard for button in row]
-        self.assertIn("Пригласивший получает <b>+15 дней</b>", text)
+        self.assertIn("друг впервые запустит бота по вашей ссылке", text)
         self.assertNotIn("друг получает +15 дней", text.casefold())
         self.assertIn("вернитесь сюда", text)
         self.assertEqual(len(buttons), 4)
@@ -580,10 +580,10 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             if button.callback_data and button.callback_data.startswith("tariff_")
         ]
         three_months = next(button for button in tariff_buttons if button.callback_data == "tariff_3_2")
-        self.assertIn("3+1 мес. — 79 ₽/мес. · 316 ₽", three_months.text)
+        self.assertIn("3 мес. — 79 ₽/мес. · 237 ₽", three_months.text)
         self.assertEqual(three_months.icon_custom_emoji_id, "6023826881160157558")
-        self.assertIsNone(three_months.style)
-        self.assertEqual([button.style for button in tariff_buttons], [None, None, None, None])
+        self.assertEqual(three_months.style, "success")
+        self.assertEqual([button.style for button in tariff_buttons], ["success", "success", "success", "success"])
 
     async def test_saved_sbp_method_without_title_is_still_manageable(self):
         sub = {
