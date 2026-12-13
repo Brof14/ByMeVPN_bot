@@ -156,9 +156,9 @@ async def cb_partner_referrals_list(callback: CallbackQuery, bot: Bot):
         ):
             days = max(0, int(user.get("bonus_days_awarded") or 0))
             signup_status = (
-                "<b>+15 дней начислены</b>"
+                f"Начислено: <b>+{days} дней</b>."
                 if user.get("signup_bonus_awarded")
-                else "Регистрация учтена · начисление проверяется"
+                else "Регистрация учтена · начисление проверяется."
             )
             payment_count = int(user.get("payment_count") or 0)
             cash_earned = int(user.get("cash_earned_rub") or 0)
@@ -169,7 +169,7 @@ async def cb_partner_referrals_list(callback: CallbackQuery, bot: Bot):
             )
             lines.append(
                 f"\n<b>#{index} · {format_timestamp(user['registration_date'])[:10]}</b>\n"
-                f"Начислено: <b>+{days} дней</b>.\n{payment_status}"
+                f"{signup_status}\n{payment_status}"
             )
         lines.append(f"\nВсего начислено за приглашения: {total_days} дней.")
         text = "\n".join(lines)
