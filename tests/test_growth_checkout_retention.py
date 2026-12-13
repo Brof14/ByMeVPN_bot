@@ -20,8 +20,8 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         with patch.dict("os.environ", {"BOT_PREMIUM_BUTTON_ICONS": "0"}):
             kb = tariff_selection_kb(devices=10)
         expected = [
-            ("tariff_1_10", "1 мес. — 129 ₽"),
-            ("tariff_3_10", "3 мес. — 119 ₽/мес. · 357 ₽"),
+            ("tariff_1_10", "1 месяц — 129 ₽"),
+            ("tariff_3_10", "3 месяца — 119 ₽/мес. · 357 ₽"),
             ("tariff_6_10", "6 мес. — 109 ₽/мес. · 654 ₽"),
             ("tariff_12_10", "12 мес. — 99 ₽/мес. · 1 188 ₽"),
             ("back_to_menu", "← Назад"),
@@ -39,7 +39,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         )
         intro = _tariff_intro(10, renewal=True)
         self.assertIn("<b>Продление подписки</b>", intro)
-        self.assertIn("Текущий лимит сохранится — до 10 устройств.", intro)
+        self.assertIn("Лимит до 10 устройств сохранится.", intro)
         self.assertNotIn("3+1", intro)
         self.assertEqual(len(kb.inline_keyboard), 5)
 
@@ -51,14 +51,14 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
             "checkout_autorenew_disclosed": True, "autorenew_enabled": True,
         }
         text = _checkout_confirmation_text(base)
-        self.assertIn("3 месяца", text)
+        self.assertIn("Срок подписки: <b>90 дней</b>", text)
         self.assertIn("237 ₽", text)
         self.assertIn("90 дней", text)
         self.assertIn("237 ₽ каждые 90 дней", text)
         self.assertIn("условия автопродления", text)
         self.assertIn("Политика конфиденциальности", text)
         legacy_display = _checkout_confirmation_text({**base, "autorenew_enabled": False})
-        self.assertIn("При оплате через ЮKassa включается автопродление", legacy_display)
+        self.assertIn("ЮKassa — автоматическое списание", legacy_display)
 
     def test_promo_disclosure_shows_regular_future_billing_amount(self):
         from handlers.buy import _checkout_confirmation_text
