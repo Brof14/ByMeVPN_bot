@@ -142,8 +142,9 @@ def authorized_user_menu() -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     kb.row(InlineKeyboardButton(text="Моя подписка", callback_data="my_keys", style="primary"))
     kb.row(InlineKeyboardButton(text="Тарифы", callback_data="buy_vpn"))
+    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="success"))
     kb.row(
-        InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="success"),
+        InlineKeyboardButton(text="О сервисе", callback_data="about"),
         InlineKeyboardButton(text="Поддержка", callback_data="support"),
     )
     return kb.as_markup()
