@@ -330,7 +330,7 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
     subscription_url = k.get("key", "")
     device_limit = int(k.get("limit_ip") or 0)
     # Show the purchased allowance only. Never expose a "used of total" counter.
-    device_lines = [f"Лимит устройств: <b>до {device_limit}</b>"] if device_limit else []
+    device_lines = [f"Можно подключить: <b>до {device_limit} устройств</b>"] if device_limit else []
 
     all_keys = await get_user_keys(user_id)
     has_history = any(
@@ -345,9 +345,8 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
             "дня" if days % 10 in (2, 3, 4) and days % 100 not in (12, 13, 14)
             else "дней"
         )
-        status_lines.append(f"Осталось: <b>{days} {word}</b>")
-    expiry_label = "Действует до" if active else "Истекла"
-    status_lines.append(f"{expiry_label}: <b>{fmt_expiry_msk(k['expiry'])}</b>")
+        status_lines.append(f"До окончания: <b>{days} {word}</b>")
+    status_lines.append(f"{('Дата окончания' if active else 'Дата окончания подписки')}: <b>{fmt_expiry_msk(k['expiry'])}</b>")
     device_text = "\n".join(device_lines)
     text = "\n".join(status_lines)
     if device_text:
@@ -391,16 +390,16 @@ async def _key_devices_view(user_id: int, key: dict, page: int = 0) -> tuple[str
         if not device.get("model"):
             device["model"] = str(device.get("os") or "Устройство")
     if info.get("limit_hwid"):
-        allowance_line = f"Лимит тарифа: <b>до {int(info['limit_hwid'])} устройств</b>"
+        allowance_line = f"По вашему тарифу: <b>до {int(info['limit_hwid'])} устройств</b>"
     else:
         allowance_line = "Лимит тарифа определяется выбранной подпиской."
     lines = [
         "<b>Устройства</b>",
         allowance_line,
-        "Каждое подключённое устройство занимает одно место в лимите.",
+        "Каждое устройство с активным подключением занимает одно место. Удалите старое устройство, чтобы освободить место.",
     ]
     if devices:
-        lines.extend(["", "Выберите устройство для управления."])
+        lines.extend(["", "Ниже — устройства, использующие вашу подписку. Выберите нужное, чтобы посмотреть сведения или отключить его."])
         pages = max(1, (len(devices) + 9) // 10)
         if pages > 1:
             lines.append(f"Страница {min(page + 1, pages)} из {pages}")
@@ -474,8 +473,8 @@ async def cb_key_device(callback: CallbackQuery, bot: Bot):
             f"🔗 {name}\n"
             f"⚙️ Система: {escape(system or 'не определена')}\n"
             f"🕒 Последняя активность: {last_seen}\n\n"
-            "Не узнаёте устройство? Обратитесь в поддержку. "
-            "Для освобождения места удалите старое устройство из списка."
+            "Не узнаёте это устройство? Удалите его, чтобы закрыть ему доступ и освободить место в лимите. "
+            "Если нужна помощь, напишите в поддержку."
         )
         await send_or_edit(bot, callback, text, key_device_detail_kb(key_id, device_id), photo=DEVICES)
     except Exception:

@@ -69,7 +69,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
     def test_renewal_intro_is_one_instruction(self):
         self.assertEqual(
             _tariff_intro(10, renewal=True),
-            "<b>Продление подписки</b>\n\nВыберите срок продления. Сохранится лимит: 10 устройств.",
+            "<b>Продление подписки</b>\n\nВыберите срок продления. Лимит останется прежним: до 10 устройств.",
         )
 
     def test_full_checkout_discloses_recurring_charge_and_documents(self):
@@ -90,9 +90,9 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             "months": 3, "devices": 5, "price_rub": 297, "days": 90,
         })
         self.assertIn("3 месяца", message)
-        self.assertIn("Устройств: <b>5</b>", message)
-        self.assertIn("К оплате сейчас: <b>297 ₽</b>", message)
-        self.assertIn("297 ₽ каждые 90 дней", message)
+        self.assertIn("Лимит устройств: <b>до 5</b>", message)
+        self.assertIn("Сейчас к оплате: <b>297 ₽</b>", message)
+        self.assertIn("297 ₽ за следующие 90 дней", message)
         self.assertIn("<blockquote>", message)
 
     def test_promo_discount_does_not_change_future_billing_disclosure(self):
@@ -187,7 +187,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIs(send.await_args.args[1], callback)
         self.assertEqual(send.await_args.kwargs["photo"], PAYMENT)
         self.assertIn("Подтверждение подписки", send.await_args.args[2])
-        self.assertIn("Устройств по тарифу", send.await_args.args[2])
+        self.assertIn("Лимит устройств", send.await_args.args[2])
         self.assertIn("checkout_payment", actions(send.await_args.args[3]))
 
     async def test_text_callback_edits_existing_message_without_link_preview(self):

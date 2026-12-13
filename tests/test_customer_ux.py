@@ -36,7 +36,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
                     text = _tariff_intro(devices, renewal=renewal)
                     self.assertIn("<b>Продление подписки</b>" if renewal else "<b>Тарифы ByMeVPN</b>", text)
                     if renewal:
-                        self.assertIn(f"Сохранится лимит: {devices} устройств.", text)
+                        self.assertIn(f"Лимит останется прежним: до {devices} устройств.", text)
                     else:
                         self.assertIn("Цена указана для 2 устройств", text)
                     self.assertNotIn("Полная сумма указана", text)
@@ -272,8 +272,8 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             send.await_args.args[2],
             "<b>Подписка активна</b>\n\n"
-            "Осталось <b>1 день</b>\n"
-            "Устройств по тарифу: <b>2</b>",
+            "До окончания: <b>1 день</b>\n"
+            "Лимит устройств: <b>до 2</b>",
         )
         first_button = send.await_args.args[3].inline_keyboard[0][0]
         self.assertEqual(first_button.text, "Моя подписка")
@@ -382,9 +382,9 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(rows[-1][1].callback_data, "support")
             buttons = [button for row in rows for button in row]
             by_action = {button.callback_data: button for button in buttons}
-            self.assertEqual(by_action["about"].style, "success")
-            self.assertIn(by_action["buy_vpn"].style, {"success", "primary"})
-            self.assertEqual(by_action["free_vpn"].style, "success")
+            self.assertEqual(by_action["about"].style, "primary")
+            self.assertEqual(by_action["buy_vpn"].style, "primary")
+            self.assertEqual(by_action["free_vpn"].style, "primary")
         menu = main_menu_with_keys()
         self.assertEqual([len(row) for row in menu.inline_keyboard], [1, 1, 1, 2])
         self.assertEqual(menu.inline_keyboard[0][0].style, "primary")
@@ -524,7 +524,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("key_delete:9", actions)
         self.assertIn("key_reissue_confirm:9", actions)
         reissue = next(button for row in markup.inline_keyboard for button in row if button.callback_data == "key_reissue_confirm:9")
-        self.assertEqual(reissue.text, "Безопасность · перевыпустить ссылку")
+        self.assertEqual(reissue.text, "Обновить ссылку подписки")
         self.assertIsNone(reissue.url)
         self.assertIn("manage_payment_methods:9", actions)
         self.assertIn("key_history", [
@@ -550,12 +550,12 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
 
         text = send.call_args.args[2]
         self.assertIn("<b>Партнёрская программа</b>", text)
-        self.assertIn("+15 дней", text)
-        self.assertIn("<b>50%</b>", text)
-        self.assertIn("оплаты в рублях", text)
+        self.assertIn("15 бесплатных дней", text)
+        self.assertIn("<b>50% с оплат</b>", text)
+        self.assertIn("платежа друга в рублях", text)
         self.assertNotIn("Бонусами начислено:", text)
-        self.assertIn("Приглашено: <b>1</b> · оплатили: <b>1</b>", text)
-        self.assertIn("Доступно к выводу: <b>0 ₽</b>", text)
+        self.assertIn("Регистраций по ссылке: <b>1</b> · оплатили: <b>1</b>", text)
+        self.assertIn("Партнёрский баланс: <b>0 ₽</b>", text)
         buttons = [b for row in send.call_args.args[3].inline_keyboard for b in row]
         copied = next(b for b in buttons if b.text == "Скопировать ссылку")
         self.assertEqual(copied.copy_text.text, "https://t.me/ByMeVPNbot?start=123")
@@ -582,8 +582,8 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         three_months = next(button for button in tariff_buttons if button.callback_data == "tariff_3_2")
         self.assertIn("3 мес. — 79 ₽/мес. · 237 ₽", three_months.text)
         self.assertEqual(three_months.icon_custom_emoji_id, "6023826881160157558")
-        self.assertEqual(three_months.style, "success")
-        self.assertEqual([button.style for button in tariff_buttons], ["success", "success", "success", "success"])
+        self.assertEqual(three_months.style, "primary")
+        self.assertEqual([button.style for button in tariff_buttons], ["primary", "primary", "primary", "primary"])
 
     async def test_saved_sbp_method_without_title_is_still_manageable(self):
         sub = {

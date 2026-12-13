@@ -243,7 +243,7 @@ def _remaining_days_label(expiry: int) -> str:
     word = "день" if days % 10 == 1 and days % 100 != 11 else (
         "дня" if days % 10 in (2, 3, 4) and days % 100 not in (12, 13, 14) else "дней"
     )
-    return f"Осталось <b>{days} {word}</b>\n"
+    return f"До окончания: <b>{days} {word}</b>\n"
 
 
 async def _send_main_menu(
@@ -327,7 +327,7 @@ async def _send_main_menu(
                 text = (
                     f"<b>Подписка активна</b>\n\n"
                     f"{remaining_text}"
-                    f"Устройств по тарифу: <b>{device_count}</b>"
+                    f"Лимит устройств: <b>до {device_count}</b>"
                 )
             else:
                 text = (
@@ -346,11 +346,10 @@ async def _send_main_menu(
                 remaining_text = _remaining_days_label(int(panel_client["expiry_time"]) // 1000)
                 device_count = int(panel_client.get("limit_hwid") or 0)
                 if device_count in {2, 5, 10}:
-                    device_word = "устройство" if device_count == 1 else "устройства" if device_count <= 4 else "устройств"
                     text = (
                         f"<b>Подписка активна</b>\n\n"
                         f"{remaining_text}"
-                        f"Устройств по тарифу: <b>{device_count}</b>"
+                        f"Лимит устройств: <b>до {device_count}</b>"
                     )
                 else:
                     text = (
@@ -926,20 +925,19 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "<b>ByMeVPN</b>\n\n"
-        "VPN для телефона и компьютера. Подпиской и настройками можно управлять прямо в Telegram.\n\n"
+        "VPN для повседневного использования на телефоне и компьютере. Подключение, срок подписки и настройки доступны прямо в Telegram.\n\n"
         "<b>Скорость. Анонимность. Честность.</b>\n\n"
         "<b>Приложения</b>\n"
-        "Собственные приложения доступны для Android и Windows. На других платформах можно "
-        "использовать совместимый VPN-клиент.\n\n"
+        "Установите приложение ByMeVPN на Android или Windows. На других устройствах используйте "
+        "совместимый VPN-клиент — инструкция будет на странице подключения.\n\n"
         "<b>Подписка</b>\n"
-        "На выбор — 2, 5 или 10 устройств. До оплаты вы увидите итоговую сумму и условия списаний."
+        "Выберите лимит: 2, 5 или 10 устройств. До оплаты бот покажет полную стоимость, срок действия и условия автопродления."
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Документы", callback_data="legal")],
         [InlineKeyboardButton(text="Сайт ByMeVPN", url="https://bymevpn.duckdns.org")],
-        [InlineKeyboardButton(text="Новости", url="https://t.me/ByMeVPN", icon_custom_emoji_id=ICON_IDS["ads"]),
-         InlineKeyboardButton(text="Поддержка", callback_data="support")],
+        [InlineKeyboardButton(text="Новости", url="https://t.me/ByMeVPN", icon_custom_emoji_id=ICON_IDS["ads"])],
         [InlineKeyboardButton(text="← Назад", callback_data="back_to_menu")],
     ])
     await send_with_photo(bot, callback, text, kb, photo=ABOUT)
@@ -967,7 +965,7 @@ _SUPPORT_TOPICS = {
     "link": (
         "Ссылка подписки стала известна другому человеку",
         "Ссылка подписки даёт доступ к VPN — храните её как пароль. Откройте «Подписка» → "
-        "«Настройки подписки» → «Безопасность · перевыпустить ссылку». Если не получается, обратитесь "
+        "«Настройки подписки» → «Обновить ссылку подписки». Если не получается, обратитесь "
         "в поддержку. Не отправляйте саму ссылку в открытые чаты."
     ),
     "payment": (
@@ -1060,9 +1058,9 @@ async def cb_support_faq(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "<b>Частые вопросы</b>\n\n"
-        "Выберите категорию — внутри собраны короткие инструкции.\n\n"
-        "Если платёж прошёл, а доступ не появился, не платите повторно: сначала проверьте подписку. "
-        "Отключение автопродления не сокращает оплаченный срок."
+        "Выберите тему — откроем короткую пошаговую инструкцию.\n\n"
+        "Если доступ не появился после оплаты, не платите повторно: сначала откройте «Моя подписка» и проверьте статус платежа. "
+        "Отключение автопродления не сокращает уже оплаченный срок."
     )
     await send_with_photo(bot, callback, text, _support_faq_keyboard(), photo=SUPPORT)
 
@@ -1226,8 +1224,8 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
             ),
         ]]
         channel_note = (
-            "Подпишитесь на канал ByMeVPN и вернитесь сюда — начислим <b>+15 дней</b>. "
-            "Если отписаться, неиспользованные бонусные дни будут списаны."
+            "Подпишитесь на официальный канал ByMeVPN и вернитесь сюда в бот — мы автоматически проверим подписку и добавим <b>15 дней</b>. "
+            "Если вы отпишетесь, оставшиеся бонусные дни будут отменены."
         )
 
     text = (
@@ -1235,11 +1233,11 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
         "<b>Подписка на канал</b>\n"
         f"{channel_note}\n\n"
         "<b>Приглашения</b>\n"
-        "Когда друг впервые запустит бота по вашей ссылке, вы получите <b>+15 дней</b>. "
-        "Также начисляется <b>50% от каждой его оплаты в рублях</b>. Платежи Telegram Stars не учитываются.\n\n"
+        "Когда друг впервые запустит бота по вашей ссылке, вам добавят <b>15 дней</b>. "
+        "С каждой его оплаты в рублях начисляется <b>50% на партнёрский баланс</b>. Платежи Telegram Stars не учитываются.\n\n"
         "<b>Реклама</b>\n"
-        "Опубликуйте официальный пост ByMeVPN в своём канале и оставьте его на 30 дней. "
-        "После проверки начислим бесплатные дни по числу подписчиков."
+        "Разместите оригинальный пост ByMeVPN и оставьте его в канале на 30 дней. "
+        "Размер бонуса зависит от числа подписчиков; подробные условия — в разделе «Бонус за рекламу»."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         *reward_rows,

@@ -23,7 +23,7 @@ def _customer_menu(*, has_subscription: bool, trial_used: bool) -> InlineKeyboar
         kb.row(InlineKeyboardButton(text="Тарифы", callback_data="buy_vpn"))
     else:
         kb.row(InlineKeyboardButton(text="Выбрать тариф", callback_data="buy_vpn", style="primary"))
-    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="success"))
+    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
         InlineKeyboardButton(text="Поддержка", callback_data="support"),
@@ -63,8 +63,8 @@ def main_menu_active(
             text="Подключить VPN", callback_data=f"key_instructions:{key_id}", style="primary",
         )
     kb.row(connect_button)
-    kb.row(InlineKeyboardButton(text="Моя подписка", callback_data="my_keys", style="success"))
-    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="success"))
+    kb.row(InlineKeyboardButton(text="Моя подписка", callback_data="my_keys", style="primary"))
+    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
         InlineKeyboardButton(text="Поддержка", callback_data="support"),
@@ -89,7 +89,7 @@ def main_menu_panel_active(
         kb.row(InlineKeyboardButton(text="Моя подписка", callback_data="my_keys"))
     else:
         kb.row(InlineKeyboardButton(text="Моя подписка", callback_data="my_keys", style="primary"))
-    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="success"))
+    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
         InlineKeyboardButton(text="Поддержка", callback_data="support"),
@@ -109,7 +109,7 @@ def main_menu_expired(*, key_ids: list[int]) -> InlineKeyboardMarkup:
     else:
         kb.row(InlineKeyboardButton(text="Выбрать тариф", callback_data="buy_vpn", style="primary"))
     kb.row(
-        InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="success"),
+        InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"),
         InlineKeyboardButton(text="Поддержка", callback_data="support"),
     )
     return kb.as_markup()
@@ -142,7 +142,7 @@ def authorized_user_menu() -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     kb.row(InlineKeyboardButton(text="Моя подписка", callback_data="my_keys", style="primary"))
     kb.row(InlineKeyboardButton(text="Тарифы", callback_data="buy_vpn"))
-    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="success"))
+    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
         InlineKeyboardButton(text="Поддержка", callback_data="support"),
@@ -214,7 +214,7 @@ def payment_provider_kb(price_rub: int, provider_urls: dict[str, str] | None = N
         kb.row(InlineKeyboardButton(text=f"Telegram Stars · {price_rub} зв.", url=urls["stars"], style="primary"))
     if urls.get("cryptobot"):
         kb.row(InlineKeyboardButton(text=f"CryptoBot · {price_rub} ₽", url=urls["cryptobot"], style="primary"))
-    kb.row(InlineKeyboardButton(text="← Изменить параметры", callback_data="checkout_edit", style="success"))
+    kb.row(InlineKeyboardButton(text="← Изменить параметры", callback_data="checkout_edit", style="primary"))
     return kb.as_markup()
 
 
@@ -404,7 +404,7 @@ def key_settings_kb(key_id: int) -> InlineKeyboardMarkup:
     kb.row(InlineKeyboardButton(text="Оплата и автопродление", callback_data=f"manage_payment_methods:{key_id}"))
     kb.row(InlineKeyboardButton(text="История оплат", callback_data="payment_history"))
     kb.row(InlineKeyboardButton(text="История подписок", callback_data="key_history"))
-    kb.row(InlineKeyboardButton(text="Безопасность · перевыпустить ссылку", callback_data=f"key_reissue_confirm:{key_id}"))
+    kb.row(InlineKeyboardButton(text="Обновить ссылку подписки", callback_data=f"key_reissue_confirm:{key_id}"))
     kb.row(InlineKeyboardButton(text="Уведомления", callback_data="notification_settings"))
     # Deliberately do not expose destructive subscription deletion in the customer UI.
     kb.row(InlineKeyboardButton(text="← К подписке", callback_data=f"key_info:{key_id}"))
