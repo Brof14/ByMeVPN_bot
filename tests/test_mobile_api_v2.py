@@ -324,7 +324,7 @@ class TestMobileApiV2(unittest.TestCase):
         args = create_payment.await_args.kwargs
         self.assertEqual(
             (args["amount_rub"], args["days"], args["devices"]),
-            (872, 240, 10),
+            (654, 180, 10),
         )
         self.assertEqual(response.json()["invoice_id"], "crypto-test-invoice")
 
