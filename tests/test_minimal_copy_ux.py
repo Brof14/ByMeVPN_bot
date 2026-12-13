@@ -56,7 +56,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             [(button.text, button.url) for button in buttons if button.url],
             [
-                ("ЮKassa · 129 ₽", "https://yookassa.example/pay"),
+                ("ЮKassa · основной · 129 ₽", "https://yookassa.example/pay"),
                 ("Telegram Stars · 129 ⭐", "https://t.me/$stars_invoice"),
                 ("CryptoBot · 129 ₽", "https://t.me/CryptoBot?start=invoice"),
             ],
