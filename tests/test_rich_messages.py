@@ -96,7 +96,7 @@ class RichMessageAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result, "ok")
         self.assertIsInstance(captured[0], SendMessage)
         self.assertIsNotNone(captured[0].reply_markup)
-        self.assertIsNone(captured[0].rich_message)
+        self.assertNotIsInstance(captured[0], SendRichMessage)
         self.assertTrue(__import__("bot_style")._rich_message_enabled())
 
     async def test_only_final_payment_screen_is_converted_to_rich_message(self):
