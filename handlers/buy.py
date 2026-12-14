@@ -162,7 +162,7 @@ def _payment_method_text(data: dict) -> str:
     if data.get("yookassa_recurring", True):
         lines.extend([
             "",
-            f"ЮKassa: автосписание {recurring_price} ₽ каждые {recurring_days} дней.",
+            f"ЮKassa: автосписание {recurring_price:,} ₽ каждые {recurring_days} дней.".replace(",", " "),
             "Отключить автопродление можно в настройках подписки.",
         ])
     else:
