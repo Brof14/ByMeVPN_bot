@@ -86,7 +86,12 @@ async def _send_delivery_message(
             # Keep the originating customer screen and edit it in place.
             await send_or_edit(bot, edit_target, text, markup)
         else:
-            await send_photo_message(bot, chat_id, KEY, text, reply_markup=markup)
+            await bot.send_message(
+                chat_id=chat_id,
+                text=text,
+                parse_mode="HTML",
+                reply_markup=markup,
+            )
         return True
     except (TelegramBadRequest, TelegramForbiddenError) as e:
         logger.error("Delivery message not delivered to %s (provisioning already done): %s", chat_id, e)
