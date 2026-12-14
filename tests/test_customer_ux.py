@@ -289,7 +289,6 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         with (
             patch("subscription.send_or_edit", new=AsyncMock()) as edit,
             patch("subscription.send_photo_message", new=AsyncMock()) as send_photo,
-            patch("subscription.Bot.send_message", new=AsyncMock()) as send_message,
         ):
             delivered = await _send_delivery_message(
                 bot, 123, "<b>Пробный период активирован</b>", "https://example.test/sub",
@@ -302,23 +301,22 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertIs(edit.await_args.args[1], target)
         self.assertNotIn("photo", edit.await_args.kwargs)
         send_photo.assert_not_awaited()
-        send_message.assert_awaited_once()
 
-    async def test_paid_delivery_keeps_sending_a_new_key_card(self):
+    async def test_paid_delivery_uses_a_text_key_card(self):
         from subscription import _send_delivery_message
-        from bot_assets import KEY
 
-        bot = object()
+        bot = SimpleNamespace(send_message=AsyncMock())
         with (
             patch("subscription.send_or_edit", new=AsyncMock()) as edit,
-            patch("subscription.send_photo_message", new=AsyncMock()) as send,
+            patch("subscription.send_photo_message", new=AsyncMock()) as send_photo,
         ):
             delivered = await _send_delivery_message(bot, 123, "Подписка", "https://example.test/sub")
 
         self.assertTrue(delivered)
         edit.assert_not_awaited()
-        send.assert_awaited_once()
-        self.assertEqual(send.await_args.args[2], KEY)
+        send_photo.assert_not_awaited()
+        bot.send_message.assert_awaited_once()
+        self.assertEqual(bot.send_message.await_args.kwargs["text"], "Подписка")
 
     async def test_trial_handler_delivers_into_the_callback_message(self):
         from types import SimpleNamespace
