@@ -284,17 +284,13 @@ async def _send_main_menu(
             )
         else:
             text = (
-                "<b>ByMeVPN</b>\n\n"
-                "VPN для повседневного использования на телефоне и компьютере.\n\n"
-                "<b>3 дня бесплатно</b>\nБез оплаты и банковской карты."
+                "<b>ByMeVPN</b>\n"
+                "VPN для телефона и компьютера.\n"
+                "<b>3 дня бесплатно, без карты.</b>"
             )
         kb = main_menu_new_user()
     elif state == "existing":
-        text = (
-            "<b>С возвращением в ByMeVPN</b>\n\n"
-            ""
-            "Выберите подписку, чтобы получить доступ."
-        )
+        text = "<b>ByMeVPN</b>\n\nВыберите тариф."
         kb = main_menu_existing(trial_used=True)
     elif state == "expired":
         text = (
