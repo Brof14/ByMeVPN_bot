@@ -83,7 +83,7 @@ class RichMessageAdapterTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertIn("<b>Заголовок</b><br>Первый абзац.<br>Вторая строка.", rendered)
 
-    async def test_send_message_is_sent_as_rich_message(self):
+    async def test_non_payment_message_stays_classic(self):
         method = SendMessage(chat_id=123, text="<b>Меню</b>", reply_markup=markup())
         bot = SimpleNamespace(default=SimpleNamespace(parse_mode=ParseMode.HTML))
         captured = []
@@ -96,7 +96,52 @@ class RichMessageAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result, "ok")
         self.assertIsInstance(captured[0], SendMessage)
         self.assertIsNotNone(captured[0].reply_markup)
-        self.assertFalse(__import__("bot_style")._rich_message_enabled())
+        self.assertNotIsInstance(captured[0], SendRichMessage)
+        self.assertTrue(__import__("bot_style")._rich_message_enabled())
+
+    async def test_only_final_payment_screen_is_converted_to_rich_message(self):
+        method = EditMessageText(
+            chat_id=123,
+            message_id=9,
+            text="<b>Оплата</b>\n<blockquote>Срок: 90 дней</blockquote>\n<b>К оплате: 297 ₽</b>",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+                InlineKeyboardButton(text="ЮKassa", url="https://pay.example/checkout"),
+            ]]),
+        )
+        bot = SimpleNamespace(default=SimpleNamespace(parse_mode=ParseMode.HTML))
+        captured = []
+
+        async def downstream(_bot, outgoing):
+            captured.append(outgoing)
+            return "ok"
+
+        await PremiumEmojiRequestMiddleware()(downstream, bot, method)
+        self.assertIsInstance(captured[0], EditMessageText)
+        self.assertIsNotNone(captured[0].rich_message)
+        self.assertIsNone(captured[0].text)
+
+    async def test_device_upgrade_payment_actions_can_use_rich_message(self):
+        method = EditMessageText(
+            chat_id=123,
+            message_id=10,
+            text="<b>Оплата</b>\n<blockquote>К оплате: 150 ₽</blockquote>",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+                InlineKeyboardButton(
+                    text="ЮKassa · 150 ₽",
+                    callback_data="device_upgrade_provider:yookassa:9:5",
+                ),
+            ]]),
+        )
+        bot = SimpleNamespace(default=SimpleNamespace(parse_mode=ParseMode.HTML))
+        captured = []
+
+        async def downstream(_bot, outgoing):
+            captured.append(outgoing)
+            return "ok"
+
+        await PremiumEmojiRequestMiddleware()(downstream, bot, method)
+        self.assertIsNotNone(captured[0].rich_message)
+        self.assertIsNone(captured[0].text)
 
     async def test_photo_is_embedded_in_rich_message_with_existing_caption(self):
         method = SendPhoto(

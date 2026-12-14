@@ -271,9 +271,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(
             send.await_args.args[2],
-            "<b>Подписка активна</b>\n\n"
-            "Осталось <b>1 день</b>\n"
-            "Лимит: <b>до 2 устройств</b>",
+            "<b>ByMeVPN</b>",
         )
         first_button = send.await_args.args[3].inline_keyboard[0][0]
         self.assertEqual(first_button.text, "Подписка")
@@ -288,7 +286,6 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         target = object()
         with (
             patch("subscription.send_or_edit", new=AsyncMock()) as edit,
-            patch("subscription.send_photo_message", new=AsyncMock()) as send,
         ):
             delivered = await _send_delivery_message(
                 bot, 123, "<b>Пробный период активирован</b>", "https://example.test/sub",
@@ -299,24 +296,21 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         edit.assert_awaited_once()
         self.assertIs(edit.await_args.args[0], bot)
         self.assertIs(edit.await_args.args[1], target)
-        self.assertEqual(edit.await_args.kwargs["photo"], KEY)
-        send.assert_not_awaited()
+        self.assertNotIn("photo", edit.await_args.kwargs)
 
-    async def test_paid_delivery_keeps_sending_a_new_key_card(self):
+    async def test_paid_delivery_uses_a_text_key_card(self):
         from subscription import _send_delivery_message
-        from bot_assets import KEY
 
-        bot = object()
+        bot = SimpleNamespace(send_message=AsyncMock())
         with (
             patch("subscription.send_or_edit", new=AsyncMock()) as edit,
-            patch("subscription.send_photo_message", new=AsyncMock()) as send,
         ):
             delivered = await _send_delivery_message(bot, 123, "Подписка", "https://example.test/sub")
 
         self.assertTrue(delivered)
         edit.assert_not_awaited()
-        send.assert_awaited_once()
-        self.assertEqual(send.await_args.args[2], KEY)
+        bot.send_message.assert_awaited_once()
+        self.assertEqual(bot.send_message.await_args.kwargs["text"], "Подписка")
 
     async def test_trial_handler_delivers_into_the_callback_message(self):
         from types import SimpleNamespace
@@ -356,7 +350,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         menu = main_menu_with_keys(trial_used=True)
         self.assertEqual(
             [b.text for row in menu.inline_keyboard for b in row],
-            ["Подписка", "Тарифы и цены", "Бесплатные дни", "О ByMeVPN", "Поддержка"],
+            ["Подписка", "Тарифы и цены", "Бесплатные дни", "О сервисе", "Поддержка"],
         )
 
     def test_tariff_screen_shows_terms_without_device_tier_controls(self):
@@ -376,7 +370,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
     def test_main_menu_uses_distinct_primary_and_secondary_actions(self):
         for markup in (main_menu_new_user(), main_menu_existing(), main_menu_with_keys()):
             rows = markup.inline_keyboard
-            self.assertEqual(rows[-1][0].text, "О ByMeVPN")
+            self.assertEqual(rows[-1][0].text, "О сервисе")
             self.assertEqual(rows[-1][0].callback_data, "about")
             self.assertEqual(rows[-1][1].text, "Поддержка")
             self.assertIsNone(rows[-1][1].callback_data)
@@ -415,9 +409,11 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         text = send.call_args.args[2]
         markup = send.call_args.args[3]
         buttons = [button for row in markup.inline_keyboard for button in row]
-        self.assertIn("+15 дней за каждого нового пользователя", text)
+        self.assertIn("+15 дней за регистрацию", text)
+        self.assertIn("+30 за первую оплату", text)
+        self.assertIn("50% с оплат в рублях", text)
         self.assertNotIn("друг получает +15 дней", text.casefold())
-        self.assertIn("После проверки начислим 15 дней", text)
+        self.assertIn("после проверки начислим 15 дней", text)
         self.assertEqual(len(buttons), 4)
         self.assertTrue(buttons[0].url.startswith("https://t.me/"))
         self.assertEqual(callbacks(markup), ["partner", "ad_program", "back_to_menu"])
@@ -547,11 +543,12 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
 
         text = send.call_args.args[2]
         self.assertIn("<b>Партнёрская программа</b>", text)
-        self.assertIn("+15 дней за друга", text)
-        self.assertIn("50% с каждой оплаты приглашённого пользователя в рублях", text)
-        self.assertIn("Telegram Stars не учитываются", text)
+        self.assertIn("+15 дней за регистрацию", text)
+        self.assertIn("+30 дней за первую оплату", text)
+        self.assertIn("50% с каждой оплаты в рублях", text)
+        self.assertIn("Stars не учитываются", text)
         self.assertNotIn("Бонусами начислено:", text)
-        self.assertIn("Перешло по ссылке: 1", text)
+        self.assertIn("Приглашено: 1", text)
         self.assertIn("Оплатили: 1", text)
         self.assertIn("Баланс: 0 ₽", text)
         buttons = [b for row in send.call_args.args[3].inline_keyboard for b in row]

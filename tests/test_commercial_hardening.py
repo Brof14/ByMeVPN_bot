@@ -47,7 +47,7 @@ class CommercialNavigationTests(unittest.TestCase):
             [b.callback_data for b in details.inline_keyboard[1]],
             ["key_renew:42", "key_devices:42"],
         )
-        self.assertIn("key_settings:42", callbacks(details))
+        self.assertIn("manage_payment_methods:42", callbacks(details))
         self.assertNotIn("key_diagnostics:42", callbacks(key_settings_kb(42)))
         expired = callbacks(key_detail_kb(42, is_active=False))
         self.assertEqual(expired[0], "key_renew:42")

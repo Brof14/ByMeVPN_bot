@@ -332,8 +332,8 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
             5,
             expiry=ANY,
         )
-        bot.send_photo.assert_awaited_once()
-        bot.send_message.assert_not_awaited()
+        bot.send_photo.assert_not_awaited()
+        bot.send_message.assert_awaited_once()
         analytics.assert_awaited_once_with(
             user_id=5283200584,
             event_type="key_issued",
@@ -406,8 +406,8 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result)
         set_expiry.assert_awaited_once_with(7, xui_update["expiry_time"] // 1000, limit_ip=5)
         record_payment.assert_awaited_once()
-        bot.send_photo.assert_awaited_once()
-        bot.send_message.assert_not_awaited()
+        bot.send_photo.assert_not_awaited()
+        bot.send_message.assert_awaited_once()
 
 
 if __name__ == "__main__":

@@ -31,7 +31,7 @@ class PremiumButtonDesignTests(unittest.IsolatedAsyncioTestCase):
         by_callback = {button.callback_data: button for button in buttons(menu) if button.callback_data}
         self.assertIn("about", by_callback)
         self.assertEqual(by_callback["about"].style, "primary")
-        self.assertEqual(menu.inline_keyboard[-1][0].text, "О ByMeVPN")
+        self.assertEqual(menu.inline_keyboard[-1][0].text, "О сервисе")
         self.assertEqual(menu.inline_keyboard[-1][1].text, "Поддержка")
         self.assertIsNone(menu.inline_keyboard[-1][1].callback_data)
         self.assertEqual(menu.inline_keyboard[-1][1].url, "https://t.me/ByMeVPNSupportBot")
@@ -69,6 +69,7 @@ class PremiumButtonDesignTests(unittest.IsolatedAsyncioTestCase):
         settings = [b.callback_data for b in buttons(key_settings_kb(7))]
         self.assertIn("key_devices:7", key)
         self.assertIn("key_renew:7", key)
+        self.assertIn("manage_payment_methods:7", key)
         self.assertIn("manage_payment_methods:7", settings)
 
     def test_existing_tariffs_and_key_actions_remain_intact(self):

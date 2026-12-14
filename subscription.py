@@ -13,8 +13,7 @@ from aiogram.exceptions import TelegramForbiddenError, TelegramBadRequest
 
 from config import ADMIN_ID
 from constants import REFERRAL_FIRST_PAYMENT_BONUS_DAYS, format_timestamp
-from utils import send_or_edit, send_photo_message, send_with_photo, safe_answer
-from bot_assets import KEY
+from utils import send_or_edit, send_with_photo, safe_answer
 import database
 from database import (
     add_key, get_referrer, add_payment, set_trial_used, log_key_error,
@@ -83,11 +82,15 @@ async def _send_delivery_message(
             user_id=chat_id, key_id=key_id, link_seed=link_seed,
         )
         if edit_target is not None:
-            # Trial is initiated from the main menu's photo message. Replace
-            # that screen with the key card instead of posting a second message.
-            await send_or_edit(bot, edit_target, text, markup, photo=KEY)
+            # Keep the originating customer screen and edit it in place.
+            await send_or_edit(bot, edit_target, text, markup)
         else:
-            await send_photo_message(bot, chat_id, KEY, text, reply_markup=markup)
+            await bot.send_message(
+                chat_id=chat_id,
+                text=text,
+                parse_mode="HTML",
+                reply_markup=markup,
+            )
         return True
     except (TelegramBadRequest, TelegramForbiddenError) as e:
         logger.error("Delivery message not delivered to %s (provisioning already done): %s", chat_id, e)

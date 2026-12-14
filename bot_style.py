@@ -195,7 +195,7 @@ class PremiumEmojiRequestMiddleware(BaseRequestMiddleware):
                 updates["reply_markup"] = markup.model_copy(update={"inline_keyboard": rows})
         candidate = method.model_copy(update=updates) if updates else method
 
-        if _rich_message_enabled():
+        if _rich_message_enabled() and _is_payment_rich_screen(candidate):
             rich_method = _rich_send_method(candidate, bot)
             if rich_method is not None:
                 try:
@@ -323,8 +323,27 @@ def rich_message_html(text: str, markup: InlineKeyboardMarkup | None) -> str | N
     return (body + ("<br>" if body else "") + "".join(rows))
 
 def _rich_message_enabled() -> bool:
-    """Rich Messages are disabled; use classic Telegram messages and inline keyboards."""
-    return False
+    """Read the rollout flag; the middleware still restricts Rich UI to payment."""
+    value = os.getenv("BOT_RICH_MESSAGES_ENABLED", "1").strip().lower()
+    return value not in {"0", "false", "no", "off"}
+
+
+def _is_payment_rich_screen(method) -> bool:
+    """Only the final payment-method screen may use Telegram Rich Messages."""
+    text = getattr(method, "text", None) or getattr(method, "caption", None) or ""
+    if "<b>Оплата</b>" not in text or "К оплате:" not in text:
+        return False
+    markup = getattr(method, "reply_markup", None)
+    if not isinstance(markup, InlineKeyboardMarkup):
+        return False
+    return any(
+        bool(getattr(button, "url", None))
+        or str(getattr(button, "callback_data", "") or "").startswith((
+            "device_upgrade_provider:", "device_upgrade_buy:",
+        ))
+        for row in markup.inline_keyboard
+        for button in row
+    )
 
 
 

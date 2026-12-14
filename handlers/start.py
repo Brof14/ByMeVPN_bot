@@ -284,17 +284,13 @@ async def _send_main_menu(
             )
         else:
             text = (
-                "<b>ByMeVPN</b>\n\n"
-                "VPN для повседневного использования на телефоне и компьютере.\n\n"
-                "<b>3 дня бесплатно</b>\nБез оплаты и банковской карты."
+                "<b>ByMeVPN</b>\n"
+                "VPN для телефона и компьютера.\n"
+                "<b>3 дня бесплатно, без карты.</b>"
             )
         kb = main_menu_new_user()
     elif state == "existing":
-        text = (
-            "<b>С возвращением в ByMeVPN</b>\n\n"
-            ""
-            "Выберите подписку, чтобы получить доступ."
-        )
+        text = "<b>ByMeVPN</b>\n\nВыберите тариф."
         kb = main_menu_existing(trial_used=True)
     elif state == "expired":
         text = (
@@ -310,31 +306,7 @@ async def _send_main_menu(
         user_keys = await get_user_keys(user_id)
         active_keys = [k for k in user_keys if k.get("expiry", 0) > int(time.time())]
         if active_keys:
-            active_key = max(active_keys, key=lambda k: k.get("expiry", 0))
-            remaining_text = _remaining_days_label(active_key["expiry"])
-            device_count = int(active_key.get("limit_ip") or 0)
-            if device_count not in {2, 5, 10}:
-                device_count = 0
-            if not device_count:
-                try:
-                    from xui_client import get_xui_client_details
-                    panel_client = await get_xui_client_details(user_id, strict=True)
-                    if _panel_client_is_active(panel_client):
-                        device_count = int(panel_client.get("limit_hwid") or 0)
-                except Exception as exc:
-                    logger.warning("Could not read active panel subscription (%s)", type(exc).__name__)
-            if device_count in {2, 5, 10}:
-                text = (
-                    f"<b>Подписка активна</b>\n\n"
-                    f"{remaining_text}"
-                    f"Лимит: <b>до {device_count} устройств</b>"
-                )
-            else:
-                text = (
-                    f"<b>Подписка активна</b>\n\n"
-                    f"{remaining_text}"
-                    "Лимит устройств указан в разделе «Подписка»."
-                )
+            text = "<b>ByMeVPN</b>"
         else:
             panel_client = None
             try:
@@ -342,23 +314,7 @@ async def _send_main_menu(
                 panel_client = await get_xui_client_details(user_id, strict=True)
             except Exception as exc:
                 logger.warning("Could not read active panel subscription (%s)", type(exc).__name__)
-            if _panel_client_is_active(panel_client):
-                remaining_text = _remaining_days_label(int(panel_client["expiry_time"]) // 1000)
-                device_count = int(panel_client.get("limit_hwid") or 0)
-                if device_count in {2, 5, 10}:
-                    text = (
-                        f"<b>Подписка активна</b>\n\n"
-                        f"{remaining_text}"
-                        f"Лимит: <b>до {device_count} устройств</b>"
-                    )
-                else:
-                    text = (
-                        f"<b>Подписка активна</b>\n\n"
-                        f"{remaining_text}"
-                        "Лимит устройств указан в разделе «Подписка»."
-                    )
-            else:
-                text = "<b>Подписка активна</b>\n\nОткройте раздел «Подписка», чтобы посмотреть срок действия и лимит устройств."
+            text = "<b>ByMeVPN</b>"
         # Sign the HOME URL before rendering the keyboard. Telegram cannot
         # open an arbitrary HTTPS site through answerCallbackQuery.url; a real
         # URL button is required for one-tap navigation without extra messages.
@@ -924,13 +880,10 @@ async def cb_back_to_menu(callback: CallbackQuery, bot: Bot, state: FSMContext):
 async def cb_about(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
-        "🌐 <b>О сервисе</b>\n\n"
-        "<b>Скорость. Анонимность. Честность.</b>\n\n"
-        "ByMeVPN — сервис для быстрого и стабильного доступа в сеть на телефоне и компьютере. Оформление, ключи и управление подпиской — прямо в Telegram.\n\n"
-        "• <b>Запуск за минуту.</b> Выбираете тариф, ставите приложение для Android или Windows (либо подключаете по инструкции на других устройствах) и сразу в сети.\n\n"
-        "• <b>Безлимит по трафику.</b> Свободный доступ на высокой скорости без ограничений по объёму.\n\n"
-        "• <b>До 10 устройств.</b> Тарифы на 2, 5 и 10 устройств под все ваши гаджеты.\n\n"
-        "• <b>Простота и контроль.</b> Понятная цена и управление подпиской в пару касаний."
+        "<b>О сервисе</b>\n\n"
+        "ByMeVPN — VPN-подписка в Telegram.\n"
+        "<blockquote>Безлимитный трафик · до 10 устройств</blockquote>"
+        "Подключение: Android и Windows. Другие устройства — через совместимые приложения."
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -1050,34 +1003,33 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
             ) if current_keys else None
             if latest and int(latest.get("expiry") or 0) > int(time.time()):
                 from constants import format_timestamp
-                channel_note += (
-                    f" Действует до <b>{format_timestamp(int(latest['expiry']))[:10]}</b>."
-                )
+                channel_note += f" Действует до {format_timestamp(int(latest['expiry']))[:10]}."
+
         except Exception:
             logger.debug("Could not read the latest key expiry for user %d", user_id)
     elif channel_status == "revoked":
         reward_rows = []
-        channel_note = "Бонус отозван после отписки от канала."
+        channel_note = "бонус отозван после отписки."
     elif channel_status == "reserved":
         reward_rows = []
-        channel_note = "Подписка подтверждена, начисление проверяется."
+        channel_note = "подписка подтверждена, начисление проверяется."
     else:
         reward_rows = [[
             InlineKeyboardButton(
                 text="Подписаться на канал", url=CHANNEL_BONUS_URL, style="primary",
             ),
         ]]
-        channel_note = (
-            "Подпишитесь на канал ByMeVPN. После проверки начислим 15 дней. "
-            "При отписке бонус будет списан."
-        )
+        channel_note = "Подпишитесь на канал — после проверки начислим 15 дней. При отписке бонус отзовём."
 
     text = (
-        "🎁 <b>Бесплатные дни</b>\n\n"
-        "Бонусные дни и выплаты за простые действия.\n\n"
-        "• <b>Приглашения.</b> 50% с оплат друзей в рублях и +15 дней за каждого нового пользователя по вашей ссылке. Telegram Stars не учитываются.\n\n"
-        f"• <b>Подписка на канал.</b> +15 дней за подписку на канал ByMeVPN. {channel_note}\n\n"
-        "• <b>Реклама.</b> От 1 месяца до года за пост о ByMeVPN в вашем Telegram-канале сроком от месяца."
+        "<b>Бесплатные дни</b>\n"
+        "<blockquote>"
+        "Канал — +15 дней\n"
+        "Друг — +15 дней за регистрацию, +30 за первую оплату\n"
+        "50% с оплат в рублях. Stars не учитываются.\n"
+        "Реклама — от 1 месяца"
+        "</blockquote>"
+        f"Канал: {channel_note}"
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         *reward_rows,

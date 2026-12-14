@@ -78,8 +78,9 @@ async def _upgrade_context(user_id: int, key_id: int) -> dict:
 async def _show_upgrade_error(bot: Bot, callback: CallbackQuery, message: str):
     await send_with_photo(
         bot, callback,
-        f"<b>Увеличение лимита недоступно</b>\n\n{message}\n"
-        "Доступ не изменён. Если ранее создавали счёт, не оплачивайте его повторно.",
+        f"<b>Увеличение лимита недоступно</b>\n"
+        f"{message}\n"
+        "Подписка не изменена. Не оплачивайте старый счёт повторно.",
         InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="Подписка", callback_data="my_keys")],
             [InlineKeyboardButton(text="Проверить доплату", callback_data="device_upgrade_status")],
@@ -118,17 +119,15 @@ async def cb_upgrade_device_screen(callback: CallbackQuery, bot: Bot):
         )])
     rows.append([InlineKeyboardButton(text="← К устройствам", callback_data=f"key_devices:{key_id}")])
     disclaimer = (
-        "\n\nАвтопродление сохранится с новой ценой, которую покажем перед оплатой."
+        "\nАвтопродление будет пересчитано по новому лимиту."
         if context["recurring"] else ""
     )
-    current_word = "устройства" if old == 2 else "устройств"
     await send_with_photo(
         bot, callback,
-        f"<b>Больше устройств</b>\n\n"
-        f"Сейчас: <b>{old} {current_word}</b>\n"
-        "Доплата зависит от оставшегося оплаченного срока. "
-        "Срок подписки не изменится."
-        f"{disclaimer}\n\nВыберите новый лимит:",
+        f"<b>Увеличить лимит устройств</b>\n"
+        f"<blockquote>Сейчас: до {old} устройств</blockquote>"
+        "Срок подписки не изменится. Доплата зависит от оставшегося срока."
+        f"{disclaimer}\nВыберите новый лимит:",
         InlineKeyboardMarkup(inline_keyboard=rows),
         photo=DEVICES,
     )
@@ -157,8 +156,8 @@ async def cb_device_upgrade_methods(callback: CallbackQuery, bot: Bot):
         terms = context["recurring"]
         next_total = get_price_for_months(int(terms["months"]), target)[0]
         upcoming = (
-            f"\nСледующее автопродление: {next_total} ₽ за "
-            f"{int(terms['days'])} дней. Отключить — в настройках подписки."
+            f"\nАвтопродление после изменения: {next_total} ₽ "
+            f"за {int(terms['days'])} дней."
         )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(
@@ -177,10 +176,13 @@ async def cb_device_upgrade_methods(callback: CallbackQuery, bot: Bot):
     ])
     await send_with_photo(
         bot, callback,
-        f"<b>До {target} устройств</b>\n\n"
-        f"Доплата: <b>{quote} ₽</b> или <b>{quote} ⭐</b>. "
-        "Срок доступа не изменится."
-        f"{upcoming}\n\nВыберите способ оплаты:",
+        "<b>Оплата</b>\n"
+        "<blockquote>"
+        f"Новый лимит: до {target} устройств\n"
+        f"К оплате: {quote} ₽ или {quote} ⭐\n"
+        "Срок подписки не изменится."
+        "</blockquote>"
+        f"{upcoming}\nВыберите способ оплаты:",
         kb, photo=DEVICES,
     )
 
@@ -290,11 +292,12 @@ async def cb_device_upgrade_provider(callback: CallbackQuery, bot: Bot):
     )
     await send_with_photo(
         bot, callback,
-        f"<b>Увеличение лимита устройств</b>\n\n"
-        f"Новый лимит: <b>{target}</b>\n"
-        f"Сумма: <b>{quote} ₽</b>\n"
-        "Срок подписки не изменится. После оплаты дождитесь подтверждения "
-        "нового лимита. Не создавайте второй счёт, пока этот проверяется."
+        "<b>Оплата</b>\n"
+        "<blockquote>"
+        f"Новый лимит: до {target} устройств\n"
+        f"К оплате: {quote} ₽\n"
+        "Срок подписки не изменится."
+        "</blockquote>"
         f"{renewal_note}",
         InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="Перейти к оплате", url=payment_url)],

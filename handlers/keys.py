@@ -329,27 +329,14 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
     active = int(k["expiry"]) > now
     subscription_url = k.get("key", "")
     device_limit = int(k.get("limit_ip") or 0)
-    # Show the purchased allowance only. Never expose a "used of total" counter.
-    device_lines = [f"Устройств по тарифу: <b>{device_limit}</b>"] if device_limit else []
 
-    all_keys = await get_user_keys(user_id)
-    has_history = any(
-        int(item.get("expiry") or 0) <= now and item.get("id") != key_id
-        for item in all_keys
-    )
-    status_lines = [f"<b>{'Подписка активна' if active else 'Подписка завершена'}</b>"]
+    expiry = fmt_expiry_msk(k["expiry"])
+    device_label = f"до {device_limit} устройств" if device_limit else "лимит устройств по тарифу"
     if active:
-        days = max(1, (int(k["expiry"]) - now + 86399) // 86400)
-        word = "день" if days % 10 == 1 and days % 100 != 11 else (
-            "дня" if days % 10 in (2, 3, 4) and days % 100 not in (12, 13, 14)
-            else "дней"
-        )
-        status_lines.append(f"Осталось: <b>{days} {word}</b>")
-    status_lines.append(f"Действует до: <b>{fmt_expiry_msk(k['expiry'])}</b>")
-    device_text = "\n".join(device_lines)
-    text = "\n".join(status_lines)
-    if device_text:
-        text += f"\n\n{device_text}"
+        text = f"<b>Подписка активна</b>\n<blockquote>До {expiry} · {device_label}</blockquote>"
+    else:
+        text = f"<b>Подписка завершена</b>\n<blockquote>Закончилась {expiry} · {device_label}</blockquote>"
+
     link_seed = ""
     if subscription_url and active:
         try:
@@ -359,7 +346,7 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
             logger.warning("Connection link state unavailable for user %s", user_id, exc_info=True)
     return text, key_detail_kb(
         key_id, subscription_url=subscription_url if link_seed else "",
-        has_history=has_history, is_active=active, user_id=user_id,
+        has_history=False, is_active=active, user_id=user_id,
         link_seed=link_seed,
     )
 
@@ -388,27 +375,17 @@ async def _key_devices_view(user_id: int, key: dict, page: int = 0) -> tuple[str
         device["last_seen_label"] = _time_ago(device["last_seen"]) if device["last_seen"] else "давно"
         if not device.get("model"):
             device["model"] = str(device.get("os") or "Устройство")
-    if info.get("limit_hwid"):
-        allowance_line = f"Лимит по тарифу: <b>до {int(info['limit_hwid'])} устройств</b>."
-    else:
-        allowance_line = "Лимит тарифа определяется выбранной подпиской."
-    lines = [
-        "<b>Подключённые устройства</b>",
-        allowance_line,
-        "Каждое подключённое устройство занимает одно место. Отключите устройство, которым больше не пользуетесь, чтобы освободить место.",
-        "Выберите устройство, чтобы посмотреть его данные или отключить.",
-    ]
-    if devices:
-        lines.append("")
-        pages = max(1, (len(devices) + 9) // 10)
-        if pages > 1:
-            lines.append(f"Страница {min(page + 1, pages)} из {pages}")
-        lines.append("")
-    else:
-        lines.extend(["", "Подключённые устройства появятся здесь."])
+
+    limit = int(info.get("limit_hwid") or 0)
+    lines = ["<b>Мои устройства</b>"]
+    if limit:
+        lines.append(f"<blockquote>Лимит: до {limit} устройств</blockquote>")
+    if not devices:
+        lines.append("Пока нет подключённых устройств.")
+
     return "\n".join(lines), key_devices_kb(
         key["id"], devices, page,
-        current_limit=int(info.get("limit_hwid") or 0),
+        current_limit=limit,
         active=int(key.get("expiry") or 0) > int(time.time()),
     )
 
@@ -469,13 +446,11 @@ async def cb_key_device(callback: CallbackQuery, bot: Bot):
         system = " ".join(part for part in (device["os"], device["os_version"]) if part)
         last_seen = _time_ago(device["last_seen"]) if device["last_seen"] else "неизвестно"
         text = (
-            "<b>Информация об устройстве</b>\n"
-            f"Устройство: {escape(name)}\n"
+            f"<b>{escape(name)}</b>\n"
+            "<blockquote>"
             f"Система: {escape(system or 'не определена')}\n"
-            f"Последняя активность: {last_seen}\n\n"
-            "Если вы не узнаёте устройство или больше им не пользуетесь, отключите его. "
-            "Доступ к VPN на нём будет закрыт, а место в тарифе освободится.\n\n"
-            "Если возникнут вопросы, обратитесь в поддержку."
+            f"Активность: {last_seen}"
+            "</blockquote>"
         )
         await send_or_edit(bot, callback, text, key_device_detail_kb(key_id, device_id), photo=DEVICES)
     except Exception:
@@ -584,7 +559,7 @@ async def cb_key_settings(callback: CallbackQuery, bot: Bot):
         await safe_answer(callback, "Подписка не найдена.", alert=True)
         return
 
-    text = "<b>Настройки подписки</b>"
+    text = "<b>Управление оплатой</b>"
     await send_or_edit(bot, callback, text, key_settings_kb(key_id), photo=KEY)
 
 
@@ -689,10 +664,9 @@ async def cb_key_reissue_confirm(callback: CallbackQuery, bot: Bot, state: FSMCo
         "expires_at": int(time.time()) + 300,
     })
     text = (
-        "<b>Перевыпустить подписку?</b>\n\n"
-        "Старая ссылка подключения перестанет работать. "
-        "После перевыпуска потребуется подключить VPN заново.\n\n"
-        "Оплаченный срок и лимит устройств сохранятся."
+        "<b>Сбросить ссылку подписки?</b>\n"
+        "<blockquote>Старая ссылка перестанет работать. VPN нужно будет подключить заново на каждом устройстве.</blockquote>"
+        "Срок и лимит устройств сохранятся."
     )
     await send_or_edit(bot, callback, text, confirm_reissue_kb(key_id, challenge), photo=KEY)
 
@@ -737,19 +711,17 @@ async def cb_key_reissue(callback: CallbackQuery, bot: Bot, state: FSMContext):
     if result and result.get("state_unknown"):
         await send_or_edit(
             bot, callback,
-            "<b>Результат перевыпуска пока не подтверждён</b>\n\n"
-            "Не нажимайте кнопку повторно и не удаляйте приложение. "
-            "Нужна ручная сверка состояния, чтобы сохранить доступ.",
+            "<b>Результат сброса не подтверждён</b>\n"
+            "Не повторяйте действие. Обратитесь в поддержку для проверки доступа.",
             key_settings_kb(key_id), photo=KEY,
         )
         return
     if not result or not result.get("updated"):
         await send_or_edit(
             bot, callback,
-            "<b>Не удалось подтвердить перевыпуск</b>\n\n"
-            "Старая ссылка сохранена, если панель не подтвердила замену. "
-            "Обновите экран подписки и попробуйте позже.",
-            key_settings_kb(key_id), photo=KEY,
+            "<b>Не удалось сбросить ссылку</b>\n"
+            "Старая ссылка сохранена. Попробуйте позже.",
+            key_devices_kb(key_id), photo=KEY,
         )
         return
     updated = await get_key_by_id(key_id)
@@ -759,7 +731,7 @@ async def cb_key_reissue(callback: CallbackQuery, bot: Bot, state: FSMContext):
     text, keyboard = await _key_info_content(callback.from_user.id, updated)
     await send_or_edit(
         bot, callback,
-        "<b>Ссылка обновлена</b>\nСтарая ссылка отключена. Откройте «Подключить VPN» и добавьте новую подписку в приложение.\n\n" + text,
+        "<b>Ссылка обновлена</b>\nСтарая ссылка отключена. Подключите VPN заново на каждом устройстве.\n\n" + text,
         keyboard, photo=KEY,
     )
 

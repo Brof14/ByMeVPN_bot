@@ -25,10 +25,10 @@ logger = logging.getLogger(__name__)
 def referral_share_url(link: str) -> str:
     """One consistent, editable friend-to-friend invitation everywhere."""
     text = (
-        "Попробуй ByMeVPN — VPN для телефона и компьютера.\n\n"
-        "Тебе доступны 3 дня бесплатно, без оплаты и привязки карты.\n\n"
-        "Когда ты впервые запустишь бота по моей ссылке, мне начислят +15 дней. "
-        "Также я получаю 50% от твоих оплат в рублях (Telegram Stars не учитываются)."
+        "Попробуй ByMeVPN — VPN для телефона и компьютера.\n"
+        "3 дня бесплатно, без оплаты и привязки карты.\n"
+        "Если впервые запустишь бота по моей ссылке, мне начислят +15 дней "
+        "и 50% от твоих оплат в рублях."
     )
     return f"https://t.me/share/url?url={quote_plus(link)}&text={quote_plus(text)}"
 
@@ -70,14 +70,15 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
         if pending_rewards else ""
     )
     text = (
-        "🤝 <b>Партнёрская программа</b>\n\n"
-        "<b>50% от оплат в рублях и +15 дней за каждого друга.</b>\n\n"
-        "• <b>50% с оплат.</b> Начисляем 50% с каждой оплаты приглашённого пользователя в рублях. Telegram Stars не учитываются.\n\n"
-        "• <b>+15 дней за друга.</b> За каждого нового человека, который запустит бота по вашей ссылке.\n\n"
-        "<b>Ваша статистика</b>\n"
-        f"Перешло по ссылке: {registrations}\n"
+        "<b>Партнёрская программа</b>\n"
+        "<blockquote>+15 дней за регистрацию\n"
+        "+30 дней за первую оплату\n"
+        "50% с каждой оплаты в рублях. Stars не учитываются.</blockquote>"
+        "<blockquote>"
+        f"Приглашено: {registrations}\n"
         f"Оплатили: {paid_referrals}\n"
         f"Баланс: {balance_rub} ₽"
+        "</blockquote>"
         f"{balance_note}"
         f"{pending_note}"
     )

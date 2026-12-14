@@ -51,14 +51,16 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
             "checkout_autorenew_disclosed": True, "autorenew_enabled": True,
         }
         text = _checkout_confirmation_text(base)
-        self.assertIn("Срок: 90 дней · До 2 устройств · Безлимит", text)
+        self.assertIn("Срок: 90 дней", text)
+        self.assertIn("Устройства: до 2", text)
+        self.assertIn("Трафик: без ограничений", text)
         self.assertIn("237 ₽", text)
         self.assertIn("90 дней", text)
         self.assertIn("237 ₽ каждые 90 дней", text)
         self.assertNotIn("условия автоматического продления", text)
         self.assertNotIn("политику конфиденциальности", text)
         legacy_display = _checkout_confirmation_text({**base, "autorenew_enabled": False})
-        self.assertIn("ЮKassa — автоматическое списание", legacy_display)
+        self.assertIn("ЮKassa: автосписание", legacy_display)
 
     def test_promo_disclosure_shows_regular_future_billing_amount(self):
         from handlers.buy import _checkout_confirmation_text
