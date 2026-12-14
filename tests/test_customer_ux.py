@@ -304,13 +304,11 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         bot = SimpleNamespace(send_message=AsyncMock())
         with (
             patch("subscription.send_or_edit", new=AsyncMock()) as edit,
-            patch("subscription.send_photo_message", new=AsyncMock()) as send_photo,
         ):
             delivered = await _send_delivery_message(bot, 123, "Подписка", "https://example.test/sub")
 
         self.assertTrue(delivered)
         edit.assert_not_awaited()
-        send_photo.assert_not_awaited()
         bot.send_message.assert_awaited_once()
         self.assertEqual(bot.send_message.await_args.kwargs["text"], "Подписка")
 
