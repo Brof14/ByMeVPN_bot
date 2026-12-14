@@ -1,4 +1,4 @@
-"""Screen art policy: retain bundled images but render only landmark banners."""
+"""Customer screens stay text-first until the brand artwork is redesigned."""
 import hashlib
 import unittest
 from pathlib import Path
@@ -15,7 +15,7 @@ class TestSectionArtwork(unittest.IsolatedAsyncioTestCase):
         allowed = {getattr(bot_assets, name) for name in major}
         for name in names:
             photo = getattr(bot_assets, name)
-            self.assertEqual(bot_assets.display_artwork(photo), photo if photo in allowed else None, name)
+            self.assertIsNone(bot_assets.display_artwork(photo), name)
         self.assertIsNone(bot_assets.display_artwork("/tmp/not-a-section-image.png"))
 
     def test_related_screens_alias_their_parent_section_artwork(self):
@@ -33,7 +33,7 @@ class TestSectionArtwork(unittest.IsolatedAsyncioTestCase):
         self.assertGreaterEqual(len(data), 4_000)
         section_images = list(Path(bot_assets.MENU).parent.glob("*"))
         self.assertEqual([path.name for path in section_images if path.is_file()], ["menu.webp"])
-        self.assertEqual(bot_assets.display_artwork(str(Path(bot_assets.MENU))), bot_assets.MENU)
+        self.assertIsNone(bot_assets.display_artwork(str(Path(bot_assets.MENU))))
         self.assertIsNone(bot_assets.display_artwork("/tmp/not-a-section-image.png"))
 
     async def test_free_days_hub_uses_its_banner(self):
