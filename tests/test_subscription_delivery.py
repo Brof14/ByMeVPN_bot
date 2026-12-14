@@ -406,8 +406,8 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result)
         set_expiry.assert_awaited_once_with(7, xui_update["expiry_time"] // 1000, limit_ip=5)
         record_payment.assert_awaited_once()
-        bot.send_photo.assert_awaited_once()
-        bot.send_message.assert_not_awaited()
+        bot.send_photo.assert_not_awaited()
+        bot.send_message.assert_awaited_once()
 
 
 if __name__ == "__main__":
