@@ -196,13 +196,13 @@ async def send_or_edit(
     *,
     photo: str | None = None,
 ) -> Message:
-    """Edit the current screen and reuse Telegram's file_id for local artwork."""
+    """Edit the current text screen; migrate a legacy photo screen only once."""
     photo = display_artwork(photo)
     reply_markup = normalize_navigation(reply_markup)
     msg = target.message if isinstance(target, CallbackQuery) else target
     legacy_photo = bool(getattr(msg, "photo", None))
     if photo:
-        # Classic Telegram photo + caption + inline keyboard; Rich Messages are disabled.
+        # Compatibility path for an explicitly enabled artwork screen.
         sent = await send_photo_message(bot, msg.chat.id, photo, text, reply_markup)
         if sent.message_id != msg.message_id:
             try:
@@ -262,7 +262,7 @@ async def send_with_photo(
     *,
     photo: str | None = None,
 ) -> Message:
-    """Send or edit a screen with a locally stored, Telegram-cached banner."""
+    """Send or edit a text-first screen; legacy artwork is suppressed centrally."""
     photo = display_artwork(photo)
     reply_markup = normalize_navigation(reply_markup)
     msg = target.message if isinstance(target, CallbackQuery) else target
