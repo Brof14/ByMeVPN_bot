@@ -355,7 +355,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(
             text,
-            "<b>Подписка активна</b>\\n<blockquote>До 15 января · до 5 устройств</blockquote>",
+            "<b>Подписка активна</b>\n<blockquote>До 15 января · до 5 устройств</blockquote>",
         )
         self.assertNotIn("Осталось", text)
         self.assertNotIn("Подключённые устройства", text)
