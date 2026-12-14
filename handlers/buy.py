@@ -117,43 +117,58 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
 
 
 def _checkout_summary_text(data: dict) -> str:
-    """Keep the legacy summary helper aligned with the canonical checkout copy."""
-    return _payment_method_text(data)
+    """Compact order summary shown before any payment invoice is created."""
+    months = int(data["months"])
+    devices = int(data["devices"])
+    price_rub = int(data["price_rub"])
+    actual_days = int(data.get("days") or months * 30)
+    original = int(data.get("original_price") or price_rub)
+    lines = [
+        "<b>Подписка</b>",
+        "",
+        "<blockquote>",
+        f"Срок: {actual_days} дней",
+        f"Устройства: до {devices}",
+        "Трафик: без ограничений",
+        "</blockquote>",
+        f"<b>Итого: {price_rub:,} ₽</b>".replace(",", " "),
+    ]
+    if original > price_rub:
+        lines.append(f"Скидка: <s>{original} ₽</s> → {price_rub} ₽")
+    if data.get("promo_mismatch"):
+        lines.append("Промокод не подходит к этому сроку.")
+    return "\n".join(lines)
 
 
 def _payment_method_text(data: dict) -> str:
-    """Show the order total, billing terms and legal disclosures in one screen."""
+    """Show the final amount and exact recurring-payment conditions."""
     months = int(data["months"])
     devices = int(data["devices"])
     price_rub = int(data["price_rub"])
     recurring_price, recurring_days = get_price_for_months(months, devices)
     actual_days = int(data.get("days") or recurring_days)
-    month_word = "месяц" if months == 1 else "месяца" if months in (2, 3, 4) else "месяцев"
     lines = [
-        f"🧾 <b>Подписка на {months} {month_word}</b>",
+        "<b>Оплата</b>",
         "",
-        f"Срок: {actual_days} дней · До {devices} устройств · Безлимит",
-        "",
-        f"<b>К оплате: {price_rub} ₽</b>",
+        "<blockquote>",
+        f"Срок: {actual_days} дней",
+        f"Устройства: до {devices}",
+        "Трафик: без ограничений",
+        "</blockquote>",
+        f"<b>К оплате: {price_rub:,} ₽</b>".replace(",", " "),
     ]
     original = int(data.get("original_price") or price_rub)
     if original > price_rub:
         lines.append(f"Без промокода: <s>{original} ₽</s>")
-    if data.get("promo_mismatch"):
-        lines.append("Промокод для другого срока не применён.")
-    lines.extend([
-        "",
-        "<b>Способы оплаты</b>",
-        "",
-        (
-            f"ЮKassa — автоматическое списание {recurring_price} ₽ каждые {recurring_days} дней. "
-            "Отключить автопродление можно в настройках подписки."
-            if data.get("yookassa_recurring", True)
-            else "ЮKassa — разовая оплата без автопродления."
-        ),
-        "Stars и CryptoBot — разовый платёж без автопродления.",
-
-    ])
+    if data.get("yookassa_recurring", True):
+        lines.extend([
+            "",
+            f"ЮKassa: автосписание {recurring_price} ₽ каждые {recurring_days} дней.",
+            "Отключить автопродление можно в настройках подписки.",
+        ])
+    else:
+        lines.extend(["", "ЮKassa — разовая оплата без автопродления."])
+    lines.append("Stars и CryptoBot — разовая оплата.")
     return "\n".join(lines)
 
 
@@ -165,58 +180,24 @@ def _checkout_confirmation_text(data: dict) -> str:
 async def _show_checkout(
     bot: Bot, callback: CallbackQuery, state: FSMContext, data: dict | None = None,
 ) -> None:
-    """Render the complete order and direct payment choices on one screen."""
-    if data is None:
-        data = await state.get_data()
-    params = await _get_checkout_params(state, callback.from_user.id)
-    if not params:
-        await _ask_tariff_again(bot, callback)
-        return
-    cache_key = _provider_link_cache_key(params)
-    now = int(time.time())
-    cached = data.get("provider_links") or {}
-    if (
-        cached
-        and data.get("provider_links_cache_key") == cache_key
-        and int(data.get("provider_links_expires_at") or 0) > now
-    ):
-        links = {str(key): str(value) for key, value in cached.items() if value}
-        recurring = bool(data.get("provider_yookassa_recurring", True))
-        unavailable = []
-    else:
-        provider_params = {**params}
-        links, recurring, unavailable = await _prepare_provider_payment_links(
-            bot, callback.from_user.id, provider_params,
-        )
-        if links:
-            await state.update_data(
-                provider_links=links,
-                provider_links_cache_key=cache_key,
-                provider_links_expires_at=now + 50 * 60,
-                provider_yookassa_recurring=recurring,
-            )
-    view = {**data, **params, "yookassa_recurring": recurring}
-    notice = ""
-    if unavailable:
-        notice = "\n\nВременно недоступно: " + ", ".join(unavailable) + "."
-    if not links:
-        notice = "\n\nНе удалось подготовить оплату. Попробуйте ещё раз позже."
+    """Show the selected order; provider invoices are created only after confirmation."""
+    view = data or await state.get_data()
+    if not view or any(view.get(field) is None for field in ("months", "devices", "price_rub", "days")):
+        params = await _get_checkout_params(state, callback.from_user.id)
+        if not params:
+            await _ask_tariff_again(bot, callback)
+            return
+        view = {**view, **params}
+
+    months = int(view["months"])
+    devices = validate_device_limit(view["devices"])
+    price_rub = int(view["price_rub"])
     await send_with_photo(
         bot, callback,
-        _payment_method_text(view) + notice,
-        payment_provider_kb(
-            int(params["price_rub"]), links,
-            months=int(params["months"]), devices=int(params["devices"]),
-        ),
-        photo=PAYMENT,
+        _checkout_summary_text({**view, "devices": devices}),
+        checkout_device_kb(months, devices, price_rub),
+        photo=None,
     )
-    from database import log_analytics_event
-    for provider in links:
-        await log_analytics_event(
-            callback.from_user.id, "payment_link_prepared",
-            tariff=f"{params['months']}m", devices=params["devices"],
-            amount=params["price_rub"], payment_provider=provider,
-        )
 
 
 # ---------------------------------------------------------------------------
