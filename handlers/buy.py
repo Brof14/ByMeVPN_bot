@@ -537,11 +537,11 @@ def _provider_link_cache_key(params: dict) -> str:
 async def _prepare_provider_payment_links(
     bot: Bot, user_id: int, params: dict,
 ) -> tuple[dict[str, str], bool, list[str]]:
-    """Create and persist provider invoices before exposing direct URL buttons.
+    """Prepare independent provider invoices concurrently after order confirmation.
 
-    A URL is returned only after the provider invoice can be reconciled locally.
-    Stars carry a self-validating immutable payload; its successful update is
-    recorded idempotently by the existing payment handler.
+    Every URL is returned only after its invoice can be reconciled locally.
+    YooKassa keeps its cross-worker lease; Stars and CryptoBot keep their
+    existing immutable payloads and durable pending records.
     """
     price_rub = int(params["price_rub"])
     days = int(params["days"])
@@ -549,10 +549,7 @@ async def _prepare_provider_payment_links(
     devices = int(params["devices"])
     promo_code = str(params.get("promo_code") or "")
     renew_key_id = params.get("renew_key_id")
-    links: dict[str, str] = {}
-    unavailable: list[str] = []
     user_id = int(user_id)
-
     next_charge_rub, next_charge_days = get_price_for_months(months, devices)
     save_method = bool(params.get("autorenew_enabled", True))
     fingerprint = hashlib.sha256(json.dumps(
@@ -560,12 +557,13 @@ async def _prepare_provider_payment_links(
         separators=(",", ":"), ensure_ascii=False,
     ).encode("utf-8")).hexdigest()
 
-    # YooKassa invoice: reuse the existing cross-worker lease and durable pending ledger.
-    from database import claim_yookassa_checkout_attempt, release_yookassa_checkout_attempt
-    lease = None
-    try:
-        lease = await claim_yookassa_checkout_attempt(user_id, fingerprint)
-        if lease:
+    async def prepare_yookassa():
+        from database import claim_yookassa_checkout_attempt, release_yookassa_checkout_attempt
+        lease = None
+        try:
+            lease = await claim_yookassa_checkout_attempt(user_id, fingerprint)
+            if not lease:
+                return None, False
             created = await create_yookassa_payment(
                 price_rub, f"ByMeVPN {days} дней ({devices} устр.)", user_id,
                 days, devices, promo_code=promo_code, months=months,
@@ -582,72 +580,85 @@ async def _prepare_provider_payment_links(
                 idempotency_key=lease["idempotency_key"],
             )
             if isinstance(created, dict) and created.get("payment_url"):
-                links["yookassa"] = str(created["payment_url"])
-                params["yookassa_recurring"] = bool(created.get("recurring_requested", save_method))
-            elif isinstance(created, str) and created:
-                links["yookassa"] = created
-                params["yookassa_recurring"] = save_method
-            else:
-                unavailable.append("ЮKassa")
-        else:
-            unavailable.append("ЮKassa")
-    except Exception as exc:
-        logger.warning("Could not prepare YooKassa link for %s (%s)", user_id, type(exc).__name__)
-        unavailable.append("ЮKassa")
-    finally:
-        if lease:
-            try:
-                await release_yookassa_checkout_attempt(user_id, lease["token"])
-            except Exception:
-                logger.exception("Could not release YooKassa invoice lease for %s", user_id)
+                return str(created["payment_url"]), bool(created.get("recurring_requested", save_method))
+            if isinstance(created, str) and created:
+                return created, save_method
+            return None, False
+        except Exception as exc:
+            logger.warning("Could not prepare YooKassa link for %s (%s)", user_id, type(exc).__name__)
+            return None, False
+        finally:
+            if lease:
+                try:
+                    await release_yookassa_checkout_attempt(user_id, lease["token"])
+                except Exception:
+                    logger.exception("Could not release YooKassa invoice lease for %s", user_id)
 
-    # Telegram Stars invoice link. Payload is immutable and validated at pre-checkout.
-    try:
-        issued_at = int(time.time())
-        payload = f"stars_{user_id}_{days}_{devices}_{months}_{promo_code}_{issued_at}"
-        stars_url = await bot.create_invoice_link(
-            title=f"ByMeVPN — {days} дней",
-            description=f"Подписка на {days} дней, до {devices} устройств",
-            payload=payload,
-            provider_token="",
-            currency="XTR",
-            prices=[LabeledPrice(label=f"VPN на {days} дней", amount=price_rub)],
-        )
-        if stars_url:
-            links["stars"] = str(stars_url)
-        else:
-            unavailable.append("Telegram Stars")
-    except Exception as exc:
-        logger.warning("Could not prepare Stars invoice link for %s (%s)", user_id, type(exc).__name__)
-        unavailable.append("Telegram Stars")
+    async def prepare_stars():
+        try:
+            issued_at = int(time.time())
+            payload = f"stars_{user_id}_{days}_{devices}_{months}_{promo_code}_{issued_at}"
+            url = await bot.create_invoice_link(
+                title=f"ByMeVPN — {days} дней",
+                description=f"Подписка на {days} дней, до {devices} устройств",
+                payload=payload,
+                provider_token="",
+                currency="XTR",
+                prices=[LabeledPrice(label=f"VPN на {days} дней", amount=price_rub)],
+            )
+            return str(url) if url else None
+        except Exception as exc:
+            logger.warning("Could not prepare Stars invoice link for %s (%s)", user_id, type(exc).__name__)
+            return None
 
-    # CryptoBot invoice: persist its ID before making the URL visible.
-    try:
-        result = await create_crypto_payment(
-            price_rub, f"ByMeVPN {days} дней ({devices} устр.)", user_id,
-            days, devices, promo_code=promo_code,
-        )
-        if result:
+    async def prepare_cryptobot():
+        try:
+            result = await create_crypto_payment(
+                price_rub, f"ByMeVPN {days} дней ({devices} устр.)", user_id,
+                days, devices, promo_code=promo_code,
+            )
+            if not result:
+                return None
             url, invoice_id = result
             from database import add_crypto_pending
             await add_crypto_pending(
                 invoice_id, user_id, days, devices, price_rub,
                 payload=crypto_invoice_payload(user_id, days, devices, promo_code),
             )
-            links["cryptobot"] = str(url)
-        else:
-            unavailable.append("CryptoBot")
-    except Exception as exc:
-        logger.warning("Could not prepare CryptoBot link for %s (%s)", user_id, type(exc).__name__)
+            return str(url)
+        except Exception as exc:
+            logger.warning("Could not prepare CryptoBot link for %s (%s)", user_id, type(exc).__name__)
+            return None
+
+    yookassa_result, stars_url, crypto_url = await asyncio.gather(
+        prepare_yookassa(),
+        prepare_stars(),
+        prepare_cryptobot(),
+    )
+    yookassa_url, recurring = yookassa_result
+    links: dict[str, str] = {}
+    unavailable: list[str] = []
+    if yookassa_url:
+        links["yookassa"] = yookassa_url
+    else:
+        unavailable.append("ЮKassa")
+    if stars_url:
+        links["stars"] = stars_url
+    else:
+        unavailable.append("Telegram Stars")
+    if crypto_url:
+        links["cryptobot"] = crypto_url
+    else:
         unavailable.append("CryptoBot")
 
-    return links, bool(params.get("yookassa_recurring", save_method)), unavailable
+    params["yookassa_recurring"] = recurring if yookassa_url else save_method
+    return links, bool(params["yookassa_recurring"]), unavailable
 
 
 @router.callback_query(F.data == "checkout_payment")
 async def cb_checkout_payment(callback: CallbackQuery, bot: Bot, state: FSMContext):
     """Validate the displayed quote again before exposing payment providers."""
-    await safe_answer(callback)
+    await safe_answer(callback, "Готовим способы оплаты…")
     if await _block_unresolved_access_payment(callback):
         return
     params = await _get_checkout_params(state, callback.from_user.id)
