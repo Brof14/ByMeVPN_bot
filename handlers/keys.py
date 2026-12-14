@@ -388,7 +388,7 @@ async def _key_devices_view(user_id: int, key: dict, page: int = 0) -> tuple[str
     if not devices:
         lines.append("Пока нет подключённых устройств.")
 
-    return "\\n".join(lines), key_devices_kb(
+    return "\n".join(lines), key_devices_kb(
         key["id"], devices, page,
         current_limit=limit,
         active=int(key.get("expiry") or 0) > int(time.time()),
