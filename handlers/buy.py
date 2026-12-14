@@ -159,15 +159,22 @@ def _payment_method_text(data: dict) -> str:
     original = int(data.get("original_price") or price_rub)
     if original > price_rub:
         lines.append(f"Без промокода: <s>{original} ₽</s>")
-    if data.get("yookassa_recurring", True):
-        lines.extend([
-            "",
-            f"ЮKassa: автосписание {recurring_price:,} ₽ каждые {recurring_days} дней.".replace(",", " "),
-            "Отключить автопродление можно в настройках подписки.",
-        ])
-    else:
-        lines.extend(["", "ЮKassa — разовая оплата без автопродления."])
-    lines.append("Stars и CryptoBot — разовая оплата.")
+    available = set(data.get("available_providers") or ("yookassa", "stars", "cryptobot"))
+    if "yookassa" in available:
+        if data.get("yookassa_recurring", True):
+            lines.extend([
+                "",
+                f"ЮKassa: автосписание {recurring_price:,} ₽ каждые {recurring_days} дней.".replace(",", " "),
+                "Отключить автопродление можно в настройках подписки.",
+            ])
+        else:
+            lines.extend(["", "ЮKassa — разовая оплата без автопродления."])
+    one_time = [
+        name for provider, name in (("stars", "Stars"), ("cryptobot", "CryptoBot"))
+        if provider in available
+    ]
+    if one_time:
+        lines.append(" и ".join(one_time) + " — разовая оплата.")
     return "\n".join(lines)
 
 
@@ -650,7 +657,7 @@ async def _prepare_provider_payment_links(
     else:
         unavailable.append("CryptoBot")
 
-    params["yookassa_recurring"] = recurring if yookassa_url else save_method
+    params["yookassa_recurring"] = recurring if yookassa_url else False
     return links, bool(params["yookassa_recurring"]), unavailable
 
 
@@ -689,6 +696,7 @@ async def cb_checkout_payment(callback: CallbackQuery, bot: Bot, state: FSMConte
                 provider_yookassa_recurring=recurring_enabled,
             )
     data["yookassa_recurring"] = recurring_enabled
+    params["available_providers"] = tuple(links)
     if not links:
         await send_with_photo(
             bot, callback,
