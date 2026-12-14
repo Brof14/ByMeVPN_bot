@@ -356,7 +356,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         menu = main_menu_with_keys(trial_used=True)
         self.assertEqual(
             [b.text for row in menu.inline_keyboard for b in row],
-            ["Подписка", "Тарифы и цены", "Бесплатные дни", "О ByMeVPN", "Поддержка"],
+            ["Подписка", "Тарифы и цены", "Бесплатные дни", "О сервисе", "Поддержка"],
         )
 
     def test_tariff_screen_shows_terms_without_device_tier_controls(self):
@@ -376,7 +376,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
     def test_main_menu_uses_distinct_primary_and_secondary_actions(self):
         for markup in (main_menu_new_user(), main_menu_existing(), main_menu_with_keys()):
             rows = markup.inline_keyboard
-            self.assertEqual(rows[-1][0].text, "О ByMeVPN")
+            self.assertEqual(rows[-1][0].text, "О сервисе")
             self.assertEqual(rows[-1][0].callback_data, "about")
             self.assertEqual(rows[-1][1].text, "Поддержка")
             self.assertIsNone(rows[-1][1].callback_data)
