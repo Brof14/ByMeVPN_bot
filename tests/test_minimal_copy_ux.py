@@ -328,6 +328,34 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("до 5 устройств", text)
         self.assertNotIn("из 5", text)
         self.assertNotIn("Занято мест", text)
+        self.assertIn("key_reissue_confirm:42", actions(keyboard))
+
+    async def test_expired_subscription_does_not_offer_link_reset(self):
+        from keyboards import key_devices_kb
+
+        keyboard = key_devices_kb(42, [], current_limit=5, active=False)
+        self.assertNotIn("key_reissue_confirm:42", actions(keyboard))
+
+    async def test_subscription_screen_shows_only_status_date_and_device_limit(self):
+        from handlers.keys import _key_info_content
+
+        key = {
+            "id": 42, "user_id": 123, "expiry": 1_900_000_000,
+            "limit_ip": 5, "key": "private-subscription-url",
+        }
+        with (
+            patch("handlers.keys.get_user_keys", new=AsyncMock(return_value=[key])),
+            patch("database.get_or_create_connect_link_seed", new=AsyncMock(return_value="")),
+            patch("handlers.keys.fmt_expiry_msk", return_value="15 января"),
+        ):
+            text, keyboard = await _key_info_content(123, key)
+
+        self.assertEqual(
+            text,
+            "<b>Подписка активна</b>\\n<blockquote>До 15 января · до 5 устройств</blockquote>",
+        )
+        self.assertNotIn("Осталось", text)
+        self.assertNotIn("Подключённые устройства", text)
 
     async def test_legacy_photo_callback_migrates_once_to_text(self):
         from bot_assets import PAYMENT
