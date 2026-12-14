@@ -564,7 +564,7 @@ async def cb_key_settings(callback: CallbackQuery, bot: Bot):
         await safe_answer(callback, "Подписка не найдена.", alert=True)
         return
 
-    text = "<b>Настройки подписки</b>"
+    text = "<b>Автопродление</b>"
     await send_or_edit(bot, callback, text, key_settings_kb(key_id), photo=KEY)
 
 
@@ -718,7 +718,7 @@ async def cb_key_reissue(callback: CallbackQuery, bot: Bot, state: FSMContext):
             bot, callback,
             "<b>Результат сброса не подтверждён</b>\n"
             "Не повторяйте действие. Обратитесь в поддержку для проверки доступа.",
-            key_devices_kb(key_id), photo=KEY,
+            key_settings_kb(key_id), photo=KEY,
         )
         return
     if not result or not result.get("updated"):
