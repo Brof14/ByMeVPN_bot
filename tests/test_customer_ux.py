@@ -302,10 +302,11 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("photo", edit.await_args.kwargs)
         send_photo.assert_not_awaited()
 
-    async def test_paid_delivery_uses_a_text_key_card(self):
+    async def test_paid_delivery_keeps_the_dedicated_key_card(self):
         from subscription import _send_delivery_message
+        from bot_assets import KEY
 
-        bot = SimpleNamespace(send_message=AsyncMock())
+        bot = object()
         with (
             patch("subscription.send_or_edit", new=AsyncMock()) as edit,
             patch("subscription.send_photo_message", new=AsyncMock()) as send_photo,
@@ -314,9 +315,8 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
 
         self.assertTrue(delivered)
         edit.assert_not_awaited()
-        send_photo.assert_not_awaited()
-        bot.send_message.assert_awaited_once()
-        self.assertEqual(bot.send_message.await_args.kwargs["text"], "Подписка")
+        send_photo.assert_awaited_once()
+        self.assertEqual(send_photo.await_args.args[2], KEY)
 
     async def test_trial_handler_delivers_into_the_callback_message(self):
         from types import SimpleNamespace
