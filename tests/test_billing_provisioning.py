@@ -442,12 +442,13 @@ class TestBillingProvisioning(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Happ", page)
 
     # ------------------------------------------------------------------------
-    # Test 11: Switching between text and photo screens uses the right edit path
+    # Test 11: Legacy photo messages migrate once; later screens edit in place
     # ------------------------------------------------------------------------
-    def test_11_secondary_screens_reuse_the_original_menu_photo(self):
+    def test_11_legacy_photo_migrates_once_then_text_screens_edit_in_place(self):
         from utils import send_with_photo
         from unittest.mock import AsyncMock, MagicMock
         from aiogram.types import CallbackQuery, Message, PhotoSize
+        from types import SimpleNamespace
         from bot_assets import MENU
 
         async def run_test():
@@ -456,7 +457,10 @@ class TestBillingProvisioning(unittest.IsolatedAsyncioTestCase):
             bot.edit_message_media = AsyncMock()
             bot.edit_message_text = AsyncMock()
             bot.delete_message = AsyncMock()
-            bot.send_message = AsyncMock()
+            text_message = SimpleNamespace(
+                chat=SimpleNamespace(id=12345), message_id=1000, photo=[],
+            )
+            bot.send_message = AsyncMock(return_value=text_message)
             bot.send_photo = AsyncMock()
             msg = MagicMock(spec=Message)
             msg.chat = MagicMock(id=12345)
@@ -466,17 +470,19 @@ class TestBillingProvisioning(unittest.IsolatedAsyncioTestCase):
             callback.message = msg
 
             with patch("utils._photo_source", new=AsyncMock(return_value=("cached-photo-id", None))):
-                await send_with_photo(bot, callback, "Updated caption", photo=MENU)
-            bot.send_photo.assert_awaited_once()
-            self.assertEqual(bot.send_photo.await_args.kwargs["photo"], "cached-photo-id")
+                await send_with_photo(bot, callback, "Updated screen", photo=MENU)
+            bot.send_message.assert_awaited_once()
+            bot.send_photo.assert_not_awaited()
             bot.delete_message.assert_awaited_once_with(12345, 999)
             bot.edit_message_media.assert_not_awaited()
 
-            bot.delete_message.reset_mock()
-            bot.send_photo.reset_mock()
-            await send_with_photo(bot, callback, "Text-only", photo="/tmp/not-approved.png")
-            bot.send_photo.assert_not_awaited()
-            bot.send_message.assert_awaited_once()
+            callback.message = text_message
+            bot.send_message.reset_mock()
+            bot.edit_message_text.reset_mock()
+            await send_with_photo(bot, callback, "Next screen", photo="/tmp/not-approved.png")
+            bot.edit_message_text.assert_awaited_once()
+            bot.send_message.assert_not_awaited()
+            bot.delete_message.assert_awaited_once_with(12345, 999)
 
         asyncio.run(run_test())
 
