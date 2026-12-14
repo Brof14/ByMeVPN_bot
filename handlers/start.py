@@ -318,23 +318,7 @@ async def _send_main_menu(
                 panel_client = await get_xui_client_details(user_id, strict=True)
             except Exception as exc:
                 logger.warning("Could not read active panel subscription (%s)", type(exc).__name__)
-            if _panel_client_is_active(panel_client):
-                remaining_text = _remaining_days_label(int(panel_client["expiry_time"]) // 1000)
-                device_count = int(panel_client.get("limit_hwid") or 0)
-                if device_count in {2, 5, 10}:
-                    text = (
-                        f"<b>Подписка активна</b>\n\n"
-                        f"{remaining_text}"
-                        f"Лимит: <b>до {device_count} устройств</b>"
-                    )
-                else:
-                    text = (
-                        f"<b>Подписка активна</b>\n\n"
-                        f"{remaining_text}"
-                        "Лимит устройств указан в разделе «Подписка»."
-                    )
-            else:
-                text = "<b>Подписка активна</b>\n\nОткройте раздел «Подписка», чтобы посмотреть срок действия и лимит устройств."
+            text = "<b>ByMeVPN</b>"
         # Sign the HOME URL before rendering the keyboard. Telegram cannot
         # open an arbitrary HTTPS site through answerCallbackQuery.url; a real
         # URL button is required for one-tap navigation without extra messages.
@@ -1021,11 +1005,7 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
                 current_keys,
                 key=lambda key: int(key.get("expiry") or 0),
             ) if current_keys else None
-            if latest and int(latest.get("expiry") or 0) > int(time.time()):
-                from constants import format_timestamp
-                channel_note += (
-                    f" Действует до <b>{format_timestamp(int(latest['expiry']))[:10]}</b>."
-                )
+
         except Exception:
             logger.debug("Could not read the latest key expiry for user %d", user_id)
     elif channel_status == "revoked":
