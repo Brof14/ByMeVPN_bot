@@ -83,7 +83,7 @@ class CustomerNavigationTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("key_tiktok:7", active)
         self.assertIn("key_renew:7", active)
         self.assertIn("key_devices:7", active)
-        self.assertIn("key_settings:7", active)
+        self.assertIn("manage_payment_methods:7", active)
         self.assertNotIn("key_tiktok:7", expired)
         self.assertNotIn("key_tiktok:7", home)
 
