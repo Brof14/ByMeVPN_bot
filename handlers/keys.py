@@ -330,11 +330,6 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
     subscription_url = k.get("key", "")
     device_limit = int(k.get("limit_ip") or 0)
 
-    all_keys = await get_user_keys(user_id)
-    has_history = any(
-        int(item.get("expiry") or 0) <= now and item.get("id") != key_id
-        for item in all_keys
-    )
     expiry = fmt_expiry_msk(k["expiry"])
     device_label = f"до {device_limit} устройств" if device_limit else "лимит устройств по тарифу"
     if active:
@@ -351,7 +346,7 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
             logger.warning("Connection link state unavailable for user %s", user_id, exc_info=True)
     return text, key_detail_kb(
         key_id, subscription_url=subscription_url if link_seed else "",
-        has_history=has_history, is_active=active, user_id=user_id,
+        has_history=False, is_active=active, user_id=user_id,
         link_seed=link_seed,
     )
 
