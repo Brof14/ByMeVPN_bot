@@ -103,7 +103,7 @@ def _promo_purchase_keyboard(months: int | None = None, devices: int = DEFAULT_D
 def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | None = None) -> str:
     """Show only what a customer needs before choosing a plan."""
     text = (
-        "💳 <b>Выберите срок подписки</b>\\n"
+        "💳 <b>Выберите срок подписки</b>\n"
         "<blockquote>Чем дольше срок, тем выгоднее месяц.</blockquote>"
         "Оплачивая заказ, вы принимаете "
         "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a>, "
@@ -111,7 +111,7 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
         "и <a href='https://telegra.ph/Soglashenie-ob-avtomaticheskom-prodlenii-podpiski-ByMeVPN-10-25'>условия автопродления</a>."
     )
     if promo_binding in (1, 3, 6, 12):
-        text += f"\\nПромокод: тариф {promo_binding} мес."
+        text += f"\nПромокод: тариф {promo_binding} мес."
     return text
 
 
