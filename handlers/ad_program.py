@@ -177,7 +177,7 @@ async def cb_ad_program(callback: CallbackQuery, bot: Bot, state: FSMContext):
     text = (
         "<b>Реклама в Telegram</b>\n"
         "Опубликуйте пост о ByMeVPN и получите от 1 месяца подписки.\n"
-        "<blockquote>Пост должен оставаться в канале 30 дней. Бонус зависит от числа подписчиков.</blockquote>"
+        "<blockquote>Пост остаётся в канале 30 дней. Бонус зависит от подписчиков и начисляется после проверки.</blockquote>"
     )
     try:
         applications = await get_user_ad_applications(user_id)
