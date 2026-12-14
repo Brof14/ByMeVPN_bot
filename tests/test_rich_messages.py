@@ -119,6 +119,29 @@ class RichMessageAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(captured[0].rich_message)
         self.assertIsNone(captured[0].text)
 
+    async def test_device_upgrade_payment_actions_can_use_rich_message(self):
+        method = EditMessageText(
+            chat_id=123,
+            message_id=10,
+            text="<b>Оплата</b>\\n<blockquote>К оплате: 150 ₽</blockquote>",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+                InlineKeyboardButton(
+                    text="ЮKassa · 150 ₽",
+                    callback_data="device_upgrade_provider:yookassa:9:5",
+                ),
+            ]]),
+        )
+        bot = SimpleNamespace(default=SimpleNamespace(parse_mode=ParseMode.HTML))
+        captured = []
+
+        async def downstream(_bot, outgoing):
+            captured.append(outgoing)
+            return "ok"
+
+        await PremiumEmojiRequestMiddleware()(downstream, bot, method)
+        self.assertIsNotNone(captured[0].rich_message)
+        self.assertIsNone(captured[0].text)
+
     async def test_photo_is_embedded_in_rich_message_with_existing_caption(self):
         method = SendPhoto(
             chat_id=123, photo="cached-file-id", caption="<b>ByMeVPN</b>",
