@@ -332,8 +332,8 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
             5,
             expiry=ANY,
         )
-        bot.send_photo.assert_awaited_once()
-        bot.send_message.assert_not_awaited()
+        bot.send_photo.assert_not_awaited()
+        bot.send_message.assert_awaited_once()
         analytics.assert_awaited_once_with(
             user_id=5283200584,
             event_type="key_issued",
