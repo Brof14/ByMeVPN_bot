@@ -998,13 +998,16 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
 
     if channel_status == "awarded":
         reward_rows = []
-        channel_note = "бонус начислен."
+        channel_note = "Бонус начислен."
         try:
             current_keys = await get_user_keys(user_id)
             latest = max(
                 current_keys,
                 key=lambda key: int(key.get("expiry") or 0),
             ) if current_keys else None
+            if latest and int(latest.get("expiry") or 0) > int(time.time()):
+                from constants import format_timestamp
+                channel_note += f" Действует до {format_timestamp(int(latest['expiry']))[:10]}."
 
         except Exception:
             logger.debug("Could not read the latest key expiry for user %d", user_id)
