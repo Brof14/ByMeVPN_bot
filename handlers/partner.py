@@ -26,7 +26,9 @@ def referral_share_url(link: str) -> str:
     """One consistent, editable friend-to-friend invitation everywhere."""
     text = (
         "Попробуй ByMeVPN — VPN для телефона и компьютера.\n"
-        "3 дня бесплатно, без оплаты и привязки карты."
+        "3 дня бесплатно, без оплаты и привязки карты.\n"
+        "Если впервые запустишь бота по моей ссылке, мне начислят +15 дней "
+        "и 50% от твоих оплат в рублях."
     )
     return f"https://t.me/share/url?url={quote_plus(link)}&text={quote_plus(text)}"
 
