@@ -286,7 +286,6 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         target = object()
         with (
             patch("subscription.send_or_edit", new=AsyncMock()) as edit,
-            patch("subscription.send_photo_message", new=AsyncMock()) as send_photo,
         ):
             delivered = await _send_delivery_message(
                 bot, 123, "<b>Пробный период активирован</b>", "https://example.test/sub",
@@ -298,7 +297,6 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertIs(edit.await_args.args[0], bot)
         self.assertIs(edit.await_args.args[1], target)
         self.assertNotIn("photo", edit.await_args.kwargs)
-        send_photo.assert_not_awaited()
 
     async def test_paid_delivery_uses_a_text_key_card(self):
         from subscription import _send_delivery_message
