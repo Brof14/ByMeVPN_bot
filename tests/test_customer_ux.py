@@ -271,9 +271,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(
             send.await_args.args[2],
-            "<b>Подписка активна</b>\n\n"
-            "Осталось <b>1 день</b>\n"
-            "Лимит: <b>до 2 устройств</b>",
+            "<b>ByMeVPN</b>",
         )
         first_button = send.await_args.args[3].inline_keyboard[0][0]
         self.assertEqual(first_button.text, "Подписка")
@@ -415,9 +413,11 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         text = send.call_args.args[2]
         markup = send.call_args.args[3]
         buttons = [button for row in markup.inline_keyboard for button in row]
-        self.assertIn("+15 дней за каждого нового пользователя", text)
+        self.assertIn("+15 дней за регистрацию", text)
+        self.assertIn("+30 за первую оплату", text)
+        self.assertIn("50% с оплат в рублях", text)
         self.assertNotIn("друг получает +15 дней", text.casefold())
-        self.assertIn("После проверки начислим 15 дней", text)
+        self.assertIn("после проверки начислим 15 дней", text)
         self.assertEqual(len(buttons), 4)
         self.assertTrue(buttons[0].url.startswith("https://t.me/"))
         self.assertEqual(callbacks(markup), ["partner", "ad_program", "back_to_menu"])
@@ -547,11 +547,12 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
 
         text = send.call_args.args[2]
         self.assertIn("<b>Партнёрская программа</b>", text)
-        self.assertIn("+15 дней за друга", text)
-        self.assertIn("50% с каждой оплаты приглашённого пользователя в рублях", text)
-        self.assertIn("Telegram Stars не учитываются", text)
+        self.assertIn("+15 дней за регистрацию", text)
+        self.assertIn("+30 дней за первую оплату", text)
+        self.assertIn("50% с каждой оплаты в рублях", text)
+        self.assertIn("Stars не учитываются", text)
         self.assertNotIn("Бонусами начислено:", text)
-        self.assertIn("Перешло по ссылке: 1", text)
+        self.assertIn("Приглашено: 1", text)
         self.assertIn("Оплатили: 1", text)
         self.assertIn("Баланс: 0 ₽", text)
         buttons = [b for row in send.call_args.args[3].inline_keyboard for b in row]
