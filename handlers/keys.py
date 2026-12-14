@@ -559,7 +559,7 @@ async def cb_key_settings(callback: CallbackQuery, bot: Bot):
         await safe_answer(callback, "Подписка не найдена.", alert=True)
         return
 
-    text = "<b>Автопродление</b>"
+    text = "<b>Управление оплатой</b>"
     await send_or_edit(bot, callback, text, key_settings_kb(key_id), photo=KEY)
 
 
