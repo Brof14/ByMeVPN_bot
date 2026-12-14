@@ -1023,7 +1023,7 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
                 text="Подписаться на канал", url=CHANNEL_BONUS_URL, style="primary",
             ),
         ]]
-        channel_note = "подпишитесь на канал — начислим 15 дней. При отписке бонус отзовём."
+        channel_note = "Подпишитесь на канал — после проверки начислим 15 дней. При отписке бонус отзовём."
 
     text = (
         "<b>Бесплатные дни</b>\n"
