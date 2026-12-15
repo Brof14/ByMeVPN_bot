@@ -106,8 +106,8 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
         validate_device_limit(devices), "2 устройства",
     )
     text = (
-        "💳 <b>Выберите срок подписки</b>\n"
-        f"<blockquote>{device_label} · Чем дольше срок, тем выгоднее месяц.</blockquote>"
+        "<b>Выберите срок подписки</b>\n"
+        f"{device_label} · Чем дольше срок, тем выгоднее каждый месяц.\n\n"
         "Оплачивая заказ, вы принимаете "
         "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a>, "
         "<a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a> "
@@ -151,7 +151,6 @@ def _payment_method_text(data: dict) -> str:
     recurring_price, recurring_days = get_price_for_months(months, devices)
     period = {1: "1 месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}.get(months, f"{months} месяцев")
     price_label = f"{price_rub:,}".replace(",", " ")
-    device_label = {2: "2 устройства", 5: "5 устройств", 10: "10 устройств"}[devices]
     lines = [
         f"<b>Подписка на {period}</b>",
         f"Срок: {actual_days} дней",
