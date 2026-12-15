@@ -1033,12 +1033,10 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
 
     text = (
         "<b>Бесплатные дни</b>\n"
-        "<blockquote>"
         "Канал — +15 дней\n"
         "Друг — +15 дней за каждого нового пользователя, впервые запустившего бота по вашей ссылке\n"
         "50% с оплат друзей в рублях. Telegram Stars не учитываются.\n"
-        "Реклама — от 1 месяца"
-        "</blockquote>"
+        "Реклама — от 1 месяца\n\n"
         f"Канал: {channel_note}"
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
