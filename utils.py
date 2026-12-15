@@ -201,8 +201,32 @@ async def send_or_edit(
     reply_markup = normalize_navigation(reply_markup)
     msg = target.message if isinstance(target, CallbackQuery) else target
     legacy_photo = bool(getattr(msg, "photo", None))
+    if photo and legacy_photo and not getattr(msg, "rich_message", None):
+        # Keep the same photo message while navigating: update only its caption.
+        try:
+            return await bot.edit_message_caption(
+                chat_id=msg.chat.id,
+                message_id=msg.message_id,
+                caption=text,
+                parse_mode="HTML",
+                reply_markup=reply_markup,
+            )
+        except TelegramBadRequest as e:
+            if "message is not modified" in str(e):
+                return msg
+        except Exception:
+            pass
+        # If Telegram cannot edit this legacy media message, publish the
+        # replacement first so a failed upload never erases the current screen.
+        sent = await send_photo_message(bot, msg.chat.id, photo, text, reply_markup)
+        if sent.message_id != msg.message_id:
+            try:
+                await bot.delete_message(msg.chat.id, msg.message_id)
+            except Exception:
+                pass
+        return sent
+
     if photo:
-        # Compatibility path for an explicitly enabled artwork screen.
         sent = await send_photo_message(bot, msg.chat.id, photo, text, reply_markup)
         if sent.message_id != msg.message_id:
             try:
@@ -241,15 +265,9 @@ async def send_text_screen(
     text: str,
     reply_markup: InlineKeyboardMarkup | None = None,
 ) -> Message:
-    """Show a compact text-only screen, replacing a previous photo if needed."""
+    """Show the approved brand artwork while preserving the current screen message."""
     reply_markup = normalize_navigation(reply_markup)
     msg = target.message if isinstance(target, CallbackQuery) else target
-    if (
-        isinstance(target, CallbackQuery)
-        and getattr(msg, "photo", None)
-        and not getattr(msg, "rich_message", None)
-    ):
-        return await _replace_text_screen(bot, msg, text, reply_markup)
     return await send_or_edit(bot, target, text, reply_markup)
 
 
