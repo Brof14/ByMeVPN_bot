@@ -150,29 +150,15 @@ class TestReferralIntegrity(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(signup_rewards), 1)
         self.assertEqual(signup_rewards[0]["days_awarded"], 15)
 
-    async def test_08_paid_referral_bonus_is_automatic_and_retryable(self):
-        from unittest.mock import AsyncMock, patch
-
+    async def test_08_legacy_paid_referral_day_rewards_are_not_distributed(self):
         await self._seed_pair(referrer_id=911, referred_id=922)
         await database.record_referral_payment_reward(911, 922, "payment-922")
-        delivery = AsyncMock(side_effect=[False, True])
         bot = type("BotStub", (), {"send_message": AsyncMock()})()
-        with patch("subscription.deliver_key", new=delivery):
+        with patch("subscription.deliver_key", new=AsyncMock()) as delivery:
             self.assertEqual(await process_pending_referral_payment_rewards(bot), 0)
-            self.assertEqual(await process_pending_referral_payment_rewards(bot), 0)
-            self.assertEqual(delivery.await_count, 1)
-            db = await database.get_db()
-            await db.execute("UPDATE referral_payment_rewards SET last_attempt_ms=0 WHERE referred_id=?", (922,))
-            await db.commit()
-            self.assertEqual(await process_pending_referral_payment_rewards(bot), 1)
-            self.assertEqual(await process_pending_referral_payment_rewards(bot), 0)
+        delivery.assert_not_awaited()
+        self.assertEqual(len(await database.get_pending_referral_payment_rewards()), 1)
 
-        self.assertEqual(delivery.await_count, 2)
-        self.assertEqual(delivery.await_args.kwargs["days"], 30)
-        self.assertTrue(delivery.await_args.kwargs["is_paid"])
-        self.assertEqual(delivery.await_args.kwargs["amount"], 0)
-        self.assertEqual(delivery.await_args.kwargs["payload"], "ref_bonus_911_922")
-        self.assertFalse(await database.get_pending_referral_payment_rewards())
 
     async def test_09_non_rub_stars_payment_does_not_create_cash_commission(self):
         await self._seed_pair(referrer_id=1011, referred_id=1022)
@@ -190,31 +176,27 @@ class TestReferralIntegrity(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual((await cur.fetchone())[0], 0)
 
-    async def test_failed_reward_does_not_starve_other_pending_rewards(self):
-        from unittest.mock import AsyncMock, patch
+    async def test_legacy_paid_day_reward_queue_is_not_processed(self):
         await self._seed_pair(2101, 2102)
         await self._seed_pair(2201, 2202)
         await database.record_referral_payment_reward(2101, 2102, "pay-first")
         await database.record_referral_payment_reward(2201, 2202, "pay-second")
-        delivery = AsyncMock(side_effect=lambda **kw: kw["user_id"] == 2201)
         bot = type("BotStub", (), {"send_message": AsyncMock()})()
-        with patch("subscription.deliver_key", new=delivery):
+        with patch("subscription.deliver_key", new=AsyncMock()) as delivery:
             self.assertEqual(await process_pending_referral_payment_rewards(bot, limit=1), 0)
-            self.assertEqual(await process_pending_referral_payment_rewards(bot, limit=1), 1)
-        self.assertEqual([call.kwargs["user_id"] for call in delivery.await_args_list], [2101, 2201])
-        self.assertEqual(len(await database.get_pending_referral_payment_rewards()), 1)
+        delivery.assert_not_awaited()
+        self.assertEqual(len(await database.get_pending_referral_payment_rewards()), 2)
 
-    async def test_pending_payment_reward_requires_actual_referrer(self):
-        from unittest.mock import AsyncMock, patch
+
+    async def test_legacy_paid_day_rewards_are_not_claimed_even_for_valid_referrer(self):
         await self._seed_pair(2151, 2153)
-        await database.ensure_user(2152)
-        await database.record_referral_payment_reward(2152, 2153, "wrong-inviter")
         await database.record_referral_payment_reward(2151, 2153, "actual-inviter")
         bot = type("BotStub", (), {"send_message": AsyncMock()})()
-        with patch("subscription.deliver_key", new=AsyncMock(return_value=True)) as delivery:
-            self.assertEqual(await process_pending_referral_payment_rewards(bot), 1)
-        self.assertEqual(delivery.await_args.kwargs["user_id"], 2151)
-        self.assertTrue(await database.has_referral_payment_reward(2152, 2153))
+        with patch("subscription.deliver_key", new=AsyncMock()) as delivery:
+            self.assertEqual(await process_pending_referral_payment_rewards(bot), 0)
+        delivery.assert_not_awaited()
+        self.assertTrue(await database.has_referral_payment_reward(2151, 2153))
+
 
     async def test_retry_order_migration_preserves_existing_rewards(self):
         await self._seed_pair(2301, 2302)
