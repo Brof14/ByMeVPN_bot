@@ -133,7 +133,8 @@ class SemanticPremiumEmojiTests(unittest.TestCase):
 
     def test_banners_only_for_key_landmarks(self):
         active = {MENU, PLANS, KEY, CONNECTION, ABOUT, REFERRALS, AD_PROGRAM}
-        self.assertTrue(all(display_artwork(path) is None for path in active))
+        from bot_assets import MENU
+        self.assertTrue(all(display_artwork(path) == MENU for path in active))
 
 
 if __name__ == "__main__":

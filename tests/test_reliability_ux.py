@@ -33,12 +33,13 @@ class CustomerChatSafetyTests(unittest.IsolatedAsyncioTestCase):
         old = SimpleNamespace(chat=SimpleNamespace(id=123), message_id=55, photo=[object()])
         bot = SimpleNamespace(
             edit_message_caption=AsyncMock(side_effect=RuntimeError("telegram unavailable")),
-            send_photo=AsyncMock(),
-            send_message=AsyncMock(side_effect=RuntimeError("telegram unavailable")),
+            send_photo=AsyncMock(side_effect=RuntimeError("telegram unavailable")),
             delete_message=AsyncMock(),
         )
         with self.assertRaisesRegex(RuntimeError, "telegram unavailable"):
             await send_or_edit(bot, old, "Новый экран")
+        bot.edit_message_caption.assert_awaited_once()
+        bot.send_photo.assert_awaited_once()
         bot.delete_message.assert_not_awaited()
 
     async def test_successful_photo_navigation_edits_caption_in_place(self):

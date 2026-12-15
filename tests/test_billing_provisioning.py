@@ -471,18 +471,21 @@ class TestBillingProvisioning(unittest.IsolatedAsyncioTestCase):
 
             with patch("utils._photo_source", new=AsyncMock(return_value=("cached-photo-id", None))):
                 await send_with_photo(bot, callback, "Updated screen", photo=MENU)
-            bot.send_message.assert_awaited_once()
+            bot.edit_message_caption.assert_awaited_once()
+            bot.send_message.assert_not_awaited()
             bot.send_photo.assert_not_awaited()
-            bot.delete_message.assert_awaited_once_with(12345, 999)
+            bot.delete_message.assert_not_awaited()
             bot.edit_message_media.assert_not_awaited()
 
             callback.message = text_message
             bot.send_message.reset_mock()
             bot.edit_message_text.reset_mock()
+            bot.send_photo.reset_mock()
             await send_with_photo(bot, callback, "Next screen", photo="/tmp/not-approved.png")
-            bot.edit_message_text.assert_awaited_once()
+            bot.send_photo.assert_awaited_once()
             bot.send_message.assert_not_awaited()
-            bot.delete_message.assert_awaited_once_with(12345, 999)
+            bot.edit_message_text.assert_not_awaited()
+            bot.delete_message.assert_awaited_once_with(12345, 1000)
 
         asyncio.run(run_test())
 
