@@ -29,26 +29,34 @@ class CustomerChatSafetyTests(unittest.IsolatedAsyncioTestCase):
         message.answer.assert_awaited_once()
         self.assertIn("меню", message.answer.await_args.args[0].lower())
 
-    async def test_failed_photo_to_text_transition_preserves_original_screen(self):
+    async def test_failed_photo_caption_edit_preserves_original_screen(self):
         old = SimpleNamespace(chat=SimpleNamespace(id=123), message_id=55, photo=[object()])
-        bot = SimpleNamespace(send_message=AsyncMock(side_effect=RuntimeError("telegram unavailable")),
-                              delete_message=AsyncMock())
+        bot = SimpleNamespace(
+            edit_message_caption=AsyncMock(side_effect=RuntimeError("telegram unavailable")),
+            send_photo=AsyncMock(),
+            send_message=AsyncMock(side_effect=RuntimeError("telegram unavailable")),
+            delete_message=AsyncMock(),
+        )
         with self.assertRaisesRegex(RuntimeError, "telegram unavailable"):
             await send_or_edit(bot, old, "Новый экран")
         bot.delete_message.assert_not_awaited()
 
-    async def test_successful_photo_to_text_sends_before_deleting(self):
+    async def test_successful_photo_navigation_edits_caption_in_place(self):
         events = []
-        async def send(**kwargs):
-            events.append("sent")
-            return "new"
-        async def delete(*args):
-            events.append("deleted")
+        async def edit(**kwargs):
+            events.append("edited")
+            return "same-message"
         old = SimpleNamespace(chat=SimpleNamespace(id=123), message_id=55, photo=[object()])
-        bot = SimpleNamespace(send_message=AsyncMock(side_effect=send),
-                              delete_message=AsyncMock(side_effect=delete))
-        self.assertEqual(await send_or_edit(bot, old, "Новый экран"), "new")
-        self.assertEqual(events, ["sent", "deleted"])
+        bot = SimpleNamespace(
+            edit_message_caption=AsyncMock(side_effect=edit),
+            send_photo=AsyncMock(),
+            send_message=AsyncMock(),
+            delete_message=AsyncMock(),
+        )
+        self.assertEqual(await send_or_edit(bot, old, "Новый экран"), "same-message")
+        self.assertEqual(events, ["edited"])
+        bot.send_photo.assert_not_awaited()
+        bot.delete_message.assert_not_awaited()
 
 
 class VPNDeletionSafetyTests(unittest.IsolatedAsyncioTestCase):
