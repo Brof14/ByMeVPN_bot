@@ -176,6 +176,7 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertIn('02 · Добавьте подписку', page)
         self.assertIn("Подключить близкого", page)
         self.assertIn("navigator.share", page)
+        self.assertIn("Ссылка действует 1 час", page)
         self.assertIn("Передавайте её только тем, кому доверяете.", page)
         self.assertIn("Скопировать страницу", page)
         self.assertIn('id="alternative-help"', page)
