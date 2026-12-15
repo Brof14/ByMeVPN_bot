@@ -201,7 +201,7 @@ async def send_or_edit(
     reply_markup = normalize_navigation(reply_markup)
     msg = target.message if isinstance(target, CallbackQuery) else target
     legacy_photo = bool(getattr(msg, "photo", None))
-    if photo and legacy_photo:
+    if photo and legacy_photo and not getattr(msg, "rich_message", None):
         # Keep the same photo message while navigating: update only its caption.
         try:
             return await bot.edit_message_caption(
@@ -265,7 +265,7 @@ async def send_text_screen(
     text: str,
     reply_markup: InlineKeyboardMarkup | None = None,
 ) -> Message:
-    """Show a compact text-only screen, replacing a previous photo if needed."""
+    """Show the approved brand artwork while preserving the current screen message."""
     reply_markup = normalize_navigation(reply_markup)
     msg = target.message if isinstance(target, CallbackQuery) else target
     return await send_or_edit(bot, target, text, reply_markup)
