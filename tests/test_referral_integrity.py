@@ -1,11 +1,12 @@
 """
 Referral integrity regression tests.
 
-Invariant under test: ONE qualifying payment → AT MOST ONE referral day reward.
-  - legacy duplicate add_referral_earning remains idempotent;
-  - award_referral_for_payment creates one days-only reward record;
-  - renewals (second payment of the same referred user) produce no second reward;
-  - duplicate provider payments (same provider_payment_id) are recorded once.
+Referral invariants under test:
+  - +15-day signup reward is idempotent;
+  - 50% commission is credited only for the first full successful RUB payment;
+  - trial and Telegram Stars do not create cash commission;
+  - renewals do not create a second commission;
+  - duplicate provider payments remain idempotent.
 
 Run:  python3 tests/test_referral_integrity.py
 """
@@ -91,16 +92,22 @@ class TestReferralIntegrity(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(balance["balance"], 44)
         self.assertEqual(balance["total_earned"], 44)
 
-    async def test_04_each_rub_renewal_earns_another_half_payment_commission(self):
+    async def test_04_only_first_full_rub_payment_earns_commission(self):
         await self._seed_pair()
-        await award_referral_for_payment(222, "first-payment", amount=89, bot=None, provider="yookassa")
-        await award_referral_for_payment(222, "renewal-payment", amount=199, bot=None, provider="cryptobot")
+        first = await award_referral_for_payment(
+            222, "first-payment", amount=89, bot=None, provider="yookassa"
+        )
+        renewal = await award_referral_for_payment(
+            222, "renewal-payment", amount=199, bot=None, provider="cryptobot"
+        )
+        self.assertTrue(first)
+        self.assertFalse(renewal)
         balance = await database.get_referral_balance(111)
-        self.assertEqual(balance["balance"], 143)
-        self.assertEqual(balance["total_earned"], 143)
+        self.assertEqual(balance["balance"], 44)
+        self.assertEqual(balance["total_earned"], 44)
         db = await database.get_db()
         cur = await db.execute("SELECT COUNT(*) FROM referral_commissions")
-        self.assertEqual((await cur.fetchone())[0], 2)
+        self.assertEqual((await cur.fetchone())[0], 1)
 
     async def test_05_no_referrer_no_reward(self):
         """Payment by a user without a referrer → nothing happens."""
