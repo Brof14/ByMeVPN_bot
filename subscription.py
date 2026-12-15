@@ -374,8 +374,6 @@ async def _deliver_key_unlocked(
                 bonus_note = (
                     f"За регистрацию приглашённого начислено <b>+{days} дней</b>.\n\n"
                     if method == "ref_signup_bonus" else
-                    f"За первую оплату приглашённого начислено <b>+{days} дней</b>.\n\n"
-                    if method == "ref_bonus" else
                     f"Вам автоматически начислен приз <b>+{days} дней</b>.\n\n"
                     if method == "giveaway_prize" else ""
                 )
