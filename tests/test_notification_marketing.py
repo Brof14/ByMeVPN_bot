@@ -4,10 +4,40 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from notifications import _send_urgent_notification, _send_warning_notification, _send_autorenew_upcoming
+from notifications import _send_urgent_notification, _send_warning_notification, _send_autorenew_upcoming, _checkout_recovery_pass
 
 
 class TestNotificationMarketing(unittest.IsolatedAsyncioTestCase):
+    async def test_checkout_recovery_is_one_clear_message_with_opt_out(self):
+        bot = SimpleNamespace(send_message=AsyncMock())
+        item = {"user_id": 990, "months": 3, "devices": 5, "updated_at": 12345}
+        with (
+            patch("database.get_due_checkout_recovery_candidates", new=AsyncMock(return_value=[item])),
+            patch("database.claim_checkout_recovery_delivery", new=AsyncMock(return_value=True)),
+            patch("database.finish_checkout_recovery_delivery", new=AsyncMock()) as finish,
+            patch("notifications.is_promotional_opted_out", new=AsyncMock(return_value=False)),
+        ):
+            self.assertEqual(await _checkout_recovery_pass(bot), 1)
+        message = bot.send_message.await_args.args[1]
+        self.assertIn("Оплата не подтверждена", message)
+        self.assertIn("ничего делать не нужно", message)
+        buttons = bot.send_message.await_args.kwargs["reply_markup"].inline_keyboard
+        self.assertEqual(buttons[0][0].callback_data, "checkout_resume")
+        self.assertEqual(buttons[1][0].callback_data, "marketing_optout")
+        finish.assert_awaited_once_with(990, 12345, "sent")
+
+    async def test_checkout_recovery_respects_promotional_opt_out(self):
+        bot = SimpleNamespace(send_message=AsyncMock())
+        item = {"user_id": 991, "months": 1, "devices": 2, "updated_at": 12346}
+        with (
+            patch("database.get_due_checkout_recovery_candidates", new=AsyncMock(return_value=[item])),
+            patch("notifications.is_promotional_opted_out", new=AsyncMock(return_value=True)),
+            patch("database.claim_checkout_recovery_delivery", new=AsyncMock()) as claim,
+        ):
+            self.assertEqual(await _checkout_recovery_pass(bot), 0)
+        claim.assert_not_awaited()
+        bot.send_message.assert_not_awaited()
+
     async def test_expiry_does_not_distribute_blanket_thirty_percent_discount(self):
         bot = SimpleNamespace(send_message=AsyncMock())
         item = {"user_id": 901, "expiry": int(time.time()) + 2 * 86400}

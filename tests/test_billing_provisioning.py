@@ -482,10 +482,11 @@ class TestBillingProvisioning(unittest.IsolatedAsyncioTestCase):
             bot.edit_message_text.reset_mock()
             bot.send_photo.reset_mock()
             await send_with_photo(bot, callback, "Next screen", photo="/tmp/not-approved.png")
-            bot.send_photo.assert_awaited_once()
+            bot.edit_message_media.assert_awaited_once()
+            bot.send_photo.assert_not_awaited()
             bot.send_message.assert_not_awaited()
             bot.edit_message_text.assert_not_awaited()
-            bot.delete_message.assert_awaited_once_with(12345, 1000)
+            bot.delete_message.assert_not_awaited()
 
         asyncio.run(run_test())
 

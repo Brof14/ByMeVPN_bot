@@ -11,6 +11,7 @@ from aiogram.types import (
     CallbackQuery,
     InlineKeyboardMarkup,
     FSInputFile,
+    InputMediaPhoto,
     LinkPreviewOptions,
 )
 from aiogram.exceptions import TelegramBadRequest
@@ -18,7 +19,7 @@ from aiogram.exceptions import TelegramBadRequest
 from async_utils import monitor_performance, get_preloaded
 from constants import LOGO_URL  # Backward compatibility for existing handlers.
 from bot_assets import display_artwork
-from bot_style import normalize_navigation, _rich_photo_message
+from bot_style import normalize_navigation, _rich_photo_message, _is_payment_rich_screen, _rich_message_enabled
 
 _photo_file_ids: dict[str, str] = {}
 _photo_cache_loaded: set[str] = set()
@@ -171,20 +172,14 @@ async def _replace_text_screen(
     bot: Bot, current: Message, text: str,
     reply_markup: InlineKeyboardMarkup | None,
 ) -> Message:
-    """Publish replacement first so an outbound failure never erases a screen."""
-    sent = await bot.send_message(
+    """Last-resort fallback: keep the old message; never delete customer history."""
+    return await bot.send_message(
         chat_id=current.chat.id,
         text=text,
         parse_mode="HTML",
         reply_markup=reply_markup,
         link_preview_options=_no_link_preview(),
     )
-    try:
-        await bot.delete_message(current.chat.id, current.message_id)
-    except Exception:
-        # Telegram may prohibit deleting older messages; the new one exists.
-        pass
-    return sent
 
 
 @monitor_performance("send_or_edit")
@@ -196,67 +191,123 @@ async def send_or_edit(
     *,
     photo: str | None = None,
 ) -> Message:
-    """Edit the current text screen; migrate a legacy photo screen only once."""
+    """Keep one customer screen and edit it in place whenever Telegram allows."""
     photo = display_artwork(photo)
     reply_markup = normalize_navigation(reply_markup)
     msg = target.message if isinstance(target, CallbackQuery) else target
-    legacy_photo = bool(getattr(msg, "photo", None))
-    if photo and legacy_photo and not getattr(msg, "rich_message", None):
-        # Keep the same photo message while navigating: update only its caption.
+    chat_id = msg.chat.id
+    message_id = msg.message_id
+    is_rich = bool(getattr(msg, "rich_message", None))
+    is_photo = bool(getattr(msg, "photo", None)) and not is_rich
+
+    # Payment is the only section rendered as a Rich Message. When returning
+    # to it, edit the existing message with the same artwork and Rich HTML.
+    payment_probe = type("PaymentScreenProbe", (), {
+        "text": text, "caption": None, "reply_markup": reply_markup,
+    })()
+    if _rich_message_enabled() and _is_payment_rich_screen(payment_probe):
+        if is_photo:
+            # Telegram cannot turn a media message into a Rich Message with
+            # editMessageText. Publish the payment Rich Message, then disable
+            # the previous screen's buttons; never delete the old message.
+            sent = await send_photo_message(bot, chat_id, photo, text, reply_markup)
+            try:
+                await bot.edit_message_reply_markup(
+                    chat_id=chat_id, message_id=message_id, reply_markup=None,
+                )
+            except Exception:
+                logger.info("Could not clear previous screen keyboard after checkout transition")
+            return sent
+        try:
+            source, _ = await _photo_source(photo, bot)
+            rich = _rich_photo_message(text, reply_markup, source)
+            if rich is not None:
+                return await bot.edit_message_text(
+                    chat_id=chat_id,
+                    message_id=message_id,
+                    rich_message=rich,
+                )
+        except TelegramBadRequest as exc:
+            if "message is not modified" in str(exc).lower():
+                return msg
+            logger.info("Rich checkout edit unavailable; falling back to a standard screen")
+        except Exception:
+            logger.exception("Could not edit payment Rich Message in place")
+
+    # A standard photo screen can update its caption without changing the image.
+    if is_photo:
         try:
             return await bot.edit_message_caption(
-                chat_id=msg.chat.id,
-                message_id=msg.message_id,
+                chat_id=chat_id,
+                message_id=message_id,
                 caption=text,
                 parse_mode="HTML",
                 reply_markup=reply_markup,
             )
-        except TelegramBadRequest as e:
-            if "message is not modified" in str(e):
+        except TelegramBadRequest as exc:
+            if "message is not modified" in str(exc).lower():
                 return msg
+            logger.info("Caption edit unavailable; trying an in-place media edit")
         except Exception:
-            pass
-        # If Telegram cannot edit this legacy media message, publish the
-        # replacement first so a failed upload never erases the current screen.
-        sent = await send_photo_message(bot, msg.chat.id, photo, text, reply_markup)
-        if sent.message_id != msg.message_id:
+            logger.exception("Caption edit failed; trying an in-place media edit")
+
+    # Telegram supports replacing text and Rich Messages with media. This
+    # preserves the message ID and keeps the approved ByMeVPN artwork visible.
+    source, cache_key = await _photo_source(photo, bot)
+    try:
+        media = InputMediaPhoto(media=source, caption=text, parse_mode="HTML")
+        edited = await bot.edit_message_media(
+            chat_id=chat_id,
+            message_id=message_id,
+            media=media,
+            reply_markup=reply_markup,
+        )
+        await _remember_photo_file_id(cache_key, edited, bot)
+        return edited
+    except TelegramBadRequest as exc:
+        if "message is not modified" in str(exc).lower():
+            return msg
+        logger.info("Media edit unavailable; trying a text edit (%s)", str(exc)[:180])
+        if cache_key and not isinstance(source, FSInputFile):
             try:
-                await bot.delete_message(msg.chat.id, msg.message_id)
+                local_source = FSInputFile(Path(photo))
+                media = InputMediaPhoto(media=local_source, caption=text, parse_mode="HTML")
+                edited = await bot.edit_message_media(
+                    chat_id=chat_id,
+                    message_id=message_id,
+                    media=media,
+                    reply_markup=reply_markup,
+                )
+                await _remember_photo_file_id(cache_key, edited, bot)
+                return edited
+            except TelegramBadRequest as retry_exc:
+                if "message is not modified" in str(retry_exc).lower():
+                    return msg
+                logger.info("Local artwork edit also unavailable (%s)", str(retry_exc)[:180])
             except Exception:
-                pass
-        return sent
+                logger.exception("Local artwork edit failed")
+    except Exception:
+        logger.exception("In-place media edit failed")
 
-    if photo:
-        sent = await send_photo_message(bot, msg.chat.id, photo, text, reply_markup)
-        if sent.message_id != msg.message_id:
-            try:
-                await bot.delete_message(msg.chat.id, msg.message_id)
-            except Exception:
-                pass
-        return sent
-
-    if legacy_photo:
-        # Telegram cannot turn a legacy photo message into a text/rich message.
-        # This is the only expected one-time replacement during migration.
-        return await _replace_text_screen(bot, msg, text, reply_markup)
-
+    # If a particular message cannot be edited, prefer changing its text over
+    # deleting it. Only send a replacement when Telegram rejects both edits.
     try:
         return await bot.edit_message_text(
-            chat_id=msg.chat.id,
-            message_id=msg.message_id,
+            chat_id=chat_id,
+            message_id=message_id,
             text=text,
             parse_mode="HTML",
             reply_markup=reply_markup,
             link_preview_options=_no_link_preview(),
         )
-    except TelegramBadRequest as e:
-        if "message is not modified" in str(e):
+    except TelegramBadRequest as exc:
+        if "message is not modified" in str(exc).lower():
             return msg
-        # Telegram cannot turn a photo into a text message; replace it below.
+        logger.info("Text edit unavailable; publishing a non-destructive fallback (%s)", str(exc)[:180])
     except Exception:
-        pass
+        logger.exception("Text edit failed; publishing a non-destructive fallback")
 
-    return await _replace_text_screen(bot, msg, text, reply_markup)
+    return await send_photo_message(bot, chat_id, photo, text, reply_markup)
 
 
 async def send_text_screen(

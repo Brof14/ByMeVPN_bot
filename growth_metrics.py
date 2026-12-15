@@ -54,7 +54,7 @@ async def referral_growth_snapshot(*, days: int = 30, now: int | None = None) ->
         JOIN referrals r ON r.referrer_id=e.referrer_id AND r.referred_id=e.referred_id
         JOIN users u ON u.user_id=r.referred_id AND u.referrer_id=r.referrer_id
         WHERE r.created >= ? AND r.created <= ? AND e.created <= ?
-          AND e.event_type IN ('registration_bonus', 'payment_bonus')""",
+          AND e.event_type='registration_bonus'""",
         (cutoff, snapshot_time, snapshot_time),
     )
     bonus_days = int((await cur.fetchone())[0] or 0)

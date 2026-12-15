@@ -51,6 +51,7 @@ class BackupSchedulerTests(unittest.IsolatedAsyncioTestCase):
                 new=AsyncMock(side_effect=[None, None, asyncio.CancelledError()]),
             ) as wait,
             patch("notifications._send_expiry_notifications", new=AsyncMock()) as deliver,
+            patch("notifications._checkout_recovery_pass", new=AsyncMock(return_value=0)),
             patch("notifications.asyncio.sleep", new=AsyncMock()) as sleep,
         ):
             with self.assertRaises(asyncio.CancelledError):
@@ -72,6 +73,7 @@ class BackupSchedulerTests(unittest.IsolatedAsyncioTestCase):
                 "notifications._send_expiry_notifications",
                 new=AsyncMock(side_effect=[RuntimeError("temporary failure"), None]),
             ) as deliver,
+            patch("notifications._checkout_recovery_pass", new=AsyncMock(return_value=0)),
             patch("notifications.asyncio.sleep", new=AsyncMock()) as sleep,
         ):
             with self.assertRaises(asyncio.CancelledError):

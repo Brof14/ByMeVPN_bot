@@ -306,7 +306,13 @@ async def _send_main_menu(
         user_keys = await get_user_keys(user_id)
         active_keys = [k for k in user_keys if k.get("expiry", 0) > int(time.time())]
         if active_keys:
-            text = "<b>ByMeVPN</b>"
+            remaining = max(1, (int(active_keys[0]["expiry"]) - int(time.time()) + 86399) // 86400) if len(active_keys) == 1 else None
+            status = f"Осталось {remaining} дн." if remaining is not None else "Подписка активна"
+            text = (
+                "<b>ByMeVPN</b>\n"
+                "VPN для телефона и компьютера.\n"
+                f"<blockquote>{status}</blockquote>"
+            )
         else:
             panel_client = None
             try:
@@ -314,7 +320,11 @@ async def _send_main_menu(
                 panel_client = await get_xui_client_details(user_id, strict=True)
             except Exception as exc:
                 logger.warning("Could not read active panel subscription (%s)", type(exc).__name__)
-            text = "<b>ByMeVPN</b>"
+            text = (
+                "<b>ByMeVPN</b>\n"
+                "VPN для телефона и компьютера.\n"
+                "<blockquote>Подписка активна</blockquote>"
+            )
         # Sign the HOME URL before rendering the keyboard. Telegram cannot
         # open an arbitrary HTTPS site through answerCallbackQuery.url; a real
         # URL button is required for one-tap navigation without extra messages.
@@ -880,10 +890,10 @@ async def cb_back_to_menu(callback: CallbackQuery, bot: Bot, state: FSMContext):
 async def cb_about(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
-        "<b>О сервисе</b>\n\n"
-        "ByMeVPN — VPN-подписка в Telegram.\n"
-        "<blockquote>Безлимитный трафик · до 10 устройств</blockquote>"
-        "Подключение: Android и Windows. Другие устройства — через совместимые приложения."
+        "<b>О сервисе</b>\n"
+        "ByMeVPN — VPN-подписка с управлением через Telegram.\n"
+        "<blockquote>Безлимитный трафик · 2, 5 или 10 устройств</blockquote>"
+        "Приложения: Android и Windows. Для других устройств — инструкции в боте."
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -1023,12 +1033,10 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
 
     text = (
         "<b>Бесплатные дни</b>\n"
-        "<blockquote>"
         "Канал — +15 дней\n"
-        "Друг — +15 дней за регистрацию, +30 за первую оплату\n"
-        "50% с оплат в рублях. Stars не учитываются.\n"
-        "Реклама — от 1 месяца"
-        "</blockquote>"
+        "Друг — +15 дней за каждого нового пользователя, впервые запустившего бота по вашей ссылке\n"
+        "50% с оплат друзей в рублях. Telegram Stars не учитываются.\n"
+        "Реклама — от 1 месяца\n\n"
         f"Канал: {channel_note}"
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[

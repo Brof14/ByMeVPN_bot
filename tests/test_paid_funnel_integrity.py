@@ -44,6 +44,8 @@ class ConfirmedPaymentFunnelTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_verified_positive_payment_counts_once(self):
         await self.database.log_analytics_event(721, "subscription_created", amount=0)
+        await self.database.log_analytics_event(721, "tariff_selected", tariff="1m")
+        await self.database.log_analytics_event(721, "checkout_started", tariff="1m")
         await self.payment("verified", 89, "success")
         await self.payment("verified-again", 89, "success")
         await self.database.log_analytics_event(721, "subscription_renewed", amount=89)
@@ -53,6 +55,9 @@ class ConfirmedPaymentFunnelTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(funnel["totals"]["renewed"], 1)
         self.assertEqual(report["paid"], 1)
         self.assertEqual(report["paid_from_views"], 1)
+        self.assertEqual(report["journey"], {
+            "registered": 1, "viewed": 1, "selected": 1, "checkout": 1, "paid": 1,
+        })
         self.assertEqual(report["by_currency"]["RUB"]["payments"], 2)
         self.assertEqual(report["by_currency"]["RUB"]["gross_amount"], 178)
 

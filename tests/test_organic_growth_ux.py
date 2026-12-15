@@ -23,11 +23,10 @@ class ConversionUXTests(unittest.TestCase):
                 text = actions[f"tariff_{months}_{limit}"]
                 total = f"{rubles:,}".replace(",", " ")
                 if months > 1:
-                    self.assertIn(f"{ {1: '1 месяц', 3: '3 месяца', 6: '6 месяцев', 12: '12 месяцев'}[months] } —", text)
-                    self.assertIn(f"{rubles // months} ₽/мес.", text)
-                    self.assertIn(f"· {total} ₽", text)
+                    self.assertIn(f"{ {1: '1 месяц', 3: '3 месяца', 6: '6 месяцев', 12: '12 месяцев'}[months] } · {total} ₽", text)
+                    self.assertIn("−", text)
                 else:
-                    self.assertEqual(text, f"1 месяц — {total} ₽")
+                    self.assertEqual(text, f"1 месяц · {total} ₽")
 
 
 class OrganicGrowthMetricsTests(unittest.IsolatedAsyncioTestCase):
@@ -104,7 +103,7 @@ class OrganicGrowthMetricsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(report["invited"], 3)
         self.assertEqual(report["paying"], 1)
         self.assertEqual(report["advocates"], 2)
-        self.assertEqual(report["bonus_days"], 75)
+        self.assertEqual(report["bonus_days"], 45)
         self.assertEqual(report["cash_commission_rub"], 44)
         self.assertAlmostEqual(report["conversion_pct"], 100/3)
         self.assertEqual(report["unconverted"], 2)

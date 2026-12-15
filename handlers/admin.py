@@ -476,17 +476,75 @@ async def cb_admin_ops_menu(callback: CallbackQuery):
     )
 
 
+def _growth_focus(journey: dict) -> tuple[str, str]:
+    """Choose one measurable funnel bottleneck; avoid advice on tiny samples."""
+    stages = [
+        ("Просмотр тарифов", "Выбор тарифа", "viewed", "selected",
+         "Упростить экран тарифов: яснее показать срок, полную цену и лимит устройств."),
+        ("Выбор тарифа", "Начало оплаты", "selected", "checkout",
+         "Проверить экран заказа: итоговую сумму, комиссии и способы оплаты."),
+        ("Начало оплаты", "Успешная оплата", "checkout", "paid",
+         "Проверить статусы счетов, ошибки провайдеров и возврат пользователя после оплаты."),
+        ("Регистрация", "Просмотр тарифов", "registered", "viewed",
+         "Проверить первый экран и заметность действия «Выбрать подписку»."),
+    ]
+    if int(journey.get("registered", 0)) < 20:
+        return "Пока мало данных для надёжного вывода. Наберите хотя бы 20 новых регистраций.", "Недостаточно данных"
+    candidates = []
+    for left, right, source, target, recommendation in stages:
+        denominator = int(journey.get(source, 0))
+        numerator = int(journey.get(target, 0))
+        if denominator >= 10:
+            rate = max(0.0, min(100.0, 100.0 * numerator / denominator))
+            candidates.append((rate, left, right, recommendation))
+    if not candidates:
+        return "Пока мало данных по отдельным этапам. Не меняйте цены по малой выборке.", "Недостаточно данных"
+    rate, left, right, recommendation = min(candidates, key=lambda row: row[0])
+    return f"{left} → {right}: {rate:.1f}%. {recommendation}", f"{left} → {right}"
+
+
 @router.callback_query(F.data == "admin_growth")
 async def cb_admin_growth(callback: CallbackQuery):
     if not _is_admin(callback.from_user.id):
         await safe_answer(callback, "Нет доступа.", alert=True)
         return
     await safe_answer(callback)
-    await callback.message.edit_text(
-        "<b>Маркетинг</b>\n\n"
-        "Управление промокодами, розыгрышами, приглашениями и рекламными заявками:",
-        parse_mode="HTML", reply_markup=_growth_kb(),
-    )
+    try:
+        from database import get_checkout_conversion_snapshot, get_retention_snapshot
+        report = await get_checkout_conversion_snapshot(30)
+        retention = (await get_retention_snapshot(60)).get("bot_return") or {}
+        journey = report.get("journey") or {}
+        def _rate(key: str) -> str:
+            metric = retention.get(key) or {}
+            rate = metric.get("rate")
+            return (
+                f"{rate:.1f}% ({metric.get('returned', 0)}/{metric.get('eligible', 0)})"
+                if rate is not None else "—"
+            )
+        retention_line = f"D1 {_rate('d1')} · D7 {_rate('d7')} · D30 {_rate('d30')}"
+        focus, _ = _growth_focus(journey)
+        registered = int(journey.get("registered", 0))
+        viewed = int(journey.get("viewed", 0))
+        selected = int(journey.get("selected", 0))
+        checkout = int(journey.get("checkout", 0))
+        paid = int(journey.get("paid", 0))
+        text = (
+            "<b>Рост · последние 30 дней</b>\n\n"
+            f"Регистрации: <b>{registered}</b>\n"
+            f"Открыли тарифы: <b>{viewed}</b>\n"
+            f"Выбрали тариф: <b>{selected}</b>\n"
+            f"Создали счёт: <b>{checkout}</b>\n"
+            f"Оплатили после счёта: <b>{paid}</b>\n"
+            f"Возврат в бот: <b>{retention_line}</b>\n\n"
+            f"<b>Главный фокус</b>\n{escape(focus)}\n\n"
+            "Этапы идут в порядке реальных событий одного пользователя. "
+            "Возврат измеряет активность в боте, не VPN-трафик. "
+            "Рекомендация — ориентир для проверки, не доказательство причины."
+        )
+    except Exception as exc:
+        logger.warning("Growth overview unavailable (%s)", type(exc).__name__)
+        text = "<b>Маркетинг и рост</b>\n\nНе удалось загрузить воронку. Остальные отчёты доступны ниже."
+    await callback.message.edit_text(text, parse_mode="HTML", reply_markup=_growth_kb())
 
 
 @router.callback_query(F.data == "admin_funnel")
@@ -527,30 +585,37 @@ async def cb_admin_checkout_funnel(callback: CallbackQuery):
     await safe_answer(callback)
     from database import get_checkout_conversion_snapshot
     report = await get_checkout_conversion_snapshot(30)
+    journey = report.get("journey") or {}
     text = [
-        "<b>Покупки новых клиентов · 30 дней</b>",
+        "<b>Путь к первой оплате · 30 дней</b>",
         "",
-        f"Зарегистрировались: <b>{report['registered']}</b>",
-        f"Открыли тарифы: <b>{report['views']}</b>",
-        f"Выбрали тариф: <b>{report['selections']}</b>",
-        f"Перешли к оплате: <b>{report['started']}</b>",
-        f"Успешно оплатили: <b>{report['paid']}</b>",
-        f"Из открывших тарифы оплатили: <b>{report['paid_from_views']}</b>",
+        f"Регистрации: <b>{journey.get('registered', 0)}</b>",
+        f"Открыли тарифы: <b>{journey.get('viewed', 0)}</b>",
+        f"Выбрали тариф: <b>{journey.get('selected', 0)}</b>",
+        f"Создали счёт: <b>{journey.get('checkout', 0)}</b>",
+        f"Оплатили после счёта: <b>{journey.get('paid', 0)}</b>",
     ]
-    pct = report["purchase_pct"]
-    text.append(
-        f"Оплаты / открывшие тарифы: <b>{pct:.1f}%</b>"
-        if pct is not None else "Оплаты / открывшие тарифы: <b>нет данных</b>"
-    )
+    for label, source, target in (
+        ("Тарифы → выбор", "viewed", "selected"),
+        ("Выбор → счёт", "selected", "checkout"),
+        ("Счёт → оплата", "checkout", "paid"),
+    ):
+        denominator = int(journey.get(source, 0))
+        numerator = int(journey.get(target, 0))
+        rate = f"{100 * numerator / denominator:.1f}%" if denominator else "—"
+        text.append(f"{label}: <b>{rate}</b>")
     if report["by_currency"]:
         text.extend(["", "<b>Подтверждённые суммы по валютам:</b>"])
         for currency, values in report["by_currency"].items():
             text.append(
                 f"{values['gross_amount']} {escape(currency)} · {values['payments']} операций"
             )
+    focus, _ = _growth_focus(journey)
     text.extend([
-        "", "Когорта определяется датой регистрации; оплата могла быть позднее.",
-        "Суммы — валовые подтверждённые платежи, не прибыль. "
+        "", f"<b>Что проверить первым</b>\n{escape(focus)}",
+        "", "Этапы считаются последовательно по событиям одного пользователя. "
+        "Малая выборка не даёт надёжных выводов.",
+        "Суммы по валютам — валовые подтверждённые платежи, не прибыль. "
         "Комиссии, возвраты, расходы на VPS и стоимость бонусов не вычтены.",
     ])
     await callback.message.edit_text(
@@ -817,7 +882,7 @@ async def cb_stats(callback: CallbackQuery):
             "👥 <b>Пользователи:</b>\n"
             f"  📊 Всего: <b>{s['total_users']}</b>\n"
             f"  ✅ Активные: <b>{s['active_users']}</b>\n"
-            f"  📈 Конверсия: <b>{(s['active_users']/max(s['total_users'],1)*100):.1f}%</b>\n\n"
+            f"  С действующим доступом: <b>{s['active_users']}</b>\n\n"
             "💰 <b>Доходы:</b>\n"
             f"  📅 Сегодня: <b>{s['today_revenue']} ₽</b>\n"
             f"  📆 Неделя: <b>{s['week_revenue']} ₽</b>\n"
@@ -862,6 +927,10 @@ async def cb_stats_ext(callback: CallbackQuery):
                 top_text += f"  {i}. ID {r['user_id']} — {r['count']} платных рефералов\n"
 
         device_dist = s.get("device_dist", {2: 0, 5: 0, 10: 0})
+        trial_conversion = (
+            f"{s['conversion_trial_pct_30d']:.1f}%"
+            if s.get("conversion_trial_pct_30d") is not None else "—"
+        )
 
         text = (
             "📈 <b>Детальная статистика ByMeVPN</b>\n\n"
@@ -869,13 +938,15 @@ async def cb_stats_ext(callback: CallbackQuery):
             f"  📅 За 24ч: {s['new_day']}\n"
             f"  📆 За неделю: {s['new_week']}\n"
             f"  📅 За месяц: {s['new_month']}\n"
-            f"  📊 Конверсия Trial → Оплата: <b>{s.get('conversion_trial_pct', 0)}%</b> ({s.get('paid_users', 0)} / {s.get('trial_users', 0)})\n"
-            f"  🌐 Общая конверсия в оплату: <b>{s.get('conversion_overall_pct', 0)}%</b>\n\n"
-            f"🧭 <b>Воронка за {funnel['days']} дней</b>\n"
-            f"Пришли: <b>{f['started']}</b> → начали пробный тариф: <b>{f['trial']}</b> → оплатили: <b>{f['paid']}</b> → подключились: <b>{f['connected']}</b> → продлили: <b>{f['renewed']}</b>\n"
-            "По источникам (пришли / пробный / оплата / подключились / продлили):\n"
+            f"  Trial → первая оплата за 30 дней: <b>{trial_conversion}</b> "
+            f"({s.get('paid_trial_30d', 0)} / {s.get('trial_cohort_30d', 0)})\n"
+            f"  Платили всего: <b>{s.get('paid_users', 0)}</b>\n\n"
+            f"🧭 <b>События за {funnel['days']} дней</b> <i>(не последовательная воронка)</i>\n"
+            f"Новые аккаунты: <b>{f['started']}</b> · активировали пробник: <b>{f['trial']}</b>\n"
+            f"Платили: <b>{f['paid']}</b> · подключались: <b>{f['connected']}</b> · продлевали: <b>{f['renewed']}</b>\n"
+            "По источникам (аккаунты / пробник / оплата / подключение / продление):\n"
             f"{source_text}\n"
-            "Считаются пользователи, впервые запустившие бота после включения этой аналитики.\n\n"
+            "События считаются отдельно и могут происходить в разном порядке.\n\n"
             "📱 <b>Устройства (активные ключи):</b>\n"
             f"  📱 2 устройства: <b>{device_dist.get(2, 0)}</b>\n"
             f"  📱 5 устройств: <b>{device_dist.get(5, 0)}</b>\n"
@@ -4614,7 +4685,6 @@ async def cb_admin_settings(callback: CallbackQuery, bot: Bot):
 
     from constants import (
         PRICE_CONFIG, TRIAL_DAYS, REFERRAL_SIGNUP_BONUS_DAYS,
-        REFERRAL_FIRST_PAYMENT_BONUS_DAYS,
     )
     from config import SUPPORT_USERNAME, ADMIN_IDS
 
@@ -4627,8 +4697,8 @@ async def cb_admin_settings(callback: CallbackQuery, bot: Bot):
         f"   12 месяцев: {PRICE_CONFIG[12][0]} ₽ ({PRICE_CONFIG[12][1]} дней)\n\n"
         f"🎁 <b>Бонусы:</b>\n"
         f"   Пробный период: {TRIAL_DAYS} дней\n"
-        f"   За регистрацию приглашённого: +{REFERRAL_SIGNUP_BONUS_DAYS} дней\n"
-        f"   За его первую платную подписку: +{REFERRAL_FIRST_PAYMENT_BONUS_DAYS} дней (автоматически)\n\n"
+        f"   За нового пользователя: +{REFERRAL_SIGNUP_BONUS_DAYS} дней при первом запуске по ссылке\n"
+        f"   Денежное вознаграждение: 50% с оплат в рублях; Stars не учитываются\n\n"
         f"👨‍💼 <b>Админы:</b> {', '.join(map(str, ADMIN_IDS))}\n"
         f"📞 <b>Поддержка:</b> {SUPPORT_USERNAME}\n\n"
         f"<i>Для изменения настроек отредактируйте файлы constants.py и config.py на сервере.</i>"
@@ -4827,14 +4897,17 @@ async def cb_admin_new_giveaway(callback: CallbackQuery, state: FSMContext):
 async def handle_gw_title(message: Message, state: FSMContext):
     if not _is_admin(message.from_user.id):
         return
-    title = message.text.strip()
+    title = (message.text or "").strip()
     if not title:
-        await message.answer("❌ Название не может быть пустым. Попробуйте еще раз.")
+        await message.answer("Название не может быть пустым. Попробуйте ещё раз.")
+        return
+    if len(title) > 80:
+        await message.answer("Название должно быть не длиннее 80 символов.")
         return
     await state.update_data(gw_title=title)
     await state.set_state(AdminFlow.giveaway_prize)
     await message.answer(
-        f"🎁 Название: <b>{title}</b>\n\n"
+        f"🎁 Название: <b>{escape(title)}</b>\n\n"
         "Теперь введите <b>количество призовых дней VPN</b> (например: 30):",
         parse_mode="HTML",
         reply_markup=_back_kb()
@@ -4846,7 +4919,7 @@ async def handle_gw_prize(message: Message, state: FSMContext):
     if not _is_admin(message.from_user.id):
         return
     try:
-        prize_days = int(message.text.strip())
+        prize_days = int((message.text or "").strip())
         if prize_days <= 0 or prize_days > MAX_GRANT_DAYS:
             raise ValueError
     except ValueError:
@@ -4867,11 +4940,11 @@ async def handle_gw_winners(message: Message, state: FSMContext):
     if not _is_admin(message.from_user.id):
         return
     try:
-        winners = int(message.text.strip())
-        if winners <= 0:
+        winners = int((message.text or "").strip())
+        if not 1 <= winners <= 20:
             raise ValueError
     except ValueError:
-        await message.answer("❌ Введите положительное число победителей (например: 3):")
+        await message.answer("Введите число победителей от 1 до 20.")
         return
     await state.update_data(gw_winners=winners)
     await state.set_state(AdminFlow.giveaway_duration)
@@ -4888,11 +4961,11 @@ async def handle_gw_duration(message: Message, bot: Bot, state: FSMContext):
     if not _is_admin(message.from_user.id):
         return
     try:
-        duration_h = int(message.text.strip())
-        if duration_h <= 0:
+        duration_h = int((message.text or "").strip())
+        if not 1 <= duration_h <= 24 * 365:
             raise ValueError
     except ValueError:
-        await message.answer("❌ Введите положительное число часов (например: 24):")
+        await message.answer("Введите длительность от 1 часа до 365 дней.")
         return
 
     data = await state.get_data()

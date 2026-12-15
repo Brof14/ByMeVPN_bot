@@ -12,7 +12,7 @@ from aiogram import Bot, Router
 from aiogram.exceptions import TelegramForbiddenError, TelegramBadRequest
 
 from config import ADMIN_ID
-from constants import REFERRAL_FIRST_PAYMENT_BONUS_DAYS, format_timestamp
+from constants import format_timestamp
 from utils import send_or_edit, send_with_photo, safe_answer
 import database
 from database import (
@@ -374,8 +374,6 @@ async def _deliver_key_unlocked(
                 bonus_note = (
                     f"За регистрацию приглашённого начислено <b>+{days} дней</b>.\n\n"
                     if method == "ref_signup_bonus" else
-                    f"За первую оплату приглашённого начислено <b>+{days} дней</b>.\n\n"
-                    if method == "ref_bonus" else
                     f"Вам автоматически начислен приз <b>+{days} дней</b>.\n\n"
                     if method == "giveaway_prize" else ""
                 )
@@ -677,31 +675,6 @@ async def _deliver_key_unlocked(
         except Exception:
             pass
         return False
-
-
-async def _notify_referral_bonus(bot: Bot, referrer_id: int, new_user_id: int) -> None:
-    """
-    Notify referrer: their referral just paid → bonus 15 days available.
-    Referrer must press a button and enter a config name to activate.
-    """
-    try:
-        from aiogram.types import InlineKeyboardMarkup
-        kb = InlineKeyboardMarkup(inline_keyboard=[[
-            InlineKeyboardButton(
-                text=f"🎁 Активировать +{REFERRAL_FIRST_PAYMENT_BONUS_DAYS} дней",
-                callback_data=f"ref_bonus_activate:{new_user_id}",
-            )
-        ]])
-        await bot.send_message(
-            referrer_id,
-            f"🎁 <b>Ваш реферал оформил подписку!</b>\n\n"
-            f"Вам начислено <b>+{REFERRAL_FIRST_PAYMENT_BONUS_DAYS} дней</b> бесплатно.\n\n"
-            "Нажмите кнопку ниже — бот автоматически добавит бонус к вашему доступу.",
-            parse_mode="HTML",
-            reply_markup=kb,
-        )
-    except Exception as e:
-        logger.error("Failed to notify referrer %d: %s", referrer_id, e)
 
 
 # ---------------------------------------------------------------------------

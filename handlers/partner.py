@@ -39,10 +39,7 @@ def partner_main_kb(link: str) -> InlineKeyboardMarkup:
             InlineKeyboardButton(text="Пригласить друга", url=referral_share_url(link), style="primary"),
             InlineKeyboardButton(text="Скопировать ссылку", copy_text={"text": link}),
         ],
-        [
-            InlineKeyboardButton(text="Баланс и выплаты", callback_data="partner_withdraw"),
-            InlineKeyboardButton(text="Мои приглашения", callback_data="partner_referrals_list"),
-        ],
+        [InlineKeyboardButton(text="Баланс и выплаты", callback_data="partner_withdraw")],
         [InlineKeyboardButton(text="← Назад", callback_data="free_vpn")],
     ])
 
@@ -71,14 +68,11 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
     )
     text = (
         "<b>Партнёрская программа</b>\n"
-        "<blockquote>+15 дней за регистрацию\n"
-        "+30 дней за первую оплату\n"
-        "50% с каждой оплаты в рублях. Stars не учитываются.</blockquote>"
-        "<blockquote>"
-        f"Приглашено: {registrations}\n"
-        f"Оплатили: {paid_referrals}\n"
+        "Приглашайте друзей: +15 дней за каждого нового пользователя, который впервые запустит бота по вашей ссылке.\n"
+        "50% с оплат друзей в рублях. Telegram Stars не учитываются.\n\n"
+        f"Ваша ссылка: <code>{link}</code>\n\n"
+        f"Приглашено: {registrations} · Оплатили: {paid_referrals}\n"
         f"Баланс: {balance_rub} ₽"
-        "</blockquote>"
         f"{balance_note}"
         f"{pending_note}"
     )

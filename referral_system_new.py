@@ -95,7 +95,7 @@ async def process_pending_referral_signup_rewards(bot, limit: int = 10) -> int:
 
 
 # ---------------------------------------------------------------------------
-# Canonical referral reward for the first successful subscription payment
+# Referral cash commission for verified RUB payments
 # ---------------------------------------------------------------------------
 
 async def award_referral_for_payment(
@@ -157,52 +157,11 @@ async def award_referral_for_payment(
         return False
 
 
-async def process_pending_referral_payment_rewards(bot, limit: int = 100) -> int:
-    """Automatically grant +30 days for paid referrals, retrying safely after outages."""
-    from database import (
-        get_pending_referral_payment_rewards, get_user_keys, mark_ref_bonus_claimed,
-        add_referral_event, mark_referral_payment_reward_attempt,
-    )
-    from subscription import deliver_key
-    from constants import DEFAULT_DEVICE_LIMIT, REFERRAL_FIRST_PAYMENT_BONUS_DAYS
+async def process_pending_referral_payment_rewards(bot=None, limit: int = 100) -> int:
+    """Legacy compatibility no-op: paid-referral day bonuses are not approved.
 
-    delivered_count = 0
-    retry_before_ms = time.time_ns() // 1_000_000 - 60_000
-    for reward in await get_pending_referral_payment_rewards(limit=limit, retry_before_ms=retry_before_ms):
-        referrer_id = int(reward["referrer_id"])
-        referred_id = int(reward["referred_id"])
-        try:
-            await mark_referral_payment_reward_attempt(referrer_id, referred_id)
-            await add_referral_event(
-                referrer_id=referrer_id, referred_id=referred_id,
-                event_type="payment_bonus", days_awarded=REFERRAL_FIRST_PAYMENT_BONUS_DAYS,
-                description=f"First paid subscription; payment={reward['payment_ref']}",
-            )
-            keys = await get_user_keys(referrer_id)
-            latest = max(keys, key=lambda key: key.get("expiry", 0)) if keys else None
-            success = await deliver_key(
-                bot=bot, user_id=referrer_id, chat_id=referrer_id,
-                config_name=f"ByMeVPN_{referrer_id}", days=REFERRAL_FIRST_PAYMENT_BONUS_DAYS,
-                limit_ip=latest.get("limit_ip", DEFAULT_DEVICE_LIMIT) if latest else DEFAULT_DEVICE_LIMIT,
-                # A fixed provisioning intent prevents duplicate extensions on retry.
-                # amount=0 ensures this bonus does not become a payment record.
-                is_paid=True, amount=0, method="ref_bonus",
-                payload=f"ref_bonus_{referrer_id}_{referred_id}", extend_existing=True,
-            )
-            if not success:
-                logger.warning("Paid referral bonus remains pending: referrer=%s referred=%s", referrer_id, referred_id)
-                continue
-            await mark_ref_bonus_claimed(referrer_id, referred_id)
-            delivered_count += 1
-            try:
-                await bot.send_message(
-                    referrer_id,
-                    "🎉 <b>Друг совершил первую оплату!</b>\n\n"
-                    f"Бонус <b>+{REFERRAL_FIRST_PAYMENT_BONUS_DAYS} дней ByMeVPN</b> уже автоматически начислен на ваш ключ.",
-                    parse_mode="HTML",
-                )
-            except Exception:
-                logger.info("Paid referral reward delivered; confirmation message failed for %s", referrer_id)
-        except Exception:
-            logger.exception("Automatic paid referral bonus failed: referrer=%s referred=%s", referrer_id, referred_id)
-    return delivered_count
+    Historical rows are retained for auditability but are never converted into
+    additional VPN days. Approved rewards are the signup bonus and RUB payment
+    commission.
+    """
+    return 0

@@ -154,38 +154,30 @@ def tariff_selection_kb(
     devices: int = DEFAULT_DEVICE_LIMIT, discount_percent: int = 0,
     promo_tariff_months: int | None = None,
 ) -> InlineKeyboardMarkup:
-    """Show the standard term prices first; device count is chosen at checkout."""
+    """Show total prices; device allowance is adjustable on the payment screen."""
     devices = validate_device_limit(devices)
     kb = InlineKeyboardBuilder()
-
-    # The first tariff screen stays comparable and uncluttered. Device tiers
-    # are selected on the checkout screen, before a payment provider is chosen.
-    # including its advertised bonus months. Never hide the total to pay.
     for months in (1, 3, 6, 12):
         total_price, _ = get_price_for_months(months, devices)
         applies = discount_percent > 0 and (
             promo_tariff_months is None or promo_tariff_months == months
         )
-        included_months = months
         if applies:
             total_price = round(total_price * (100 - discount_percent) / 100)
-            monthly_display = round(total_price / included_months)
-        else:
-            monthly_display = get_monthly_display(months, devices)
-
         total_label = f"{total_price:,}".replace(",", " ")
         period_label = {1: "1 месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}[months]
-        if months == 1:
-            label = f"{period_label} — {total_label} ₽"
-        else:
-            label = f"{period_label} — {monthly_display} ₽/мес. · {total_label} ₽"
+        label = f"{period_label} · {total_label} ₽"
         if applies:
             label += f" · −{discount_percent}%"
+        elif months > 1:
+            base = get_price_for_months(1, devices)[0] * months
+            saving = round((1 - total_price / base) * 100) if base else 0
+            if saving > 0:
+                label += f" · −{saving}%"
         kb.row(InlineKeyboardButton(
             text=label, callback_data=f"tariff_{months}_{devices}",
             icon_custom_emoji_id="5983399041197675256",
         ))
-
     kb.row(InlineKeyboardButton(text="← Назад", callback_data="back_to_menu"))
     return kb.as_markup()
 
@@ -222,25 +214,34 @@ def payment_provider_kb(
     price_rub: int, provider_urls: dict[str, str] | None = None, *,
     months: int = 1, devices: int = DEFAULT_DEVICE_LIMIT,
 ) -> InlineKeyboardMarkup:
-    """Payment choices only; the order is already confirmed on the previous screen."""
-    urls = provider_urls or {}
+    """Single-screen checkout with device tiers and lazy provider invoice creation."""
     kb = InlineKeyboardBuilder()
-    if urls.get("yookassa"):
-        kb.row(InlineKeyboardButton(
-            text=f"ЮKassa · {price_rub} ₽", url=urls["yookassa"], style="primary",
-            icon_custom_emoji_id="5927169041595634481",
-        ))
-    if urls.get("stars"):
-        kb.row(InlineKeyboardButton(
-            text=f"Stars · {price_rub}", url=urls["stars"],
-            icon_custom_emoji_id="5958376256788502078",
-        ))
-    if urls.get("cryptobot"):
-        kb.row(InlineKeyboardButton(
-            text=f"CryptoBot · {price_rub} ₽", url=urls["cryptobot"],
-            icon_custom_emoji_id="5769403330761593044",
-        ))
-    kb.row(InlineKeyboardButton(text="← Изменить заказ", callback_data="checkout_edit"))
+    kb.row(*[
+        InlineKeyboardButton(
+            text=f"{'✓ ' if count == devices else ''}{count}",
+            callback_data=f"tariff_{int(months)}_{count}",
+        )
+        for count in (2, 5, 10)
+    ])
+    kb.row(InlineKeyboardButton(
+        text=f"ЮKassa · {price_rub} ₽",
+        callback_data="pay_yookassa", style="primary",
+        icon_custom_emoji_id="5927169041595634481",
+    ))
+    kb.row(InlineKeyboardButton(
+        text=f"Stars · {price_rub} ⭐",
+        callback_data="pay_stars",
+        icon_custom_emoji_id="5958376256788502078",
+    ))
+    kb.row(InlineKeyboardButton(
+        text=f"CryptoBot · {price_rub} ₽",
+        callback_data="pay_crypto",
+        icon_custom_emoji_id="5769403330761593044",
+    ))
+    kb.row(
+        InlineKeyboardButton(text="Промокод", callback_data="promo_enter"),
+        InlineKeyboardButton(text="← Назад", callback_data="buy_vpn"),
+    )
     return kb.as_markup()
 
 
@@ -371,6 +372,7 @@ def key_detail_kb(
         kb.row(InlineKeyboardButton(text="Продлить VPN", callback_data=f"key_renew:{key_id}", style="primary"))
         kb.row(InlineKeyboardButton(text="Мои устройства", callback_data=f"key_devices:{key_id}"))
     kb.row(InlineKeyboardButton(text="Автопродление", callback_data=f"manage_payment_methods:{key_id}"))
+    kb.row(InlineKeyboardButton(text="История оплат", callback_data="payment_history"))
     kb.row(InlineKeyboardButton(text="← В меню", callback_data="back_to_menu"))
     return kb.as_markup()
 
@@ -405,7 +407,7 @@ def key_devices_kb(
         kb.row(InlineKeyboardButton(text="Увеличить лимит устройств", callback_data=f"device_upgrade:{key_id}", style="primary"))
     if active:
         kb.row(InlineKeyboardButton(
-            text="Сбросить ссылку",
+            text="Сбросить ссылку подписки",
             callback_data=f"key_reissue_confirm:{key_id}",
             style="danger",
         ))
@@ -574,6 +576,5 @@ def legal_kb() -> InlineKeyboardMarkup:
     kb.row(InlineKeyboardButton(text="Договор публичной оферты", url="https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25"))
     kb.row(InlineKeyboardButton(text="Политика конфиденциальности", url="https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25"))
     kb.row(InlineKeyboardButton(text="Соглашение об автопродлении", url="https://telegra.ph/Soglashenie-ob-avtomaticheskom-prodlenii-podpiski-ByMeVPN-10-25"))
-    kb.row(InlineKeyboardButton(text="Управлять автопродлением", callback_data="manage_payment_methods"))
     kb.row(InlineKeyboardButton(text="← В меню", callback_data="back_to_menu"))
     return kb.as_markup()

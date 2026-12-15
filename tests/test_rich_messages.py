@@ -120,6 +120,62 @@ class RichMessageAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(captured[0].rich_message)
         self.assertIsNone(captured[0].text)
 
+    async def test_new_single_screen_checkout_with_lazy_provider_callbacks_is_rich(self):
+        method = SendPhoto(
+            chat_id=123,
+            photo="cached-photo-file-id",
+            caption=(
+                "<b>Подписка на 3 месяца</b>\n"
+                "<blockquote>Срок: 90 дней\nУстройств: до 5</blockquote>"
+                "<b>Итого: 297 ₽</b>"
+            ),
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="2", callback_data="tariff_3_2"),
+                 InlineKeyboardButton(text="✓ 5", callback_data="tariff_3_5"),
+                 InlineKeyboardButton(text="10", callback_data="tariff_3_10")],
+                [InlineKeyboardButton(text="ЮKassa · 297 ₽", callback_data="pay_yookassa")],
+                [InlineKeyboardButton(text="Stars · 297 ⭐", callback_data="pay_stars")],
+                [InlineKeyboardButton(text="CryptoBot · 297 ₽", callback_data="pay_crypto")],
+            ]),
+        )
+        bot = SimpleNamespace(default=SimpleNamespace(parse_mode=ParseMode.HTML))
+        captured = []
+
+        async def downstream(_bot, outgoing):
+            captured.append(outgoing)
+            return "ok"
+
+        await PremiumEmojiRequestMiddleware()(downstream, bot, method)
+        self.assertIsInstance(captured[0], SendRichMessage)
+        self.assertIn("Подписка на 3 месяца", captured[0].rich_message.html)
+        self.assertIn("<tg-button-row>", captured[0].rich_message.html)
+        self.assertEqual(len(captured[0].rich_message.media), 1)
+
+    async def test_updated_checkout_copy_is_detected_as_rich(self):
+        method = SendPhoto(
+            chat_id=123,
+            photo="cached-photo-id",
+            caption=(
+                "<b>Подписка на 3 месяца</b>\\n"
+                "<blockquote>Срок: 90 дней\\nУстройств: до 5</blockquote>"
+                "<b>К оплате: 297 ₽</b>"
+            ),
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+                InlineKeyboardButton(text="ЮKassa · 297 ₽", callback_data="pay_yookassa"),
+            ]]),
+        )
+        bot = SimpleNamespace(default=SimpleNamespace(parse_mode=ParseMode.HTML))
+        captured = []
+
+        async def downstream(_bot, outgoing):
+            captured.append(outgoing)
+            return "ok"
+
+        await PremiumEmojiRequestMiddleware()(downstream, bot, method)
+        self.assertIsInstance(captured[0], SendRichMessage)
+        self.assertIn("К оплате:", captured[0].rich_message.html)
+        self.assertIn("tg://photo?id=bymevpn_artwork", captured[0].rich_message.html)
+
     async def test_device_upgrade_payment_actions_can_use_rich_message(self):
         method = EditMessageText(
             chat_id=123,
