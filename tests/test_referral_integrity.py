@@ -211,21 +211,21 @@ class TestReferralIntegrity(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(await database.get_pending_referral_payment_rewards()), 1)
 
 
-    async def test_09_non_rub_stars_payment_does_not_create_cash_commission(self):
+    async def test_09_stars_are_excluded_but_first_rub_payment_can_earn_commission(self):
         await self._seed_pair(referrer_id=1011, referred_id=1022)
-        result = await award_referral_for_payment(
+        stars_result = await award_referral_for_payment(
             1022, "stars-charge", amount=100, bot=None, provider="stars", currency="XTR",
         )
-        self.assertFalse(result)
+        self.assertFalse(stars_result)
         balance = await database.get_referral_balance(1011)
         self.assertEqual(balance["balance"], 0)
-        balance = await database.get_referral_balance(1011)
-        self.assertEqual(balance["balance"], 0)
-        db = await database.get_db()
-        cur = await db.execute(
-            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='referral_commissions'"
+
+        rub_result = await award_referral_for_payment(
+            1022, "first-rub-charge", amount=89, bot=None, provider="yookassa", currency="RUB",
         )
-        self.assertEqual((await cur.fetchone())[0], 0)
+        self.assertTrue(rub_result)
+        balance = await database.get_referral_balance(1011)
+        self.assertEqual(balance["balance"], 44)
 
     async def test_legacy_paid_day_reward_queue_is_not_processed(self):
         await self._seed_pair(2101, 2102)
