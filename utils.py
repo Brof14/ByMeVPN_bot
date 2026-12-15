@@ -254,8 +254,8 @@ async def send_or_edit(
     # Telegram supports replacing text and Rich Messages with media. This
     # preserves the message ID and keeps the approved ByMeVPN artwork visible.
     source, cache_key = await _photo_source(photo, bot)
-    media = InputMediaPhoto(media=source, caption=text, parse_mode="HTML")
     try:
+        media = InputMediaPhoto(media=source, caption=text, parse_mode="HTML")
         edited = await bot.edit_message_media(
             chat_id=chat_id,
             message_id=message_id,
