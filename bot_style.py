@@ -333,7 +333,7 @@ def _is_payment_rich_screen(method) -> bool:
     text = getattr(method, "text", None) or getattr(method, "caption", None) or ""
     is_payment_copy = (
         ("<b>Оплата</b>" in text and "К оплате:" in text)
-        or ("<b>Подписка на " in text and ("Итого:" in text or "Стоимость тарифа:" in text))
+        or ("<b>Подписка на " in text and ("Итого:" in text or "Стоимость тарифа:" in text or "К оплате:" in text))
     )
     if not is_payment_copy:
         return False
