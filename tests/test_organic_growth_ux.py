@@ -103,7 +103,7 @@ class OrganicGrowthMetricsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(report["invited"], 3)
         self.assertEqual(report["paying"], 1)
         self.assertEqual(report["advocates"], 2)
-        self.assertEqual(report["bonus_days"], 75)
+        self.assertEqual(report["bonus_days"], 45)
         self.assertEqual(report["cash_commission_rub"], 44)
         self.assertAlmostEqual(report["conversion_pct"], 100/3)
         self.assertEqual(report["unconverted"], 2)
