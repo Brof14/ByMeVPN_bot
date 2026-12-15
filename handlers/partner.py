@@ -72,7 +72,7 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
         "+30 дней за первую оплату и 50% с оплат в рублях. Stars не учитываются.</blockquote>"
         f"Ваша ссылка: <code>{link}</code>\n"
         "<blockquote>"
-        f"Приглашено: {registrations} · оплатили: {paid_referrals}\n"
+        f"Приглашено: {registrations} · Оплатили: {paid_referrals}\n"
         f"Баланс: {balance_rub} ₽"
         "</blockquote>"
         f"{balance_note}"

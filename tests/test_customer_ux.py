@@ -576,7 +576,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             if button.callback_data and button.callback_data.startswith("tariff_")
         ]
         three_months = next(button for button in tariff_buttons if button.callback_data == "tariff_3_2")
-        self.assertIn("3 месяца — 79 ₽/мес. · 237 ₽", three_months.text)
+        self.assertIn("3 месяца · 237 ₽ · −11%", three_months.text)
         self.assertEqual(three_months.icon_custom_emoji_id, "5983399041197675256")
         self.assertEqual(three_months.style, "primary")
         self.assertEqual([button.style for button in tariff_buttons], ["primary", "primary", "primary", "primary"])

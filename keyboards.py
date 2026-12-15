@@ -167,7 +167,9 @@ def tariff_selection_kb(
         total_label = f"{total_price:,}".replace(",", " ")
         period_label = {1: "1 месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}[months]
         label = f"{period_label} · {total_label} ₽"
-        if months > 1:
+        if applies:
+            label += f" · −{discount_percent}%"
+        elif months > 1:
             base = get_price_for_months(1, devices)[0] * months
             saving = round((1 - total_price / base) * 100) if base else 0
             if saving > 0:
