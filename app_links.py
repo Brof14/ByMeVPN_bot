@@ -334,23 +334,15 @@ def render_connection_choice_page(subscription_url: str, user_name: str = "") ->
     """Render a responsive branded OS/app chooser with verified import fallbacks."""
     sub = _js_string(subscription_url)
     encoded_sub = quote(subscription_url, safe="")
-    bymevpn_download = f"{APP_PUBLIC_URL.rstrip('/')}/app"
     tun = {"name": "v2rayTun", "icon": "v2raytun", "deep": "v2raytun://import/" + subscription_url, "download": "https://v2raytun.com/"}
     hiddify = {"name": "Hiddify", "icon": "hiddify", "deep": "hiddify://install-sub?url=" + encoded_sub + "#ByMeVPN", "download": "https://github.com/hiddify/hiddify-app/releases/latest"}
     singbox = {"name": "sing-box", "icon": "singbox", "manual": True, "note": "Требуется конфигурация sing-box в формате JSON; обычная ссылка подписки может не подойти.", "download": "https://sing-box.sagernet.org/clients/"}
     bymevpn_android = {
         "name": "ByMeVPN", "icon": "bymevpn", "manual": True,
-        "note": "Собственное приложение ByMeVPN находится в разработке. APK для Android (ARM64) можно скачать из последнего релиза.",
+        "note": "Официальный APK ByMeVPN только для ARM64. Если устройство не поддерживает его, выберите Happ.",
         "download": "https://github.com/Brof14/ByMeVPN-app/releases/latest",
         "release_api": "https://api.github.com/repos/Brof14/ByMeVPN-app/releases/latest",
-        "release_pattern": r"^ByMeVPN-v.+-arm64-v8a\.apk$",
-    }
-    bymevpn_windows = {
-        "name": "ByMeVPN для Windows", "icon": "bymevpn", "manual": True,
-        "note": "Собственное приложение ByMeVPN для Windows находится в разработке. Установщик .exe доступен в последнем релизе.",
-        "download": "https://github.com/Brof14/ByMeVPN-app-windows/releases/latest",
-        "release_api": "https://api.github.com/repos/Brof14/ByMeVPN-app-windows/releases/latest",
-        "release_pattern": r"\.exe$",
+        "release_pattern": r"^(?:ByMeVPN\.apk|ByMeVPN-v.+-arm64-v8a\.apk)$",
     }
     apps = {
         "android": [
@@ -369,7 +361,7 @@ def render_connection_choice_page(subscription_url: str, user_name: str = "") ->
             {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://github.com/Happ-proxy/happ-desktop/releases/latest/download/setup-Happ.x64.exe"},
             {"name": "v2rayN", "icon": "v2rayn", "manual": True, "download": "https://github.com/2dust/v2rayN/releases/latest"},
             {"name": "Koala Clash", "icon": "koala", "manual": True, "download": "https://github.com/coolcoala/koala-clash/releases/latest"},
-            tun, hiddify, bymevpn_windows,
+            tun, hiddify,
         ],
         "macos": [
             {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://github.com/Happ-proxy/happ-desktop/releases/latest/download/Happ.macOS.universal.dmg"},

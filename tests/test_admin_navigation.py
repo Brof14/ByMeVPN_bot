@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, patch
 
 from handlers.admin import (
     _main_kb, _clients_kb, _finances_kb, _growth_kb,
-    _operations_kb, cb_admin_clients_menu,
+    _operations_kb, cb_admin_clients_menu, _growth_focus,
 )
 
 
@@ -29,6 +29,23 @@ class AdminNavigationTests(unittest.IsolatedAsyncioTestCase):
             state.update_data.assert_not_awaited()
             state.set_state.assert_not_awaited()
             message.answer.assert_awaited_once()
+    def test_growth_focus_uses_the_largest_observed_conversion_gap(self):
+        focus, stage = _growth_focus({
+            "registered": 100, "viewed": 80, "selected": 60,
+            "checkout": 50, "paid": 10,
+        })
+        self.assertEqual(stage, "Начало оплаты → Успешная оплата")
+        self.assertIn("20.0%", focus)
+        self.assertIn("ошибки провайдеров", focus)
+
+    def test_growth_focus_does_not_make_claims_on_small_samples(self):
+        focus, stage = _growth_focus({
+            "registered": 12, "viewed": 9, "selected": 3,
+            "checkout": 2, "paid": 1,
+        })
+        self.assertEqual(stage, "Недостаточно данных")
+        self.assertIn("мало данных", focus.lower())
+
     def test_home_is_task_focused(self):
         home = _main_kb()
         self.assertEqual(len(home.inline_keyboard), 3)

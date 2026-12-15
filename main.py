@@ -70,6 +70,7 @@ class UserProfileMiddleware(BaseMiddleware):
             try:
                 from database import (
                     ensure_user,
+                    record_user_activity,
                     is_account_tombstoned,
                     reactivate_admin_deleted_account,
                     find_user_by_id,
@@ -110,6 +111,11 @@ class UserProfileMiddleware(BaseMiddleware):
                     # Pass the pre-registration state through middleware data.
                     is_new_user = await find_user_by_id(user.id) is None
                 await ensure_user(user.id, user.username)
+                try:
+                    await record_user_activity(user.id)
+                except Exception:
+                    # Analytics must never block onboarding, checkout or payment updates.
+                    logger.warning("Could not record daily bot activity")
                 data["is_new_user"] = is_new_user
             except Exception:
                 logger.exception("Could not check Telegram account state for user %s", user.id)

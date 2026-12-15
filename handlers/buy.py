@@ -107,7 +107,7 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
     )
     text = (
         "💳 <b>Выберите срок подписки</b>\n"
-        "<blockquote>Чем дольше срок, тем выгоднее месяц.</blockquote>"
+        f"<blockquote>{device_label} · Чем дольше срок, тем выгоднее месяц.</blockquote>"
         "Оплачивая заказ, вы принимаете "
         "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a>, "
         "<a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a> "
@@ -172,10 +172,10 @@ def _payment_method_text(data: dict) -> str:
         "Трафик: без лимита",
         f"Устройств: до {devices}",
         "</blockquote>",
-        f"{period.capitalize()} · {device_label} — {price_label} ₽",
-        f"<b>Итого: {price_label} ₽</b>",
-        f"ЮKassa: {yookassa_label} ₽ (комиссия {yookassa_fee} ₽ · 3,5%)",
-        f"CryptoBot: {crypto_label} ₽ (комиссия {crypto_fee} ₽ · 3%)",
+        f"{period.capitalize()} · {device_label}",
+        f"<b>Стоимость тарифа: {price_label} ₽</b>",
+        f"К оплате через ЮKassa: {yookassa_label} ₽ (комиссия {yookassa_fee} ₽ · 3,5%)",
+        f"К оплате через CryptoBot: {crypto_label} ₽ (комиссия {crypto_fee} ₽ · 3%)",
         f"Telegram Stars: {price_rub} ⭐",
     ]
     original = int(data.get("original_price") or price_rub)
@@ -183,7 +183,7 @@ def _payment_method_text(data: dict) -> str:
         lines.insert(8, f"Промокод: −{original - price_rub} ₽")
     if data.get("autorenew_enabled", True):
         lines.append(
-            f"Автопродление ЮKassa: {recurring_amount} ₽ каждые {recurring_days} дней. "
+            f"Только при оплате ЮKassa: автопродление {recurring_amount} ₽ каждые {recurring_days} дней. "
             "Отключить можно в разделе «Подписка»."
         )
     else:
@@ -623,10 +623,48 @@ async def _ask_tariff_again(bot: Bot, callback: CallbackQuery) -> None:
 
 # Legacy handler for old period_* callbacks
 @router.callback_query(F.data == "checkout_resume")
-async def cb_checkout_resume(callback: CallbackQuery, bot: Bot):
-    """Open the saved selection without silently creating a new payment."""
+async def cb_checkout_resume(callback: CallbackQuery, bot: Bot, state: FSMContext):
+    """Restore a saved plan, recalculate today's price and show checkout without charging."""
     await safe_answer(callback)
-    await _ask_tariff_again(bot, callback)
+    from database import get_checkout_draft, get_key_by_id
+
+    try:
+        draft = await get_checkout_draft(callback.from_user.id, max_age=7 * 86400)
+    except Exception:
+        logger.exception("Could not restore checkout draft for user %s", callback.from_user.id)
+        draft = None
+    if not draft:
+        await _ask_tariff_again(bot, callback)
+        return
+
+    months = int(draft["months"])
+    devices = validate_device_limit(draft["devices"])
+    renew_key_id = int(draft.get("renew_key_id") or 0) or None
+    if renew_key_id:
+        key = await get_key_by_id(renew_key_id)
+        if not key or int(key.get("user_id") or 0) != int(callback.from_user.id):
+            await _ask_tariff_again(bot, callback)
+            return
+
+    # A saved draft stores no amount or promo authorization. Recalculate from
+    # the current price catalogue and require a fresh provider choice.
+    price_rub, days = get_price_for_months(months, devices)
+    data = {
+        "months": months,
+        "devices": devices,
+        "renew_key_id": renew_key_id,
+        "price_rub": price_rub,
+        "days": days,
+        "promo_info": {},
+        "promo_code": "",
+        "promo_discount": 0,
+        "autorenew_enabled": True,
+        "checkout_autorenew_disclosed": True,
+        "original_price": price_rub,
+    }
+    await state.set_state(BuyFlow.choosing_period)
+    await state.update_data(**data)
+    await _show_checkout(bot, callback, state, data)
 
 
 @router.callback_query(F.data.startswith("period_"))

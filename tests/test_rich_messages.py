@@ -151,6 +151,31 @@ class RichMessageAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<tg-button-row>", captured[0].rich_message.html)
         self.assertEqual(len(captured[0].rich_message.media), 1)
 
+    async def test_updated_checkout_copy_is_detected_as_rich(self):
+        method = SendPhoto(
+            chat_id=123,
+            photo="cached-photo-id",
+            caption=(
+                "<b>Подписка на 3 месяца</b>\\n"
+                "<blockquote>Срок: 90 дней\\nУстройств: до 5</blockquote>"
+                "<b>Стоимость тарифа: 297 ₽</b>"
+            ),
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+                InlineKeyboardButton(text="ЮKassa · 307 ₽", callback_data="pay_yookassa"),
+            ]]),
+        )
+        bot = SimpleNamespace(default=SimpleNamespace(parse_mode=ParseMode.HTML))
+        captured = []
+
+        async def downstream(_bot, outgoing):
+            captured.append(outgoing)
+            return "ok"
+
+        await PremiumEmojiRequestMiddleware()(downstream, bot, method)
+        self.assertIsInstance(captured[0], SendRichMessage)
+        self.assertIn("Стоимость тарифа", captured[0].rich_message.html)
+        self.assertIn("tg://photo?id=bymevpn_artwork", captured[0].rich_message.html)
+
     async def test_device_upgrade_payment_actions_can_use_rich_message(self):
         method = EditMessageText(
             chat_id=123,

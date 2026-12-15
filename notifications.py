@@ -17,6 +17,7 @@ from pathlib import Path
 
 from aiogram import Bot
 from aiogram.types import (
+    InlineKeyboardButton,
     InlineKeyboardMarkup,
 )
 from aiogram.types import BufferedInputFile
@@ -438,6 +439,51 @@ async def _referral_nudge_pass(bot: Bot) -> None:
             )
 
 
+async def _checkout_recovery_pass(bot: Bot) -> int:
+    """Send one low-frequency reminder for a truly unpaid, abandoned checkout."""
+    from database import (
+        get_due_checkout_recovery_candidates,
+        claim_checkout_recovery_delivery,
+        finish_checkout_recovery_delivery,
+    )
+
+    candidates = await get_due_checkout_recovery_candidates(limit=100)
+    delivered = 0
+    for item in candidates:
+        user_id = int(item["user_id"])
+        updated_at = int(item["updated_at"])
+        if await is_promotional_opted_out(user_id):
+            continue
+        if not await claim_checkout_recovery_delivery(user_id, updated_at):
+            continue
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="Вернуться к заказу", callback_data="checkout_resume")],
+            [InlineKeyboardButton(text="Не присылать предложения", callback_data="marketing_optout")],
+        ])
+        try:
+            await bot.send_message(
+                user_id,
+                "<b>Вы не завершили оформление</b>\n\n"
+                "Оплата не подтверждена. Если вы уже оплатили, ничего делать не нужно — "
+                "дождитесь сообщения об активации.\n"
+                "Вернуться к выбранному тарифу можно по кнопке ниже.",
+                parse_mode="HTML",
+                reply_markup=keyboard,
+            )
+            await finish_checkout_recovery_delivery(user_id, updated_at, "sent")
+            delivered += 1
+            await asyncio.sleep(0.05)
+        except Exception as exc:
+            # Telegram may accept a message even when the client times out.
+            # Mark the attempt uncertain and do not risk sending a duplicate.
+            await finish_checkout_recovery_delivery(user_id, updated_at, "uncertain")
+            logger.info(
+                "Checkout recovery reminder uncertain for user %s (%s)",
+                user_id, type(exc).__name__,
+            )
+    return delivered
+
+
 async def _connection_reminder_pass(bot: Bot) -> None:
     """Process due one-time first-connection nudges without false positives."""
     from xui_client import get_xui_user, get_xui_connection_info
@@ -510,7 +556,8 @@ async def _expiry_notification_scheduler(bot: Bot) -> None:
         try:
             await _wait_until_10_00_moscow()
             await _send_expiry_notifications(bot)
-            logger.info("Daily notifications completed")
+            recovered = await _checkout_recovery_pass(bot)
+            logger.info("Daily notifications completed; checkout recovery reminders=%s", recovered)
         except asyncio.CancelledError:
             raise
         except Exception:

@@ -107,6 +107,34 @@ CREATE TABLE IF NOT EXISTS checkout_drafts (
     FOREIGN KEY(user_id) REFERENCES users(user_id)
 );
 
+-- One restrained recovery reminder per customer per 30 days.
+CREATE TABLE IF NOT EXISTS checkout_recovery_deliveries (
+    user_id INTEGER PRIMARY KEY,
+    checkout_updated_at INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'sending'
+        CHECK(status IN ('sending','sent','failed','uncertain')),
+    last_attempt_at INTEGER NOT NULL,
+    last_sent_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_checkout_recovery_status
+    ON checkout_recovery_deliveries(status, last_attempt_at);
+
+-- Minimal daily bot activity: one row per user/day, no message content.
+CREATE TABLE IF NOT EXISTS user_activity_daily (
+    user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    activity_date TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY(user_id, activity_date)
+);
+CREATE INDEX IF NOT EXISTS idx_user_activity_date
+    ON user_activity_daily(activity_date, user_id);
+CREATE TABLE IF NOT EXISTS app_meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+INSERT OR IGNORE INTO app_meta(key,value)
+VALUES('user_activity_tracking_started_at',CAST(strftime('%s','now') AS TEXT));
+
 -- A checkout lease serializes provider invoice creation even across bot processes.
 -- The attempt key is reused for short retries of the exact same confirmed order.
 CREATE TABLE IF NOT EXISTS churn_feedback (
@@ -975,6 +1003,7 @@ async def _run_migrations(db: aiosqlite.Connection) -> None:
             )
         """)
         await db.execute("CREATE INDEX IF NOT EXISTS idx_analytics_event_type ON analytics_events(event_type)")
+        await db.execute("CREATE INDEX IF NOT EXISTS idx_analytics_user_type_time ON analytics_events(user_id,event_type,timestamp)")
         await db.execute("CREATE INDEX IF NOT EXISTS idx_analytics_timestamp ON analytics_events(timestamp)")
         await db.execute("CREATE INDEX IF NOT EXISTS idx_analytics_user ON analytics_events(user_id)")
         logger.info("Migration: created analytics_events table")
@@ -5228,13 +5257,38 @@ async def get_extended_stats() -> dict:
         mapped_d = 2 if d <= 2 else (5 if d <= 5 else 10)
         device_dist[mapped_d] = device_dist.get(mapped_d, 0) + row[1]
 
-    # Conversion metrics
-    cur = await db.execute("SELECT COUNT(DISTINCT user_id) FROM payments WHERE status = 'success'")
+    # Paid users are unique customers with a positive, successful payment.
+    cur = await db.execute(
+        "SELECT COUNT(DISTINCT user_id) FROM payments WHERE status='success' AND amount>0"
+    )
     paid_users = (await cur.fetchone())[0]
 
-    conversion_trial_pct = round((paid_users / trial_users * 100), 1) if trial_users > 0 else 0.0
-    total_users = basic_stats.get("total_users", 0) or 1
-    conversion_overall_pct = round((paid_users / total_users * 100), 1)
+    # Trial conversion uses a real 30-day trial-start cohort and only payments
+    # confirmed after that user's trial activation. Lifetime paid users are not
+    # a valid numerator for a trial conversion rate.
+    cur = await db.execute(
+        """WITH trial_cohort AS (
+             SELECT user_id,MIN(timestamp) AS trial_at
+             FROM analytics_events
+             WHERE event_type='free_trial_activated' AND timestamp>=?
+             GROUP BY user_id
+           )
+           SELECT COUNT(*),
+                  COUNT(CASE WHEN EXISTS (
+                    SELECT 1 FROM payments p
+                    WHERE p.user_id=t.user_id AND p.status='success'
+                      AND p.amount>0 AND p.created>=t.trial_at
+                  ) THEN 1 END)
+           FROM trial_cohort t""",
+        (current_time - 30 * 86400,),
+    )
+    trial_cohort_30d, paid_trial_30d = await cur.fetchone()
+    trial_cohort_30d = int(trial_cohort_30d or 0)
+    paid_trial_30d = int(paid_trial_30d or 0)
+    conversion_trial_pct_30d = (
+        round(100 * paid_trial_30d / trial_cohort_30d, 1)
+        if trial_cohort_30d else None
+    )
 
     # Pending payments
     pending_yk = 0
@@ -5263,8 +5317,9 @@ async def get_extended_stats() -> dict:
         **basic_stats,
         "trial_users": trial_users,
         "paid_users": paid_users,
-        "conversion_trial_pct": conversion_trial_pct,
-        "conversion_overall_pct": conversion_overall_pct,
+        "trial_cohort_30d": trial_cohort_30d,
+        "paid_trial_30d": paid_trial_30d,
+        "conversion_trial_pct_30d": conversion_trial_pct_30d,
         "device_dist": device_dist,
         "pending_yk": pending_yk,
         "pending_crypto": pending_crypto,
@@ -6525,6 +6580,252 @@ async def get_checkout_draft(user_id: int, *, max_age: int = 86400) -> dict | No
     return {"months": months, "devices": devices, "renew_key_id": renew_key_id}
 
 
+async def record_user_activity(user_id: int, *, now: int | None = None) -> bool:
+    """Record one privacy-minimal bot activity marker per user per UTC day."""
+    clock = int(time.time() if now is None else now)
+    activity_date = time.strftime("%Y-%m-%d", time.gmtime(clock))
+    db = await get_db()
+    async with _db_semaphore:
+        cur = await db.execute(
+            """INSERT OR IGNORE INTO user_activity_daily(user_id,activity_date,created_at)
+               VALUES(?,?,?)""",
+            (int(user_id), activity_date, clock),
+        )
+        await db.commit()
+    return cur.rowcount == 1
+
+
+async def get_retention_snapshot(days: int = 60, *, now: int | None = None) -> dict:
+    """Measure D1/D7/D30 returns to the bot for true Telegram-start cohorts.
+
+    This measures bot interaction, not whether a VPN tunnel was used.
+    """
+    clock = int(time.time() if now is None else now)
+    days = max(30, min(int(days), 365))
+    today = time.strftime("%Y-%m-%d", time.gmtime(clock))
+    db = await get_db()
+    meta_cur = await db.execute(
+        "SELECT value FROM app_meta WHERE key='user_activity_tracking_started_at'"
+    )
+    meta_row = await meta_cur.fetchone()
+    tracking_started_at = int(meta_row[0]) if meta_row else clock
+    cutoff = time.strftime(
+        "%Y-%m-%d", time.gmtime(max(clock - days * 86400, tracking_started_at))
+    )
+    cur = await db.execute(
+        """WITH cohort AS (
+             SELECT u.user_id,date(u.created,'unixepoch') AS start_date
+             FROM users u
+             WHERE date(u.created,'unixepoch')>=?
+               AND EXISTS (
+                 SELECT 1 FROM analytics_events e
+                 WHERE e.user_id=u.user_id AND e.event_type='bot_started'
+                   AND e.timestamp>=u.created AND e.timestamp<=u.created+86400
+               )
+           )
+           SELECT
+             COUNT(CASE WHEN start_date<=date(?,'-1 day') THEN 1 END),
+             SUM(CASE WHEN start_date<=date(?,'-1 day') AND EXISTS (
+               SELECT 1 FROM user_activity_daily a
+               WHERE a.user_id=c.user_id AND a.activity_date=date(c.start_date,'+1 day')
+             ) THEN 1 ELSE 0 END),
+             COUNT(CASE WHEN start_date<=date(?,'-7 day') THEN 1 END),
+             SUM(CASE WHEN start_date<=date(?,'-7 day') AND EXISTS (
+               SELECT 1 FROM user_activity_daily a
+               WHERE a.user_id=c.user_id AND a.activity_date=date(c.start_date,'+7 day')
+             ) THEN 1 ELSE 0 END),
+             COUNT(CASE WHEN start_date<=date(?,'-30 day') THEN 1 END),
+             SUM(CASE WHEN start_date<=date(?,'-30 day') AND EXISTS (
+               SELECT 1 FROM user_activity_daily a
+               WHERE a.user_id=c.user_id AND a.activity_date=date(c.start_date,'+30 day')
+             ) THEN 1 ELSE 0 END)
+           FROM cohort c""",
+        (cutoff, today, today, today, today, today, today),
+    )
+    row = await cur.fetchone()
+    result = {}
+    for label, eligible, returned in (
+        ("d1", int(row[0] or 0), int(row[1] or 0)),
+        ("d7", int(row[2] or 0), int(row[3] or 0)),
+        ("d30", int(row[4] or 0), int(row[5] or 0)),
+    ):
+        result[label] = {
+            "eligible": eligible,
+            "returned": returned,
+            "rate": round(100 * returned / eligible, 1) if eligible else None,
+        }
+    return {"days": days, "bot_return": result, "as_of_utc": today}
+
+
+async def get_due_checkout_recovery_candidates(
+    *, now: int | None = None, delay_seconds: int = 86400,
+    window_days: int = 7, limit: int = 100,
+) -> list[dict]:
+    """Find genuinely stalled, unpaid checkouts without active access or open invoices.
+
+    The query intentionally excludes users with a current key, an unsettled
+    provider invoice, a successful payment after the saved selection, or a
+    promotional opt-out. It returns a saved plan, never a payment URL/secret.
+    """
+    clock = int(time.time() if now is None else now)
+    delay = max(3600, min(int(delay_seconds), 7 * 86400))
+    window = max(delay, min(int(window_days), 30) * 86400)
+    db = await get_db()
+    # A worker that died mid-send is ambiguous: do not resend and risk duplicate nudges.
+    async with _db_semaphore:
+        await db.execute(
+            """UPDATE checkout_recovery_deliveries SET status='uncertain',last_sent_at=?
+               WHERE status='sending' AND last_attempt_at<=?""",
+            (clock, clock - 1800),
+        )
+        await db.commit()
+    cur = await db.execute(
+        """SELECT d.user_id,d.months,d.devices,d.updated_at
+        FROM checkout_drafts d
+        JOIN users u ON u.user_id=d.user_id
+        LEFT JOIN checkout_recovery_deliveries r ON r.user_id=d.user_id
+        WHERE d.updated_at <= ? AND d.updated_at >= ?
+          AND COALESCE(u.is_banned,0)=0
+          AND NOT EXISTS (
+            SELECT 1 FROM keys k
+            WHERE k.user_id=d.user_id AND k.expiry>?
+          )
+          AND EXISTS (
+            SELECT 1 FROM analytics_events e
+            WHERE e.user_id=d.user_id AND e.event_type='checkout_started'
+              AND e.timestamp>=d.updated_at
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM payments p
+            WHERE p.user_id=d.user_id AND p.status='success'
+              AND p.amount>0 AND p.created>=d.updated_at
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM yookassa_pending y
+            WHERE y.user_id=d.user_id AND y.created>=d.updated_at
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM crypto_pending c
+            WHERE c.user_id=d.user_id AND c.created>=d.updated_at
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM marketing_preferences m
+            WHERE m.user_id=d.user_id AND m.promotional_opt_out=1
+          )
+          AND (
+            r.user_id IS NULL
+            OR (r.status='failed' AND r.last_attempt_at<=?)
+                        OR (
+              r.last_sent_at IS NOT NULL AND r.last_sent_at<=?
+              AND d.updated_at>r.checkout_updated_at
+            )
+          )
+        ORDER BY d.updated_at ASC
+        LIMIT ?""",
+        (
+            clock - delay, clock - window, clock,
+            clock - 6 * 3600, clock - 30 * 86400,
+            max(1, min(int(limit), 500)),
+        ),
+    )
+    return [
+        {"user_id": int(row[0]), "months": int(row[1]),
+         "devices": int(row[2]), "updated_at": int(row[3])}
+        for row in await cur.fetchall()
+    ]
+
+
+async def claim_checkout_recovery_delivery(
+    user_id: int, checkout_updated_at: int, *, now: int | None = None,
+) -> bool:
+    """Atomically claim a recovery reminder with a 30-day customer cooldown."""
+    clock = int(time.time() if now is None else now)
+    user_id = int(user_id)
+    checkout_updated_at = int(checkout_updated_at)
+    db = await get_db()
+    async with _db_semaphore:
+        await db.execute("BEGIN IMMEDIATE")
+        try:
+            preference = await db.execute(
+                "SELECT promotional_opt_out FROM marketing_preferences WHERE user_id=?",
+                (user_id,),
+            )
+            preference_row = await preference.fetchone()
+            guards = await db.execute(
+                """SELECT
+                    EXISTS(SELECT 1 FROM users WHERE user_id=? AND COALESCE(is_banned,0)=0),
+                    EXISTS(SELECT 1 FROM checkout_drafts WHERE user_id=? AND updated_at=?),
+                    EXISTS(SELECT 1 FROM analytics_events
+                           WHERE user_id=? AND event_type='checkout_started' AND timestamp>=?),
+                    EXISTS(SELECT 1 FROM keys WHERE user_id=? AND expiry>?),
+                    EXISTS(SELECT 1 FROM payments
+                           WHERE user_id=? AND status='success' AND amount>0 AND created>=?),
+                    EXISTS(SELECT 1 FROM yookassa_pending WHERE user_id=? AND created>=?),
+                    EXISTS(SELECT 1 FROM crypto_pending WHERE user_id=? AND created>=?)""",
+                (
+                    user_id, user_id, checkout_updated_at,
+                    user_id, checkout_updated_at,
+                    user_id, clock,
+                    user_id, checkout_updated_at,
+                    user_id, checkout_updated_at,
+                    user_id, checkout_updated_at,
+                ),
+            )
+            guard_row = await guards.fetchone()
+            if (
+                (preference_row and bool(preference_row[0]))
+                or not guard_row
+                or not bool(guard_row[0])
+                or not bool(guard_row[1])
+                or not bool(guard_row[2])
+                or any(bool(value) for value in guard_row[3:])
+            ):
+                await db.rollback()
+                return False
+            cur = await db.execute(
+                """INSERT INTO checkout_recovery_deliveries
+                   (user_id,checkout_updated_at,status,last_attempt_at,last_sent_at)
+                   VALUES(?,?,'sending',?,NULL)
+                   ON CONFLICT(user_id) DO UPDATE SET
+                     checkout_updated_at=excluded.checkout_updated_at,
+                     status='sending',last_attempt_at=excluded.last_attempt_at
+                   WHERE (
+                     checkout_recovery_deliveries.last_sent_at IS NULL
+                     OR checkout_recovery_deliveries.last_sent_at<=?
+                   )
+                   AND (
+                     checkout_recovery_deliveries.checkout_updated_at<excluded.checkout_updated_at
+                     OR (checkout_recovery_deliveries.status='failed'
+                         AND checkout_recovery_deliveries.last_attempt_at<=?)
+                   )""",
+                (
+                    user_id, checkout_updated_at, clock,
+                    clock - 30 * 86400, clock - 6 * 3600,
+                ),
+            )
+            await db.commit()
+            return cur.rowcount == 1
+        except Exception:
+            await db.rollback()
+            raise
+
+
+async def finish_checkout_recovery_delivery(
+    user_id: int, checkout_updated_at: int, status: str, *, now: int | None = None,
+) -> None:
+    if status not in {"sent", "failed", "uncertain"}:
+        raise ValueError("invalid checkout recovery delivery status")
+    clock = int(time.time() if now is None else now)
+    db = await get_db()
+    await db.execute(
+        """UPDATE checkout_recovery_deliveries
+           SET status=?,last_sent_at=CASE WHEN ? IN ('sent','uncertain') THEN ? ELSE last_sent_at END
+           WHERE user_id=? AND checkout_updated_at=? AND status='sending'""",
+        (status, status, clock, int(user_id), int(checkout_updated_at)),
+    )
+    await db.commit()
+
+
 async def get_checkout_conversion_snapshot(days: int = 30) -> dict:
     """Real registration-cohort funnel, with verified successful payments.
 
@@ -6579,12 +6880,70 @@ async def get_checkout_conversion_snapshot(days: int = 30) -> dict:
         str(currency): {"payments": int(count), "gross_amount": int(amount)}
         for currency, count, amount in await cur.fetchall()
     }
+    # A separate ordered journey avoids treating independent milestones as
+    # a sequential funnel. Every stage must occur after the previous stage.
+    cur = await db.execute(
+        """WITH cohort AS (
+             SELECT u.user_id,u.created
+             FROM users u
+             WHERE u.created>=?
+               AND EXISTS (
+                 SELECT 1 FROM analytics_events e
+                 WHERE e.user_id=u.user_id AND e.event_type='bot_started'
+                   AND e.timestamp>=u.created AND e.timestamp<=u.created+86400
+               )
+           ),
+           viewed AS (
+             SELECT c.user_id,c.created,
+               (SELECT MIN(e.timestamp) FROM analytics_events e
+                WHERE e.user_id=c.user_id AND e.event_type='tariffs_viewed'
+                  AND e.timestamp>=c.created) AS viewed_at
+             FROM cohort c
+           ),
+           selected AS (
+             SELECT v.*,
+               (SELECT MIN(e.timestamp) FROM analytics_events e
+                WHERE e.user_id=v.user_id AND e.event_type='tariff_selected'
+                  AND e.timestamp>=v.viewed_at) AS selected_at
+             FROM viewed v WHERE v.viewed_at IS NOT NULL
+           ),
+           checkout AS (
+             SELECT s.*,
+               (SELECT MIN(e.timestamp) FROM analytics_events e
+                WHERE e.user_id=s.user_id AND e.event_type='checkout_started'
+                  AND e.timestamp>=s.selected_at) AS checkout_at
+             FROM selected s WHERE s.selected_at IS NOT NULL
+           ),
+           paid AS (
+             SELECT c.*,
+               (SELECT MIN(p.created) FROM payments p
+                WHERE p.user_id=c.user_id AND p.created>=c.checkout_at
+                  AND p.status='success' AND p.amount>0) AS paid_at
+             FROM checkout c WHERE c.checkout_at IS NOT NULL
+           )
+           SELECT
+             (SELECT COUNT(*) FROM cohort),
+             (SELECT COUNT(*) FROM viewed WHERE viewed_at IS NOT NULL),
+             (SELECT COUNT(*) FROM selected WHERE selected_at IS NOT NULL),
+             (SELECT COUNT(*) FROM checkout WHERE checkout_at IS NOT NULL),
+             (SELECT COUNT(*) FROM paid WHERE paid_at IS NOT NULL)""",
+        (cutoff,),
+    )
+    journey_row = await cur.fetchone()
+    journey = {
+        "registered": int(journey_row[0] or 0),
+        "viewed": int(journey_row[1] or 0),
+        "selected": int(journey_row[2] or 0),
+        "checkout": int(journey_row[3] or 0),
+        "paid": int(journey_row[4] or 0),
+    }
     return {
         "days": days, "registered": registered, "views": views,
         "selections": selections, "started": started, "paid": paid,
         "paid_from_views": paid_from_views,
         "purchase_pct": 100 * paid_from_views / views if views else None,
         "by_currency": by_currency,
+        "journey": journey,
     }
 
 

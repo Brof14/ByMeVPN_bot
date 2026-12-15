@@ -78,7 +78,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
     def test_renewal_intro_is_one_instruction(self):
         intro = _tariff_intro(10, renewal=True)
         self.assertIn("<b>Выберите срок подписки</b>", intro)
-        self.assertIn("<blockquote>Чем дольше срок, тем выгоднее месяц.</blockquote>", intro)
+        self.assertIn("<blockquote>10 устройств · Чем дольше срок, тем выгоднее месяц.</blockquote>", intro)
         self.assertIn(">оферту</a>", intro)
         self.assertIn(">политику конфиденциальности</a>", intro)
         self.assertIn(">условия автопродления</a>", intro)
@@ -91,11 +91,11 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                     "months": months, "devices": devices, "price_rub": price, "days": days,
                 })
                 formatted = f"{price:,}".replace(",", " ")
-                self.assertIn(f"<b>Итого: {formatted} ₽</b>", message)
-                self.assertIn("ЮKassa:", message)
-                self.assertIn("CryptoBot:", message)
+                self.assertIn(f"<b>Стоимость тарифа: {formatted} ₽</b>", message)
+                self.assertIn("К оплате через ЮKassa:", message)
+                self.assertIn("К оплате через CryptoBot:", message)
                 self.assertIn("Telegram Stars:", message)
-                self.assertIn("Автопродление ЮKassa:", message)
+                self.assertIn("Только при оплате ЮKassa: автопродление", message)
 
     def test_payment_provider_screen_shows_compact_order_and_exact_fees(self):
         message = _payment_method_text({
@@ -104,11 +104,11 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Срок: 90 дней", message)
         self.assertIn("Устройств: до 5", message)
         self.assertIn("Трафик: без лимита", message)
-        self.assertIn("<b>Итого: 297 ₽</b>", message)
-        self.assertIn("ЮKassa: 307 ₽ (комиссия 10 ₽ · 3,5%)", message)
-        self.assertIn("CryptoBot: 306 ₽ (комиссия 9 ₽ · 3%)", message)
+        self.assertIn("<b>Стоимость тарифа: 297 ₽</b>", message)
+        self.assertIn("К оплате через ЮKassa: 307 ₽ (комиссия 10 ₽ · 3,5%)", message)
+        self.assertIn("К оплате через CryptoBot: 306 ₽ (комиссия 9 ₽ · 3%)", message)
         self.assertIn("Telegram Stars: 297 ⭐", message)
-        self.assertIn("Автопродление ЮKassa: 307 ₽ каждые 90 дней", message)
+        self.assertIn("Только при оплате ЮKassa: автопродление 307 ₽ каждые 90 дней", message)
         self.assertIn("<blockquote>", message)
 
     def test_promo_discount_does_not_change_future_billing_disclosure(self):
@@ -116,7 +116,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             "months": 3, "devices": 2, "price_rub": 166, "days": 95,
             "original_price": 237,
         })
-        self.assertIn("<b>Итого: 166 ₽</b>", message)
+        self.assertIn("<b>Стоимость тарифа: 166 ₽</b>", message)
         self.assertIn("Промокод: −71 ₽", message)
         self.assertIn("245 ₽ каждые 90 дней", message)
 
@@ -173,29 +173,25 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<b>Подписка на 1 месяц</b>", send.await_args.args[2])
         self.assertIn("Устройств: до 2", send.await_args.args[2])
         self.assertIn("Трафик: без лимита", send.await_args.args[2])
-        self.assertIn("Итого: 79 ₽", send.await_args.args[2])
+        self.assertIn("Стоимость тарифа: 79 ₽", send.await_args.args[2])
         self.assertIn("pay_yookassa", actions(send.await_args.args[3]))
         self.assertIn("pay_crypto", actions(send.await_args.args[3]))
         self.assertIn("pay_stars", actions(send.await_args.args[3]))
         self.assertIn("promo_enter", actions(send.await_args.args[3]))
 
-    async def test_text_callback_uses_the_approved_artwork(self):
-        callback = SimpleNamespace(
-            chat=SimpleNamespace(id=12), message_id=34, photo=None,
-        )
-        sent = SimpleNamespace(
-            message_id=35, photo=[SimpleNamespace(file_id="approved-artwork-id")],
-        )
+    async def test_text_callback_is_edited_in_place_without_deleting_history(self):
+        callback = SimpleNamespace(chat=SimpleNamespace(id=12), message_id=34, photo=None)
+        edited = SimpleNamespace(message_id=34, photo=[SimpleNamespace(file_id="approved-artwork-id")])
         bot = SimpleNamespace(
-            send_photo=AsyncMock(return_value=sent),
-            edit_message_text=AsyncMock(),
-            delete_message=AsyncMock(),
+            edit_message_media=AsyncMock(return_value=edited),
+            edit_message_text=AsyncMock(), send_photo=AsyncMock(), delete_message=AsyncMock(),
         )
-        result = await send_or_edit(bot, callback, "Условия <a href='https://telegra.ph/test'>оферты</a>")
-        self.assertIs(result, sent)
-        bot.send_photo.assert_awaited_once()
-        bot.edit_message_text.assert_not_awaited()
-        bot.delete_message.assert_awaited_once_with(12, 34)
+        with patch("utils._photo_source", new=AsyncMock(return_value=("cached-photo-id", None))):
+            result = await send_or_edit(bot, callback, "Условия <a href='https://telegra.ph/test'>оферты</a>")
+        self.assertIs(result, edited)
+        bot.edit_message_media.assert_awaited_once()
+        bot.send_photo.assert_not_awaited()
+        bot.delete_message.assert_not_awaited()
 
     async def test_legacy_artwork_argument_uses_the_approved_artwork(self):
         from utils import send_or_edit
@@ -205,36 +201,81 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         )
         sent = SimpleNamespace(message_id=35, photo=[object()])
         bot = SimpleNamespace(
-            edit_message_text=AsyncMock(),
-            send_photo=AsyncMock(return_value=sent),
-            delete_message=AsyncMock(),
+            edit_message_media=AsyncMock(return_value=sent),
+            edit_message_text=AsyncMock(), send_photo=AsyncMock(), delete_message=AsyncMock(),
         )
         with patch("utils._photo_source", new=AsyncMock(return_value=("cached-photo", None))):
             result = await send_or_edit(bot, message, "New screen", tariff_selection_kb(2), photo=PAYMENT)
         self.assertIs(result, sent)
+        bot.edit_message_media.assert_awaited_once()
         bot.edit_message_text.assert_not_awaited()
-        bot.send_photo.assert_awaited_once()
-        bot.delete_message.assert_awaited_once_with(12, 34)
+        bot.send_photo.assert_not_awaited()
+        bot.delete_message.assert_not_awaited()
 
     async def test_rich_message_transition_uses_the_approved_artwork(self):
         message = SimpleNamespace(
-            chat=SimpleNamespace(id=12), message_id=34,
-            photo=[object()], rich_message=object(),
+            chat=SimpleNamespace(id=12), message_id=34, photo=None, rich_message=object(),
         )
-        sent = SimpleNamespace(message_id=35, photo=[object()])
+        sent = SimpleNamespace(message_id=34, photo=[object()])
         bot = SimpleNamespace(
-            edit_message_caption=AsyncMock(),
-            send_message=AsyncMock(),
-            send_photo=AsyncMock(return_value=sent),
+            edit_message_caption=AsyncMock(), edit_message_media=AsyncMock(return_value=sent),
+            edit_message_text=AsyncMock(), send_message=AsyncMock(), send_photo=AsyncMock(),
             delete_message=AsyncMock(),
         )
         with patch("utils._photo_source", new=AsyncMock(return_value=("cached-photo", None))):
             result = await send_or_edit(bot, message, "Updated screen", tariff_selection_kb(2), photo=PAYMENT)
         self.assertIs(result, sent)
         bot.edit_message_caption.assert_not_awaited()
+        bot.edit_message_media.assert_awaited_once()
         bot.send_message.assert_not_awaited()
-        bot.send_photo.assert_awaited_once()
-        bot.delete_message.assert_awaited_once_with(12, 34)
+        bot.send_photo.assert_not_awaited()
+        bot.delete_message.assert_not_awaited()
+
+    async def test_payment_checkout_remains_a_rich_message_when_edited(self):
+        from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+        callback = SimpleNamespace(chat=SimpleNamespace(id=12), message_id=34, photo=None)
+        markup = InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="ЮKassa", callback_data="pay_yookassa"),
+        ]])
+        edited = SimpleNamespace(message_id=34, rich_message=object())
+        bot = SimpleNamespace(
+            edit_message_text=AsyncMock(return_value=edited),
+            edit_message_caption=AsyncMock(), edit_message_media=AsyncMock(),
+            send_photo=AsyncMock(), delete_message=AsyncMock(),
+        )
+        with patch("utils._photo_source", new=AsyncMock(return_value=("cached-photo", None))):
+            result = await send_or_edit(
+                bot, callback,
+                "<b>Подписка на 3 месяца</b>\\n<blockquote>Срок: 90 дней</blockquote>\\n"
+                "<b>Стоимость тарифа: 297 ₽</b>",
+                markup,
+            )
+        self.assertIs(result, edited)
+        bot.edit_message_text.assert_awaited_once()
+        self.assertIsNotNone(bot.edit_message_text.await_args.kwargs["rich_message"])
+        bot.edit_message_caption.assert_not_awaited()
+        bot.edit_message_media.assert_not_awaited()
+        bot.delete_message.assert_not_awaited()
+
+    async def test_payment_from_photo_publishes_rich_message_without_deleting_old(self):
+        from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+        callback = SimpleNamespace(chat=SimpleNamespace(id=12), message_id=35, photo=[object()])
+        markup = InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="ЮKassa", callback_data="pay_yookassa"),
+        ]])
+        rich_message = SimpleNamespace(message_id=36, rich_message=object())
+        bot = SimpleNamespace(edit_message_reply_markup=AsyncMock(), delete_message=AsyncMock())
+        with patch("utils.send_photo_message", new=AsyncMock(return_value=rich_message)) as send:
+            result = await send_or_edit(
+                bot, callback,
+                "<b>Подписка на 3 месяца</b>\\n<b>Стоимость тарифа: 297 ₽</b>", markup,
+            )
+        self.assertIs(result, rich_message)
+        send.assert_awaited_once()
+        bot.edit_message_reply_markup.assert_awaited_once_with(
+            chat_id=12, message_id=35, reply_markup=None,
+        )
+        bot.delete_message.assert_not_awaited()
 
     async def test_faq_is_not_exposed_and_legacy_entry_redirects_to_support(self):
         from handlers.start import cb_legacy_faq

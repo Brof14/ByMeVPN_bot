@@ -56,7 +56,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Трафик: без лимита", text)
         self.assertIn("237 ₽", text)
         self.assertIn("90 дней", text)
-        self.assertIn("245 ₽ каждые 90 дней", text)
+        self.assertIn("Только при оплате ЮKassa: автопродление 245 ₽ каждые 90 дней", text)
         self.assertNotIn("условия автоматического продления", text)
         self.assertNotIn("политику конфиденциальности", text)
         legacy_display = _checkout_confirmation_text({**base, "autorenew_enabled": False})
@@ -69,7 +69,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
             "original_price": 237,
             "checkout_autorenew_disclosed": True, "autorenew_enabled": True,
         })
-        self.assertIn("<b>Итого: 221 ₽</b>", text)
+        self.assertIn("<b>Стоимость тарифа: 221 ₽</b>", text)
         self.assertIn("Промокод: −16 ₽", text)
         self.assertIn("245 ₽ каждые 90 дней", text)
 

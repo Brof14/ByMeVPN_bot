@@ -87,12 +87,16 @@ Metric definitions:
   within 30 days divided by users with free_trial_activated.
 - Renewal Rate and Churn Rate must use subscription/payment records as denominators;
   do not infer them from notification delivery.
-- D1/D7/D30 retention is not yet reliable: bot_started only records /start, while
-  most returning users interact through existing callback messages. A general daily
-  activity event is not currently emitted.
+- Daily bot-return retention is recorded in `user_activity_daily`: one row per
+  Telegram user per UTC day, without message text or callback payloads. The
+  tracking start timestamp is stored in `app_meta`, so pre-release activity is
+  not misreported as zero retention.
+- D1/D7/D30 in the admin panel measure a return to the bot on the corresponding
+  calendar day after the first Telegram start. They do **not** measure VPN tunnel
+  usage, time connected, or per-session activity.
 - setup_completed, support_requested, and a recurring vpn_connected event are not
   claimed. A click on an external support link is not observable from this bot;
-  first_connection is a one-time panel observation.
+  first_connection remains a one-time panel observation.
 
 Keep these limitations visible in reports. Do not treat notification sends, menu views,
 or an external link click as proof of product activation or retention.
