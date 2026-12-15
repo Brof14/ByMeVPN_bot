@@ -313,10 +313,9 @@ async def process_pending_channel_bonuses(bot: Bot, limit: int = 10) -> int:
 
 async def run_giveaway_automation(bot: Bot) -> None:
     """One idempotent scheduler pass; safe to retry after process restarts."""
-    from referral_system_new import process_pending_referral_payment_rewards, process_pending_referral_signup_rewards
+    from referral_system_new import process_pending_referral_signup_rewards
     from handlers.ad_program import process_pending_ad_rewards
     await process_pending_referral_signup_rewards(bot)
-    await process_pending_referral_payment_rewards(bot)
     await process_pending_ad_rewards(bot)
     await process_pending_channel_bonuses(bot)
     await remind_due_ad_retention_reviews(bot)
