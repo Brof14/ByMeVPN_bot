@@ -106,13 +106,12 @@ async def award_referral_for_payment(
     provider: str = "yookassa",
     currency: str = "RUB",
 ) -> bool:
-    """Credit 50% of every verified RUB payment made by a referred customer.
+    """Credit 50% of a referred customer's first full successful RUB payment only.
 
-    Payment providers call this only after successful provisioning/settlement.
-    The provider + payment reference pair is the idempotency key, so retries
-    and duplicate webhooks cannot credit the same payment twice.
-    Telegram Stars are excluded because they are not RUB and no conversion
-    policy is configured.
+    Payment providers call this after successful provisioning/settlement.
+    The ledger permits one commission per referred user; provider payment ID
+    idempotency prevents duplicate webhook credits. The free trial creates no
+    commission. Telegram Stars are excluded because they are not RUB.
     """
     if str(currency).upper() != "RUB":
         logger.info(
@@ -145,7 +144,7 @@ async def award_referral_for_payment(
                 await bot.send_message(
                     int(referrer_id),
                     "<b>Начислено партнёрское вознаграждение</b>\n\n"
-                    f"Ваш баланс увеличен на <b>{commission} ₽</b> — 50% от оплаты приглашённого пользователя.\n"
+                    f"Ваш баланс увеличен на <b>{commission} ₽</b> — 50% от первой полноценной оплаты приглашённого пользователя в рублях.\n"
                     "Вывести средства можно при балансе от 200 ₽ в разделе «Пригласить друга».",
                     parse_mode="HTML",
                 )
