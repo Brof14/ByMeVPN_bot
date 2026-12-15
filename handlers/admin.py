@@ -4685,7 +4685,6 @@ async def cb_admin_settings(callback: CallbackQuery, bot: Bot):
 
     from constants import (
         PRICE_CONFIG, TRIAL_DAYS, REFERRAL_SIGNUP_BONUS_DAYS,
-        REFERRAL_FIRST_PAYMENT_BONUS_DAYS,
     )
     from config import SUPPORT_USERNAME, ADMIN_IDS
 
@@ -4698,8 +4697,8 @@ async def cb_admin_settings(callback: CallbackQuery, bot: Bot):
         f"   12 месяцев: {PRICE_CONFIG[12][0]} ₽ ({PRICE_CONFIG[12][1]} дней)\n\n"
         f"🎁 <b>Бонусы:</b>\n"
         f"   Пробный период: {TRIAL_DAYS} дней\n"
-        f"   За регистрацию приглашённого: +{REFERRAL_SIGNUP_BONUS_DAYS} дней\n"
-        f"   За его первую платную подписку: +{REFERRAL_FIRST_PAYMENT_BONUS_DAYS} дней (автоматически)\n\n"
+        f"   За нового пользователя: +{REFERRAL_SIGNUP_BONUS_DAYS} дней при первом запуске по ссылке\n"
+        f"   Денежное вознаграждение: 50% с оплат в рублях; Stars не учитываются\n\n"
         f"👨‍💼 <b>Админы:</b> {', '.join(map(str, ADMIN_IDS))}\n"
         f"📞 <b>Поддержка:</b> {SUPPORT_USERNAME}\n\n"
         f"<i>Для изменения настроек отредактируйте файлы constants.py и config.py на сервере.</i>"
