@@ -420,9 +420,8 @@ async def _referral_nudge_pass(bot: Bot) -> None:
             await bot.send_message(
                 user_id,
                 "<b>Бонусные дни за друзей</b>\n\n"
-                "<b>+15 дней</b> — за регистрацию друга по ссылке.\n"
-                "<b>+30 дней</b> — за его первую оплату.\n\n"
-                "Дополнительные дни доступны также за рекламу в своём Telegram-канале.",
+                "+15 дней за каждого нового пользователя, который впервые запустит бота по вашей ссылке.\n"
+                "50% с оплат друзей в рублях. Telegram Stars не учитываются.",
                 parse_mode="HTML",
                 reply_markup=InlineKeyboardMarkup(inline_keyboard=[
                     [share_button],
