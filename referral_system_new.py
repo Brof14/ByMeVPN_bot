@@ -95,7 +95,7 @@ async def process_pending_referral_signup_rewards(bot, limit: int = 10) -> int:
 
 
 # ---------------------------------------------------------------------------
-# Canonical referral reward for the first successful subscription payment
+# Referral cash commission for verified RUB payments
 # ---------------------------------------------------------------------------
 
 async def award_referral_for_payment(
