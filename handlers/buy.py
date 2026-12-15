@@ -173,7 +173,7 @@ def _payment_method_text(data: dict) -> str:
         )
     else:
         lines.append("Автопродление выключено.")
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def _checkout_confirmation_text(data: dict) -> str:
