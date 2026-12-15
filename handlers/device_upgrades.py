@@ -169,7 +169,7 @@ async def cb_device_upgrade_methods(callback: CallbackQuery, bot: Bot):
             callback_data=f"device_upgrade_provider:cryptobot:{key_id}:{target}",
         )],
         [InlineKeyboardButton(
-            text=f"Telegram Stars · {quote} ⭐",
+            text=f"Telegram Stars · {quote}",
             callback_data=f"device_upgrade_buy:{key_id}:{target}",
         )],
         [InlineKeyboardButton(text="← Назад", callback_data=f"device_upgrade:{key_id}")],
@@ -179,7 +179,7 @@ async def cb_device_upgrade_methods(callback: CallbackQuery, bot: Bot):
         "<b>Оплата</b>\n"
         "<blockquote>"
         f"Новый лимит: до {target} устройств\n"
-        f"К оплате: {quote} ₽ или {quote} ⭐\n"
+        f"К оплате: {quote} ₽ или {quote} в Telegram Stars\n"
         "Срок подписки не изменится."
         "</blockquote>"
         f"{upcoming}\nВыберите способ оплаты:",

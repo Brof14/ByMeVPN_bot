@@ -19,8 +19,9 @@ class TariffDesignTests(unittest.TestCase):
         )}
         self.assertIn("89 ₽", labels["tariff_1_2"])
         self.assertIn("166 ₽", labels["tariff_3_2"])
-        self.assertNotIn("−30%", labels["tariff_1_2"])
-        self.assertIn("−30%", labels["tariff_3_2"])
+        self.assertNotIn("по промокоду", labels["tariff_1_2"])
+        self.assertIn("166 ₽ по промокоду", labels["tariff_3_2"])
+        self.assertNotIn("%", labels["tariff_3_2"])
 
     def test_tariffs_show_monthly_rates_and_highlight_bonus_months(self):
         keyboard = tariff_selection_kb(devices=2)
@@ -46,7 +47,10 @@ class TariffDesignTests(unittest.TestCase):
         self.assertFalse(any((b.callback_data or "").startswith("devtier_") for b in buttons(keyboard)))
         checkout = payment_kb(297, 90, devices=5, months=3)
         labels = {b.callback_data: b.text for b in buttons(checkout)}
-        self.assertEqual(labels["tariff_3_5"], "✓ 5 устр.")
+        self.assertEqual(labels["tariff_3_5"], "5 устройств")
+        self.assertEqual(labels["tariff_3_2"], "2 устройства")
+        self.assertEqual(labels["tariff_3_10"], "10 устройств")
+        self.assertFalse(any("✓" in label for label in labels.values()))
         self.assertIn("tariff_3_2", labels)
         self.assertIn("tariff_3_10", labels)
 

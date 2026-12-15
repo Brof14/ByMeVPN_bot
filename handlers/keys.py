@@ -152,8 +152,9 @@ async def cb_my_keys(callback: CallbackQuery, bot: Bot):
                 return
         if panel_error:
             text = (
-                "Не удалось проверить состояние подписки на сервере.\n\n"
-                "Повторная оплата не требуется. Попробуйте позже или откройте поддержку."
+                "<b>Не удалось проверить подписку</b>\n\n"
+                "Повторно оплачивать не нужно. Попробуйте открыть раздел позже "
+                "или напишите в поддержку."
             )
             keyboard = InlineKeyboardMarkup(inline_keyboard=[
                 [InlineKeyboardButton(text="Поддержка", url=support_url())],
@@ -161,8 +162,8 @@ async def cb_my_keys(callback: CallbackQuery, bot: Bot):
             ])
         else:
             text = (
-                "Сейчас у вас нет активной подписки.\n\n"
-                "Выберите тариф или получите дополнительные дни в разделе «Бесплатные дни»."
+                "<b>Подписка не активна</b>\n\n"
+                "Выберите тариф или получите бесплатные дни в разделе «Бесплатные дни»."
             )
             keyboard = InlineKeyboardMarkup(inline_keyboard=[
                 [InlineKeyboardButton(text="Тарифы", callback_data="buy_vpn")],
@@ -336,10 +337,16 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
     if active:
         text = (
             "<b>Подписка активна</b>\n"
-            f"<blockquote>Осталось: {remaining_days} дн. · до {expiry}\n{device_label}</blockquote>"
+            f"<blockquote>Осталось: {remaining_days} дн.\n"
+            f"Действует до: {expiry}\n"
+            f"{device_label}</blockquote>"
         )
     else:
-        text = f"<b>Подписка завершена</b>\n<blockquote>Закончилась {expiry} · {device_label}</blockquote>"
+        text = (
+            "<b>Подписка завершена</b>\n"
+            f"<blockquote>Закончилась: {expiry}\n"
+            f"{device_label}</blockquote>"
+        )
 
     link_seed = ""
     if subscription_url and active:
@@ -370,6 +377,26 @@ def _time_ago(timestamp: int) -> str:
         "дня" if last in (2, 3, 4) and last_two not in (12, 13, 14) else "дней"
     )
     return f"{days} {word} назад"
+
+
+def _device_system_label(device: dict) -> str:
+    """Return a readable OS name without contradicting the device name."""
+    system = " ".join(
+        str(part).strip() for part in (device.get("os"), device.get("os_version")) if part
+    ).strip()
+    if system and system.casefold() not in {"unknown", "неизвестно", "none", "не определена"}:
+        return system
+    haystack = " ".join(
+        str(device.get(field) or "") for field in ("model", "user_agent", "os")
+    ).casefold()
+    for marker, label in (
+        ("windows", "Windows"), ("iphone", "iOS"), ("ipad", "iPadOS"),
+        ("ios", "iOS"), ("mac os", "macOS"), ("macos", "macOS"),
+        ("android", "Android"), ("linux", "Linux"),
+    ):
+        if marker in haystack:
+            return label
+    return ""
 
 
 async def _key_devices_view(user_id: int, key: dict, page: int = 0) -> tuple[str, object]:
@@ -446,15 +473,19 @@ async def cb_key_device(callback: CallbackQuery, bot: Bot):
         if not device:
             await send_or_edit(bot, callback, "Это устройство уже удалено.", key_devices_kb(key_id, info["devices"]), photo=DEVICES)
             return
-        name = escape(device["model"] or device["user_agent"] or "Устройство")
-        system = " ".join(part for part in (device["os"], device["os_version"]) if part)
+        raw_name = str(device.get("model") or device.get("user_agent") or "Устройство")
+        name = escape(raw_name)
+        system = _device_system_label(device)
         last_seen = _time_ago(device["last_seen"]) if device["last_seen"] else "неизвестно"
+        details = []
+        if system:
+            details.append(f"Система: {escape(system)}")
+        details.append(f"Последний вход: {escape(last_seen)}")
         text = (
-            f"<b>{escape(name)}</b>\n"
+            f"<b>{name}</b>\n"
             "<blockquote>"
-            f"Система: {escape(system or 'не определена')}\n"
-            f"Активность: {last_seen}"
-            "</blockquote>"
+            + "\n".join(details)
+            + "</blockquote>"
         )
         await send_or_edit(bot, callback, text, key_device_detail_kb(key_id, device_id), photo=DEVICES)
     except Exception:

@@ -21,9 +21,9 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
             kb = tariff_selection_kb(devices=10)
         expected = [
             ("tariff_1_10", "1 месяц · 129 ₽"),
-            ("tariff_3_10", "3 месяца · 357 ₽ · −8%"),
-            ("tariff_6_10", "6 месяцев · 654 ₽ · −16%"),
-            ("tariff_12_10", "12 месяцев · 1 188 ₽ · −23%"),
+            ("tariff_3_10", "3 месяца · 119 ₽/мес · 357 ₽"),
+            ("tariff_6_10", "6 месяцев · 109 ₽/мес · 654 ₽"),
+            ("tariff_12_10", "12 месяцев · 99 ₽/мес · 1 188 ₽"),
             ("back_to_menu", "← Назад"),
         ]
         actual = [
@@ -56,7 +56,8 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Трафик: без лимита", text)
         self.assertIn("237 ₽", text)
         self.assertIn("90 дней", text)
-        self.assertIn("Только при оплате ЮKassa: автопродление 237 ₽ каждые 90 дней", text)
+        self.assertIn("Автопродление включено: 237 ₽ каждые 90 дней при оплате через ЮKassa", text)
+        self.assertIn("Отключить можно в любой момент", text)
         self.assertNotIn("условия автоматического продления", text)
         self.assertNotIn("политику конфиденциальности", text)
         legacy_display = _checkout_confirmation_text({**base, "autorenew_enabled": False})

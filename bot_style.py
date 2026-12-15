@@ -2,7 +2,7 @@
 
 Primary source: Zulut30/premium-telegram-emoji @ 294d22c,
 "Minimalist B&W Icons" (TgAndroidIcons). Limited exceptions are platform
-marks, calendar, Telegram Stars and one consistent gift icon for bonus terms.
+marks, Telegram Stars and one consistent present icon for free days and bonuses.
 Prices, callback contracts and user data are not affected.
 
 Telegram requires bot eligibility for custom emoji icons. Keep
@@ -24,11 +24,19 @@ logger = logging.getLogger(__name__)
 
 # Use Minimalist B&W IDs for common actions; keep limited platform and gift
 # exceptions where the pack has no matching glyph.
-ICON_IDS: dict[str, str] = {
+class _IconCatalog(dict):
+    """Icon IDs with a semantic alias for the shared present glyph."""
+
+    def __missing__(self, key: str) -> str:
+        if key == "gift":
+            return self["free"]
+        raise KeyError(key)
+
+
+ICON_IDS: dict[str, str] = _IconCatalog({
     "subscription": "6005570495603282482",  # key
     "plans": "5983399041197675256",         # shop
-    "free": "6023880246128810031",          # calendar for bonus days
-    "gift": "6023826881160157558",          # one present icon reused for all bonus terms
+    "free": "6023826881160157558",          # present for free days and bonuses
     "feedback": "5879841310902324730",      # pencil
     "crypto": "5769403330761593044",        # wallet
     "referrals": "5942877472163892475",     # people
@@ -68,7 +76,7 @@ ICON_IDS: dict[str, str] = {
     "notifications_off": "5872829476143894491", # ban/mute
     "tariff_1": "5825794181183836432",      # check
     "warning": "5879813604068298387",       # exclamation
-}
+})
 
 # Message text glyphs that occur in customer and admin screens. The premium
 # emoji is the authoritative visual; the original glyph remains the fallback.
@@ -615,7 +623,7 @@ def _icon_for(text: str, callback: str, *, copy: bool, destructive: bool, back: 
     if callback.startswith("tariff_1_"):
         return ICON_IDS["tariff_1"]
     if callback.startswith(("tariff_3_", "tariff_6_", "tariff_12_")):
-        return ICON_IDS["gift"]
+        return ICON_IDS["free"]
     if callback == "autorenew_checkout_toggle":
         return ICON_IDS["notifications_on"] if "включено" in text.casefold() else ICON_IDS["notifications_off"]
     if callback.startswith("autorenew_enable:"):

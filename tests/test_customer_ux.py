@@ -554,7 +554,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         buttons = [b for row in send.call_args.args[3].inline_keyboard for b in row]
         copied = next(b for b in buttons if b.text == "Скопировать ссылку")
         self.assertEqual(copied.copy_text.text, "https://t.me/ByMeVPNbot?start=123")
-        self.assertIn("Ваша ссылка: <code>https://t.me/ByMeVPNbot?start=123</code>", text)
+        self.assertIn("<b>Ваша ссылка</b>\n<code>https://t.me/ByMeVPNbot?start=123</code>", text)
         self.assertFalse(any(b.callback_data == "partner_referrals_list" for b in buttons))
         self.assertFalse(any(b.text == "Скопировать текст для канала" for b in buttons))
 
@@ -576,7 +576,8 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             if button.callback_data and button.callback_data.startswith("tariff_")
         ]
         three_months = next(button for button in tariff_buttons if button.callback_data == "tariff_3_2")
-        self.assertIn("3 месяца · 237 ₽ · −11%", three_months.text)
+        self.assertEqual("3 месяца · 79 ₽/мес · 237 ₽", three_months.text)
+        self.assertNotIn("%", three_months.text)
         self.assertEqual(three_months.icon_custom_emoji_id, "5983399041197675256")
         self.assertEqual(three_months.style, "primary")
         self.assertEqual([button.style for button in tariff_buttons], ["primary", "primary", "primary", "primary"])

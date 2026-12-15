@@ -176,8 +176,14 @@ async def cb_ad_program(callback: CallbackQuery, bot: Bot, state: FSMContext):
 
     text = (
         "<b>VPN за рекламу</b>\n"
-        "Разместите пост о ByMeVPN в своём Telegram-канале и получите бонусные дни.\n"
-        "<blockquote>Пост должен оставаться 30 дней. Бонус зависит от числа подписчиков и начисляется после проверки.</blockquote>"
+        "Разместите пост о ByMeVPN в своём Telegram-канале и получите дни VPN бесплатно.\n\n"
+        "<b>Как это работает</b>\n"
+        "<blockquote>1. Укажите канал.\n"
+        "2. Перешлите официальный пост @ByMeVPN без изменений.\n"
+        "3. Бонус начисляется после проверки.</blockquote>\n\n"
+        "<b>Условия</b>\n"
+        "<blockquote>Пост должен оставаться в канале 30 дней.\n"
+        "Размер бонуса зависит от числа подписчиков — от 1 до 12 месяцев.</blockquote>"
     )
     try:
         applications = await get_user_ad_applications(user_id)
@@ -202,8 +208,14 @@ async def cb_ad_bonus_tiers(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "<b>Размер бонуса</b>\n"
-        f"{_bonus_tier_lines()}\n"
-        "<blockquote>Один оригинальный пост на канал. Срок размещения — 30 дней. Бонус начисляется после проверки.</blockquote>"
+        "Чем больше подписчиков в канале, тем дольше подписка VPN.\n\n"
+        "<blockquote>"
+        f"{_bonus_tier_lines()}"
+        "</blockquote>\n\n"
+        "<b>Условия</b>\n"
+        "<blockquote>Один оригинальный пост на канал.\n"
+        "Пост должен оставаться в канале 30 дней.\n"
+        "Бонус начисляется после проверки.</blockquote>"
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Проверить канал", callback_data="ad_check_channel")],
@@ -238,7 +250,8 @@ async def cb_ad_check_channel(callback: CallbackQuery, bot: Bot, state: FSMConte
 
     text = (
         "📣 <b>Укажите Telegram-канал</b>\n\n"
-        "Пришлите ссылку на канал или его @username."
+        "Отправьте @username или ссылку на канал.\n"
+        "Для закрытого канала подойдёт ссылка-приглашение."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Отмена", callback_data="ad_program")],
@@ -293,7 +306,11 @@ async def msg_ad_subscriber_count(message: Message, bot: Bot, state: FSMContext)
     chat_title = data.get("ad_chat_title") or channel_username or "ваш канал"
 
     if not channel_ref:
-        await message.answer("Ошибка заявки. Начните заново.", reply_markup=back_to_menu())
+        await message.answer(
+            "<b>Не удалось продолжить заявку</b>\n\n"
+            "Начните оформление заново в разделе «VPN за рекламу».",
+            parse_mode="HTML", reply_markup=back_to_menu(),
+        )
         await state.clear()
         return
 
@@ -319,9 +336,9 @@ async def _create_application_and_reply(
     # Duplicate channel guard (both running and historical approvals)
     if await channel_already_used(channel_id, channel_ref):
         text = (
-            "⚠️ <b>Этот канал уже участвует в программе</b>\n\n"
-            "Один канал может участвовать только один раз.\n\n"
-            "Пожалуйста, используйте другой канал."
+            "<b>Этот канал уже участвует в программе</b>\n\n"
+            "Один канал можно использовать только один раз.\n"
+            "Укажите другой канал."
         )
         kb = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="← Назад", callback_data="ad_program")]
@@ -351,15 +368,19 @@ async def _create_application_and_reply(
     except Exception as error:
         if "unique" in str(error).lower():
             await message.answer(
-                "⚠️ По этому каналу уже есть заявка или он участвовал раньше. "
-                "Продолжите текущую заявку или выберите другой канал.",
+                "<b>По этому каналу уже есть заявка</b>\n\n"
+                "Продолжите текущую заявку или укажите другой канал.",
                 reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
                     InlineKeyboardButton(text="Продолжить заявку", callback_data="ad_my_applications")
                 ]]),
             )
             return
         logger.exception("Failed to create ad application for user %d", user_id)
-        await message.answer("Не удалось создать заявку. Попробуйте позже или напишите в поддержку.", reply_markup=back_to_menu())
+        await message.answer(
+            "<b>Не удалось создать заявку</b>\n\n"
+            "Попробуйте позже или напишите в поддержку.",
+            parse_mode="HTML", reply_markup=back_to_menu(),
+        )
         return
 
     await log_ad_analytics_event(user_id, "ad_application_submitted", {
@@ -372,10 +393,12 @@ async def _create_application_and_reply(
 
     if needs_review:
         text = (
-            f"<b>Заявка #{app_id} принята</b>\n\n"
+            f"<b>Заявка #{app_id} принята</b>\n"
+            "<blockquote>"
             f"Канал: <b>{escape(str(chat_title))}</b>\n"
-            f"👥 Подписчиков: <b>{subscriber_count}</b>{' (указано вами)' if manual_count else ''}\n"
-            f"Возможный бонус: <b>{bonus_months} мес.</b>\n\n"
+            f"Подписчиков: <b>{subscriber_count}</b>{' (указано вами)' if manual_count else ''}\n"
+            f"Возможный бонус: <b>{bonus_months} мес.</b>"
+            "</blockquote>\n"
             "После проверки канала вы сможете опубликовать официальный пост ByMeVPN."
         )
         kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -384,12 +407,15 @@ async def _create_application_and_reply(
         ])
     else:
         text = (
-            f"<b>Канал найден: {escape(str(chat_title))}</b>\n\n"
-            f"👥 Подписчиков: <b>{subscriber_count}</b>\n"
-            f"Ваш бонус: <b>{bonus_months} мес.</b>\n\n"
-            "1. Откройте официальный пост ByMeVPN и перешлите его в свой канал без изменений.\n"
+            f"<b>Канал найден: {escape(str(chat_title))}</b>\n"
+            "<blockquote>"
+            f"Подписчиков: <b>{subscriber_count}</b>\n"
+            f"Ваш бонус: <b>{bonus_months} мес.</b>"
+            "</blockquote>\n\n"
+            "<b>Что сделать дальше</b>\n"
+            "<blockquote>1. Откройте официальный пост ByMeVPN и перешлите его в свой канал без изменений.\n"
             "2. Пришлите ссылку на опубликованное сообщение.\n"
-            "3. После проверки мы начислим бонус. Оставьте пост в канале минимум на 30 дней."
+            "3. После проверки начислим бонус. Оставьте пост в канале минимум на 30 дней.</blockquote>"
         )
         kb = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="Открыть рекламный пост", callback_data=f"ad_get_post:{app_id}")],
@@ -529,9 +555,10 @@ async def cb_ad_get_post(callback: CallbackQuery, bot: Bot):
         )
         return
     text = (
-        "<b>Рекламный пост</b>\n\n"
-        "Перешлите оригинальный пост из @ByMeVPN без изменений.\n\n"
-        "Отправьте ссылку на опубликованный пост. Не удаляйте его минимум 30 дней."
+        "<b>Рекламный пост</b>\n"
+        "<blockquote>Перешлите оригинальный пост из @ByMeVPN без изменений.\n"
+        "Не удаляйте публикацию минимум 30 дней.</blockquote>\n"
+        "Когда пост будет в канале, отправьте ссылку на него."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(
@@ -588,7 +615,11 @@ async def msg_ad_post_url(message: Message, bot: Bot, state: FSMContext):
     app_id = data.get("current_app_id")
 
     if not app_id:
-        await message.answer("Ошибка заявки. Попробуйте снова.", reply_markup=back_to_menu())
+        await message.answer(
+            "<b>Не удалось продолжить заявку</b>\n\n"
+            "Откройте раздел «VPN за рекламу» и начните заново.",
+            parse_mode="HTML", reply_markup=back_to_menu(),
+        )
         await state.clear()
         return
 
@@ -601,8 +632,10 @@ async def msg_ad_post_url(message: Message, bot: Bot, state: FSMContext):
     post_match = _POST_URL_RE.fullmatch(post_url)
     if not post_match:
         await message.answer(
-            "❌ Неверный формат ссылки. Пожалуйста, отправьте ссылку на пост "
-            "из вашего канала, например https://t.me/channel/123 или https://t.me/c/123456/5",
+            "<b>Проверьте ссылку</b>\n\n"
+            "Отправьте ссылку на пост из вашего канала.\n"
+            "Например: <code>https://t.me/channel/123</code> или <code>https://t.me/c/123456/5</code>",
+            parse_mode="HTML",
             reply_markup=InlineKeyboardMarkup(inline_keyboard=[
                 [InlineKeyboardButton(text="◀️ Отмена", callback_data=f"ad_get_post:{app_id}")]
             ])
@@ -634,10 +667,10 @@ async def msg_ad_post_url(message: Message, bot: Bot, state: FSMContext):
     await log_ad_audit(user_id, "ad_post_submitted", f"app={app_id}")
 
     text = (
-        "<b>Ссылка получена</b>\n\n"
-        "Проверим пересылку из @ByMeVPN и отсутствие изменений. "
-        "После подтверждения начислим бонус.\n\n"
-        "Сохраните публикацию на 30 дней."
+        "<b>Ссылка получена</b>\n"
+        "<blockquote>Проверим, что пост переслан из @ByMeVPN без изменений.\n"
+        "После подтверждения начислим бонус.</blockquote>\n"
+        "Сохраните публикацию в канале на 30 дней."
     )
 
     kb = InlineKeyboardMarkup(inline_keyboard=[

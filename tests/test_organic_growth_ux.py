@@ -23,8 +23,9 @@ class ConversionUXTests(unittest.TestCase):
                 text = actions[f"tariff_{months}_{limit}"]
                 total = f"{rubles:,}".replace(",", " ")
                 if months > 1:
-                    self.assertIn(f"{ {1: '1 месяц', 3: '3 месяца', 6: '6 месяцев', 12: '12 месяцев'}[months] } · {total} ₽", text)
-                    self.assertIn("−", text)
+                    self.assertIn(f"{ {1: '1 месяц', 3: '3 месяца', 6: '6 месяцев', 12: '12 месяцев'}[months] } · ", text)
+                    self.assertTrue(text.endswith(f"₽/мес · {total} ₽"))
+                    self.assertNotIn("%", text)
                 else:
                     self.assertEqual(text, f"1 месяц · {total} ₽")
 

@@ -153,22 +153,25 @@ def _payment_method_text(data: dict) -> str:
     price_label = f"{price_rub:,}".replace(",", " ")
     lines = [
         f"<b>Подписка на {period}</b>",
+        "<blockquote>",
         f"Срок: {actual_days} дней",
         f"Устройств: до {devices}",
         "Трафик: без лимита",
+        "</blockquote>",
         f"<b>К оплате: {price_label} ₽</b>",
     ]
     original = int(data.get("original_price") or price_rub)
     if original > price_rub:
         lines.append(f"Промокод: −{original - price_rub} ₽")
     if data.get("autorenew_enabled", True):
-        lines.append(
-            f"Только при оплате ЮKassa: автопродление {recurring_price:,} ₽ "
-            f"каждые {recurring_days} дней. Отключить можно в разделе «Подписка»."
-            .replace(",", " ")
-        )
+        recurring_label = f"{recurring_price:,}".replace(",", " ")
+        lines.extend([
+            "",
+            f"Автопродление включено: {recurring_label} ₽ каждые {recurring_days} дней "
+            "при оплате через ЮKassa. Отключить можно в любой момент в разделе «Подписка».",
+        ])
     else:
-        lines.append("Автопродление выключено.")
+        lines.extend(["", "Автопродление выключено."])
     return "\n".join(lines)
 
 
@@ -180,7 +183,7 @@ def _checkout_confirmation_text(data: dict) -> str:
 async def _show_checkout(
     bot: Bot, callback: CallbackQuery, state: FSMContext, data: dict | None = None,
 ) -> None:
-    """Show the selected order; provider invoices are created only after confirmation."""
+    """Show the selected order and prefetch direct provider links for one-screen checkout."""
     view = data or await state.get_data()
     if not view or any(view.get(field) is None for field in ("months", "devices", "price_rub", "days")):
         params = await _get_checkout_params(state, callback.from_user.id)
@@ -193,10 +196,13 @@ async def _show_checkout(
     devices = validate_device_limit(view["devices"])
     price_rub = int(view["price_rub"])
     display = {**view, "months": months, "devices": devices, "price_rub": price_rub}
+    provider_urls = await _checkout_provider_urls(callback.from_user.id, state, display)
     await send_with_photo(
         bot, callback,
         _payment_method_text(display),
-        payment_provider_kb(price_rub, months=months, devices=devices),
+        payment_provider_kb(
+            price_rub, months=months, devices=devices, provider_urls=provider_urls,
+        ),
         photo=PAYMENT,
     )
 
@@ -535,6 +541,147 @@ def _provider_link_cache_key(params: dict) -> str:
     return hashlib.sha256(json.dumps(values, separators=(",", ":")).encode()).hexdigest()
 
 
+async def _create_yookassa_checkout_link(user_id: int, params: dict) -> tuple[str, bool]:
+    """Create one durable YooKassa checkout link, serialized by an order lease."""
+    price_rub = int(params["price_rub"])
+    days = int(params["days"])
+    months = int(params["months"])
+    devices = validate_device_limit(params["devices"])
+    promo_code = str(params.get("promo_code") or "")
+    save_payment_method = bool(params.get("autorenew_enabled", True))
+    next_charge_rub, next_charge_days = get_price_for_months(months, devices)
+
+    from database import claim_yookassa_checkout_attempt, release_yookassa_checkout_attempt
+    fingerprint = hashlib.sha256(json.dumps(
+        [price_rub, days, months, devices, promo_code,
+         params.get("renew_key_id") or 0, bool(save_payment_method)],
+        separators=(",", ":"), ensure_ascii=False,
+    ).encode("utf-8")).hexdigest()
+    try:
+        lease = await claim_yookassa_checkout_attempt(user_id, fingerprint)
+    except Exception as exc:
+        logger.error("Checkout claim unavailable for user %s (%s)", user_id, type(exc).__name__)
+        return "", save_payment_method
+    if not lease:
+        logger.info("YooKassa checkout already in progress for user %s", user_id)
+        return "", save_payment_method
+
+    recurring_checkout = save_payment_method
+    try:
+        created = await create_yookassa_payment(
+            price_rub, f"ByMeVPN {days} дней ({devices} устр.)", user_id, days, devices,
+            promo_code=promo_code, months=months,
+            extra_metadata={
+                **({"key_id": params["renew_key_id"]} if params.get("renew_key_id") else {}),
+                **({
+                    "auto_renew_consent": "1",
+                    "auto_renew_recurring_price_rub": str(next_charge_rub),
+                    "auto_renew_recurring_days": str(next_charge_days),
+                } if save_payment_method else {}),
+            },
+            save_payment_method=save_payment_method,
+            return_payment_details=True,
+            idempotency_key=lease["idempotency_key"],
+        )
+        if isinstance(created, dict):
+            url = str(created.get("payment_url") or "")
+            recurring_checkout = bool(created.get("recurring_requested", save_payment_method))
+        else:
+            url = str(created or "")
+    except Exception as exc:
+        logger.error("YooKassa checkout failed for user %d (%s)", user_id, type(exc).__name__)
+        url = ""
+    finally:
+        await release_yookassa_checkout_attempt(user_id, lease["token"])
+    return url, recurring_checkout
+
+
+async def _create_crypto_checkout_link(user_id: int, params: dict) -> tuple[str, str]:
+    """Create one CryptoBot invoice bound to the exact order. Returns (url, error)."""
+    price_rub = int(params["price_rub"])
+    days = int(params["days"])
+    devices = validate_device_limit(params["devices"])
+    promo_code = str(params.get("promo_code") or "")
+    try:
+        result = await create_crypto_payment(
+            price_rub, f"ByMeVPN {days} дней ({devices} устр.)", user_id, days, devices,
+            promo_code=promo_code,
+        )
+    except Exception as exc:
+        logger.error("Crypto Pay checkout failed for user %d (%s)", user_id, type(exc).__name__)
+        result = None
+    if not result:
+        return "", "provider"
+    url, invoice_id = result
+    try:
+        from database import add_crypto_pending
+        saved = await add_crypto_pending(
+            invoice_id, user_id, days, devices, price_rub,
+            payload=crypto_invoice_payload(user_id, days, devices, promo_code),
+        )
+        if saved is False:
+            raise RuntimeError("Crypto pending invoice persistence returned false")
+    except Exception as exc:
+        logger.error("Crypto pending invoice not recorded for user %d (%s)",
+                     user_id, type(exc).__name__)
+        return "", "storage"
+    return str(url or ""), ""
+
+
+async def _checkout_provider_urls(user_id: int, state: FSMContext, view: dict) -> dict[str, str]:
+    """Prefetch direct payment links for this exact order so checkout stays one screen.
+
+    The cache is keyed by the full order and consent choice. If a provider is
+    slow or unavailable, its button falls back to creating the invoice on tap.
+    """
+    cache_key = _provider_link_cache_key(view)
+    try:
+        state_data = await state.get_data()
+    except Exception:
+        state_data = {}
+    cache = state_data.get("checkout_provider_links") if isinstance(state_data, dict) else None
+    cached = cache.get(cache_key) if isinstance(cache, dict) else None
+    if isinstance(cached, dict):
+        return {
+            "yookassa": str(cached.get("yookassa") or ""),
+            "crypto": str(cached.get("crypto") or ""),
+        }
+
+    yookassa_url = ""
+    crypto_url = ""
+    try:
+        results = await asyncio.wait_for(
+            asyncio.gather(
+                _create_yookassa_checkout_link(user_id, view),
+                _create_crypto_checkout_link(user_id, view),
+                return_exceptions=True,
+            ),
+            timeout=8.0,
+        )
+    except asyncio.TimeoutError:
+        logger.warning("Checkout link prefetch timed out for user %s; using tap-to-pay fallback", user_id)
+        results = [Exception("timeout"), Exception("timeout")]
+    if len(results) == 2:
+        yk_result, crypto_result = results
+        if isinstance(yk_result, tuple) and yk_result and str(yk_result[0]).startswith("https://"):
+            yookassa_url = str(yk_result[0])
+        if isinstance(crypto_result, tuple) and crypto_result and str(crypto_result[0]).startswith("https://"):
+            crypto_url = str(crypto_result[0])
+
+    entry = {"yookassa": yookassa_url, "crypto": crypto_url}
+    try:
+        cache = dict(cache) if isinstance(cache, dict) else {}
+        cache[cache_key] = entry
+        if len(cache) > 8:
+            cache = dict(list(cache.items())[-8:])
+        updater = getattr(state, "update_data", None)
+        if callable(updater):
+            await updater(checkout_provider_links=cache)
+    except Exception:
+        logger.debug("Could not cache checkout provider links for user %s", user_id, exc_info=True)
+    return entry
+
+
 @router.callback_query(F.data == "checkout_payment")
 async def cb_checkout_payment(callback: CallbackQuery, bot: Bot, state: FSMContext):
     """Refresh the one-screen checkout; invoices are created only after provider selection."""
@@ -736,57 +883,10 @@ async def cb_pay_yookassa(callback: CallbackQuery, bot: Bot, state: FSMContext):
     days: int = params["days"]
     months: int = params["months"]
     devices: int = params["devices"]
-    promo_code: str = params["promo_code"]
     user_id = callback.from_user.id
     save_payment_method = bool(params.get("autorenew_enabled", True))
     next_charge_rub, next_charge_days = get_price_for_months(months, devices)
-
-    # The fingerprint binds retries to the *exact* confirmed order. A
-    # per-process set is not enough when multiple bot workers are running.
-    from database import claim_yookassa_checkout_attempt, release_yookassa_checkout_attempt
-    fingerprint = hashlib.sha256(json.dumps(
-        [charge_rub, days, months, devices, promo_code,
-         params.get("renew_key_id") or 0, bool(save_payment_method)],
-        separators=(",", ":"), ensure_ascii=False,
-    ).encode("utf-8")).hexdigest()
-    try:
-        lease = await claim_yookassa_checkout_attempt(user_id, fingerprint)
-    except Exception as exc:
-        logger.error("Checkout claim unavailable for user %s (%s)", user_id, type(exc).__name__)
-        await callback.message.answer("Не удалось сохранить оформление. Попробуйте немного позже.")
-        return
-    if not lease:
-        await callback.message.answer("Запрос на оплату уже выполняется. Повторите через несколько секунд.")
-        return
-    recurring_checkout = save_payment_method
-    try:
-        created = await create_yookassa_payment(
-            charge_rub, f"ByMeVPN {days} дней ({devices} устр.)", user_id, days, devices,
-            promo_code=promo_code, months=months,
-            extra_metadata={
-                **({"key_id": params["renew_key_id"]} if params.get("renew_key_id") else {}),
-                **({
-                    "auto_renew_consent": "1",
-                    "auto_renew_recurring_price_rub": str(next_charge_rub),
-                    "auto_renew_recurring_days": str(next_charge_days),
-                } if save_payment_method else {}),
-            },
-            save_payment_method=save_payment_method,
-            return_payment_details=True,
-            idempotency_key=lease["idempotency_key"],
-        )
-        if isinstance(created, dict):
-            url = created.get("payment_url")
-            recurring_checkout = bool(created.get("recurring_requested", save_payment_method))
-        else:
-            # Backward compatibility for adapters returning the URL string.
-            url = created
-    except Exception as exc:
-        # A provider timeout is ambiguous. Never leak internal error details to customers.
-        logger.error("YooKassa checkout failed for user %d (%s)", user_id, type(exc).__name__)
-        url = None
-    finally:
-        await release_yookassa_checkout_attempt(user_id, lease["token"])
+    url, recurring_checkout = await _create_yookassa_checkout_link(user_id, params)
 
     if not url:
         await safe_answer(callback)
@@ -812,18 +912,16 @@ async def cb_pay_yookassa(callback: CallbackQuery, bot: Bot, state: FSMContext):
     )
 
     kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text=f"💳 Оплатить {charge_rub} ₽", url=url, )],
-        [InlineKeyboardButton(text="Назад", callback_data=f"devtier_{devices}")]
+        [InlineKeyboardButton(text=f"Оплатить через ЮKassa · {charge_rub} ₽", url=url)],
+        [InlineKeyboardButton(text="← К заказу", callback_data="checkout_payment")],
     ])
     
     await _edit_checkout_message(
         bot, callback,
-        f"<b>Оплата</b>\n"
-        f"<blockquote>ЮKassa · {charge_rub} ₽\n"
-        f"Срок: {days} дней · устройств: до {devices}</blockquote>"
-        f"<b>К оплате: {charge_rub} ₽</b>"
-        + (f"Автопродление включено. Следующее списание — {next_charge_rub} ₽ "
-           f"за {next_charge_days} дней. Отключить можно в разделе «Подписка»."
+        f"<b>Оплата через ЮKassa</b>\n"
+        f"<blockquote>{charge_rub} ₽ · {days} дней · до {devices} устройств</blockquote>"
+        + (f"Автопродление включено: {next_charge_rub} ₽ каждые {next_charge_days} дней. "
+           "Отключить можно в любой момент в разделе «Подписка»."
            if recurring_checkout else "Разовая оплата без автопродления."),
         kb,
     )
@@ -891,41 +989,19 @@ async def cb_pay_crypto(callback: CallbackQuery, bot: Bot, state: FSMContext):
     days: int = params["days"]
     months: int = params["months"]
     devices: int = params["devices"]
-    promo_code: str = params["promo_code"]
     user_id = callback.from_user.id
 
-    try:
-        result = await create_crypto_payment(
-            charge_rub, f"ByMeVPN {days} дней ({devices} устр.)", user_id, days, devices, promo_code=promo_code,
-        )
-    except Exception as exc:
-        logger.error("Crypto Pay checkout failed for user %d (%s)", user_id, type(exc).__name__)
-        result = None
-
-    if not result:
+    url, error = await _create_crypto_checkout_link(user_id, params)
+    if error == "provider":
         await safe_answer(
             callback,
-            "Crypto Pay временно недоступен. Пожалуйста, выберите другой способ оплаты.",
+            "CryptoBot временно недоступен. Выберите другой способ оплаты.",
             alert=True,
         )
         return
-
-    url, invoice_id = result
-
-    # Never expose an invoice unless its durable ledger record exists.
-    try:
-        from database import add_crypto_pending
-        saved = await add_crypto_pending(
-            invoice_id, user_id, days, devices, charge_rub,
-            payload=crypto_invoice_payload(user_id, days, devices, promo_code),
-        )
-        if saved is False:
-            raise RuntimeError("Crypto pending invoice persistence returned false")
-    except Exception as exc:
-        logger.error("Crypto pending invoice not recorded for user %d (%s)",
-                     user_id, type(exc).__name__)
+    if error == "storage" or not url:
         await callback.message.answer(
-            "Не удалось сохранить заказ Crypto Pay. Ссылка на оплату не выдаётся. "
+            "Не удалось сохранить заказ CryptoBot. Ссылка на оплату не выдаётся. "
             "Если деньги уже списались, не платите повторно — напишите в поддержку.",
             reply_markup=InlineKeyboardMarkup(inline_keyboard=[
                 [InlineKeyboardButton(text="Написать в поддержку",
@@ -942,17 +1018,15 @@ async def cb_pay_crypto(callback: CallbackQuery, bot: Bot, state: FSMContext):
     )
 
     kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text=f"₿ Оплатить {charge_rub} ₽", url=url, )],
-        [InlineKeyboardButton(text="Назад", callback_data=f"devtier_{devices}")]
+        [InlineKeyboardButton(text=f"Оплатить через CryptoBot · {charge_rub} ₽", url=url)],
+        [InlineKeyboardButton(text="← К заказу", callback_data="checkout_payment")],
     ])
     
     await _edit_checkout_message(
         bot, callback,
-        f"<b>Оплата</b>\n"
-        f"<blockquote>CryptoBot · {charge_rub} ₽\n"
-        f"Срок: {days} дней · устройств: до {devices}</blockquote>"
-        f"<b>К оплате: {charge_rub} ₽</b>"
-        "Подписка активируется после подтверждения оплаты.",
+        f"<b>Оплата через CryptoBot</b>\n"
+        f"<blockquote>{charge_rub} ₽ · {days} дней · до {devices} устройств</blockquote>"
+        "Подписка активируется сразу после подтверждения оплаты.",
         kb,
     )
 

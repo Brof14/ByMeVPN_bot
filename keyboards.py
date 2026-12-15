@@ -1,7 +1,7 @@
 import time
 from aiogram.types import InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
-from bot_style import themed_button as InlineKeyboardButton
+from bot_style import ICON_IDS, themed_button as InlineKeyboardButton
 
 from constants import (
     VALID_DEVICE_LIMITS, DEFAULT_DEVICE_LIMIT,
@@ -64,7 +64,7 @@ def main_menu_active(
         )
     kb.row(connect_button)
     kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys", style="primary"))
-    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary", icon_custom_emoji_id="6023880246128810031"))
+    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary", icon_custom_emoji_id=ICON_IDS["free"]))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
         InlineKeyboardButton(text="Поддержка", url=support_url()),
@@ -89,7 +89,7 @@ def main_menu_panel_active(
         kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys"))
     else:
         kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys", style="primary"))
-    kb.row(InlineKeyboardButton(text="Бонусы", callback_data="free_vpn", style="primary"))
+    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
         InlineKeyboardButton(text="Поддержка", url=support_url()),
@@ -109,7 +109,7 @@ def main_menu_expired(*, key_ids: list[int]) -> InlineKeyboardMarkup:
     else:
         kb.row(InlineKeyboardButton(text="Выбрать подписку", callback_data="buy_vpn", style="primary"))
     kb.row(
-        InlineKeyboardButton(text="Бонусы", callback_data="free_vpn", style="primary"),
+        InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"),
         InlineKeyboardButton(text="Поддержка", url=support_url()),
     )
     return kb.as_markup()
@@ -142,7 +142,7 @@ def authorized_user_menu() -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys", style="primary"))
     kb.row(InlineKeyboardButton(text="Тарифы и цены", callback_data="buy_vpn"))
-    kb.row(InlineKeyboardButton(text="Бонусы", callback_data="free_vpn", style="primary"))
+    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
         InlineKeyboardButton(text="Поддержка", url=support_url()),
@@ -166,14 +166,13 @@ def tariff_selection_kb(
             total_price = round(total_price * (100 - discount_percent) / 100)
         total_label = f"{total_price:,}".replace(",", " ")
         period_label = {1: "1 месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}[months]
-        label = f"{period_label} · {total_label} ₽"
         if applies:
-            label += f" · −{discount_percent}%"
-        elif months > 1:
-            base = get_price_for_months(1, devices)[0] * months
-            saving = round((1 - total_price / base) * 100) if base else 0
-            if saving > 0:
-                label += f" · −{saving}%"
+            label = f"{period_label} · {total_label} ₽ по промокоду"
+        elif months == 1:
+            label = f"{period_label} · {total_label} ₽"
+        else:
+            monthly_label = f"{get_monthly_display(months, devices):,}".replace(",", " ")
+            label = f"{period_label} · {monthly_label} ₽/мес · {total_label} ₽"
         kb.row(InlineKeyboardButton(
             text=label, callback_data=f"tariff_{months}_{devices}",
             icon_custom_emoji_id="5983399041197675256",
@@ -191,7 +190,7 @@ def checkout_device_kb(
     kb = InlineKeyboardBuilder()
     device_buttons = {
         count: InlineKeyboardButton(
-            text=f"{'✓ ' if count == devices else ''}{count} устройств",
+            text={2: "2 устройства", 5: "5 устройств", 10: "10 устройств"}[count],
             callback_data=f"tariff_{int(months)}_{count}",
         )
         for count in (2, 5, 10)
@@ -210,33 +209,47 @@ def checkout_device_kb(
     return kb.as_markup()
 
 
+def _payment_button(
+    *, label: str, callback: str, url: str, style: str | None, icon_id: str,
+) -> InlineKeyboardButton:
+    """Open the ready payment link directly, or retry invoice creation on tap."""
+    if url:
+        return InlineKeyboardButton(
+            text=label, url=url, style=style, icon_custom_emoji_id=icon_id,
+        )
+    return InlineKeyboardButton(
+        text=label, callback_data=callback, style=style, icon_custom_emoji_id=icon_id,
+    )
+
+
 def payment_provider_kb(
-    price_rub: int, provider_urls: dict[str, str] | None = None, *,
-    months: int = 1, devices: int = DEFAULT_DEVICE_LIMIT,
+    price_rub: int, months: int = 1, devices: int = DEFAULT_DEVICE_LIMIT,
+    *, provider_urls: dict[str, str] | None = None,
 ) -> InlineKeyboardMarkup:
-    """Single-screen checkout with device tiers and lazy provider invoice creation."""
+    """One-screen checkout. Ready provider links open without another bot screen."""
+    urls = provider_urls or {}
     kb = InlineKeyboardBuilder()
     kb.row(*[
         InlineKeyboardButton(
-            text=f"{'✓ ' if count == devices else ''}{count}",
+            text={2: "2 устройства", 5: "5 устройств", 10: "10 устройств"}[count],
             callback_data=f"tariff_{int(months)}_{count}",
         )
         for count in (2, 5, 10)
     ])
-    kb.row(InlineKeyboardButton(
-        text=f"ЮKassa · {price_rub} ₽",
-        callback_data="pay_yookassa", style="primary",
-        icon_custom_emoji_id="5927169041595634481",
+    kb.row(_payment_button(
+        label=f"ЮKassa · {price_rub} ₽", callback="pay_yookassa",
+        url=str(urls.get("yookassa") or ""), style="primary",
+        icon_id=ICON_IDS["card"],
     ))
     kb.row(InlineKeyboardButton(
-        text=f"Stars · {price_rub} ⭐",
+        text=f"Stars · {price_rub}",
         callback_data="pay_stars",
-        icon_custom_emoji_id="5958376256788502078",
+        icon_custom_emoji_id=ICON_IDS["stars"],
     ))
-    kb.row(InlineKeyboardButton(
-        text=f"CryptoBot · {price_rub} ₽",
-        callback_data="pay_crypto",
-        icon_custom_emoji_id="5769403330761593044",
+    kb.row(_payment_button(
+        label=f"CryptoBot · {price_rub} ₽", callback="pay_crypto",
+        url=str(urls.get("crypto") or ""), style=None,
+        icon_id=ICON_IDS["crypto"],
     ))
     kb.row(
         InlineKeyboardButton(text="Промокод", callback_data="promo_enter"),
@@ -253,7 +266,7 @@ def payment_kb(
     kb = InlineKeyboardBuilder()
     kb.row(*[
         InlineKeyboardButton(
-            text=f"{'✓ ' if count == devices else ''}{count} устр.",
+            text={2: "2 устройства", 5: "5 устройств", 10: "10 устройств"}[count],
             callback_data=f"tariff_{int(months)}_{count}",
         )
         for count in (2, 5, 10)
@@ -372,7 +385,6 @@ def key_detail_kb(
         kb.row(InlineKeyboardButton(text="Продлить VPN", callback_data=f"key_renew:{key_id}", style="primary"))
         kb.row(InlineKeyboardButton(text="Мои устройства", callback_data=f"key_devices:{key_id}"))
     kb.row(InlineKeyboardButton(text="Автопродление", callback_data=f"manage_payment_methods:{key_id}"))
-    kb.row(InlineKeyboardButton(text="История оплат", callback_data="payment_history"))
     kb.row(InlineKeyboardButton(text="← В меню", callback_data="back_to_menu"))
     return kb.as_markup()
 

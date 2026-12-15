@@ -59,23 +59,28 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
     paid_referrals = int(stats.get("paid_clients", 0))
     balance_rub = int(stats.get("balance_rub", 0) or 0)
 
-    balance_note = (
-        "\n\nБаланс отрицательный из-за возврата; новые комиссии сначала погасят эту сумму."
-        if balance_rub < 0 else ""
-    )
-    pending_note = (
-        f"\nНачисление бонуса за {pending_rewards} приглашённого проверяется."
-        if pending_rewards else ""
-    )
+    notes = []
+    if balance_rub < 0:
+        notes.append("Баланс отрицательный из-за возврата. Новые комиссии сначала погасят эту сумму.")
+    if pending_rewards:
+        notes.append(f"Начисление бонуса за {pending_rewards} приглашённого проверяется.")
+    notes_block = ("\n\n" + "\n".join(notes)) if notes else ""
     text = (
         "<b>Партнёрская программа</b>\n"
-        "Приглашайте друзей: +15 дней за каждого нового пользователя, который впервые запустит бота по вашей ссылке.\n"
-        "50% с первой полноценной оплаты друга в рублях. Пробник и Telegram Stars не учитываются.\n\n"
-        f"Ваша ссылка: <code>{link}</code>\n\n"
-        f"Приглашено: {registrations} · Оплатили: {paid_referrals}\n"
+        "Приглашайте друзей и получайте дни VPN и деньги.\n\n"
+        "<b>Что вы получите</b>\n"
+        "<blockquote>+15 дней за каждого нового пользователя, который впервые запустит бота по вашей ссылке.\n"
+        "50% с первой полноценной оплаты друга в рублях.</blockquote>\n"
+        "Пробник и Telegram Stars не учитываются.\n\n"
+        "<b>Ваша ссылка</b>\n"
+        f"<code>{link}</code>\n\n"
+        "<b>Статистика</b>\n"
+        "<blockquote>"
+        f"Приглашено: {registrations}\n"
+        f"Оплатили: {paid_referrals}\n"
         f"Баланс: {balance_rub} ₽"
-        f"{balance_note}"
-        f"{pending_note}"
+        "</blockquote>"
+        f"{notes_block}"
     )
     await send_with_photo(bot, callback, text, partner_main_kb(link), photo=REFERRALS)
 
@@ -274,22 +279,28 @@ async def _edit_payout_status_message(
 async def cb_partner_withdraw(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     from database import get_referral_balance
+    from referral_cash import get_user_payout_history
     balance = await get_referral_balance(callback.from_user.id)
     available = int(balance.get("balance", 0) or 0)
+    try:
+        payout_history = await get_user_payout_history(callback.from_user.id)
+    except Exception:
+        logger.warning("Could not load payout history for user %s", callback.from_user.id, exc_info=True)
+        payout_history = []
     text = (
-        "💰 <b>Партнёрский баланс</b>\n\n"
-        f"Доступно к выводу: <b>{available} ₽</b>\n\n"
-        "Минимальная сумма вывода — <b>200 ₽</b>."
+        "<b>Баланс и выплаты</b>\n\n"
+        f"Доступно к выводу: <b>{max(0, available)} ₽</b>\n\n"
+        "<blockquote>Минимальная сумма вывода — <b>200 ₽</b>."
     )
     rows = []
     if available >= 200:
+        text += "</blockquote>\n\nНажмите «Оформить вывод» и укажите сумму и реквизиты."
         rows.append([InlineKeyboardButton(text="Оформить вывод", callback_data="partner_payout_start", style="primary")])
     else:
-        text += "\n\nКогда баланс достигнет 200 ₽, вы сможете подать заявку на выплату."
-    rows.extend([
-        [InlineKeyboardButton(text="История выплат", callback_data="partner_payout_history")],
-        [InlineKeyboardButton(text="← К партнёрской программе", callback_data="partner")],
-    ])
+        text += "\nКогда на балансе будет 200 ₽, появится кнопка «Оформить вывод».</blockquote>"
+    if payout_history:
+        rows.append([InlineKeyboardButton(text="История выплат", callback_data="partner_payout_history")])
+    rows.append([InlineKeyboardButton(text="← К партнёрской программе", callback_data="partner")])
     await send_with_photo(bot, callback, text, InlineKeyboardMarkup(inline_keyboard=rows), photo=REFERRALS)
 
 

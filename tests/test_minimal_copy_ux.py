@@ -42,9 +42,9 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             ten_device_labels[:4],
             [
                 "1 месяц · 129 ₽",
-                "3 месяца · 357 ₽ · −8%",
-                "6 месяцев · 654 ₽ · −16%",
-                "12 месяцев · 1 188 ₽ · −23%",
+                "3 месяца · 119 ₽/мес · 357 ₽",
+                "6 месяцев · 109 ₽/мес · 654 ₽",
+                "12 месяцев · 99 ₽/мес · 1 188 ₽",
             ],
         )
         checkout = checkout_device_kb(3, devices=5, price_rub=297)
@@ -52,7 +52,8 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             [callback for callback in actions(checkout) if callback.startswith("tariff_")],
             ["tariff_3_2", "tariff_3_5", "tariff_3_10"],
         )
-        self.assertIn("✓ 5 устройств", next(button.text for row in checkout.inline_keyboard for button in row if button.callback_data == "tariff_3_5"))
+        self.assertEqual("5 устройств", next(button.text for row in checkout.inline_keyboard for button in row if button.callback_data == "tariff_3_5"))
+        self.assertFalse(any("✓" in button.text for row in checkout.inline_keyboard for button in row))
         self.assertIn("promo_enter", actions(checkout))
         self.assertIn("checkout_payment", actions(checkout))
 
@@ -69,7 +70,13 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertIn("ЮKassa · 129 ₽", [button.text for button in buttons])
         self.assertIn("CryptoBot · 129 ₽", [button.text for button in buttons])
-        self.assertIn("Stars · 129 ⭐", [button.text for button in buttons])
+        self.assertIn("Stars · 129", [button.text for button in buttons])
+        self.assertFalse(any("⭐" in button.text for button in buttons))
+        self.assertEqual(
+            [button.text for button in buttons if button.callback_data and button.callback_data.startswith("tariff_")],
+            ["2 устройства", "5 устройств", "10 устройств"],
+        )
+        self.assertFalse(any("✓" in button.text for button in buttons))
         self.assertIn("promo_enter", actions(kb))
 
     def test_promo_is_available_before_provider_selection(self):
@@ -95,7 +102,9 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn(f"<b>К оплате: {formatted} ₽</b>", message)
                 self.assertNotIn("комиссия", message.lower())
                 self.assertNotIn("К оплате через", message)
-                self.assertIn("Только при оплате ЮKassa: автопродление", message)
+                self.assertIn("Автопродление включено: ", message)
+                self.assertIn("при оплате через ЮKassa", message)
+                self.assertIn("Отключить можно в любой момент", message)
 
     def test_payment_provider_screen_shows_compact_order_and_exact_fees(self):
         message = _payment_method_text({
@@ -106,8 +115,9 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Трафик: без лимита", message)
         self.assertIn("<b>К оплате: 297 ₽</b>", message)
         self.assertNotIn("комиссия", message.lower())
-        self.assertNotIn("<blockquote>", message)
-        self.assertIn("Только при оплате ЮKassa: автопродление 297 ₽ каждые 90 дней", message)
+        self.assertIn("<blockquote>", message)
+        self.assertIn("Автопродление включено: 297 ₽ каждые 90 дней при оплате через ЮKassa", message)
+        self.assertIn("Отключить можно в любой момент", message)
 
     def test_promo_discount_does_not_change_future_billing_disclosure(self):
         message = _checkout_confirmation_text({

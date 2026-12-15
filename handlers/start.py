@@ -527,10 +527,12 @@ async def cmd_start(
             await state.update_data(promo_info=promo, promo_code=code, promo_discount=promo_discount)
             logger.info("Promo code %s activated via deep link for user %d", code, user_id)
             await message.answer(
-                f"<b>Промокод активирован</b>\n\n"
-                f"🎁 Код: <code>{code}</code>\n"
-                f"💰 Бонус: <b>{discount_text}</b>\n\n"
-                "Бонус автоматически применится при следующей покупке.",
+                "<b>Промокод активирован</b>\n"
+                "<blockquote>"
+                f"Код: <code>{code}</code>\n"
+                f"Бонус: <b>{discount_text}</b>"
+                "</blockquote>\n"
+                "Бонус применится автоматически при следующей покупке.",
                 parse_mode="HTML",
                 reply_markup=_promo_purchase_keyboard(),
             )
@@ -890,10 +892,12 @@ async def cb_back_to_menu(callback: CallbackQuery, bot: Bot, state: FSMContext):
 async def cb_about(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
-        "<b>О сервисе</b>\n"
-        "ByMeVPN — VPN-подписка с управлением через Telegram.\n"
-        "<blockquote>Безлимитный трафик · 2, 5 или 10 устройств</blockquote>"
-        "Приложения: Android и Windows. Для других устройств — инструкции в боте."
+        "<b>О сервисе ByMeVPN</b>\n"
+        "VPN для телефона и компьютера. Подписка управляется через Telegram.\n\n"
+        "<blockquote>Безлимитный трафик\n"
+        "От 2 до 10 устройств\n"
+        "Оплата: ЮKassa, Telegram Stars или CryptoBot</blockquote>\n"
+        "Приложения: Android и Windows. Для других устройств — инструкции в разделе «Подписка»."
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -919,7 +923,10 @@ def _support_center_keyboard() -> InlineKeyboardMarkup:
 async def cb_support(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     await send_with_photo(
-        bot, callback, "<b>Поддержка ByMeVPN</b>",
+        bot, callback,
+        "<b>Поддержка ByMeVPN</b>\n"
+        "Опишите проблему и при необходимости приложите скриншот.\n\n"
+        "<blockquote>Если VPN не подключается, укажите устройство и приложение, которым пользуетесь.</blockquote>",
         _support_center_keyboard(), photo=SUPPORT,
     )
 
@@ -929,7 +936,8 @@ async def cb_legacy_faq(callback: CallbackQuery):
     """Old FAQ callbacks now go straight to support instead of opening FAQ screens."""
     await safe_answer(callback)
     await callback.message.answer(
-        "Напишите в поддержку ByMeVPN:",
+        "<b>Поддержка ByMeVPN</b>\n\nОпишите вопрос в поддержке — ответим и поможем.",
+        parse_mode="HTML",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="Открыть поддержку", url=support_url(), style="primary")],
         ]),
@@ -1004,7 +1012,8 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
 
     if channel_status == "awarded":
         reward_rows = []
-        channel_note = "Бонус начислен."
+        channel_title = "Бонус начислен."
+        channel_state = "Начислен"
         try:
             current_keys = await get_user_keys(user_id)
             latest = max(
@@ -1013,31 +1022,39 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
             ) if current_keys else None
             if latest and int(latest.get("expiry") or 0) > int(time.time()):
                 from constants import format_timestamp
-                channel_note += f" Действует до {format_timestamp(int(latest['expiry']))[:10]}."
-
+                channel_state += f" · действует до {format_timestamp(int(latest['expiry']))[:10]}"
         except Exception:
             logger.debug("Could not read the latest key expiry for user %d", user_id)
     elif channel_status == "revoked":
         reward_rows = []
-        channel_note = "бонус отозван после отписки."
+        channel_title = "Бонус за подписку на канал отменён после отписки. Повторно он не начисляется."
+        channel_state = "Отменён"
     elif channel_status == "reserved":
         reward_rows = []
-        channel_note = "подписка подтверждена, начисление проверяется."
+        channel_title = "Подписка подтверждена, начисление проверяется — ничего делать не нужно."
+        channel_state = "Проверяем начисление"
     else:
         reward_rows = [[
             InlineKeyboardButton(
                 text="Подписаться на канал", url=CHANNEL_BONUS_URL, style="primary",
             ),
         ]]
-        channel_note = "Подпишитесь на канал — после проверки начислим 15 дней. При отписке бонус отзовём."
+        channel_title = "Подпишитесь на канал — после проверки начислим 15 дней. При отписке бонус отменим."
+        channel_state = "Не подключён"
 
     text = (
         "<b>Бесплатные дни</b>\n"
-        "Канал — +15 дней\n"
-        "Друг — +15 дней за каждого нового пользователя, впервые запустившего бота по вашей ссылке\n"
-        "50% с первой полноценной оплаты друга в рублях. Пробник и Telegram Stars не учитываются.\n"
-        "Реклама — от 1 месяца\n\n"
-        f"Канал: {channel_note}"
+        "Получайте дни VPN бесплатно — без оплаты.\n\n"
+        "<b>Канал ByMeVPN</b>\n"
+        f"<blockquote>{channel_title}</blockquote>\n"
+        f"Статус: {channel_state}\n\n"
+        "<b>Друг</b>\n"
+        "<blockquote>+15 дней за каждого нового пользователя, который впервые запустит бота по вашей ссылке.\n"
+        "50% с первой полноценной оплаты друга в рублях.</blockquote>\n"
+        "Пробник и Telegram Stars не учитываются.\n\n"
+        "<b>Реклама</b>\n"
+        "<blockquote>От 1 месяца VPN за пост о ByMeVPN в вашем Telegram-канале. "
+        "Бонус зависит от числа подписчиков.</blockquote>"
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         *reward_rows,

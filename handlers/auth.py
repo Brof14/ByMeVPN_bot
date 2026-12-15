@@ -125,8 +125,9 @@ async def cb_existing_client(callback: CallbackQuery, state: FSMContext):
     await state.set_state(EmailAuth.waiting_email)
 
     text = (
-        "Укажите email, связанный с вашим аккаунтом ByMeVPN.\n\n"
-        "Для отмены напишите /cancel"
+        "<b>Вход для клиентов ByMeVPN</b>\n\n"
+        "Отправьте email, указанный при оформлении подписки.\n"
+        "Для отмены отправьте /cancel."
     )
     try:
         await callback.message.edit_text(text, reply_markup=back_to_menu())
@@ -156,8 +157,9 @@ async def process_email(message: Message, state: FSMContext):
     # Validate email format
     if not is_valid_email(email):
         await message.answer(
-            "Некорректный email. Пожалуйста, введите действительный email адрес.\n\n"
-            "Для отмены напишите /cancel"
+            "<b>Проверьте email</b>\n\n"
+            "Отправьте адрес в формате name@example.com.\n"
+            "Для отмены отправьте /cancel."
         )
         return
 
@@ -169,7 +171,8 @@ async def process_email(message: Message, state: FSMContext):
 
     if not existing_user:
         await message.answer(
-            f"Аккаунт с таким email не найден. Проверьте адрес или напишите в поддержку {SUPPORT_USERNAME}",
+            "<b>Аккаунт не найден</b>\n\n"
+            f"Проверьте email или напишите в поддержку {SUPPORT_USERNAME}.",
             reply_markup=back_to_menu()
         )
         await state.clear()
@@ -204,7 +207,9 @@ async def process_email(message: Message, state: FSMContext):
 
     # Send confirmation message with exact text as specified
     await message.answer(
-        f"Код для входа отправлен на {email}. Введите его следующим сообщением. Код действует 5 минут. Чтобы отменить вход, отправьте /cancel."
+        "<b>Код отправлен</b>\n\n"
+        f"Письмо пришло на {email}. Отправьте код из письма следующим сообщением.\n"
+        "Код действует 5 минут. Для отмены отправьте /cancel."
     )
 
 
@@ -245,8 +250,8 @@ async def process_code(message: Message, state: FSMContext):
 
     if not is_valid:
         await message.answer(
-            "Код неверный или срок его действия истёк. Попробуйте снова либо отправьте /cancel, чтобы запросить новый.\n\n"
-            "Для отмены напишите /cancel"
+            "<b>Код не подошёл</b>\n\n"
+            "Проверьте код и отправьте его ещё раз. Чтобы начать вход заново, отправьте /cancel."
         )
         return
 
