@@ -81,8 +81,9 @@ async def record_payment_commission(
         return 0
 
     async with aiosqlite.connect(database.DB_FILE, timeout=30) as db:
-        await db.execute("BEGIN IMMEDIATE")
         await _ensure_tables(db)
+        await db.commit()
+        await db.execute("BEGIN IMMEDIATE")
         prior_paid_subscription = await (await db.execute(
             """SELECT 1 FROM payments
             WHERE user_id=? AND status='success' AND amount>0 AND days>0
