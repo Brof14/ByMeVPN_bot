@@ -109,6 +109,32 @@ class TestReferralIntegrity(unittest.IsolatedAsyncioTestCase):
         cur = await db.execute("SELECT COUNT(*) FROM referral_commissions")
         self.assertEqual((await cur.fetchone())[0], 1)
 
+    async def test_04a_legacy_flat_first_payment_reward_blocks_new_commission(self):
+        await self._seed_pair()
+        self.assertTrue(await database.add_referral_earning(111, 222, 50, "legacy-paid"))
+        result = await award_referral_for_payment(
+            222, "later-renewal", amount=199, bot=None, provider="cryptobot"
+        )
+        self.assertFalse(result)
+        balance = await database.get_referral_balance(111)
+        self.assertEqual(balance["balance"], 50)
+        db = await database.get_db()
+        cur = await db.execute("SELECT COUNT(*) FROM referral_commissions")
+        self.assertEqual((await cur.fetchone())[0], 0)
+
+    async def test_04b_legacy_paid_day_reward_blocks_new_commission(self):
+        await self._seed_pair()
+        await database.record_referral_payment_reward(111, 222, "legacy-paid")
+        result = await award_referral_for_payment(
+            222, "later-renewal", amount=199, bot=None, provider="cryptobot"
+        )
+        self.assertFalse(result)
+        balance = await database.get_referral_balance(111)
+        self.assertEqual(balance["balance"], 0)
+        db = await database.get_db()
+        cur = await db.execute("SELECT COUNT(*) FROM referral_commissions")
+        self.assertEqual((await cur.fetchone())[0], 0)
+
     async def test_05_no_referrer_no_reward(self):
         """Payment by a user without a referrer → nothing happens."""
         await database.ensure_user(333)
