@@ -344,6 +344,7 @@ def _is_payment_rich_screen(method) -> bool:
         bool(getattr(button, "url", None))
         or str(getattr(button, "callback_data", "") or "").startswith((
             "device_upgrade_provider:", "device_upgrade_buy:",
+            "pay_yookassa", "pay_stars", "pay_crypto",
         ))
         for row in markup.inline_keyboard
         for button in row
