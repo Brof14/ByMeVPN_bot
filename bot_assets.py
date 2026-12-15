@@ -1,8 +1,4 @@
-"""Curated ByMeVPN banners for top-level customer sections.
-
-Related operational subflows reuse their parent section's thematic banner.
-Do not add another image solely to give every intermediate screen a unique file.
-"""
+"""One shared ByMeVPN brand image for all bot sections and screens."""
 from pathlib import Path
 
 _ASSETS = Path(__file__).resolve().parent / "assets" / "sections"
@@ -13,12 +9,9 @@ def _asset(name: str) -> str:
 
 
 MENU = _asset("menu")
-# One consistent image across the bot. MENU is the original main-screen artwork.
 SUPPORT = ABOUT = FREE_VPN = REFERRALS = AD_PROGRAM = MENU
 PLANS = KEY = DEVICES = CONNECTION = RENEWAL = PAYMENT = MENU
 
-# Related screens reuse the closest parent section instead of duplicating
-# the same banner with only a different baked-in heading.
 MY_INVITATIONS = REFERRALS
 ANDROID = CONNECTION
 IPHONE = CONNECTION
@@ -32,10 +25,7 @@ _SECTION_ARTWORK = frozenset({MENU})
 
 
 def display_artwork(photo: str | None) -> str | None:
-    """Customer screens are text-first until the brand artwork is redesigned.
-
-    Reusing the old main-menu banner on every screen made navigation noisy and
-    forced photo-message replacement on every callback. Keep the compatibility
-    constants above, but do not attach the legacy artwork to outgoing screens.
-    """
-    return None
+    """Return the single approved brand image for customer-facing bot screens."""
+    if not photo:
+        return None
+    return MENU if str(Path(photo)) in _SECTION_ARTWORK else None
