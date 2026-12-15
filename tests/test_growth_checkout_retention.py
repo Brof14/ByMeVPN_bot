@@ -20,10 +20,10 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         with patch.dict("os.environ", {"BOT_PREMIUM_BUTTON_ICONS": "0"}):
             kb = tariff_selection_kb(devices=10)
         expected = [
-            ("tariff_1_10", "1 месяц — 129 ₽"),
-            ("tariff_3_10", "3 месяца — 119 ₽/мес. · 357 ₽"),
-            ("tariff_6_10", "6 месяцев — 109 ₽/мес. · 654 ₽"),
-            ("tariff_12_10", "12 месяцев — 99 ₽/мес. · 1 188 ₽"),
+            ("tariff_1_10", "1 месяц · 129 ₽"),
+            ("tariff_3_10", "3 месяца · 357 ₽ · −8%"),
+            ("tariff_6_10", "6 месяцев · 654 ₽ · −16%"),
+            ("tariff_12_10", "12 месяцев · 1 188 ₽ · −23%"),
             ("back_to_menu", "← Назад"),
         ]
         actual = [
@@ -52,15 +52,15 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         }
         text = _checkout_confirmation_text(base)
         self.assertIn("Срок: 90 дней", text)
-        self.assertIn("Устройства: до 2", text)
-        self.assertIn("Трафик: без ограничений", text)
+        self.assertIn("Устройств: до 2", text)
+        self.assertIn("Трафик: без лимита", text)
         self.assertIn("237 ₽", text)
         self.assertIn("90 дней", text)
-        self.assertIn("237 ₽ каждые 90 дней", text)
+        self.assertIn("245 ₽ каждые 90 дней", text)
         self.assertNotIn("условия автоматического продления", text)
         self.assertNotIn("политику конфиденциальности", text)
         legacy_display = _checkout_confirmation_text({**base, "autorenew_enabled": False})
-        self.assertIn("ЮKassa: автосписание", legacy_display)
+        self.assertIn("Автопродление выключено.", legacy_display)
 
     def test_promo_disclosure_shows_regular_future_billing_amount(self):
         from handlers.buy import _checkout_confirmation_text
@@ -69,9 +69,9 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
             "original_price": 237,
             "checkout_autorenew_disclosed": True, "autorenew_enabled": True,
         })
-        self.assertIn("<b>К оплате: 221 ₽</b>", text)
-        self.assertIn("Без промокода: <s>237 ₽</s>", text)
-        self.assertIn("237 ₽ каждые 90 дней", text)
+        self.assertIn("<b>Итого: 221 ₽</b>", text)
+        self.assertIn("Промокод: −16 ₽", text)
+        self.assertIn("245 ₽ каждые 90 дней", text)
 
     def test_recurring_quote_is_validated_and_legacy_terms_preserved(self):
         from webhook import _recurring_terms_for_saved_method

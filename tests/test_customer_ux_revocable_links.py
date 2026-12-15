@@ -194,8 +194,8 @@ class CheckoutPreferenceTests(unittest.IsolatedAsyncioTestCase):
         }
 
     def test_auto_renew_is_default_and_checkout_has_no_toggle_button(self):
-        text = _checkout_confirmation_text(self._checkout(False))
-        self.assertIn("ЮKassa: автосписание", text)
-        self.assertNotIn("Автопродление ЮKassa: выключено", text)
+        text = _checkout_confirmation_text(self._checkout(True))
+        self.assertIn("Автопродление ЮKassa:", text)
+        self.assertNotIn("Автопродление выключено.", text)
         callbacks = [button.callback_data for row in payment_kb(89, 30).inline_keyboard for button in row]
         self.assertNotIn("checkout_autorenew_toggle", callbacks)

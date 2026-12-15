@@ -18,7 +18,7 @@ class TariffDesignTests(unittest.TestCase):
             tariff_selection_kb(devices=2, discount_percent=30, promo_tariff_months=3)
         )}
         self.assertIn("89 ₽", labels["tariff_1_2"])
-        self.assertIn("55 ₽/мес.", labels["tariff_3_2"])
+        self.assertIn("166 ₽", labels["tariff_3_2"])
         self.assertNotIn("−30%", labels["tariff_1_2"])
         self.assertIn("−30%", labels["tariff_3_2"])
 
@@ -28,10 +28,10 @@ class TariffDesignTests(unittest.TestCase):
         self.assertIn("3 месяца", labels["tariff_3_2"])
         self.assertIn("6 месяцев", labels["tariff_6_2"])
         self.assertIn("12 месяцев", labels["tariff_12_2"])
-        self.assertIn("59 ₽/мес.", labels["tariff_12_2"])
+        self.assertIn("708 ₽", labels["tariff_12_2"])
         discounted = {b.callback_data: b.text for b in buttons(tariff_selection_kb(devices=2, discount_percent=100))}
         self.assertNotIn("Выгоднее", discounted["tariff_12_2"])
-        self.assertIn("· 237 ₽", labels["tariff_3_2"])
+        self.assertIn("237 ₽", labels["tariff_3_2"])
         with patch.dict(os.environ, {"BOT_PREMIUM_BUTTON_ICONS": "1"}):
             premium = tariff_selection_kb(devices=2)
         bonus_buttons = [b for b in buttons(premium) if b.callback_data and b.callback_data.startswith("tariff_") and not b.callback_data.startswith("tariff_1_")]

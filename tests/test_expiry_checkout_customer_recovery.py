@@ -268,7 +268,7 @@ class ExpiryDatabaseRegression(unittest.IsolatedAsyncioTestCase):
         pending = await self.db.get_crypto_pending("crypto-1")
         self.assertEqual(pending["payload"], "9801:30:2:SALE30")
         self.assertFalse(await self.db.has_user_used_promo("SALE30", 9801))
-        invoice = {"invoice_id": "crypto-1", "status": "paid", "currency_type": "fiat", "fiat": "RUB", "amount": "62.00", "payload": pending["payload"]}
+        invoice = {"invoice_id": "crypto-1", "status": "paid", "currency_type": "fiat", "fiat": "RUB", "amount": f"{pending['amount_rub']:.2f}", "payload": pending["payload"]}
         with (
             patch("webhook.deliver_key", new=AsyncMock(return_value=True)) as deliver,
             patch("referral_system_new.award_referral_for_payment", new=AsyncMock()),

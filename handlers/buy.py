@@ -159,6 +159,12 @@ def _payment_method_text(data: dict) -> str:
     recurring_base, recurring_days = get_price_for_months(months, devices)
     recurring_amount = _with_processing_fee(recurring_base, 350)
     period = {1: "1 месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}.get(months, f"{months} месяцев")
+    price_label = f"{price_rub:,}".replace(",", " ")
+    yookassa_label = f"{yookassa_amount:,}".replace(",", " ")
+    crypto_label = f"{crypto_amount:,}".replace(",", " ")
+    yookassa_fee = f"{yookassa_amount - price_rub:,}".replace(",", " ")
+    crypto_fee = f"{crypto_amount - price_rub:,}".replace(",", " ")
+    device_label = {2: "2 устройства", 5: "5 устройств", 10: "10 устройств"}[devices]
     lines = [
         f"<b>Подписка на {period}</b>",
         "<blockquote>",
@@ -166,10 +172,10 @@ def _payment_method_text(data: dict) -> str:
         "Трафик: без лимита",
         f"Устройств: до {devices}",
         "</blockquote>",
-        f"{period.capitalize()}, { {2: '2 устройства', 5: '5 устройств', 10: '10 устройств'}[devices] } — {price_rub:,} ₽".replace(",", " "),
-        f"<b>Итого: {price_rub:,} ₽</b>".replace(",", " "),
-        f"ЮKassa: {yookassa_amount:,} ₽ (комиссия {yookassa_amount - price_rub} ₽ · 3,5%)".replace(",", " "),
-        f"CryptoBot: {crypto_amount:,} ₽ (комиссия {crypto_amount - price_rub} ₽ · 3%)".replace(",", " "),
+        f"{period.capitalize()} · {device_label} — {price_label} ₽",
+        f"<b>Итого: {price_label} ₽</b>",
+        f"ЮKassa: {yookassa_label} ₽ (комиссия {yookassa_fee} ₽ · 3,5%)",
+        f"CryptoBot: {crypto_label} ₽ (комиссия {crypto_fee} ₽ · 3%)",
         f"Telegram Stars: {price_rub} ⭐",
     ]
     original = int(data.get("original_price") or price_rub)
@@ -685,6 +691,18 @@ async def cb_pay_stars(callback: CallbackQuery, bot: Bot, state: FSMContext):
             logger.error("Failed to send error message to user %d: %s", user_id, msg_error)
 
 
+async def _edit_checkout_message(bot: Bot, callback: CallbackQuery, text: str, markup) -> None:
+    """Edit the current payment screen, replacing it only if Telegram cannot edit it."""
+    editor = getattr(callback.message, "edit_text", None)
+    if callable(editor):
+        try:
+            await editor(text, reply_markup=markup, parse_mode="HTML")
+            return
+        except Exception:
+            logger.debug("Could not edit payment screen in place; replacing it", exc_info=True)
+    await send_with_photo(bot, callback, text, markup, photo=PAYMENT)
+
+
 # ---------------------------------------------------------------------------
 # Payment: YooKassa
 # ---------------------------------------------------------------------------
@@ -784,7 +802,8 @@ async def cb_pay_yookassa(callback: CallbackQuery, bot: Bot, state: FSMContext):
         [InlineKeyboardButton(text="Назад", callback_data=f"devtier_{devices}")]
     ])
     
-    await callback.message.edit_text(
+    await _edit_checkout_message(
+        bot, callback,
         f"<b>Оплата</b>\n"
         f"<blockquote>ЮKassa · {charge_rub} ₽\n"
         f"Срок: {days} дней · устройств: до {devices}</blockquote>"
@@ -792,8 +811,7 @@ async def cb_pay_yookassa(callback: CallbackQuery, bot: Bot, state: FSMContext):
         + (f"Автопродление включено. Следующее списание — {next_charge_rub} ₽ "
            f"за {next_charge_days} дней. Отключить можно в разделе «Подписка»."
            if recurring_checkout else "Разовая оплата без автопродления."),
-        reply_markup=kb,
-        parse_mode="HTML",
+        kb,
     )
 
 
@@ -914,14 +932,14 @@ async def cb_pay_crypto(callback: CallbackQuery, bot: Bot, state: FSMContext):
         [InlineKeyboardButton(text="Назад", callback_data=f"devtier_{devices}")]
     ])
     
-    await callback.message.edit_text(
+    await _edit_checkout_message(
+        bot, callback,
         f"<b>Оплата</b>\n"
         f"<blockquote>CryptoBot · {charge_rub} ₽\n"
         f"Срок: {days} дней · устройств: до {devices}</blockquote>"
         f"<b>К оплате: {charge_rub} ₽</b>"
         "Подписка активируется после подтверждения оплаты.",
-        reply_markup=kb,
-        parse_mode="HTML",
+        kb,
     )
 
 

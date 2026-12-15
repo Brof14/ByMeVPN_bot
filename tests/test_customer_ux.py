@@ -271,7 +271,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(
             send.await_args.args[2],
-            "<b>ByMeVPN</b>",
+            "<b>ByMeVPN</b>\nVPN для телефона и компьютера.\n<blockquote>Подписка активна</blockquote>",
         )
         first_button = send.await_args.args[3].inline_keyboard[0][0]
         self.assertEqual(first_button.text, "Подписка")
@@ -545,7 +545,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<b>Партнёрская программа</b>", text)
         self.assertIn("+15 дней за регистрацию", text)
         self.assertIn("+30 дней за первую оплату", text)
-        self.assertIn("50% с каждой оплаты в рублях", text)
+        self.assertIn("50% с оплат в рублях", text)
         self.assertIn("Stars не учитываются", text)
         self.assertNotIn("Бонусами начислено:", text)
         self.assertIn("Приглашено: 1", text)
@@ -554,7 +554,8 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         buttons = [b for row in send.call_args.args[3].inline_keyboard for b in row]
         copied = next(b for b in buttons if b.text == "Скопировать ссылку")
         self.assertEqual(copied.copy_text.text, "https://t.me/ByMeVPNbot?start=123")
-        self.assertTrue(any(b.callback_data == "partner_referrals_list" for b in buttons))
+        self.assertIn("Ваша ссылка: <code>https://t.me/ByMeVPNbot?start=123</code>", text)
+        self.assertFalse(any(b.callback_data == "partner_referrals_list" for b in buttons))
         self.assertFalse(any(b.text == "Скопировать текст для канала" for b in buttons))
 
     def test_back_is_full_width_and_support_is_not_mixed_into_navigation(self):
