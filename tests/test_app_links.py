@@ -131,7 +131,6 @@ class TestAppOpenPage(unittest.TestCase):
         apps = json.loads(json.loads(encoded.group(1)))
         self.assertEqual([a["name"] for a in apps["android"]], ["Happ", "INCY", "v2rayTun", "v2rayNG", "Hiddify", "sing-box", "ByMeVPN"])
         self.assertIn("arm64-v8a", apps["android"][-1]["release_pattern"])
-        import re
         self.assertRegex("ByMeVPN.apk", apps["android"][-1]["release_pattern"])
         self.assertRegex("ByMeVPN-v1.0-arm64-v8a.apk", apps["android"][-1]["release_pattern"])
         self.assertNotIn("ByMeVPN", [app["name"] for app in apps["windows"]])
@@ -194,7 +193,6 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertIn("viewport-fit=cover", page)
         self.assertIn('id="windows-note" hidden', page)
         self.assertNotIn("ByMeVPN для Windows", page)
-        self.assertIn("ByMeVPN для Windows", page)
         self.assertIn("release_api", page)
         self.assertIn("windows:[\"Скачайте Happ для Windows", page)
         self.assertIn('fetchpriority="high"', page)
