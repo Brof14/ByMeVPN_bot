@@ -142,28 +142,15 @@ def _checkout_summary_text(data: dict) -> str:
     return "\n".join(lines)
 
 
-def _with_processing_fee(amount_rub: int, basis_points: int) -> int:
-    """Add the provider fee and round to the nearest whole ruble."""
-    amount = max(0, int(amount_rub))
-    return (amount * (10_000 + int(basis_points)) + 5_000) // 10_000
-
-
 def _payment_method_text(data: dict) -> str:
-    """Compact order summary with transparent provider-specific totals."""
+    """Show the agreed tariff price and renewal terms before payment."""
     months = int(data["months"])
     devices = int(data["devices"])
     price_rub = int(data["price_rub"])
     actual_days = int(data.get("days") or months * 30)
-    yookassa_amount = _with_processing_fee(price_rub, 350)
-    crypto_amount = _with_processing_fee(price_rub, 300)
-    recurring_base, recurring_days = get_price_for_months(months, devices)
-    recurring_amount = _with_processing_fee(recurring_base, 350)
+    recurring_price, recurring_days = get_price_for_months(months, devices)
     period = {1: "1 месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}.get(months, f"{months} месяцев")
     price_label = f"{price_rub:,}".replace(",", " ")
-    yookassa_label = f"{yookassa_amount:,}".replace(",", " ")
-    crypto_label = f"{crypto_amount:,}".replace(",", " ")
-    yookassa_fee = f"{yookassa_amount - price_rub:,}".replace(",", " ")
-    crypto_fee = f"{crypto_amount - price_rub:,}".replace(",", " ")
     device_label = {2: "2 устройства", 5: "5 устройств", 10: "10 устройств"}[devices]
     lines = [
         f"<b>Подписка на {period}</b>",
@@ -173,22 +160,20 @@ def _payment_method_text(data: dict) -> str:
         f"Устройств: до {devices}",
         "</blockquote>",
         f"{period.capitalize()} · {device_label}",
-        f"<b>Стоимость тарифа: {price_label} ₽</b>",
-        f"К оплате через ЮKassa: {yookassa_label} ₽ (комиссия {yookassa_fee} ₽ · 3,5%)",
-        f"К оплате через CryptoBot: {crypto_label} ₽ (комиссия {crypto_fee} ₽ · 3%)",
-        f"Telegram Stars: {price_rub} ⭐",
+        f"<b>К оплате: {price_label} ₽</b>",
     ]
     original = int(data.get("original_price") or price_rub)
     if original > price_rub:
-        lines.insert(8, f"Промокод: −{original - price_rub} ₽")
+        lines.append(f"Промокод: −{original - price_rub} ₽")
     if data.get("autorenew_enabled", True):
         lines.append(
-            f"Только при оплате ЮKassa: автопродление {recurring_amount} ₽ каждые {recurring_days} дней. "
-            "Отключить можно в разделе «Подписка»."
+            f"Только при оплате ЮKassa: автопродление {recurring_price:,} ₽ "
+            f"каждые {recurring_days} дней. Отключить можно в разделе «Подписка»."
+            .replace(",", " ")
         )
     else:
         lines.append("Автопродление выключено.")
-    return "\n".join(lines)
+    return "\\n".join(lines)
 
 
 def _checkout_confirmation_text(data: dict) -> str:
@@ -215,11 +200,7 @@ async def _show_checkout(
     await send_with_photo(
         bot, callback,
         _payment_method_text(display),
-        payment_provider_kb(
-            price_rub, months=months, devices=devices,
-            yookassa_amount=_with_processing_fee(price_rub, 350),
-            crypto_amount=_with_processing_fee(price_rub, 300),
-        ),
+        payment_provider_kb(price_rub, months=months, devices=devices),
         photo=PAYMENT,
     )
 
@@ -755,15 +736,14 @@ async def cb_pay_yookassa(callback: CallbackQuery, bot: Bot, state: FSMContext):
         await _ask_tariff_again(bot, callback)
         return
     price_rub: int = params["price_rub"]
-    charge_rub = _with_processing_fee(price_rub, 350)
+    charge_rub = price_rub
     days: int = params["days"]
     months: int = params["months"]
     devices: int = params["devices"]
     promo_code: str = params["promo_code"]
     user_id = callback.from_user.id
     save_payment_method = bool(params.get("autorenew_enabled", True))
-    next_charge_base, next_charge_days = get_price_for_months(months, devices)
-    next_charge_rub = _with_processing_fee(next_charge_base, 350)
+    next_charge_rub, next_charge_days = get_price_for_months(months, devices)
 
     # The fingerprint binds retries to the *exact* confirmed order. A
     # per-process set is not enough when multiple bot workers are running.
@@ -911,7 +891,7 @@ async def cb_pay_crypto(callback: CallbackQuery, bot: Bot, state: FSMContext):
         await _ask_tariff_again(bot, callback)
         return
     price_rub: int = params["price_rub"]
-    charge_rub = _with_processing_fee(price_rub, 300)
+    charge_rub = price_rub
     days: int = params["days"]
     months: int = params["months"]
     devices: int = params["devices"]
