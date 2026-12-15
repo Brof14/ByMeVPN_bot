@@ -83,6 +83,17 @@ async def record_payment_commission(
     async with aiosqlite.connect(database.DB_FILE, timeout=30) as db:
         await db.execute("BEGIN IMMEDIATE")
         await _ensure_tables(db)
+        prior_paid_subscription = await (await db.execute(
+            """SELECT 1 FROM payments
+            WHERE user_id=? AND status='success' AND amount>0 AND days>0
+              AND COALESCE(tariff, '') NOT LIKE 'Подарок%'
+              AND NOT (
+                  (COALESCE(provider, '')=? AND COALESCE(provider_payment_id, '')=?)
+                  OR COALESCE(payload, '')=?
+              )
+            LIMIT 1""",
+            (referred_id, provider, payment_ref, payment_ref),
+        )).fetchone()
         prior_commission = await (await db.execute(
             "SELECT 1 FROM referral_commissions WHERE referred_id=? LIMIT 1",
             (referred_id,),
@@ -95,7 +106,7 @@ async def record_payment_commission(
             "SELECT 1 FROM referral_payment_rewards WHERE referred_id=? LIMIT 1",
             (referred_id,),
         )).fetchone()
-        if prior_commission or legacy_paid_reward or legacy_paid_day_reward:
+        if prior_paid_subscription or prior_commission or legacy_paid_reward or legacy_paid_day_reward:
             await db.rollback()
             return 0
         refunded = await (await db.execute(
