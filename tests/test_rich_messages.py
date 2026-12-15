@@ -173,7 +173,7 @@ class RichMessageAdapterTests(unittest.IsolatedAsyncioTestCase):
 
         await PremiumEmojiRequestMiddleware()(downstream, bot, method)
         self.assertIsInstance(captured[0], SendRichMessage)
-        self.assertIn("Стоимость тарифа", captured[0].rich_message.html)
+        self.assertIn("К оплате:", captured[0].rich_message.html)
         self.assertIn("tg://photo?id=bymevpn_artwork", captured[0].rich_message.html)
 
     async def test_device_upgrade_payment_actions_can_use_rich_message(self):
