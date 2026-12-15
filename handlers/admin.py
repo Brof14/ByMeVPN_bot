@@ -4698,7 +4698,7 @@ async def cb_admin_settings(callback: CallbackQuery, bot: Bot):
         f"🎁 <b>Бонусы:</b>\n"
         f"   Пробный период: {TRIAL_DAYS} дней\n"
         f"   За нового пользователя: +{REFERRAL_SIGNUP_BONUS_DAYS} дней при первом запуске по ссылке\n"
-        f"   Денежное вознаграждение: 50% с оплат в рублях; Stars не учитываются\n\n"
+        f"   Денежное вознаграждение: 50% с первой полной оплаты в рублях; пробник и Stars не учитываются\n\n"
         f"👨‍💼 <b>Админы:</b> {', '.join(map(str, ADMIN_IDS))}\n"
         f"📞 <b>Поддержка:</b> {SUPPORT_USERNAME}\n\n"
         f"<i>Для изменения настроек отредактируйте файлы constants.py и config.py на сервере.</i>"
