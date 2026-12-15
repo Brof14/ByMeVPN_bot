@@ -332,8 +332,12 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
 
     expiry = fmt_expiry_msk(k["expiry"])
     device_label = f"до {device_limit} устройств" if device_limit else "лимит устройств по тарифу"
+    remaining_days = max(0, (int(k["expiry"]) - now + 86399) // 86400)
     if active:
-        text = f"<b>Подписка активна</b>\n<blockquote>До {expiry} · {device_label}</blockquote>"
+        text = (
+            "<b>Подписка активна</b>\n"
+            f"<blockquote>Осталось: {remaining_days} дн. · до {expiry}\n{device_label}</blockquote>"
+        )
     else:
         text = f"<b>Подписка завершена</b>\n<blockquote>Закончилась {expiry} · {device_label}</blockquote>"
 
@@ -379,9 +383,9 @@ async def _key_devices_view(user_id: int, key: dict, page: int = 0) -> tuple[str
     limit = int(info.get("limit_hwid") or 0)
     lines = ["<b>Мои устройства</b>"]
     if limit:
-        lines.append(f"<blockquote>Лимит: до {limit} устройств</blockquote>")
+        lines.append(f"<blockquote>Подключено: {len(devices)} из {limit}</blockquote>")
     if not devices:
-        lines.append("Пока нет подключённых устройств.")
+        lines.append("Пока ни одно устройство не подключено.")
 
     return "\n".join(lines), key_devices_kb(
         key["id"], devices, page,
