@@ -1,11 +1,12 @@
 """
 Referral integrity regression tests.
 
-Invariant under test: ONE qualifying payment → AT MOST ONE referral day reward.
-  - legacy duplicate add_referral_earning remains idempotent;
-  - award_referral_for_payment creates one days-only reward record;
-  - renewals (second payment of the same referred user) produce no second reward;
-  - duplicate provider payments (same provider_payment_id) are recorded once.
+Referral invariants under test:
+  - +15-day signup reward is idempotent;
+  - 50% commission is credited only for the first full successful RUB payment;
+  - trial and Telegram Stars do not create cash commission;
+  - renewals do not create a second commission;
+  - duplicate provider payments remain idempotent.
 
 Run:  python3 tests/test_referral_integrity.py
 """
@@ -91,16 +92,65 @@ class TestReferralIntegrity(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(balance["balance"], 44)
         self.assertEqual(balance["total_earned"], 44)
 
-    async def test_04_each_rub_renewal_earns_another_half_payment_commission(self):
+    async def test_04_only_first_full_rub_payment_earns_commission(self):
         await self._seed_pair()
-        await award_referral_for_payment(222, "first-payment", amount=89, bot=None, provider="yookassa")
-        await award_referral_for_payment(222, "renewal-payment", amount=199, bot=None, provider="cryptobot")
+        first = await award_referral_for_payment(
+            222, "first-payment", amount=89, bot=None, provider="yookassa"
+        )
+        renewal = await award_referral_for_payment(
+            222, "renewal-payment", amount=199, bot=None, provider="cryptobot"
+        )
+        self.assertTrue(first)
+        self.assertFalse(renewal)
         balance = await database.get_referral_balance(111)
-        self.assertEqual(balance["balance"], 143)
-        self.assertEqual(balance["total_earned"], 143)
+        self.assertEqual(balance["balance"], 44)
+        self.assertEqual(balance["total_earned"], 44)
         db = await database.get_db()
         cur = await db.execute("SELECT COUNT(*) FROM referral_commissions")
-        self.assertEqual((await cur.fetchone())[0], 2)
+        self.assertEqual((await cur.fetchone())[0], 1)
+
+    async def test_04a_legacy_flat_first_payment_reward_blocks_new_commission(self):
+        await self._seed_pair()
+        self.assertTrue(await database.add_referral_earning(111, 222, 50, "legacy-paid"))
+        result = await award_referral_for_payment(
+            222, "later-renewal", amount=199, bot=None, provider="cryptobot"
+        )
+        self.assertFalse(result)
+        balance = await database.get_referral_balance(111)
+        self.assertEqual(balance["balance"], 50)
+        db = await database.get_db()
+        cur = await db.execute("SELECT COUNT(*) FROM referral_commissions")
+        self.assertEqual((await cur.fetchone())[0], 0)
+
+    async def test_04b_legacy_paid_day_reward_blocks_new_commission(self):
+        await self._seed_pair()
+        await database.record_referral_payment_reward(111, 222, "legacy-paid")
+        result = await award_referral_for_payment(
+            222, "later-renewal", amount=199, bot=None, provider="cryptobot"
+        )
+        self.assertFalse(result)
+        balance = await database.get_referral_balance(111)
+        self.assertEqual(balance["balance"], 0)
+        db = await database.get_db()
+        cur = await db.execute("SELECT COUNT(*) FROM referral_commissions")
+        self.assertEqual((await cur.fetchone())[0], 0)
+
+    async def test_04c_existing_paid_subscription_history_blocks_new_commission(self):
+        await self._seed_pair()
+        await database.record_payment_idempotent(
+            user_id=222, amount=89, currency="RUB", method="yookassa", days=30,
+            payload="old-subscription", status="success", tariff="Подписка 30 дней",
+            devices=2, provider="yookassa", provider_payment_id="old-subscription",
+        )
+        result = await award_referral_for_payment(
+            222, "later-renewal", amount=199, bot=None, provider="cryptobot"
+        )
+        self.assertFalse(result)
+        balance = await database.get_referral_balance(111)
+        self.assertEqual(balance["balance"], 0)
+        db = await database.get_db()
+        cur = await db.execute("SELECT COUNT(*) FROM referral_commissions")
+        self.assertEqual((await cur.fetchone())[0], 0)
 
     async def test_05_no_referrer_no_reward(self):
         """Payment by a user without a referrer → nothing happens."""
@@ -161,21 +211,21 @@ class TestReferralIntegrity(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(await database.get_pending_referral_payment_rewards()), 1)
 
 
-    async def test_09_non_rub_stars_payment_does_not_create_cash_commission(self):
+    async def test_09_stars_are_excluded_but_first_rub_payment_can_earn_commission(self):
         await self._seed_pair(referrer_id=1011, referred_id=1022)
-        result = await award_referral_for_payment(
+        stars_result = await award_referral_for_payment(
             1022, "stars-charge", amount=100, bot=None, provider="stars", currency="XTR",
         )
-        self.assertFalse(result)
+        self.assertFalse(stars_result)
         balance = await database.get_referral_balance(1011)
         self.assertEqual(balance["balance"], 0)
-        balance = await database.get_referral_balance(1011)
-        self.assertEqual(balance["balance"], 0)
-        db = await database.get_db()
-        cur = await db.execute(
-            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='referral_commissions'"
+
+        rub_result = await award_referral_for_payment(
+            1022, "first-rub-charge", amount=89, bot=None, provider="yookassa", currency="RUB",
         )
-        self.assertEqual((await cur.fetchone())[0], 0)
+        self.assertTrue(rub_result)
+        balance = await database.get_referral_balance(1011)
+        self.assertEqual(balance["balance"], 44)
 
     async def test_legacy_paid_day_reward_queue_is_not_processed(self):
         await self._seed_pair(2101, 2102)

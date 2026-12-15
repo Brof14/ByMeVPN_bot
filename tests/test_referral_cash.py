@@ -42,7 +42,7 @@ class TestReferralCash(unittest.IsolatedAsyncioTestCase):
             if os.path.exists(TEST_DB_PATH + suffix):
                 os.remove(TEST_DB_PATH + suffix)
 
-    async def test_commission_is_50_percent_and_idempotent_per_provider_payment(self):
+    async def test_first_commission_is_50_percent_and_duplicate_webhook_is_idempotent(self):
         self.assertEqual(await record_payment_commission(101, 202, "yookassa", "p-1", 199), 99)
         self.assertEqual(await record_payment_commission(101, 202, "yookassa", "p-1", 199), 0)
         balance = await database.get_referral_balance(101)
@@ -74,11 +74,11 @@ class TestReferralCash(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual((await database.get_referral_balance(101))["balance"], 0)
 
-    async def test_same_payment_reference_from_different_providers_is_distinct(self):
-        self.assertEqual(await record_payment_commission(101, 202, "yookassa", "same-id", 200), 100)
-        self.assertEqual(await record_payment_commission(101, 202, "cryptobot", "same-id", 200), 100)
+    async def test_second_provider_payment_for_same_referred_user_does_not_earn_again(self):
+        self.assertEqual(await record_payment_commission(101, 202, "yookassa", "first-id", 200), 100)
+        self.assertEqual(await record_payment_commission(101, 202, "cryptobot", "renewal-id", 200), 0)
         balance = await database.get_referral_balance(101)
-        self.assertEqual(balance["balance"], 200)
+        self.assertEqual(balance["balance"], 100)
 
     async def test_withdrawal_minimum_and_pending_request_guard(self):
         await database.ensure_referral_balance(101)

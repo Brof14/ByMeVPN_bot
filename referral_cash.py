@@ -1,8 +1,8 @@
 """Cash commissions and manually approved referral payouts.
 
-All money movements are ledger-backed and idempotent. Only verified RUB
-payments are eligible for commission; non-RUB providers are intentionally
-excluded until a real conversion and settlement policy exists.
+All money movements are ledger-backed and idempotent. Only the first
+verified full RUB payment from a referred user earns commission. Non-RUB
+providers are excluded.
 """
 from __future__ import annotations
 
@@ -54,6 +54,10 @@ async def _ensure_tables(db: aiosqlite.Connection) -> None:
         "CREATE INDEX IF NOT EXISTS idx_referral_commissions_referrer "
         "ON referral_commissions(referrer_id, created_at)"
     )
+    await db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_referral_commissions_referred "
+        "ON referral_commissions(referred_id)"
+    )
 
 
 async def record_payment_commission(
@@ -63,7 +67,11 @@ async def record_payment_commission(
     payment_ref: str,
     amount_rub: int,
 ) -> int:
-    """Credit 50% of one settled RUB payment, once per provider payment ID."""
+    """Credit 50% of the first settled RUB payment from this referred user only.
+
+    The transaction lock makes the per-user first-payment check atomic. Provider
+    payment ID uniqueness still protects retries of the same webhook.
+    """
     referrer_id, referred_id, amount_rub = int(referrer_id), int(referred_id), int(amount_rub)
     provider, payment_ref = str(provider).strip().lower(), str(payment_ref).strip()
     if referrer_id <= 0 or referred_id <= 0 or amount_rub <= 0 or not provider or not payment_ref:
@@ -73,8 +81,36 @@ async def record_payment_commission(
         return 0
 
     async with aiosqlite.connect(database.DB_FILE, timeout=30) as db:
-        await db.execute("BEGIN IMMEDIATE")
         await _ensure_tables(db)
+        await db.commit()
+        await db.execute("BEGIN IMMEDIATE")
+        prior_paid_subscription = await (await db.execute(
+            """SELECT 1 FROM payments
+            WHERE user_id=? AND status='success' AND amount>0 AND days>0
+              AND UPPER(COALESCE(currency, ''))='RUB'
+              AND COALESCE(tariff, '') NOT LIKE 'Подарок%'
+              AND NOT (
+                  (COALESCE(provider, '')=? AND COALESCE(provider_payment_id, '')=?)
+                  OR COALESCE(payload, '')=?
+              )
+            LIMIT 1""",
+            (referred_id, provider, payment_ref, payment_ref),
+        )).fetchone()
+        prior_commission = await (await db.execute(
+            "SELECT 1 FROM referral_commissions WHERE referred_id=? LIMIT 1",
+            (referred_id,),
+        )).fetchone()
+        legacy_paid_reward = await (await db.execute(
+            "SELECT 1 FROM referral_earnings WHERE referred_id=? LIMIT 1",
+            (referred_id,),
+        )).fetchone()
+        legacy_paid_day_reward = await (await db.execute(
+            "SELECT 1 FROM referral_payment_rewards WHERE referred_id=? LIMIT 1",
+            (referred_id,),
+        )).fetchone()
+        if prior_paid_subscription or prior_commission or legacy_paid_reward or legacy_paid_day_reward:
+            await db.rollback()
+            return 0
         refunded = await (await db.execute(
             "SELECT 1 FROM refunds WHERE original_payload=? AND currency='RUB' LIMIT 1",
             (payment_ref,),
