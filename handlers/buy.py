@@ -102,6 +102,9 @@ def _promo_purchase_keyboard(months: int | None = None, devices: int = DEFAULT_D
 
 def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | None = None) -> str:
     """Show only what a customer needs before choosing a plan."""
+    device_label = {2: "2 устройства", 5: "5 устройств", 10: "10 устройств"}.get(
+        validate_device_limit(devices), "2 устройства",
+    )
     text = (
         "💳 <b>Выберите срок подписки</b>\n"
         "<blockquote>Чем дольше срок, тем выгоднее месяц.</blockquote>"

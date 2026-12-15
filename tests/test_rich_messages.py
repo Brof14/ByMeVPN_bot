@@ -125,15 +125,15 @@ class RichMessageAdapterTests(unittest.IsolatedAsyncioTestCase):
             chat_id=123,
             photo="cached-photo-file-id",
             caption=(
-                "<b>Подписка на 3 месяца</b>\\n"
-                "<blockquote>Срок: 90 дней\\nУстройств: до 5</blockquote>"
+                "<b>Подписка на 3 месяца</b>\n"
+                "<blockquote>Срок: 90 дней\nУстройств: до 5</blockquote>"
                 "<b>Итого: 297 ₽</b>"
             ),
             reply_markup=InlineKeyboardMarkup(inline_keyboard=[
                 [InlineKeyboardButton(text="2", callback_data="tariff_3_2"),
                  InlineKeyboardButton(text="✓ 5", callback_data="tariff_3_5"),
                  InlineKeyboardButton(text="10", callback_data="tariff_3_10")],
-                [InlineKeyboardButton(text="ЮKassa · 308 ₽", callback_data="pay_yookassa")],
+                [InlineKeyboardButton(text="ЮKassa · 307 ₽", callback_data="pay_yookassa")],
                 [InlineKeyboardButton(text="Stars · 297 ⭐", callback_data="pay_stars")],
                 [InlineKeyboardButton(text="CryptoBot · 306 ₽", callback_data="pay_crypto")],
             ]),
