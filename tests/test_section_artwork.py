@@ -1,4 +1,4 @@
-"""Customer screens stay text-first until the brand artwork is redesigned."""
+"""All customer sections use the single approved ByMeVPN artwork."""
 import hashlib
 import unittest
 from pathlib import Path
@@ -15,8 +15,8 @@ class TestSectionArtwork(unittest.IsolatedAsyncioTestCase):
         allowed = {getattr(bot_assets, name) for name in major}
         for name in names:
             photo = getattr(bot_assets, name)
-            self.assertIsNone(bot_assets.display_artwork(photo), name)
-        self.assertIsNone(bot_assets.display_artwork("/tmp/not-a-section-image.png"))
+            self.assertEqual(bot_assets.display_artwork(photo), bot_assets.MENU, name)
+        self.assertEqual(bot_assets.display_artwork("/tmp/not-a-section-image.png"), bot_assets.MENU)
 
     def test_related_screens_alias_their_parent_section_artwork(self):
         aliases = [["MY_INVITATIONS","REFERRALS"],["ANDROID","CONNECTION"],["IPHONE","CONNECTION"],["WINDOWS","CONNECTION"],["LINUX","CONNECTION"],["PROMO_CODE","PLANS"],["LEGAL","ABOUT"],["AUTO_RENEWAL","PAYMENT"]]
@@ -33,8 +33,8 @@ class TestSectionArtwork(unittest.IsolatedAsyncioTestCase):
         self.assertGreaterEqual(len(data), 4_000)
         section_images = list(Path(bot_assets.MENU).parent.glob("*"))
         self.assertEqual([path.name for path in section_images if path.is_file()], ["menu.webp"])
-        self.assertIsNone(bot_assets.display_artwork(str(Path(bot_assets.MENU))))
-        self.assertIsNone(bot_assets.display_artwork("/tmp/not-a-section-image.png"))
+        self.assertEqual(bot_assets.display_artwork(str(Path(bot_assets.MENU))), bot_assets.MENU)
+        self.assertEqual(bot_assets.display_artwork("/tmp/not-a-section-image.png"), bot_assets.MENU)
 
     async def test_free_days_hub_uses_its_banner(self):
         from handlers.start import cb_free_vpn

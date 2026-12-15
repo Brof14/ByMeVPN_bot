@@ -32,10 +32,5 @@ _SECTION_ARTWORK = frozenset({MENU})
 
 
 def display_artwork(photo: str | None) -> str | None:
-    """Customer screens are text-first until the brand artwork is redesigned.
-
-    Reusing the old main-menu banner on every screen made navigation noisy and
-    forced photo-message replacement on every callback. Keep the compatibility
-    constants above, but do not attach the legacy artwork to outgoing screens.
-    """
-    return None
+    """Use the single approved ByMeVPN artwork on every customer screen."""
+    return MENU
