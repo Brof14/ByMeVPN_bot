@@ -34,6 +34,7 @@ class CustomerChatSafetyTests(unittest.IsolatedAsyncioTestCase):
         bot = SimpleNamespace(
             edit_message_caption=AsyncMock(side_effect=RuntimeError("telegram unavailable")),
             send_photo=AsyncMock(side_effect=RuntimeError("telegram unavailable")),
+            send_message=AsyncMock(side_effect=RuntimeError("telegram unavailable")),
             delete_message=AsyncMock(),
         )
         with self.assertRaisesRegex(RuntimeError, "telegram unavailable"):
