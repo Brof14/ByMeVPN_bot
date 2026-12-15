@@ -175,9 +175,9 @@ async def cb_ad_program(callback: CallbackQuery, bot: Bot, state: FSMContext):
     await log_ad_analytics_event(user_id, "ad_offer_view")
 
     text = (
-        "<b>Реклама в Telegram</b>\n"
-        "Опубликуйте пост о ByMeVPN и получите от 1 месяца подписки.\n"
-        "<blockquote>Пост остаётся в канале 30 дней. Бонус зависит от подписчиков и начисляется после проверки.</blockquote>"
+        "<b>VPN за рекламу</b>\n"
+        "Разместите пост о ByMeVPN в своём Telegram-канале и получите бонусные дни.\n"
+        "<blockquote>Пост должен оставаться 30 дней. Бонус зависит от числа подписчиков и начисляется после проверки.</blockquote>"
     )
     try:
         applications = await get_user_ad_applications(user_id)

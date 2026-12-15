@@ -331,7 +331,11 @@ def _rich_message_enabled() -> bool:
 def _is_payment_rich_screen(method) -> bool:
     """Only the final payment-method screen may use Telegram Rich Messages."""
     text = getattr(method, "text", None) or getattr(method, "caption", None) or ""
-    if "<b>Оплата</b>" not in text or "К оплате:" not in text:
+    is_payment_copy = (
+        ("<b>Оплата</b>" in text and "К оплате:" in text)
+        or ("<b>Подписка на " in text and "Итого:" in text)
+    )
+    if not is_payment_copy:
         return False
     markup = getattr(method, "reply_markup", None)
     if not isinstance(markup, InlineKeyboardMarkup):
