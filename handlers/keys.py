@@ -1390,58 +1390,11 @@ async def cb_key_delete_confirm(callback: CallbackQuery, bot: Bot):
 # ---------------------------------------------------------------------------
 
 @router.callback_query(F.data.startswith("ref_bonus_activate:"))
-async def cb_ref_bonus_activate(callback: CallbackQuery, bot: Bot, state: FSMContext):
-    referrer_id = callback.from_user.id
-    from constants import REFERRAL_FIRST_PAYMENT_BONUS_DAYS
-
-    # Parse the referred_id this bonus is tied to
-    try:
-        referred_id = int(callback.data.split(":")[1])
-    except (ValueError, IndexError):
-        await safe_answer(callback, "Неверный формат бонуса.", alert=True)
-        return
-
-    from database import (
-        get_referrer, has_referral_payment_reward, try_claim_ref_bonus,
-        release_ref_bonus_claim,
+async def cb_ref_bonus_activate(callback: CallbackQuery):
+    """Explain that old paid-referral day-bonus buttons are no longer valid."""
+    await safe_answer(callback, "Это предложение больше не действует.", alert=True)
+    await callback.message.answer(
+        "В партнёрской программе действует +15 дней за каждого нового пользователя, "
+        "который впервые запустит бота по вашей ссылке, и 50% с оплат друзей в рублях. "
+        "Telegram Stars не учитываются."
     )
-    if await get_referrer(referred_id) != referrer_id or not await has_referral_payment_reward(referrer_id, referred_id):
-        await safe_answer(callback, "Бонус не найден.", alert=True)
-        return
-
-    # Reserve the claim so a duplicate tap cannot extend twice. If delivery
-    # fails, release it so the customer can retry after the issue is fixed.
-    claimed = await try_claim_ref_bonus(referrer_id, referred_id)
-    if not claimed:
-        await safe_answer(callback, "Этот бонус уже был активирован.", alert=True)
-        return
-    await state.clear()
-    try:
-        from subscription import deliver_key
-        from constants import DEFAULT_DEVICE_LIMIT
-        user_keys = await get_user_keys(referrer_id)
-        active_key = max(user_keys, key=lambda item: item.get("expiry", 0)) if user_keys else None
-        devices = active_key.get("limit_ip", DEFAULT_DEVICE_LIMIT) if active_key else DEFAULT_DEVICE_LIMIT
-
-        success = await deliver_key(
-            bot=bot,
-            user_id=referrer_id,
-            chat_id=referrer_id,
-            config_name=f"ByMeVPN_{referrer_id}",
-            days=REFERRAL_FIRST_PAYMENT_BONUS_DAYS,
-            limit_ip=devices,
-            is_paid=False,
-            amount=0,
-            method="ref_bonus",
-            payload=f"ref_bonus_{referrer_id}_{referred_id}",
-            extend_existing=True,
-        )
-    except Exception:
-        logger.exception("Failed to deliver referral bonus for referrer %d", referrer_id)
-        success = False
-
-    if not success:
-        await release_ref_bonus_claim(referrer_id, referred_id)
-        await safe_answer(callback, "Не получилось начислить бонус. Попробуйте позже или напишите в поддержку.", alert=True)
-        return
-    await safe_answer(callback, f"Готово: начислено +{REFERRAL_FIRST_PAYMENT_BONUS_DAYS} дней.", alert=True)
