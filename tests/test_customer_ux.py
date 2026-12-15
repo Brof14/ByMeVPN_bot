@@ -410,7 +410,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         markup = send.call_args.args[3]
         buttons = [button for row in markup.inline_keyboard for button in row]
         self.assertIn("+15 дней за каждого нового пользователя", text)
-        self.assertIn("+30 за первую оплату", text)
+        self.assertNotIn("+30 за первую оплату", text)
         self.assertIn("50% с оплат друзей в рублях", text)
         self.assertNotIn("друг получает +15 дней", text.casefold())
         self.assertIn("после проверки начислим 15 дней", text)
