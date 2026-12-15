@@ -74,7 +74,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(any("⭐" in button.text for button in buttons))
         self.assertEqual(
             [button.text for button in buttons if button.callback_data and button.callback_data.startswith("tariff_")],
-            ["2 устройства", "5 устройств", "10 устройств"],
+            ["2", "5 устройств", "10"],
         )
         self.assertFalse(any("✓" in button.text for button in buttons))
         self.assertIn("promo_enter", actions(kb))
@@ -265,24 +265,29 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         bot.edit_message_media.assert_not_awaited()
         bot.delete_message.assert_not_awaited()
 
-    async def test_payment_from_photo_publishes_rich_message_without_deleting_old(self):
+    async def test_payment_from_photo_edits_the_same_message(self):
         from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
         callback = SimpleNamespace(chat=SimpleNamespace(id=12), message_id=35, photo=[object()])
         markup = InlineKeyboardMarkup(inline_keyboard=[[
             InlineKeyboardButton(text="ЮKassa", callback_data="pay_yookassa"),
         ]])
-        rich_message = SimpleNamespace(message_id=36, rich_message=object())
-        bot = SimpleNamespace(edit_message_reply_markup=AsyncMock(), delete_message=AsyncMock())
-        with patch("utils.send_photo_message", new=AsyncMock(return_value=rich_message)) as send:
+        edited = SimpleNamespace(message_id=35, photo=[object()])
+        bot = SimpleNamespace(
+            edit_message_caption=AsyncMock(return_value=edited),
+            edit_message_reply_markup=AsyncMock(), edit_message_text=AsyncMock(),
+            send_photo=AsyncMock(), delete_message=AsyncMock(),
+        )
+        with patch("utils.send_photo_message", new=AsyncMock()) as send:
             result = await send_or_edit(
                 bot, callback,
-                "<b>Подписка на 3 месяца</b>\\n<b>Стоимость тарифа: 297 ₽</b>", markup,
+                "<b>Подписка на 3 месяца</b>\\n<blockquote>Срок: 90 дней</blockquote>\\n"
+                "<b>К оплате: 297 ₽</b>", markup,
             )
-        self.assertIs(result, rich_message)
-        send.assert_awaited_once()
-        bot.edit_message_reply_markup.assert_awaited_once_with(
-            chat_id=12, message_id=35, reply_markup=None,
-        )
+        self.assertIs(result, edited)
+        send.assert_not_awaited()
+        bot.edit_message_caption.assert_awaited_once()
+        bot.edit_message_reply_markup.assert_not_awaited()
+        bot.send_photo.assert_not_awaited()
         bot.delete_message.assert_not_awaited()
 
     async def test_faq_is_not_exposed_and_legacy_entry_redirects_to_support(self):

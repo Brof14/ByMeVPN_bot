@@ -77,7 +77,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertIn("3 дня бесплатно", share_text)
         self.assertIn("без оплаты и привязки карты", share_text)
         self.assertIn("мне начислят +15 дней", share_text)
-        self.assertIn("50% от твоей первой полноценной оплаты в рублях", share_text)
+        self.assertIn("50% от твоей первой оплаты в рублях", share_text)
         self.assertNotIn("тебе начислят +15 дней", share_text)
         self.assertNotIn("5352436388", share_text)
         self.assertIn("partner_withdraw", callbacks(partner_main_kb(link)))
@@ -184,10 +184,11 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
                 "enable": True, "expiry_time": (now + 86400) * 1000,
             })),
             patch("handlers.start.reserve_trial_claim", new=AsyncMock()) as reserve,
+            patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
         ):
             await _start_free_trial(object(), callback)
         reserve.assert_not_awaited()
-        self.assertIn("действующего доступа", callback.message.answer.await_args.args[0])
+        self.assertIn("действующего доступа", send.await_args.args[2])
 
     async def test_repeated_trial_request_is_rejected_by_shared_usage_flag(self):
         from handlers.start import _start_free_trial
@@ -203,11 +204,12 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             patch("handlers.start.has_active_subscription", new=AsyncMock(return_value=False)),
             patch("xui_client.get_xui_client_details", new=AsyncMock()) as panel,
             patch("handlers.start.reserve_trial_claim", new=AsyncMock()) as reserve,
+            patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
         ):
             await _start_free_trial(object(), callback)
         panel.assert_not_awaited()
         reserve.assert_not_awaited()
-        self.assertIn("уже использован", callback.message.answer.await_args.args[0])
+        self.assertIn("уже использован", send.await_args.args[2])
 
     async def test_trial_unused_account_can_reuse_expired_precreated_panel_client(self):
         from handlers.start import _start_free_trial
@@ -403,17 +405,22 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         with (
             patch("database.log_analytics_event", new=AsyncMock()),
             patch("database.get_channel_subscription_bonus_status", new=AsyncMock(return_value=None)),
+            patch("database.get_active_automated_giveaway", new=AsyncMock(return_value=None)),
             patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
         ):
             await _render_free_vpn(callback, None)
         text = send.call_args.args[2]
         markup = send.call_args.args[3]
         buttons = [button for row in markup.inline_keyboard for button in row]
-        self.assertIn("+15 дней за каждого нового пользователя", text)
+        self.assertIn("+15 дней за друга", text)
         self.assertNotIn("+30 за первую оплату", text)
-        self.assertIn("50% с первой полноценной оплаты друга в рублях", text)
+        self.assertIn("50% с первой оплаты друга — на ваш баланс", text)
         self.assertNotIn("друг получает +15 дней", text.casefold())
-        self.assertIn("после проверки начислим 15 дней", text)
+        self.assertIn("начислим 15 дней VPN", text)
+        self.assertIn("до 1 года VPN", text)
+        self.assertNotIn("Пробник", text)
+        self.assertNotIn("Telegram Stars", text)
+        self.assertNotIn("зависит от числа подписчиков", text)
         self.assertEqual(len(buttons), 4)
         self.assertTrue(buttons[0].url.startswith("https://t.me/"))
         self.assertEqual(callbacks(markup), ["partner", "ad_program", "back_to_menu"])
@@ -543,10 +550,11 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
 
         text = send.call_args.args[2]
         self.assertIn("<b>Партнёрская программа</b>", text)
-        self.assertIn("+15 дней за каждого нового пользователя", text)
+        self.assertIn("+15 дней VPN за каждого друга", text)
         self.assertNotIn("+30 дней за первую оплату", text)
-        self.assertIn("50% с первой полноценной оплаты друга в рублях", text)
-        self.assertIn("Пробник и Telegram Stars не учитываются", text)
+        self.assertIn("50% с первой оплаты друга — на ваш баланс", text)
+        self.assertNotIn("Пробник", text)
+        self.assertNotIn("Telegram Stars", text)
         self.assertNotIn("Бонусами начислено:", text)
         self.assertIn("Приглашено: 1", text)
         self.assertIn("Оплатили: 1", text)

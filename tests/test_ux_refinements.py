@@ -48,8 +48,8 @@ class TariffDesignTests(unittest.TestCase):
         checkout = payment_kb(297, 90, devices=5, months=3)
         labels = {b.callback_data: b.text for b in buttons(checkout)}
         self.assertEqual(labels["tariff_3_5"], "5 устройств")
-        self.assertEqual(labels["tariff_3_2"], "2 устройства")
-        self.assertEqual(labels["tariff_3_10"], "10 устройств")
+        self.assertEqual(labels["tariff_3_2"], "2")
+        self.assertEqual(labels["tariff_3_10"], "10")
         self.assertFalse(any("✓" in label for label in labels.values()))
         self.assertIn("tariff_3_2", labels)
         self.assertIn("tariff_3_10", labels)

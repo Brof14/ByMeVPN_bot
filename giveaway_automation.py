@@ -38,11 +38,36 @@ from utils import get_cached_bot_info
 
 logger = logging.getLogger(__name__)
 
-MONTHLY_PRIZE_DAYS = 30
-MONTHLY_WINNERS = 3
-MONTHLY_ANNOUNCEMENT_VERSION = 2
+MONTHLY_PRIZES = (90, 60, 45, 30, 15)
+MONTHLY_WINNERS = len(MONTHLY_PRIZES)
+MONTHLY_PRIZE_DAYS = max(MONTHLY_PRIZES)
+MONTHLY_ANNOUNCEMENT_VERSION = 3
 ANNOUNCEMENT_BATCH = 50
 REWARD_RETRY_SECONDS = 15 * 60
+
+
+def _rank_prize_days(rank, default_days, automation_key: str = "") -> int:
+    """Return the monthly prize for a place, or the giveaway's flat prize."""
+    if str(automation_key or "").startswith("auto-monthly-"):
+        index = int(rank or 0) - 1
+        if 0 <= index < len(MONTHLY_PRIZES):
+            return MONTHLY_PRIZES[index]
+    return int(default_days or 0)
+
+
+def _monthly_prize_lines() -> str:
+    return "\n".join(
+        f"{place} место — {days} дней VPN"
+        for place, days in enumerate(MONTHLY_PRIZES, 1)
+    )
+
+
+def _prize_lines(giveaway: dict) -> str:
+    if str(giveaway.get("automation_key") or "").startswith("auto-monthly-"):
+        return _monthly_prize_lines()
+    winners_count = int(giveaway.get("winners_count") or MONTHLY_WINNERS)
+    prize_days = int(giveaway.get("prize_days") or MONTHLY_PRIZE_DAYS)
+    return f"Победителей: {winners_count} — по +{prize_days} дней VPN"
 
 
 def _month_period(now: datetime | None = None) -> tuple[str, str, int, int]:
@@ -75,15 +100,13 @@ def format_giveaway_terms(giveaway: dict) -> str:
     end_date = int(giveaway["end_date"])
     cutoff = _moscow_date(end_date - 1)
     results = _moscow_date(end_date)
-    prize_days = int(giveaway.get("prize_days") or MONTHLY_PRIZE_DAYS)
-    winners_count = int(giveaway.get("winners_count") or MONTHLY_WINNERS)
     return (
         "<b>Как участвовать</b>\n"
-        "Участие бесплатное. Поделитесь своей ссылкой и пригласите друзей, которые впервые запустят бота.\n\n"
-        f"<b>Призы</b>\n{winners_count} участника с наибольшим числом приглашений получат по "
-        f"<b>+{prize_days} дней VPN</b>. При равном результате победителя определит жребий.\n\n"
-        f"Приглашения учитываются до <b>{cutoff}</b>. Итоги — <b>{results}</b>; "
-        "победителям дни начислит бот автоматически."
+        "Приглашайте друзей по своей ссылке. Участие бесплатное.\n"
+        "Учитываются только те, кто впервые запустил бота по вашей ссылке и оформил подписку.\n\n"
+        f"<b>Призы</b>\n<blockquote>{_prize_lines(giveaway)}</blockquote>\n\n"
+        f"Приглашения учитываются до <b>{cutoff}</b>. Итоги — <b>{results}</b>.\n"
+        "Победителям дни начислит бот автоматически. При равном результате победителя определит жребий."
     )
 
 
@@ -102,15 +125,15 @@ async def ensure_monthly_giveaway(bot: Bot) -> dict:
     existing = await get_giveaway_by_automation_key(key)
     if existing:
         changed = await update_automated_monthly_giveaway(
-            existing["id"], f"Конкурс ByMeVPN · {month_label}", period_end,
+            existing["id"], f"Розыгрыш ByMeVPN · {month_label}", period_end,
             period_start, winners_count=MONTHLY_WINNERS, prize_days=MONTHLY_PRIZE_DAYS,
             announcement_version=MONTHLY_ANNOUNCEMENT_VERSION,
         )
         if changed:
             await _notify_admins(
                 bot,
-                f"📣 Обновлены условия конкурса <b>#{existing['id']}</b>: "
-                "обновлённые условия применяются к новым уведомлениям. Уже отправленные объявления повторно не рассылаются.",
+                f"📣 Обновлены условия розыгрыша <b>#{existing['id']}</b>: "
+                "новые правила применяются к новым уведомлениям. Уже отправленные объявления повторно не рассылаются.",
             )
         return await get_giveaway_by_id(existing["id"])
 
@@ -118,8 +141,8 @@ async def ensure_monthly_giveaway(bot: Bot) -> dict:
     if active:
         return active
     giveaway_id = await create_giveaway(
-        title=f"Конкурс ByMeVPN · {month_label}",
-        description="Ежемесячный конкурс приглашений",
+        title=f"Розыгрыш ByMeVPN · {month_label}",
+        description="Ежемесячный розыгрыш за приглашённых друзей",
         prize_days=MONTHLY_PRIZE_DAYS,
         winners_count=MONTHLY_WINNERS,
         end_date=period_end,
@@ -135,8 +158,8 @@ async def ensure_monthly_giveaway(bot: Bot) -> dict:
     queued = await create_giveaway_notification_snapshot(giveaway_id)
     await _notify_admins(
         bot,
-        f"🎁 Создан ежемесячный конкурс приглашений <b>#{giveaway_id}</b>.\n"
-        f"Победителей: {MONTHLY_WINNERS} · каждому +{MONTHLY_PRIZE_DAYS} дней\n"
+        f"🎁 Создан ежемесячный розыгрыш <b>#{giveaway_id}</b>.\n"
+        f"Призовых мест: {MONTHLY_WINNERS} · награды: {', '.join(str(day) for day in MONTHLY_PRIZES)} дней\n"
         f"Период: {_moscow_date(period_start)} — {_moscow_date(period_end - 1)}\n"
         f"Уведомлений в очереди: {queued}.",
     )
@@ -152,12 +175,13 @@ async def _send_campaign_announcements(bot: Bot, giveaway: dict) -> None:
     link = f"https://t.me/{info.username}?start=gw_{giveaway['id']}"
     deadline = _moscow_date(int(giveaway["end_date"]) - 1)
     text = (
-        "<b>Приглашайте друзей — получайте дни VPN</b>\n\n"
-        f"До <b>{deadline}</b> приглашайте друзей по своей ссылке. Учитываются только те, "
-        "кто впервые запустил бота.\n\n"
-        f"{int(giveaway.get('winners_count') or MONTHLY_WINNERS)} участника с наибольшим числом приглашений "
-        f"получат по <b>+{int(giveaway.get('prize_days') or MONTHLY_PRIZE_DAYS)} дней VPN</b>. "
-        "Участие бесплатное, дни победителям начислит бот. Нажмите ниже, чтобы увидеть свою ссылку и прогресс."
+        f"<b>{escape(str(giveaway.get('title') or 'Розыгрыш ByMeVPN'))}</b>\n"
+        f"<b>{MONTHLY_WINNERS} призовых мест каждый месяц.</b>\n\n"
+        f"<blockquote>{_monthly_prize_lines()}</blockquote>\n\n"
+        "Приглашайте друзей. Учитываются только те, кто впервые запустил бота по вашей ссылке "
+        "и оформил подписку. Участие бесплатное.\n\n"
+        f"Приём до <b>{deadline}</b>. Итоги подведём автоматически и начислим дни VPN победителям.\n"
+        "Нажмите «Участвовать», чтобы увидеть свою ссылку и прогресс."
     )
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="🎉 Участвовать", url=link, style="primary")],
@@ -197,12 +221,16 @@ async def process_due_giveaways(bot: Bot) -> None:
             from subscription import deliver_key
             keys = await get_user_keys(user_id)
             latest = max(keys, key=lambda key: key.get("expiry", 0)) if keys else None
+            prize_days = _rank_prize_days(
+                reward.get("winner_rank"), reward["prize_days"],
+                str(reward.get("automation_key") or ""),
+            )
             success = await deliver_key(
                 bot=bot,
                 user_id=user_id,
                 chat_id=user_id,
                 config_name=f"ByMeVPN_{user_id}",
-                days=int(reward["prize_days"]),
+                days=int(prize_days),
                 limit_ip=latest.get("limit_ip", 2) if latest else 2,
                 is_paid=True,
                 amount=0,
@@ -223,10 +251,11 @@ async def process_due_giveaways(bot: Bot) -> None:
             if result["is_referral_contest"]:
                 winner_lines = "\n".join(
                     f"{winner['rank']}. <code>{winner['user_id']}</code> — "
-                    f"{winner['referral_count']} приглашённых, +{result['prize_days']} дней"
+                    f"{winner['referral_count']} оплат друзей, "
+                    f"+{_rank_prize_days(winner['rank'], result['prize_days'], result.get('automation_key', ''))} дней"
                     for winner in winners
                 )
-                detail = "Топ участников по приглашённым за месяц:"
+                detail = "Топ участников по оплатам приглашённых за месяц:"
             else:
                 winner_lines = "\n".join(f"• <code>{winner['user_id']}</code>" for winner in winners)
                 detail = f"Победителям начислено +{result['prize_days']} дней:"

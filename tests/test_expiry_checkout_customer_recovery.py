@@ -575,10 +575,11 @@ class PaymentProviderFailures(unittest.IsolatedAsyncioTestCase):
             )),
             patch("database.release_yookassa_checkout_attempt", new=AsyncMock()) as release,
             patch("handlers.buy.create_yookassa_payment", new=AsyncMock(side_effect=RuntimeError("network"))),
+            patch("handlers.buy.send_with_photo", new=AsyncMock()) as send,
         ):
             await cb_pay_yookassa(callback, object(), self.state())
         release.assert_awaited_once_with(123, "test-lease")
-        self.assertIn("Не удалось открыть оплату", callback.message.answer.await_args.args[0])
+        self.assertIn("Не удалось открыть оплату", send.await_args.args[2])
 
     async def test_crypto_invoice_never_shown_if_persistence_failed(self):
         from handlers.buy import cb_pay_crypto
@@ -590,8 +591,9 @@ class PaymentProviderFailures(unittest.IsolatedAsyncioTestCase):
             patch("handlers.buy.send_with_photo", new=AsyncMock()) as send,
         ):
             await cb_pay_crypto(callback, object(), self.state())
-        send.assert_not_awaited()
-        self.assertIn("Не удалось сохранить заказ", callback.message.answer.await_args.args[0])
+        send.assert_awaited_once()
+        self.assertIn("Не удалось сохранить заказ", send.await_args.args[2])
+        self.assertNotIn("https://pay.example/invoice", send.await_args.args[2])
 
 
 if __name__ == "__main__":

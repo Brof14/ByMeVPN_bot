@@ -220,17 +220,21 @@ class TestGiveawayAutomation(unittest.IsolatedAsyncioTestCase):
 
         giveaways = await database.get_all_giveaways()
         self.assertEqual(len(giveaways), 1)
-        self.assertEqual(giveaways[0]["prize_days"], 30)
-        self.assertEqual(giveaways[0]["winners_count"], 3)
+        self.assertEqual(giveaways[0]["prize_days"], 90)
+        self.assertEqual(giveaways[0]["winners_count"], 5)
         self.assertEqual(bot.send_message.await_count, 1)
         self.assertEqual(bot.send_message.await_args.args[0], 501)
         self.assertIn("Участвовать", bot.send_message.await_args.kwargs["reply_markup"].inline_keyboard[0][0].text)
         self.assertNotIn("YouTube", bot.send_message.await_args.args[1])
         self.assertNotIn("Instagram", bot.send_message.await_args.args[1])
-        self.assertIn("Участие бесплатное", bot.send_message.await_args.args[1])
-        self.assertIn("кто впервые запустил бота", bot.send_message.await_args.args[1])
-        self.assertIn("Нажмите ниже, чтобы увидеть свою ссылку и прогресс", bot.send_message.await_args.args[1])
-        self.assertIn("3 участника с наибольшим числом приглашений получат по <b>+30 дней VPN</b>", bot.send_message.await_args.args[1])
+        text = bot.send_message.await_args.args[1]
+        self.assertIn("Участие бесплатное", text)
+        self.assertIn("кто впервые запустил бота", text)
+        self.assertIn("и оформил подписку", text)
+        self.assertIn("Нажмите «Участвовать», чтобы увидеть свою ссылку и прогресс", text)
+        self.assertIn("5 призовых мест каждый месяц", text)
+        self.assertIn("1 место — 90 дней VPN", text)
+        self.assertIn("5 место — 15 дней VPN", text)
 
     async def test_promotion_skips_active_paying_customers_without_referral_interest(self):
         # Already paying users without recent referral activity should not
@@ -289,8 +293,8 @@ class TestGiveawayAutomation(unittest.IsolatedAsyncioTestCase):
         with patch("giveaway_automation._notify_admins", new=AsyncMock()):
             updated = await ensure_monthly_giveaway(SimpleNamespace())
 
-        self.assertEqual(updated["winners_count"], 3)
-        self.assertEqual(updated["prize_days"], 30)
+        self.assertEqual(updated["winners_count"], 5)
+        self.assertEqual(updated["prize_days"], 90)
         self.assertEqual(updated["period_start"], period_start)
         self.assertEqual(updated["end_date"], period_end)
         self.assertEqual(await database.get_pending_giveaway_notifications(giveaway_id), [])
@@ -339,8 +343,8 @@ class TestGiveawayAutomation(unittest.IsolatedAsyncioTestCase):
     async def test_monthly_contest_qualifies_on_one_referral_and_ranks_top_three(self):
         now = int(time.time())
         giveaway_id = await database.create_giveaway(
-            title="Monthly contest", description="test", prize_days=30,
-            winners_count=3, end_date=now + 60, period_start=now - 86400,
+            title="Monthly contest", description="test", prize_days=90,
+            winners_count=5, end_date=now + 60, period_start=now - 86400,
             automation_key="auto-monthly-test",
         )
         referral_counts = {801: 4, 802: 3, 803: 2, 804: 1, 805: 0}
@@ -353,6 +357,11 @@ class TestGiveawayAutomation(unittest.IsolatedAsyncioTestCase):
                 await database.set_referrer(referred_id, user_id)
                 db = await database.get_db()
                 await db.execute("UPDATE referrals SET created=? WHERE referred_id=?", (now - 10, referred_id))
+                await db.execute(
+                    "INSERT INTO payments(user_id,amount,currency,method,days,created,status)"
+                    " VALUES(?,?,?,?,?,?,?)",
+                    (referred_id, 89, "RUB", "yookassa", 30, now - 5, "success"),
+                )
                 await db.commit()
 
         # Historical inconsistent rows must not qualify a different inviter.
@@ -371,7 +380,17 @@ class TestGiveawayAutomation(unittest.IsolatedAsyncioTestCase):
         await db.execute("UPDATE giveaways SET end_date=? WHERE id=?", (now - 1, giveaway_id))
         await db.commit()
         winners = await database.pick_giveaway_winners(giveaway_id)
-        self.assertEqual(set(winners), {801, 802, 803})
+        self.assertEqual(set(winners), {801, 802, 803, 804})
         winner_data = await database.get_unrewarded_giveaway_winners(retry_after_seconds=0)
-        self.assertEqual({row["user_id"] for row in winner_data}, {801, 802, 803})
+        from giveaway_automation import _rank_prize_days
+        by_user = {row["user_id"]: row for row in winner_data}
+        self.assertEqual(set(by_user), {801, 802, 803, 804})
+        expected_days = {801: 90, 802: 60, 803: 45, 804: 30}
+        for user_id, days in expected_days.items():
+            row = by_user[user_id]
+            self.assertEqual(row["winner_rank"], user_id - 800)
+            self.assertEqual(
+                _rank_prize_days(row["winner_rank"], row["prize_days"], row["automation_key"]),
+                days,
+            )
 

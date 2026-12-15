@@ -11,6 +11,9 @@ from config import APP_PUBLIC_URL
 
 _SUPPORT_URL = "https://t.me/ByMeVPNSupportBot"
 
+# Compact device labels: the middle tier keeps its word and fits a phone screen.
+_DEVICE_BUTTON_LABELS = {2: "2", 5: "5 устройств", 10: "10"}
+
 
 def _customer_menu(*, has_subscription: bool, trial_used: bool) -> InlineKeyboardMarkup:
     """One dominant action per home state; secondary navigation stays neutral."""
@@ -190,7 +193,7 @@ def checkout_device_kb(
     kb = InlineKeyboardBuilder()
     device_buttons = {
         count: InlineKeyboardButton(
-            text={2: "2 устройства", 5: "5 устройств", 10: "10 устройств"}[count],
+            text=_DEVICE_BUTTON_LABELS[count],
             callback_data=f"tariff_{int(months)}_{count}",
         )
         for count in (2, 5, 10)
@@ -231,7 +234,7 @@ def payment_provider_kb(
     kb = InlineKeyboardBuilder()
     kb.row(*[
         InlineKeyboardButton(
-            text={2: "2 устройства", 5: "5 устройств", 10: "10 устройств"}[count],
+            text=_DEVICE_BUTTON_LABELS[count],
             callback_data=f"tariff_{int(months)}_{count}",
         )
         for count in (2, 5, 10)
@@ -266,7 +269,7 @@ def payment_kb(
     kb = InlineKeyboardBuilder()
     kb.row(*[
         InlineKeyboardButton(
-            text={2: "2 устройства", 5: "5 устройств", 10: "10 устройств"}[count],
+            text=_DEVICE_BUTTON_LABELS[count],
             callback_data=f"tariff_{int(months)}_{count}",
         )
         for count in (2, 5, 10)

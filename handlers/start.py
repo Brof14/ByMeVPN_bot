@@ -585,35 +585,20 @@ async def cmd_start(
                 referral_link = f"https://t.me/{bot_info.username}?start={user_id}"
                 share_url = "https://t.me/share/url?" + urlencode({
                     "url": referral_link,
-                    "text": "Участвуй в ежемесячном конкурсе ByMeVPN: пригласи друзей и выиграй дни VPN.",
+                    "text": "Розыгрыш ByMeVPN: приглашай друзей и выигрывай до 90 дней VPN.",
                 })
                 invite_kb = InlineKeyboardMarkup(inline_keyboard=[[
-                    InlineKeyboardButton(text="🤝 Пригласить друга", url=share_url, )
+                    InlineKeyboardButton(text="Пригласить друга", url=share_url, style="primary")
                 ]])
 
                 referral_count = status["referral_count"]
                 from giveaway_automation import format_giveaway_terms
                 terms = format_giveaway_terms(contest)
-                if status["qualified"]:
-                    entry_text = (
-                        "✅ <b>Участие подтверждено</b>" if not already_joined
-                        else "✅ <b>Вы участвуете</b>"
-                    )
-                    text = (
-                        f"{entry_text} в ежемесячном конкурсе.\n"
-                        f"Приглашённых в зачёте: <b>{referral_count}</b>.\n\n{terms}"
-                    )
-                else:
-                    pending_intro = (
-                        "📝 <b>Заявка уже сохранена</b>\n\n"
-                        if already_joined else
-                        "📝 <b>Заявка сохранена</b>\n\n"
-                    )
-                    text = pending_intro + (
-                        f"Приглашённых в зачёте: <b>{referral_count}</b>.\n"
-                        "Следующий шаг: пригласите минимум одного нового пользователя. Он попадёт в зачёт, когда впервые запустит бота по вашей ссылке.\n\n"
-                        f"{terms}"
-                    )
+                text = (
+                    f"<b>{escape(str(contest.get('title') or 'Розыгрыш ByMeVPN'))}</b>\n\n"
+                    f"<blockquote>Друзей с подпиской: <b>{referral_count}</b></blockquote>\n\n"
+                    f"{terms}"
+                )
                 await message.answer(text, parse_mode="HTML", reply_markup=invite_kb)
                 return
             except Exception as e:
@@ -678,15 +663,16 @@ async def cmd_start(
     # Не удаляем сообщения после /start, чтобы избежать бесконечной кнопки Старт
 
 
-async def _trial_feedback(callback: CallbackQuery, message: str) -> None:
-    """Every trial outcome retains a direct recovery route."""
-    await callback.message.answer(
-        message,
-        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+async def _trial_feedback(bot: Bot, callback: CallbackQuery, message: str) -> None:
+    """Every trial outcome edits the current screen and keeps a recovery route."""
+    await send_with_photo(
+        bot, callback, message,
+        InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="Подписка", callback_data="my_keys")],
             [InlineKeyboardButton(text="Тарифы", callback_data="buy_vpn")],
             [InlineKeyboardButton(text="Поддержка", url=support_url())],
         ]),
+        photo=MENU,
     )
 
 
@@ -706,24 +692,24 @@ async def _start_free_trial(bot: Bot, callback: CallbackQuery, ref_id: int | Non
     )
     if any(isinstance(value, Exception) for value in eligibility):
         logger.warning("Free trial eligibility lookup failed (%s)", user_id)
-        await _trial_feedback(callback,
+        await _trial_feedback(bot, callback,
             "Не удалось проверить доступность пробного периода. Попробуйте позже или напишите в поддержку."
         )
         return
     trial_used, ever_had_key, user_keys, active_subscription = eligibility
     if trial_used:
-        await _trial_feedback(callback, 
+        await _trial_feedback(bot, callback, 
             "Пробный период уже использован. Выберите тариф, чтобы продолжить пользоваться ByMeVPN."
         )
         return
     if ever_had_key or user_keys:
-        await _trial_feedback(callback, 
+        await _trial_feedback(bot, callback, 
             "Пробный период доступен только новым аккаунтам без ранее оформленной подписки. "
             "Выберите тариф для продления."
         )
         return
     if active_subscription:
-        await _trial_feedback(callback, 
+        await _trial_feedback(bot, callback, 
             "У вас уже есть активная подписка. Откройте раздел «Подписка», чтобы посмотреть доступ."
         )
         return
@@ -733,12 +719,12 @@ async def _start_free_trial(bot: Bot, callback: CallbackQuery, ref_id: int | Non
         panel_client = await get_xui_client_details(user_id, strict=True)
     except Exception as exc:
         logger.warning("Free trial eligibility check failed (%s)", type(exc).__name__)
-        await _trial_feedback(callback, 
+        await _trial_feedback(bot, callback, 
             "Не удалось проверить доступность пробного периода. Попробуйте позже или напишите в поддержку."
         )
         return
     if panel_client and not _panel_client_is_expired(panel_client):
-        await _trial_feedback(callback, 
+        await _trial_feedback(bot, callback, 
             "Не удалось подтвердить отсутствие действующего доступа. Пробный период не списан; попробуйте позже."
         )
         return
@@ -746,7 +732,7 @@ async def _start_free_trial(bot: Bot, callback: CallbackQuery, ref_id: int | Non
     pending = await get_trial_claim_reservation(user_id)
     if pending:
         if int(time.time()) - int(pending.get("created_at") or 0) < 120:
-            await _trial_feedback(callback, 
+            await _trial_feedback(bot, callback, 
                 "Пробный период уже проверяется. Обновите статус через минуту."
             )
             return
@@ -760,21 +746,21 @@ async def _start_free_trial(bot: Bot, callback: CallbackQuery, ref_id: int | Non
                         and int(panel_devices.get("limit_ip") or 0) == 0
                         and isinstance(panel_devices.get("devices"), list)):
                     await complete_trial_claim(user_id, pending["claim_id"])
-                await _trial_feedback(callback, 
+                await _trial_feedback(bot, callback, 
                     "Для аккаунта уже найдена активная подписка. Откройте приложение и обновите её статус."
                 )
                 return
             await release_trial_claim(user_id, pending["claim_id"])
         except Exception as exc:
             logger.warning("Free trial reservation reconciliation failed (%s)", type(exc).__name__)
-            await _trial_feedback(callback, 
+            await _trial_feedback(bot, callback, 
                 "Не удалось проверить предыдущую попытку. Попробуйте позже или напишите в поддержку."
             )
             return
 
     claim_id = await reserve_trial_claim(user_id)
     if not claim_id:
-        await _trial_feedback(callback, 
+        await _trial_feedback(bot, callback, 
             "Пробный период уже использован или его активация ещё проверяется."
         )
         return
@@ -798,7 +784,7 @@ async def _start_free_trial(bot: Bot, callback: CallbackQuery, ref_id: int | Non
         )
     except Exception as exc:
         logger.error("Free trial provisioning failed (%s)", type(exc).__name__)
-        await _trial_feedback(callback, 
+        await _trial_feedback(bot, callback, 
             "Не удалось подключить пробный период. Напишите в поддержку — поможем."
         )
         return
@@ -826,7 +812,7 @@ async def _start_free_trial(bot: Bot, callback: CallbackQuery, ref_id: int | Non
             raise RuntimeError("Trial reservation could not be completed")
     except Exception as exc:
         logger.warning("Free trial panel confirmation failed (%s)", type(exc).__name__)
-        await _trial_feedback(callback, 
+        await _trial_feedback(bot, callback, 
             "Пробный период создан, но проверка доступа ещё не завершена. Обновите статус позже."
         )
         return
@@ -893,11 +879,13 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "<b>О сервисе ByMeVPN</b>\n"
-        "VPN для телефона и компьютера. Подписка управляется через Telegram.\n\n"
+        "Быстрый VPN для телефона и компьютера — в одно касание.\n\n"
         "<blockquote>Безлимитный трафик\n"
-        "От 2 до 10 устройств\n"
-        "Оплата: ЮKassa, Telegram Stars или CryptoBot</blockquote>\n"
-        "Приложения: Android и Windows. Для других устройств — инструкции в разделе «Подписка»."
+        "Стабильное подключение 24/7\n"
+        "Подписка в Telegram — без лишних настроек</blockquote>\n"
+        "<b>3 дня бесплатно</b> — без карты и обязательств.\n\n"
+        "Приложения для Android и Windows. Для iPhone, iPad, Mac и Linux — "
+        "простые инструкции в разделе «Подписка»."
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -932,16 +920,17 @@ async def cb_support(callback: CallbackQuery, bot: Bot):
 
 
 @router.callback_query(F.data.in_({"support_faq", "faq"}))
-async def cb_legacy_faq(callback: CallbackQuery):
+async def cb_legacy_faq(callback: CallbackQuery, bot: Bot | None = None):
     """Old FAQ callbacks now go straight to support instead of opening FAQ screens."""
     await safe_answer(callback)
-    await callback.message.answer(
-        "<b>Поддержка ByMeVPN</b>\n\nОпишите вопрос в поддержке — ответим и поможем.",
-        parse_mode="HTML",
-        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="Открыть поддержку", url=support_url(), style="primary")],
-        ]),
-    )
+    text = "<b>Поддержка ByMeVPN</b>\n\nОпишите вопрос в поддержке — ответим и поможем."
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Открыть поддержку", url=support_url(), style="primary")],
+    ])
+    if bot is not None:
+        await send_with_photo(bot, callback, text, keyboard, photo=SUPPORT)
+    else:
+        await callback.message.answer(text, parse_mode="HTML", reply_markup=keyboard)
 
 
 @router.callback_query(F.data == "winback_feedback")
@@ -1039,28 +1028,86 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
                 text="Подписаться на канал", url=CHANNEL_BONUS_URL, style="primary",
             ),
         ]]
-        channel_title = "Подпишитесь на канал — после проверки начислим 15 дней. При отписке бонус отменим."
+        channel_title = "Подпишитесь на канал — начислим 15 дней VPN. Пока вы подписаны, бонус остаётся с вами."
         channel_state = "Не подключён"
 
     text = (
         "<b>Бесплатные дни</b>\n"
         "Получайте дни VPN бесплатно — без оплаты.\n\n"
-        "<b>Канал ByMeVPN</b>\n"
+        "<b>Канал ByMeVPN · +15 дней</b>\n"
         f"<blockquote>{channel_title}</blockquote>\n"
         f"Статус: {channel_state}\n\n"
-        "<b>Друг</b>\n"
-        "<blockquote>+15 дней за каждого нового пользователя, который впервые запустит бота по вашей ссылке.\n"
-        "50% с первой полноценной оплаты друга в рублях.</blockquote>\n"
-        "Пробник и Telegram Stars не учитываются.\n\n"
-        "<b>Реклама</b>\n"
-        "<blockquote>От 1 месяца VPN за пост о ByMeVPN в вашем Telegram-канале. "
-        "Бонус зависит от числа подписчиков.</blockquote>"
+        "<b>Приглашайте друзей · +15 дней за друга</b>\n"
+        "<blockquote>Пригласите друга по своей ссылке: он получит 3 дня бесплатно, вы — +15 дней.\n"
+        "50% с первой оплаты друга — на ваш баланс.</blockquote>\n"
+        "<b>Реклама · до 1 года VPN</b>\n"
+        "<blockquote>Разместите пост о ByMeVPN в своём Telegram-канале "
+        "и получите бесплатную подписку до 1 года.</blockquote>"
     )
-    kb = InlineKeyboardMarkup(inline_keyboard=[
+    rows = [
         *reward_rows,
         [InlineKeyboardButton(text="Пригласить друга", callback_data="partner")],
         [InlineKeyboardButton(text="Бонус за рекламу", callback_data="ad_program")],
-        [InlineKeyboardButton(text="← Назад", callback_data="back_to_menu")],
+    ]
+    try:
+        from database import get_active_automated_giveaway
+        active_giveaway = await get_active_automated_giveaway()
+    except Exception:
+        active_giveaway = None
+    if active_giveaway:
+        rows.insert(0, [InlineKeyboardButton(
+            text="Розыгрыш · 5 мест", callback_data=f"giveaway_info:{active_giveaway['id']}",
+            style="primary",
+        )])
+    rows.append([InlineKeyboardButton(text="← Назад", callback_data="back_to_menu")])
+    kb = InlineKeyboardMarkup(inline_keyboard=rows)
+    await send_with_photo(bot, callback, text, kb, photo=FREE_VPN)
+
+
+@router.callback_query(F.data.startswith("giveaway_info:"))
+async def cb_giveaway_info(callback: CallbackQuery, bot: Bot):
+    """Open the monthly referral contest from the «Бесплатные дни» hub."""
+    await safe_answer(callback)
+    try:
+        gw_id = int(callback.data.split(":", 1)[1])
+    except (IndexError, ValueError):
+        await send_with_photo(bot, callback, "Розыгрыш не найден.", back_to_menu(), photo=MENU)
+        return
+    from database import get_giveaway_by_id, get_giveaway_entry_status, join_giveaway
+    from giveaway_automation import format_giveaway_terms
+    user_id = callback.from_user.id
+    contest = await get_giveaway_by_id(gw_id)
+    status = await get_giveaway_entry_status(gw_id, user_id) if contest else None
+    if not contest or not status:
+        await send_with_photo(bot, callback, "Розыгрыш не найден.", back_to_menu(), photo=MENU)
+        return
+    if not status["is_open"]:
+        await send_with_photo(
+            bot, callback,
+            "<b>Розыгрыш завершён</b>\n\nИтоги уже подведены. Новый розыгрыш стартует в начале месяца.",
+            InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="← Назад", callback_data="free_vpn")],
+            ]),
+            photo=MENU,
+        )
+        return
+    if not status["joined"]:
+        await join_giveaway(gw_id, user_id)
+        status = await get_giveaway_entry_status(gw_id, user_id) or status
+    bot_info = await get_cached_bot_info(bot)
+    referral_link = f"https://t.me/{bot_info.username}?start={user_id}"
+    share_url = "https://t.me/share/url?" + urlencode({
+        "url": referral_link,
+        "text": "Розыгрыш ByMeVPN: приглашай друзей и выигрывай до 90 дней VPN.",
+    })
+    text = (
+        f"<b>{escape(str(contest.get('title') or 'Розыгрыш ByMeVPN'))}</b>\n\n"
+        f"<blockquote>Друзей с подпиской: <b>{status['referral_count']}</b></blockquote>\n\n"
+        f"{format_giveaway_terms(contest)}"
+    )
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Пригласить друга", url=share_url, style="primary")],
+        [InlineKeyboardButton(text="← Назад", callback_data="free_vpn")],
     ])
     await send_with_photo(bot, callback, text, kb, photo=FREE_VPN)
 

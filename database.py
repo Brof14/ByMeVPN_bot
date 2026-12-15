@@ -6690,11 +6690,6 @@ async def get_due_checkout_recovery_candidates(
             SELECT 1 FROM keys k
             WHERE k.user_id=d.user_id AND k.expiry>?
           )
-          AND EXISTS (
-            SELECT 1 FROM analytics_events e
-            WHERE e.user_id=d.user_id AND e.event_type='checkout_started'
-              AND e.timestamp>=d.updated_at
-          )
           AND NOT EXISTS (
             SELECT 1 FROM payments p
             WHERE p.user_id=d.user_id AND p.status='success'
@@ -6755,8 +6750,6 @@ async def claim_checkout_recovery_delivery(
                 """SELECT
                     EXISTS(SELECT 1 FROM users WHERE user_id=? AND COALESCE(is_banned,0)=0),
                     EXISTS(SELECT 1 FROM checkout_drafts WHERE user_id=? AND updated_at=?),
-                    EXISTS(SELECT 1 FROM analytics_events
-                           WHERE user_id=? AND event_type='checkout_started' AND timestamp>=?),
                     EXISTS(SELECT 1 FROM keys WHERE user_id=? AND expiry>?),
                     EXISTS(SELECT 1 FROM payments
                            WHERE user_id=? AND status='success' AND amount>0 AND created>=?),
@@ -6764,7 +6757,6 @@ async def claim_checkout_recovery_delivery(
                     EXISTS(SELECT 1 FROM crypto_pending WHERE user_id=? AND created>=?)""",
                 (
                     user_id, user_id, checkout_updated_at,
-                    user_id, checkout_updated_at,
                     user_id, clock,
                     user_id, checkout_updated_at,
                     user_id, checkout_updated_at,
@@ -6777,7 +6769,7 @@ async def claim_checkout_recovery_delivery(
                 or not guard_row
                 or not bool(guard_row[0])
                 or not bool(guard_row[1])
-                or not bool(guard_row[2])
+                or bool(guard_row[2])
                 or any(bool(value) for value in guard_row[3:])
             ):
                 await db.rollback()
@@ -7139,7 +7131,7 @@ async def get_giveaway_by_id(giveaway_id: int) -> dict | None:
     """Get a giveaway by ID."""
     db = await get_db()
     cur = await db.execute(
-        "SELECT id, title, description, prize_days, winners_count, end_date, is_active, created_at, period_start FROM giveaways WHERE id = ?",
+        "SELECT id, title, description, prize_days, winners_count, end_date, is_active, created_at, period_start, automation_key FROM giveaways WHERE id = ?",
         (giveaway_id,)
     )
     row = await cur.fetchone()
@@ -7149,6 +7141,7 @@ async def get_giveaway_by_id(giveaway_id: int) -> dict | None:
         "id": row[0], "title": row[1], "description": row[2], "prize_days": row[3],
         "winners_count": row[4], "winner_count": row[4], "end_date": row[5], "end_time": row[5],
         "is_active": row[6], "created_at": row[7], "period_start": row[8],
+        "automation_key": str(row[9] or ""),
     }
 
 
@@ -7579,7 +7572,7 @@ async def join_giveaway(giveaway_id: int, user_id: int) -> bool:
 
 
 async def get_giveaway_entry_status(giveaway_id: int, user_id: int) -> dict | None:
-    """Return contest state, entry state and valid referrals for the campaign period."""
+    """Return contest state, entry state and paid referrals for the campaign period."""
     db = await get_db()
     cur = await db.execute(
         """SELECT g.is_active, g.end_date, COALESCE(g.period_start,g.created_at),
@@ -7587,7 +7580,10 @@ async def get_giveaway_entry_status(giveaway_id: int, user_id: int) -> dict | No
         (SELECT COUNT(*) FROM referrals r
           JOIN users u ON u.user_id=r.referred_id AND u.referrer_id=r.referrer_id
           WHERE r.referrer_id=?
-          AND r.created>=COALESCE(g.period_start,g.created_at) AND r.created<g.end_date)
+          AND r.created>=COALESCE(g.period_start,g.created_at) AND r.created<g.end_date
+          AND EXISTS (SELECT 1 FROM payments p
+            WHERE p.user_id=r.referred_id AND p.status='success'
+              AND p.amount>0 AND p.method!='trial' AND p.created>=r.created))
         FROM giveaways g WHERE g.id=?""",
         (user_id, user_id, giveaway_id),
     )
@@ -7776,7 +7772,8 @@ async def get_unrewarded_giveaway_winners(retry_after_seconds: int = 900) -> lis
     db = await get_db()
     now = int(time.time())
     cur = await db.execute(
-        """SELECT g.id, g.title, g.prize_days, p.user_id, p.winner_rank, p.referral_count FROM giveaway_participants p
+        """SELECT g.id, g.title, g.prize_days, p.user_id, p.winner_rank, p.referral_count, g.automation_key
+        FROM giveaway_participants p
         JOIN giveaways g ON g.id=p.giveaway_id
         WHERE p.is_winner=1 AND p.rewarded_at IS NULL
           AND g.drawn_at IS NOT NULL
@@ -7786,7 +7783,7 @@ async def get_unrewarded_giveaway_winners(retry_after_seconds: int = 900) -> lis
     )
     return [
         {"giveaway_id": r[0], "title": r[1], "prize_days": r[2], "user_id": r[3],
-         "winner_rank": r[4], "referral_count": r[5]}
+         "winner_rank": r[4], "referral_count": r[5], "automation_key": r[6]}
         for r in await cur.fetchall()
     ]
 
@@ -7825,6 +7822,7 @@ async def get_giveaways_ready_to_report() -> list[dict]:
         winner_rows = await winners_cur.fetchall()
         out.append({
             "id": row[0], "title": row[1], "prize_days": row[2],
+            "automation_key": str(row[3] or ""),
             "is_referral_contest": bool(row[3] and str(row[3]).startswith("auto-monthly-")),
             "winners": [
                 {"user_id": winner[0], "rank": winner[1], "referral_count": winner[2]}
@@ -7886,7 +7884,10 @@ async def pick_giveaway_winners(giveaway_id: int) -> list[int]:
                 count_cur = await db.execute(
                     "SELECT COUNT(*) FROM referrals r "
                     "JOIN users u ON u.user_id=r.referred_id AND u.referrer_id=r.referrer_id "
-                    "WHERE r.referrer_id=? AND r.created>=? AND r.created<?",
+                    "WHERE r.referrer_id=? AND r.created>=? AND r.created<? "
+                    "AND EXISTS (SELECT 1 FROM payments p "
+                    "WHERE p.user_id=r.referred_id AND p.status='success' "
+                    "AND p.amount>0 AND p.method!='trial' AND p.created>=r.created)",
                     (uid, int(g_row[5]), int(g_row[2])),
                 )
                 count = int((await count_cur.fetchone())[0] or 0)

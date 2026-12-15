@@ -1086,7 +1086,7 @@ async def cmd_unsubscribe(message: Message, bot: Bot):
 # Legacy connection buttons now open the website connection page.
 # ---------------------------------------------------------------------------
 
-async def _open_connect_page(callback: CallbackQuery, key_id: int | None = None) -> None:
+async def _open_connect_page(callback: CallbackQuery, key_id: int | None = None, bot: Bot | None = None) -> None:
     user_id = callback.from_user.id
     if key_id is not None:
         key = await get_key_by_id(key_id)
@@ -1121,32 +1121,35 @@ async def _open_connect_page(callback: CallbackQuery, key_id: int | None = None)
     # external URLs with URL_INVALID. Open the HTTPS page through a normal URL
     # button in a follow-up message instead.
     await callback.answer()
-    if callback.message:
+    markup = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Подключить VPN", url=url, style="primary")],
+        *(
+            [[InlineKeyboardButton(text="TikTok на iPhone", callback_data=f"key_tiktok:{int(key['id'])}")]]
+            if key and int(key.get("expiry") or 0) > int(time.time()) else []
+        ),
+    ])
+    if bot is not None:
+        await send_with_photo(bot, callback, "<b>Подключение VPN</b>\n\nНажмите кнопку ниже, чтобы открыть страницу подключения.", markup, photo=KEY)
+    elif callback.message:
         await callback.message.answer(
             "Откройте страницу подключения:",
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="Подключить VPN", url=url, style="primary")],
-                *(
-                    [[InlineKeyboardButton(text="TikTok на iPhone", callback_data=f"key_tiktok:{int(key['id'])}")]]
-                    if key and int(key.get("expiry") or 0) > int(time.time()) else []
-                ),
-            ]),
+            reply_markup=markup,
         )
 
 
 @router.callback_query(F.data == "connection_guide")
-async def cb_open_connect_page(callback: CallbackQuery):
-    await _open_connect_page(callback)
+async def cb_open_connect_page(callback: CallbackQuery, bot: Bot):
+    await _open_connect_page(callback, bot=bot)
 
 
 @router.callback_query(F.data.startswith("key_instructions:"))
-async def cb_legacy_connect_button(callback: CallbackQuery):
+async def cb_legacy_connect_button(callback: CallbackQuery, bot: Bot):
     try:
         key_id = int(callback.data.split(":", 1)[1])
     except (IndexError, ValueError):
         await callback.answer("Подписка не найдена.", show_alert=True)
         return
-    await _open_connect_page(callback, key_id)
+    await _open_connect_page(callback, key_id, bot=bot)
 
 
 @router.callback_query(F.data.startswith("key_tiktok:"))
@@ -1425,7 +1428,6 @@ async def cb_ref_bonus_activate(callback: CallbackQuery):
     """Explain that old paid-referral day-bonus buttons are no longer valid."""
     await safe_answer(callback, "Это предложение больше не действует.", alert=True)
     await callback.message.answer(
-        "В партнёрской программе действует +15 дней за каждого нового пользователя, "
-        "который впервые запустит бота по вашей ссылке, и 50% с оплат друзей в рублях. "
-        "Telegram Stars не учитываются."
+        "В партнёрской программе действует +15 дней за каждого друга, "
+        "который впервые запустит бота по вашей ссылке, и 50% с его первой оплаты."
     )

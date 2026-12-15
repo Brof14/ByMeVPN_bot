@@ -34,7 +34,7 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(any("⭐" in button.text for button in buttons(kb)))
         self.assertEqual(
             [button.text for button in buttons(kb) if (button.callback_data or "").startswith("tariff_")],
-            ["2 устройства", "5 устройств", "10 устройств"],
+            ["2", "5 устройств", "10"],
         )
 
     def test_device_chooser_has_no_checkmarks_and_stars_has_no_duplicate_star(self):
@@ -93,15 +93,36 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch("database.log_analytics_event", new=AsyncMock()),
             patch("database.get_channel_subscription_bonus_status", new=AsyncMock(return_value=None)),
+            patch("database.get_active_automated_giveaway", new=AsyncMock(return_value=None)),
             patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
         ):
             await _render_free_vpn(callback, object())
         text = send.await_args.args[2]
-        for heading in ("<b>Канал ByMeVPN</b>", "<b>Друг</b>", "<b>Реклама</b>"):
+        for heading in ("<b>Канал ByMeVPN · +15 дней</b>", "<b>Приглашайте друзей · +15 дней за друга</b>", "<b>Реклама · до 1 года VPN</b>"):
             self.assertIn(heading, text)
         self.assertGreaterEqual(text.count("<blockquote>"), 3)
-        self.assertIn("Пробник и Telegram Stars не учитываются.", text)
+        self.assertNotIn("Пробник", text)
+        self.assertNotIn("Telegram Stars", text)
+        self.assertNotIn("зависит от числа подписчиков", text)
+        self.assertNotIn("От 1 месяца", text)
+        self.assertIn("до 1 года", text)
         self.assertLessEqual(len(text), 1024)
+
+    async def test_about_uses_benefits_without_provider_list_or_device_range(self):
+        from handlers.start import cb_about
+
+        callback = SimpleNamespace(from_user=SimpleNamespace(id=123))
+        with (
+            patch("handlers.start.safe_answer", new=AsyncMock()),
+            patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
+        ):
+            await cb_about(callback, object())
+        text = send.await_args.args[2]
+        self.assertIn("Быстрый VPN для телефона и компьютера", text)
+        self.assertIn("3 дня бесплатно", text)
+        self.assertNotIn("Telegram Stars", text)
+        self.assertNotIn("CryptoBot", text)
+        self.assertNotIn("От 2 до 10 устройств", text)
 
     async def test_balance_screen_hides_payout_history_until_first_payout(self):
         from handlers.partner import cb_partner_withdraw

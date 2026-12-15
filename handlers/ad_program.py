@@ -183,7 +183,7 @@ async def cb_ad_program(callback: CallbackQuery, bot: Bot, state: FSMContext):
         "3. Бонус начисляется после проверки.</blockquote>\n\n"
         "<b>Условия</b>\n"
         "<blockquote>Пост должен оставаться в канале 30 дней.\n"
-        "Размер бонуса зависит от числа подписчиков — от 1 до 12 месяцев.</blockquote>"
+        "Бонус — до 1 года VPN.</blockquote>"
     )
     try:
         applications = await get_user_ad_applications(user_id)
@@ -208,7 +208,7 @@ async def cb_ad_bonus_tiers(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "<b>Размер бонуса</b>\n"
-        "Чем больше подписчиков в канале, тем дольше подписка VPN.\n\n"
+        "Выберите срок подписки под ваш канал.\n\n"
         "<blockquote>"
         f"{_bonus_tier_lines()}"
         "</blockquote>\n\n"

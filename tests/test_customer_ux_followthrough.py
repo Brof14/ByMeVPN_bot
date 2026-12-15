@@ -101,6 +101,7 @@ class CustomerUxFollowthroughTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch("database.log_analytics_event", new=AsyncMock()),
             patch("database.get_channel_subscription_bonus_status", new=AsyncMock(return_value="reserved")),
+            patch("database.get_active_automated_giveaway", new=AsyncMock(return_value=None)),
             patch("handlers.start.send_with_photo", new=AsyncMock()) as sent,
         ):
             await _render_free_vpn(self.callback(), object())
@@ -114,6 +115,7 @@ class CustomerUxFollowthroughTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch("database.log_analytics_event", new=AsyncMock()),
             patch("database.get_channel_subscription_bonus_status", new=AsyncMock(return_value="awarded")),
+            patch("database.get_active_automated_giveaway", new=AsyncMock(return_value=None)),
             patch("handlers.start.get_user_keys", new=AsyncMock(return_value=[{
                 "expiry": int(time.time()) + 15 * 86400,
             }])),

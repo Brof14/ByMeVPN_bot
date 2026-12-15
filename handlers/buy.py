@@ -49,26 +49,32 @@ router = Router()
 _stars_payment_locks: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
 
 
-async def _block_unresolved_access_payment(callback: CallbackQuery) -> bool:
+async def _block_unresolved_access_payment(callback: CallbackQuery, bot: Bot | None = None) -> bool:
     """Prevent checkout when paid access is unresolved or legacy keys conflict."""
+    async def show(text: str, markup: InlineKeyboardMarkup) -> None:
+        if bot is not None:
+            await send_with_photo(bot, callback, text, markup, photo=PAYMENT)
+        else:
+            await callback.message.answer(text, parse_mode="HTML", reply_markup=markup)
+
     from database import get_user_keys
     try:
         keys = await get_user_keys(callback.from_user.id)
         if sum(int(key.get("expiry") or 0) > int(time.time()) for key in keys) > 1:
-            await callback.message.answer(
+            await show(
                 "<b>Подписка требует проверки</b>\n\n"
                 "Обнаружены повторяющиеся записи действующего доступа. "
                 "Не оплачивайте повторно: поддержка проверит оплаченный срок.",
-                parse_mode="HTML",
-                reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+                InlineKeyboardMarkup(inline_keyboard=[[
                     InlineKeyboardButton(text="Поддержка", url=support_url("subscription")),
                 ]]),
             )
             return True
     except Exception:
         logger.exception("Cannot verify single-active-subscription safety before checkout")
-        await callback.message.answer(
+        await show(
             "Не удалось безопасно проверить подписку. Повторите попытку позже.",
+            None,
         )
         return True
     from billing_incidents import has_unresolved_access_delivery
@@ -79,10 +85,9 @@ async def _block_unresolved_access_payment(callback: CallbackQuery) -> bool:
         unresolved = True
     if not unresolved:
         return False
-    await callback.message.answer(
+    await show(
         "<b>Предыдущая оплата проверяется</b>\n\nПовторно платить не нужно. Мы проверим выдачу доступа; по срочным вопросам напишите в поддержку.",
-        parse_mode="HTML",
-        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardMarkup(inline_keyboard=[[
             InlineKeyboardButton(text="Поддержка", url=support_url("payment"))
         ]]),
     )
@@ -239,7 +244,7 @@ async def cb_enter_promo(callback: CallbackQuery, bot: Bot, state: FSMContext):
 @router.callback_query(F.data == "buy_vpn")
 async def cb_buy_vpn(callback: CallbackQuery, bot: Bot, state: FSMContext):
     await safe_answer(callback)
-    if await _block_unresolved_access_payment(callback):
+    if await _block_unresolved_access_payment(callback, bot):
         return
     await state.set_state(BuyFlow.choosing_period)
     
@@ -299,7 +304,7 @@ async def cb_select_devtier(callback: CallbackQuery, bot: Bot, state: FSMContext
 @router.callback_query(F.data.startswith("tariff_"))
 async def cb_select_tariff(callback: CallbackQuery, bot: Bot, state: FSMContext):
     await safe_answer(callback)
-    if await _block_unresolved_access_payment(callback):
+    if await _block_unresolved_access_payment(callback, bot):
         return
     parts = callback.data.split("_")
     months = int(parts[1])
@@ -686,7 +691,7 @@ async def _checkout_provider_urls(user_id: int, state: FSMContext, view: dict) -
 async def cb_checkout_payment(callback: CallbackQuery, bot: Bot, state: FSMContext):
     """Refresh the one-screen checkout; invoices are created only after provider selection."""
     await safe_answer(callback)
-    if await _block_unresolved_access_payment(callback):
+    if await _block_unresolved_access_payment(callback, bot):
         return
     params = await _get_checkout_params(state, callback.from_user.id)
     if not params:
@@ -809,7 +814,7 @@ async def cb_select_period_legacy(callback: CallbackQuery, bot: Bot, state: FSMC
 @router.callback_query(F.data == "pay_stars")
 async def cb_pay_stars(callback: CallbackQuery, bot: Bot, state: FSMContext):
     await safe_answer(callback)
-    if await _block_unresolved_access_payment(callback):
+    if await _block_unresolved_access_payment(callback, bot):
         return
     params = await _get_checkout_params(state, callback.from_user.id)
     if not params:
@@ -844,10 +849,11 @@ async def cb_pay_stars(callback: CallbackQuery, bot: Bot, state: FSMContext):
     except Exception as e:
         logger.error("Stars invoice error for user %d: %s", user_id, e)
         try:
-            await bot.send_message(
-                chat_id=user_id,
-                text="Не удалось создать платёж. Попробуйте снова.",
-                parse_mode="HTML"
+            await send_with_photo(
+                bot, callback,
+                "<b>Оплата через Telegram Stars</b>\n\nНе удалось создать счёт. Попробуйте ещё раз.",
+                payment_provider_kb(price_rub, months=months, devices=devices),
+                photo=PAYMENT,
             )
         except Exception as msg_error:
             logger.error("Failed to send error message to user %d: %s", user_id, msg_error)
@@ -872,7 +878,7 @@ async def _edit_checkout_message(bot: Bot, callback: CallbackQuery, text: str, m
 @router.callback_query(F.data.in_({"pay_yookassa", "pay_yookassa_autorenew"}))
 async def cb_pay_yookassa(callback: CallbackQuery, bot: Bot, state: FSMContext):
     await safe_answer(callback)
-    if await _block_unresolved_access_payment(callback):
+    if await _block_unresolved_access_payment(callback, bot):
         return
     params = await _get_checkout_params(state, callback.from_user.id)
     if not params:
@@ -890,11 +896,12 @@ async def cb_pay_yookassa(callback: CallbackQuery, bot: Bot, state: FSMContext):
 
     if not url:
         await safe_answer(callback)
-        await callback.message.answer(
-            "Не удалось открыть оплату через ЮKassa.\n\n"
-            "Если деньги уже списались, не платите повторно. Проверьте статус "
-            "или вернитесь к оформлению.",
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+        await send_with_photo(
+            bot, callback,
+            "<b>Оплата через ЮKassa</b>\n\n"
+            "Не удалось открыть оплату. Если деньги уже списались, не платите повторно — "
+            "проверьте статус платежа.",
+            InlineKeyboardMarkup(inline_keyboard=[
                 [InlineKeyboardButton(
                     text="Проверить платёж", callback_data="checkout_check_payment",
                 )],
@@ -902,6 +909,7 @@ async def cb_pay_yookassa(callback: CallbackQuery, bot: Bot, state: FSMContext):
                 [InlineKeyboardButton(text="Повторить оформление", callback_data=f"tariff_{months}_{devices}")],
                 [InlineKeyboardButton(text="Оплатить через Telegram Stars", callback_data="pay_stars", )],
             ]),
+            photo=PAYMENT,
         )
         return
 
@@ -978,7 +986,7 @@ async def cb_checkout_check_payment(callback: CallbackQuery, bot: Bot):
 @router.callback_query(F.data == "pay_crypto")
 async def cb_pay_crypto(callback: CallbackQuery, bot: Bot, state: FSMContext):
     await safe_answer(callback)
-    if await _block_unresolved_access_payment(callback):
+    if await _block_unresolved_access_payment(callback, bot):
         return
     params = await _get_checkout_params(state, callback.from_user.id)
     if not params:
@@ -1000,14 +1008,17 @@ async def cb_pay_crypto(callback: CallbackQuery, bot: Bot, state: FSMContext):
         )
         return
     if error == "storage" or not url:
-        await callback.message.answer(
-            "Не удалось сохранить заказ CryptoBot. Ссылка на оплату не выдаётся. "
-            "Если деньги уже списались, не платите повторно — напишите в поддержку.",
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+        await send_with_photo(
+            bot, callback,
+            "<b>Оплата через CryptoBot</b>\n\n"
+            "Не удалось сохранить заказ. Если деньги уже списались, не платите повторно — "
+            "напишите в поддержку.",
+            InlineKeyboardMarkup(inline_keyboard=[
                 [InlineKeyboardButton(text="Написать в поддержку",
                                       url="https://t.me/ByMeVPNSupportBot")],
                 [InlineKeyboardButton(text="← К тарифам", callback_data=f"devtier_{devices}")],
             ]),
+            photo=PAYMENT,
         )
         return
 

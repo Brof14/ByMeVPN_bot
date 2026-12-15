@@ -205,19 +205,10 @@ async def send_or_edit(
     payment_probe = type("PaymentScreenProbe", (), {
         "text": text, "caption": None, "reply_markup": reply_markup,
     })()
-    if _rich_message_enabled() and _is_payment_rich_screen(payment_probe):
-        if is_photo:
-            # Telegram cannot turn a media message into a Rich Message with
-            # editMessageText. Publish the payment Rich Message, then disable
-            # the previous screen's buttons; never delete the old message.
-            sent = await send_photo_message(bot, chat_id, photo, text, reply_markup)
-            try:
-                await bot.edit_message_reply_markup(
-                    chat_id=chat_id, message_id=message_id, reply_markup=None,
-                )
-            except Exception:
-                logger.info("Could not clear previous screen keyboard after checkout transition")
-            return sent
+    # A photo screen keeps its message and updates its caption: one customer
+    # screen, never a second checkout message. Rich edit applies only when the
+    # current message is already a Rich Message (or a text message).
+    if _rich_message_enabled() and _is_payment_rich_screen(payment_probe) and not is_photo:
         try:
             source, _ = await _photo_source(photo, bot)
             rich = _rich_photo_message(text, reply_markup, source)

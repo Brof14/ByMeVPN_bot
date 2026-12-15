@@ -420,8 +420,8 @@ async def _referral_nudge_pass(bot: Bot) -> None:
             await bot.send_message(
                 user_id,
                 "<b>Бонусные дни за друзей</b>\n\n"
-                "+15 дней за каждого нового пользователя, который впервые запустит бота по вашей ссылке.\n"
-                "50% с первой полноценной оплаты друга в рублях. Пробник и Telegram Stars не учитываются.",
+                "+15 дней VPN за каждого друга, который впервые запустит бота по вашей ссылке.\n"
+                "50% с первой оплаты друга — на ваш баланс.",
                 parse_mode="HTML",
                 reply_markup=InlineKeyboardMarkup(inline_keyboard=[
                     [share_button],
@@ -455,17 +455,20 @@ async def _checkout_recovery_pass(bot: Bot) -> int:
             continue
         if not await claim_checkout_recovery_delivery(user_id, updated_at):
             continue
+        months = int(item.get("months") or 1)
+        devices = int(item.get("devices") or 2)
+        period = {1: "1 месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}.get(months, f"{months} мес.")
         keyboard = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="Вернуться к заказу", callback_data="checkout_resume")],
+            [InlineKeyboardButton(text="Вернуться к заказу", callback_data="checkout_resume", style="primary")],
             [InlineKeyboardButton(text="Не присылать предложения", callback_data="marketing_optout")],
         ])
         try:
             await bot.send_message(
                 user_id,
-                "<b>Вы не завершили оформление</b>\n\n"
-                "Оплата не подтверждена. Если вы уже оплатили, ничего делать не нужно — "
-                "дождитесь сообщения об активации.\n"
-                "Вернуться к выбранному тарифу можно по кнопке ниже.",
+                "<b>Ваш заказ сохранён</b>\n\n"
+                f"<blockquote>{period} · {devices} устр.\nОплата ещё не завершена.</blockquote>\n"
+                "Вернитесь к заказу — тариф уже выбран.\n"
+                "Если вы уже оплатили, ничего делать не нужно: доступ появится автоматически.",
                 parse_mode="HTML",
                 reply_markup=keyboard,
             )

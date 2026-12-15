@@ -28,8 +28,7 @@ def referral_share_url(link: str) -> str:
         "Попробуй ByMeVPN — VPN для телефона и компьютера.\n"
         "3 дня бесплатно, без оплаты и привязки карты.\n"
         "Если впервые запустишь бота по моей ссылке, мне начислят +15 дней "
-        "и 50% от твоей первой полноценной оплаты в рублях. "
-        "Пробник и Telegram Stars не учитываются."
+        "и 50% от твоей первой оплаты в рублях."
     )
     return f"https://t.me/share/url?url={quote_plus(link)}&text={quote_plus(text)}"
 
@@ -69,9 +68,8 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
         "<b>Партнёрская программа</b>\n"
         "Приглашайте друзей и получайте дни VPN и деньги.\n\n"
         "<b>Что вы получите</b>\n"
-        "<blockquote>+15 дней за каждого нового пользователя, который впервые запустит бота по вашей ссылке.\n"
-        "50% с первой полноценной оплаты друга в рублях.</blockquote>\n"
-        "Пробник и Telegram Stars не учитываются.\n\n"
+        "<blockquote>+15 дней VPN за каждого друга, который впервые запустит бота по вашей ссылке.\n"
+        "50% с первой оплаты друга — на ваш баланс.</blockquote>\n"
         "<b>Ваша ссылка</b>\n"
         f"<code>{link}</code>\n\n"
         "<b>Статистика</b>\n"
@@ -305,31 +303,33 @@ async def cb_partner_withdraw(callback: CallbackQuery, bot: Bot):
 
 
 @router.callback_query(F.data == "partner_payout_start")
-async def cb_partner_payout_start(callback: CallbackQuery, state: FSMContext):
+async def cb_partner_payout_start(callback: CallbackQuery, bot: Bot, state: FSMContext):
     await safe_answer(callback)
     from database import get_referral_balance
     balance = await get_referral_balance(callback.from_user.id)
     available = int(balance.get("balance", 0) or 0)
     if available < 200:
-        await callback.message.answer(
-            f"Доступно: <b>{available} ₽</b>. Минимальная сумма вывода — <b>200 ₽</b>.",
-            parse_mode="HTML",
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+        await send_with_photo(
+            bot, callback,
+            f"<b>Баланс и выплаты</b>\n\nДоступно: <b>{available} ₽</b>. Минимальная сумма вывода — <b>200 ₽</b>.",
+            InlineKeyboardMarkup(inline_keyboard=[
                 [InlineKeyboardButton(text="← К балансу", callback_data="partner_withdraw")],
             ]),
+            photo=REFERRALS,
         )
         return
     await state.clear()
     await state.set_state(ReferralPayoutStates.amount)
-    prompt = await callback.message.answer(
+    prompt = await send_with_photo(
+        bot, callback,
         f"<b>Вывод средств</b>\n\nДоступно: <b>{available} ₽</b>\n"
         "Введите сумму от 200 ₽. Можно указать весь доступный баланс.",
-        parse_mode="HTML",
-        reply_markup=_payout_cancel_kb(),
+        _payout_cancel_kb(),
+        photo=REFERRALS,
     )
     await state.update_data(
-        payout_prompt_chat_id=prompt.chat.id,
-        payout_prompt_message_id=prompt.message_id,
+        payout_prompt_chat_id=callback.message.chat.id if getattr(callback.message, "chat", None) else callback.from_user.id,
+        payout_prompt_message_id=(getattr(prompt, "message_id", None) or callback.message.message_id),
     )
 
 
