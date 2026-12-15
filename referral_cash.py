@@ -54,6 +54,10 @@ async def _ensure_tables(db: aiosqlite.Connection) -> None:
         "CREATE INDEX IF NOT EXISTS idx_referral_commissions_referrer "
         "ON referral_commissions(referrer_id, created_at)"
     )
+    await db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_referral_commissions_referred "
+        "ON referral_commissions(referred_id)"
+    )
 
 
 async def record_payment_commission(
@@ -65,9 +69,9 @@ async def record_payment_commission(
 ) -> int:
     """Credit 50% of the first settled RUB payment from this referred user only.
 
-The transaction lock makes the per-user first-payment check atomic. Provider
-payment ID uniqueness still protects retries of the same webhook.
-"""
+    The transaction lock makes the per-user first-payment check atomic. Provider
+    payment ID uniqueness still protects retries of the same webhook.
+    """
     referrer_id, referred_id, amount_rub = int(referrer_id), int(referred_id), int(amount_rub)
     provider, payment_ref = str(provider).strip().lower(), str(payment_ref).strip()
     if referrer_id <= 0 or referred_id <= 0 or amount_rub <= 0 or not provider or not payment_ref:
@@ -83,7 +87,15 @@ payment ID uniqueness still protects retries of the same webhook.
             "SELECT 1 FROM referral_commissions WHERE referred_id=? LIMIT 1",
             (referred_id,),
         )).fetchone()
-        if prior_commission:
+        legacy_paid_reward = await (await db.execute(
+            "SELECT 1 FROM referral_earnings WHERE referred_id=? LIMIT 1",
+            (referred_id,),
+        )).fetchone()
+        legacy_paid_day_reward = await (await db.execute(
+            "SELECT 1 FROM referral_payment_rewards WHERE referred_id=? LIMIT 1",
+            (referred_id,),
+        )).fetchone()
+        if prior_commission or legacy_paid_reward or legacy_paid_day_reward:
             await db.rollback()
             return 0
         refunded = await (await db.execute(
