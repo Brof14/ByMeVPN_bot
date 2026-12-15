@@ -57,7 +57,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("checkout_payment", actions(checkout))
 
     def test_payment_screen_uses_lazy_provider_callbacks_and_device_selector(self):
-        kb = payment_provider_kb(129, months=3, devices=5, yookassa_amount=134, crypto_amount=133)
+        kb = payment_provider_kb(129, months=3, devices=5)
         buttons = [button for row in kb.inline_keyboard for button in row]
         self.assertEqual(
             [button.callback_data for button in buttons if button.callback_data and button.callback_data.startswith("tariff_")],
@@ -67,8 +67,8 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             [button.callback_data for button in buttons if button.callback_data in {"pay_yookassa", "pay_stars", "pay_crypto"}],
             ["pay_yookassa", "pay_stars", "pay_crypto"],
         )
-        self.assertIn("ЮKassa · 134 ₽", [button.text for button in buttons])
-        self.assertIn("CryptoBot · 133 ₽", [button.text for button in buttons])
+        self.assertIn("ЮKassa · 129 ₽", [button.text for button in buttons])
+        self.assertIn("CryptoBot · 129 ₽", [button.text for button in buttons])
         self.assertIn("Stars · 129 ⭐", [button.text for button in buttons])
         self.assertIn("promo_enter", actions(kb))
 
@@ -78,7 +78,8 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
     def test_renewal_intro_is_one_instruction(self):
         intro = _tariff_intro(10, renewal=True)
         self.assertIn("<b>Выберите срок подписки</b>", intro)
-        self.assertIn("<blockquote>10 устройств · Чем дольше срок, тем выгоднее месяц.</blockquote>", intro)
+        self.assertIn("10 устройств · Чем дольше срок, тем выгоднее каждый месяц.", intro)
+        self.assertNotIn("<blockquote>", intro)
         self.assertIn(">оферту</a>", intro)
         self.assertIn(">политику конфиденциальности</a>", intro)
         self.assertIn(">условия автопродления</a>", intro)
@@ -91,10 +92,9 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                     "months": months, "devices": devices, "price_rub": price, "days": days,
                 })
                 formatted = f"{price:,}".replace(",", " ")
-                self.assertIn(f"<b>Стоимость тарифа: {formatted} ₽</b>", message)
-                self.assertIn("К оплате через ЮKassa:", message)
-                self.assertIn("К оплате через CryptoBot:", message)
-                self.assertIn("Telegram Stars:", message)
+                self.assertIn(f"<b>К оплате: {formatted} ₽</b>", message)
+                self.assertNotIn("комиссия", message.lower())
+                self.assertNotIn("К оплате через", message)
                 self.assertIn("Только при оплате ЮKassa: автопродление", message)
 
     def test_payment_provider_screen_shows_compact_order_and_exact_fees(self):
@@ -104,21 +104,19 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Срок: 90 дней", message)
         self.assertIn("Устройств: до 5", message)
         self.assertIn("Трафик: без лимита", message)
-        self.assertIn("<b>Стоимость тарифа: 297 ₽</b>", message)
-        self.assertIn("К оплате через ЮKassa: 307 ₽ (комиссия 10 ₽ · 3,5%)", message)
-        self.assertIn("К оплате через CryptoBot: 306 ₽ (комиссия 9 ₽ · 3%)", message)
-        self.assertIn("Telegram Stars: 297 ⭐", message)
-        self.assertIn("Только при оплате ЮKassa: автопродление 307 ₽ каждые 90 дней", message)
-        self.assertIn("<blockquote>", message)
+        self.assertIn("<b>К оплате: 297 ₽</b>", message)
+        self.assertNotIn("комиссия", message.lower())
+        self.assertNotIn("<blockquote>", message)
+        self.assertIn("Только при оплате ЮKassa: автопродление 297 ₽ каждые 90 дней", message)
 
     def test_promo_discount_does_not_change_future_billing_disclosure(self):
         message = _checkout_confirmation_text({
             "months": 3, "devices": 2, "price_rub": 166, "days": 95,
             "original_price": 237,
         })
-        self.assertIn("<b>Стоимость тарифа: 166 ₽</b>", message)
+        self.assertIn("<b>К оплате: 166 ₽</b>", message)
         self.assertIn("Промокод: −71 ₽", message)
-        self.assertIn("245 ₽ каждые 90 дней", message)
+        self.assertIn("237 ₽ каждые 90 дней", message)
 
     def test_provider_link_cache_key_changes_with_order(self):
         from handlers.buy import _provider_link_cache_key
@@ -173,7 +171,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<b>Подписка на 1 месяц</b>", send.await_args.args[2])
         self.assertIn("Устройств: до 2", send.await_args.args[2])
         self.assertIn("Трафик: без лимита", send.await_args.args[2])
-        self.assertIn("Стоимость тарифа: 79 ₽", send.await_args.args[2])
+        self.assertIn("К оплате: 79 ₽", send.await_args.args[2])
         self.assertIn("pay_yookassa", actions(send.await_args.args[3]))
         self.assertIn("pay_crypto", actions(send.await_args.args[3]))
         self.assertIn("pay_stars", actions(send.await_args.args[3]))
