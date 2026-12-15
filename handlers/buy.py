@@ -154,12 +154,9 @@ def _payment_method_text(data: dict) -> str:
     device_label = {2: "2 устройства", 5: "5 устройств", 10: "10 устройств"}[devices]
     lines = [
         f"<b>Подписка на {period}</b>",
-        "<blockquote>",
         f"Срок: {actual_days} дней",
-        "Трафик: без лимита",
         f"Устройств: до {devices}",
-        "</blockquote>",
-        f"{period.capitalize()} · {device_label}",
+        "Трафик: без лимита",
         f"<b>К оплате: {price_label} ₽</b>",
     ]
     original = int(data.get("original_price") or price_rub)
