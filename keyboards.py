@@ -213,7 +213,6 @@ def checkout_device_kb(
 def payment_provider_kb(
     price_rub: int, provider_urls: dict[str, str] | None = None, *,
     months: int = 1, devices: int = DEFAULT_DEVICE_LIMIT,
-    yookassa_amount: int | None = None, crypto_amount: int | None = None,
 ) -> InlineKeyboardMarkup:
     """Single-screen checkout with device tiers and lazy provider invoice creation."""
     kb = InlineKeyboardBuilder()
@@ -225,7 +224,7 @@ def payment_provider_kb(
         for count in (2, 5, 10)
     ])
     kb.row(InlineKeyboardButton(
-        text=f"ЮKassa · {int(yookassa_amount or price_rub)} ₽",
+        text=f"ЮKassa · {price_rub} ₽",
         callback_data="pay_yookassa", style="primary",
         icon_custom_emoji_id="5927169041595634481",
     ))
@@ -235,7 +234,7 @@ def payment_provider_kb(
         icon_custom_emoji_id="5958376256788502078",
     ))
     kb.row(InlineKeyboardButton(
-        text=f"CryptoBot · {int(crypto_amount or price_rub)} ₽",
+        text=f"CryptoBot · {price_rub} ₽",
         callback_data="pay_crypto",
         icon_custom_emoji_id="5769403330761593044",
     ))
