@@ -409,7 +409,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         text = send.call_args.args[2]
         markup = send.call_args.args[3]
         buttons = [button for row in markup.inline_keyboard for button in row]
-        self.assertIn("+15 дней за регистрацию", text)
+        self.assertIn("+15 дней за каждого нового пользователя", text)
         self.assertIn("+30 за первую оплату", text)
         self.assertIn("50% с оплат в рублях", text)
         self.assertNotIn("друг получает +15 дней", text.casefold())
@@ -544,7 +544,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         text = send.call_args.args[2]
         self.assertIn("<b>Партнёрская программа</b>", text)
         self.assertIn("+15 дней за регистрацию", text)
-        self.assertIn("+30 дней за первую оплату", text)
+        self.assertNotIn("+30 дней за первую оплату", text)
         self.assertIn("50% с оплат в рублях", text)
         self.assertIn("Stars не учитываются", text)
         self.assertNotIn("Бонусами начислено:", text)
