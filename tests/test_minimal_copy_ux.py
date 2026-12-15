@@ -221,11 +221,12 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         prepare.assert_not_awaited()
 
     async def test_text_callback_uses_the_approved_artwork(self):
-        callback = MagicMock(spec=CallbackQuery)
-        callback.message = SimpleNamespace(
+        callback = SimpleNamespace(
             chat=SimpleNamespace(id=12), message_id=34, photo=None,
         )
-        sent = SimpleNamespace(message_id=35, photo=[object()])
+        sent = SimpleNamespace(
+            message_id=35, photo=[SimpleNamespace(file_id="approved-artwork-id")],
+        )
         bot = SimpleNamespace(
             send_photo=AsyncMock(return_value=sent),
             edit_message_text=AsyncMock(),
