@@ -169,8 +169,14 @@ XUI_INBOUND_NAMES = {
     111: "🇪🇸Spain",
     113: "🇩🇪Germany",
     115: "🇩🇪Germany",
+    117: "Белые списки",
     117: "ByMeVPN · Белые списки",
 }
+# Dedicated inbound for capped white-list data packages. Never add this to XUI_INBOUND_IDS.
+WHITELIST_INBOUND_ID = int(os.getenv("XUI_WHITELIST_INBOUND_ID", "117"))
+if WHITELIST_INBOUND_ID <= 0:
+    raise ValueError("XUI_WHITELIST_INBOUND_ID must be a positive integer")
+
 XUI_SUB_PATH = os.getenv("XUI_SUB_PATH", "sub")
 
 # ============================================================================
