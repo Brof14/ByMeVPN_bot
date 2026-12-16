@@ -23,7 +23,7 @@ class TestXuiInboundConfig(unittest.TestCase):
             try:
                 self.assertEqual(
                     reloaded.XUI_INBOUND_IDS,
-                    [78, 79, 80, 81, 82, 83],
+                    [78, 79, 80, 81, 82, 83, 118, 121],
                 )
                 self.assertEqual(reloaded.XUI_INBOUND_ID, 78)
             finally:
