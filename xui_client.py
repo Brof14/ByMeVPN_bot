@@ -858,6 +858,33 @@ async def create_xui_data_package(
         return None
 
 
+async def get_xui_client_traffic_by_email(email: str) -> Optional[Dict[str, Any]]:
+    """Read traffic and quota for a dedicated panel client without touching the account's main profile."""
+    email = str(email or "").strip()
+    if not email or len(email) > 64:
+        raise ValueError("Invalid 3x-ui client email")
+    try:
+        api = await _get_api()
+        client = await _api_call_with_retry(api.client.get_by_email, email)
+        if not client or not getattr(client, "uuid", None):
+            return None
+        uploaded = max(0, int(getattr(client, "up", 0) or 0))
+        downloaded = max(0, int(getattr(client, "down", 0) or 0))
+        total_gb = max(0, int(getattr(client, "total_gb", 0) or 0))
+        return {
+            "email": email,
+            "uuid": str(client.uuid),
+            "sub_id": str(getattr(client, "sub_id", "") or client.uuid.replace("-", "")[:16]),
+            "used_bytes": uploaded + downloaded,
+            "limit_gb": total_gb,
+            "expiry_time": int(getattr(client, "expiry_time", 0) or 0),
+            "enable": bool(getattr(client, "enable", False)),
+        }
+    except Exception as exc:
+        logger.warning("Could not read dedicated 3x-ui client %s (%s)", email, type(exc).__name__)
+        raise
+
+
 async def get_xui_user(user_id: int) -> Optional[Dict[str, Any]]:
     email = str(user_id)
     try:
