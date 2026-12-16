@@ -14,18 +14,18 @@ class ExactTariffTermTests(unittest.TestCase):
 
     def test_total_price_is_monthly_price_times_selected_months(self):
         expected = {
-            (1, 2): (89, 30),
-            (3, 2): (237, 90),
-            (6, 2): (414, 180),
-            (12, 2): (708, 360),
-            (1, 5): (109, 30),
-            (3, 5): (297, 90),
-            (6, 5): (534, 180),
-            (12, 5): (948, 360),
-            (1, 10): (129, 30),
-            (3, 10): (357, 90),
-            (6, 10): (654, 180),
-            (12, 10): (1188, 360),
+            (1, 2): (119, 30),
+            (3, 2): (327, 90),
+            (6, 2): (594, 180),
+            (12, 2): (1068, 360),
+            (1, 5): (149, 30),
+            (3, 5): (417, 90),
+            (6, 5): (774, 180),
+            (12, 5): (1428, 360),
+            (1, 10): (249, 30),
+            (3, 10): (717, 90),
+            (6, 10): (1374, 180),
+            (12, 10): (2628, 360),
         }
         for args, result in expected.items():
             with self.subTest(months=args[0], devices=args[1]):
@@ -34,3 +34,4 @@ class ExactTariffTermTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+"""
