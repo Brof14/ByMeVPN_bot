@@ -459,6 +459,10 @@ def install_legacy_trial_bootstrap(router: Any, namespace: dict[str, Any]) -> No
 
     @router.post("/subscription/trial")
     async def activate_trial(req: trial_request_model, request: Request, user_id: int = Depends(namespace["get_current_user_id"])):
+        raise HTTPException(
+            status_code=410,
+            detail="Бесплатный пробный доступ больше не предоставляется. Оформите пробный тариф через Telegram-бота.",
+        )
         trial_days, device_limit = 3, 2
         headers = _normalized_headers(namespace["_subscription_headers_from_request"](request))
         opted_in = namespace["_entitlement_requested"](headers)
