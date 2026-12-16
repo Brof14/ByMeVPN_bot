@@ -52,15 +52,23 @@ SUPPORT_URL_TEMPLATE = "https://t.me/ByMeVPNSupportBot?text={}"
 DEFAULT_DEVICE_LIMIT = 2
 VALID_DEVICE_LIMITS = (2, 5, 10)
 
-# Base monthly prices for 2 devices
-# Monthly-equivalent prices by device tier. Long-term discounts are already
-# reflected in each period's monthly rate; no hidden bonus days are added.
+# Canonical total prices by device tier and billing period (RUB).
+# Existing invoices and saved recurring consents retain their original terms.
+TARIFF_TOTAL_PRICES = {
+    2: {1: 119, 3: 329, 6: 599, 12: 1079},
+    5: {1: 149, 3: 419, 6: 769, 12: 1379},
+    10: {1: 249, 3: 699, 6: 1299, 12: 2299},
+}
+# Monthly-equivalent display values, rounded to the nearest ruble.
 MONTHLY_PRICE_MATRIX = {
-    2: {1: 119, 3: 109, 6: 99, 12: 89},
-    5: {1: 149, 3: 139, 6: 124, 12: 109},
-    10: {1: 249, 3: 229, 6: 199, 12: 179},
+    devices: {
+        months: round(total / months)
+        for months, total in prices.items()
+    }
+    for devices, prices in TARIFF_TOTAL_PRICES.items()
 }
 BASE_MONTHLY_PRICES = MONTHLY_PRICE_MATRIX[2]
+# Used only to quote prorated in-term device upgrades.
 DEVICE_PRICE_EXTRA = {2: 0, 5: 30, 10: 130}
 
 # Days included per subscription period
@@ -128,8 +136,9 @@ def get_total_price(months: int, devices: int = DEFAULT_DEVICE_LIMIT) -> int:
     The monthly rate is charged for each selected month; no bonus months are added.
     Formula: get_monthly_price(months, devices) * selected months.
     """
-    m = months if months in BASE_MONTHLY_PRICES else 1
-    return get_monthly_price(m, devices) * m
+    m = months if months in TARIFF_TOTAL_PRICES[2] else 1
+    dev = validate_device_limit(devices)
+    return TARIFF_TOTAL_PRICES[dev][m]
 
 
 def get_tariff_days(months: int) -> int:
