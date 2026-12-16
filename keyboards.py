@@ -76,7 +76,8 @@ def main_menu_active(
         )
     kb.row(connect_button)
     kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys", style="primary"))
-    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary", icon_custom_emoji_id=ICON_IDS["free"]))
+    kb.row(InlineKeyboardButton(text="Белые списки", callback_data="whitelist_shop"))
+    kb.row(InlineKeyboardButton(text="Бонусные дни", callback_data="free_vpn", style="primary", icon_custom_emoji_id=ICON_IDS["free"]))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
         InlineKeyboardButton(text="Поддержка", url=support_url()),
@@ -101,7 +102,9 @@ def main_menu_panel_active(
         kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys"))
     else:
         kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys", style="primary"))
-    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
+    kb.row(InlineKeyboardButton(text="Белые списки", callback_data="whitelist_shop"))
+    kb.row(InlineKeyboardButton(text="Белые списки", callback_data="whitelist_shop"))
+    kb.row(InlineKeyboardButton(text="Бонусные дни", callback_data="free_vpn", style="primary"))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
         InlineKeyboardButton(text="Поддержка", url=support_url()),
