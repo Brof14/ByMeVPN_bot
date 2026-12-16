@@ -27,7 +27,7 @@ async def process_referral_click(referrer_id: int, referred_id: int, user_agent:
 
 
 async def award_referral_signup_bonus(bot, referrer_id: int, referred_id: int) -> bool:
-    """Grant the existing +15-day signup reward with a retry-safe target expiry."""
+    """Grant the configured signup reward with a retry-safe target expiry."""
     from database import get_referrer, has_referral_event, get_user_keys, add_referral_event, complete_signup_bonus_retry
     from subscription import deliver_key
     from constants import DEFAULT_DEVICE_LIMIT
