@@ -870,7 +870,7 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
         "Подписка и управление доступом — в Telegram</blockquote>\n"
         "<b>3 дня бесплатно</b> для новых аккаунтов. Без банковской карты.\n\n"
         "Приложения доступны для Android и Windows. Для iPhone, iPad, Mac и Linux "
-        "есть инструкции по подключению.""
+        "есть инструкции по подключению."
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
