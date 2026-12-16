@@ -130,6 +130,11 @@ def _parse_xui_inbound_ids(value: str | None) -> list[int]:
 
 
 XUI_INBOUND_IDS: list[int] = _parse_xui_inbound_ids(os.getenv("XUI_INBOUND_IDS"))
+# Sweden is part of the current app's server pool even when an older VPS .env
+# explicitly lists the previous inbound set. Keep both node types provisioned.
+for _required_sweden_inbound in (118, 121):
+    if _required_sweden_inbound not in XUI_INBOUND_IDS:
+        XUI_INBOUND_IDS.append(_required_sweden_inbound)
 # XUI_INBOUND_ID is accepted only as a derived compatibility alias. The plural
 # list is authoritative: an old singular value must never override a configured
 # subscription set during a panel migration.
