@@ -236,18 +236,15 @@ TRIAL_PRICE = 0
 
 # ============================================================================
 # Pricing Configuration
-# Aligned with constants.py single source of truth:
-#   1  мес.            → 89 ₽ (89 ₽/мес)
-#   3  месяца → 237 ₽ (79 ₽ × 3 месяца)
-#   6  месяцев → 414 ₽ (69 ₽ × 6 месяцев)
-#   12 месяцев → 708 ₽ (59 ₽ × 12 месяцев)
+# Compatibility constants for the 2-device tier. The canonical price matrix
+# and all total calculations live in constants.py.
 # ============================================================================
 from constants import get_total_price, TARIFF_DAYS
 
-PRICE_1_MONTH = get_total_price(1, 2)    # 89 ₽
-PRICE_3_MONTHS = get_total_price(3, 2)   # 237 ₽ (79 * 3)
-PRICE_6_MONTHS = get_total_price(6, 2)   # 414 ₽ (69 * 6)
-PRICE_12_MONTHS = get_total_price(12, 2) # 708 ₽ (59 * 12)
+PRICE_1_MONTH = get_total_price(1, 2)
+PRICE_3_MONTHS = get_total_price(3, 2)
+PRICE_6_MONTHS = get_total_price(6, 2)
+PRICE_12_MONTHS = get_total_price(12, 2)
 
 DAYS_1M  = TARIFF_DAYS[1]   # 30
 DAYS_3M  = TARIFF_DAYS[3]   # 90
