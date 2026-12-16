@@ -231,8 +231,8 @@ APP_CONNECT_TLS_KEY_FILE = os.getenv("APP_CONNECT_TLS_KEY_FILE") or ""
 # ============================================================================
 # Trial and Referral Configuration
 # ============================================================================
-TRIAL_DAYS = 3
-TRIAL_PRICE = 0
+TRIAL_DAYS = 7
+TRIAL_PRICE = 10
 
 # ============================================================================
 # Pricing Configuration
