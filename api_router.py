@@ -2462,7 +2462,11 @@ async def activate_trial(
     req: TrialRequest, request: Request, response: Response = None,
     user_id: int = Depends(_require_trial_user_id),
 ):
-    """Atomically grant one free 3-day trial to a user without a subscription."""
+    """Legacy free-trial endpoint; trial activation now requires a paid YooKassa checkout."""
+    raise HTTPException(
+        status_code=410,
+        detail="Бесплатный пробный доступ больше не предоставляется. Оформите пробный тариф за 10 ₽ через Telegram-бота.",
+    )
     from constants import DEFAULT_DEVICE_LIMIT, TRIAL_DAYS
 
     correlation_id = _request_correlation_id(request)
@@ -2897,8 +2901,16 @@ async def get_plans(devices: int = 2):
             "discount_percent": discount, "is_popular": popular,
         })
     return {
-        "trial": {"code": "trial", "name": "3 дня бесплатно",
-                  "price": "0 ₽", "price_rub": 0, "days": 3, "devices": 2},
+        "trial": {
+            "available": False,
+            "name": "7 дней за 10 ₽",
+            "price": "10 ₽",
+            "price_rub": 10,
+            "days": 7,
+            "devices": 2,
+            "renewal": "119 ₽ за 30 дней через ЮKassa",
+            "checkout": "telegram",
+        },
         "plans": plans,
     }
 
