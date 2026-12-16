@@ -223,7 +223,7 @@ async def _api_call_with_retry(func, *args, max_retries=3, base_delay=0.5, **kwa
 
 
 async def update_xui_client_settings(
-    user_id: int,
+    user_id: int | str,
     *,
     limit_ip: Optional[int] = None,
     limit_hwid: Optional[int] = None,
@@ -240,7 +240,7 @@ async def update_xui_client_settings(
 
     api = await _get_api()
     client_api = api.client
-    email = quote(str(int(user_id)), safe="")
+    email = quote(str(user_id), safe="")
 
     async def request_json(method: str, path: str, payload: Optional[dict] = None) -> dict:
         url = client_api._url(path)
@@ -392,7 +392,7 @@ async def test_xui_connection() -> tuple[bool, str]:
         return False, f"Ошибка подключения к 3x-ui API: {str(e)}"
 
 
-async def _find_client_uuid(api: AsyncApi, email: str) -> Optional[str]:
+async def _find_client_uuid(api: AsyncApi, email: str, inbound_ids: Optional[List[int]] = None) -> Optional[str]:
     """
     Ищет UUID клиента по email через все возможные методы (parallel).
     Возвращает UUID или None.
@@ -414,7 +414,7 @@ async def _find_client_uuid(api: AsyncApi, email: str) -> Optional[str]:
     # Method 2: search only configured inbounds. A hard-coded inbound can
     # silently miss an existing client after a panel migration.
     async def method2():
-        for inbound_id in XUI_INBOUND_IDS:
+        for inbound_id in (inbound_ids or XUI_INBOUND_IDS):
             try:
                 inbound = await _api_call_with_retry(api.inbound.get_by_id, inbound_id)
                 for c in (inbound.client_stats or []) if inbound else []:
@@ -437,7 +437,7 @@ async def _find_client_uuid(api: AsyncApi, email: str) -> Optional[str]:
     return None
 
 
-async def _find_client_sub_id(api: AsyncApi, email: str) -> Optional[str]:
+async def _find_client_sub_id(api: AsyncApi, email: str, inbound_ids: Optional[List[int]] = None) -> Optional[str]:
     """
     Ищет sub_id клиента по email через все возможные методы (parallel).
     Возвращает sub_id или None.
@@ -454,7 +454,7 @@ async def _find_client_sub_id(api: AsyncApi, email: str) -> Optional[str]:
         return None
     
     async def method2():
-        for inbound_id in XUI_INBOUND_IDS:
+        for inbound_id in (inbound_ids or XUI_INBOUND_IDS):
             try:
                 inbound = await _api_call_with_retry(api.inbound.get_by_id, inbound_id)
                 for c in (inbound.client_stats or []) if inbound else []:
@@ -475,7 +475,7 @@ async def _find_client_sub_id(api: AsyncApi, email: str) -> Optional[str]:
     
     # Метод 3: Если не нашли sub_id, но есть uuid, используем его для генерации sub_id
     try:
-        client_uuid = await _find_client_uuid(api, email)
+        client_uuid = await _find_client_uuid(api, email, inbound_ids)
         if client_uuid:
             # Генерируем sub_id из uuid (убираем дефисы и берем первые 16 символов)
             generated_sub_id = client_uuid.replace("-", "")[:16]
@@ -489,12 +489,15 @@ async def _find_client_sub_id(api: AsyncApi, email: str) -> Optional[str]:
 
 
 async def create_xui_user(
-    user_id: int,
+    user_id: int | str,
     days: int,
     data_limit_gb: int = 0,
     limit_ip: int = 0,
     limit_hwid: Optional[int] = None,
     new_expiry_ms: Optional[int] = None,
+    *,
+    client_email: Optional[str] = None,
+    inbound_ids: Optional[List[int]] = None,
 ) -> Optional[Dict[str, Any]]:
     """
     Создать клиента в инбаундах через py3xui HTTP API.
@@ -504,16 +507,22 @@ async def create_xui_user(
     2. Создать нового клиента в инбаундах из конфигурации
     3. Получить конкретную конфигурацию VLESS
     """
-    email = str(user_id)
-    # Clamp days to prevent "date value out of range" (max ~10 years)
-    days = max(1, min(days, 3650))
+    email = str(client_email or user_id).strip()
+    if not email or len(email) > 64:
+        raise ValueError("Invalid 3x-ui client email")
+    selected_inbounds = list(inbound_ids or XUI_INBOUND_IDS)
+    if (not selected_inbounds or any(int(iid) <= 0 for iid in selected_inbounds)
+            or len(set(selected_inbounds)) != len(selected_inbounds)):
+        raise ValueError("Invalid 3x-ui inbound selection")
+    # Clamp days to prevent "date value out of range" (max ~10 years).
+    days = max(1, min(int(days), 3650))
     expiry_ms = (
         int(new_expiry_ms)
         if new_expiry_ms is not None
         else int((datetime.now() + timedelta(days=days)).timestamp() * 1000)
     )
     total_gb_limit = data_limit_gb  # 0 = безлимит
-    inbound_ids = XUI_INBOUND_IDS  # Use configured inbound IDs
+    inbound_ids = selected_inbounds  # Scoped callers never widen regular subscriptions.
 
     logger.info(
         "create_xui_user: email=%s days=%d limit_ip=%d inbounds=%s",
@@ -524,17 +533,18 @@ async def create_xui_user(
         api = await _get_api()
 
         # Шаг 1: Проверяем, существует ли уже клиент в 3x-ui
-        existing_uuid = await _find_client_uuid(api, email)
+        existing_uuid = await _find_client_uuid(api, email, inbound_ids)
         
         if existing_uuid:
             logger.info("Client %s already exists in 3x-ui; preserving identity and updating", email)
-            existing_sub_id = await _find_client_sub_id(api, email) or existing_uuid.replace("-", "")[:16]
+            existing_sub_id = await _find_client_sub_id(api, email, inbound_ids) or existing_uuid.replace("-", "")[:16]
             update_res = await update_xui_user(
-                user_id,
+                email,
                 days=days if new_expiry_ms is None else 0,
                 new_expiry_ms=new_expiry_ms,
                 limit_ip=limit_ip,
                 limit_hwid=limit_hwid,
+                inbound_ids=inbound_ids,
             )
             if update_res:
                 update_res["created_new_client"] = False
@@ -1210,12 +1220,13 @@ async def delete_xui_user(user_id: int) -> bool:
 
 
 async def update_xui_user(
-    user_id: int,
+    user_id: int | str,
     days: int = 0,
     limit_ip: Optional[int] = None,
     limit_hwid: Optional[int] = None,
     new_expiry_ms: Optional[int] = None,
     enable: Optional[bool] = None,
+    inbound_ids: Optional[List[int]] = None,
 ) -> Optional[Dict[str, Any]]:
     """
     Safely update client in 3x-ui WITHOUT deleting or changing UUID/sub_id.
@@ -1226,7 +1237,7 @@ async def update_xui_user(
 
     try:
         api = await _get_api()
-        client_uuid = await _find_client_uuid(api, email)
+        client_uuid = await _find_client_uuid(api, email, inbound_ids)
 
         if not client_uuid:
             logger.info("update_xui_user: client %s not found in 3x-ui", email)
@@ -1278,7 +1289,7 @@ async def update_xui_user(
             email,
             client_uuid,
             final_limit_ip,
-            datetime.fromtimestamp(final_expiry_ms / 1000).strftime("%d.%m.%Y"),
+            (datetime.fromtimestamp(final_expiry_ms / 1000).strftime("%d.%m.%Y") if final_expiry_ms else "без срока"),
         )
 
         subscription_url = build_public_sub_url(sub_id)
