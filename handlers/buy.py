@@ -585,6 +585,10 @@ async def _create_yookassa_checkout_link(user_id: int, params: dict) -> tuple[st
                     "auto_renew_recurring_price_rub": str(next_charge_rub),
                     "auto_renew_recurring_days": str(next_charge_days),
                 } if save_payment_method else {}),
+                **({
+                    "paid_trial": "1",
+                    "trial_claim_id": str(params["trial_claim_id"]),
+                } if params.get("paid_trial") and params.get("trial_claim_id") else {}),
             },
             save_payment_method=save_payment_method,
             return_payment_details=True,
@@ -952,6 +956,137 @@ async def _edit_checkout_message(bot: Bot, callback: CallbackQuery, text: str, m
         except Exception:
             logger.debug("Could not edit payment screen in place; replacing it", exc_info=True)
     await send_with_photo(bot, callback, text, markup, photo=PAYMENT)
+
+
+# ---------------------------------------------------------------------------
+# Paid introductory subscription
+# ---------------------------------------------------------------------------
+
+@router.callback_query(F.data == "paid_trial")
+async def cb_paid_trial(callback: CallbackQuery, bot: Bot):
+    """Offer one 7-day introductory period, paid through recurring-capable YooKassa."""
+    await safe_answer(callback)
+    user_id = int(callback.from_user.id)
+    if await _block_unresolved_access_payment(callback, bot):
+        return
+
+    from database import (
+        has_trial_used, has_ever_had_key, get_user_keys,
+        has_active_subscription, get_trial_claim_reservation,
+        reserve_trial_claim, release_trial_claim,
+    )
+    try:
+        trial_used, ever_had_key, keys, active = await asyncio.gather(
+            has_trial_used(user_id), has_ever_had_key(user_id),
+            get_user_keys(user_id), has_active_subscription(user_id),
+        )
+        if trial_used or ever_had_key or keys or active:
+            await send_with_photo(
+                bot, callback,
+                "<b>Пробный тариф доступен только новым пользователям</b>\n\n"
+                "Выберите обычную подписку, чтобы подключить ByMeVPN.",
+                InlineKeyboardMarkup(inline_keyboard=[
+                    [InlineKeyboardButton(text="Тарифы и цены", callback_data="buy_vpn", style="primary")],
+                    [InlineKeyboardButton(text="Поддержка", url=support_url("subscription"))],
+                ]),
+                photo=PLANS,
+            )
+            return
+        from xui_client import get_xui_client_details
+        panel_client = await get_xui_client_details(user_id, strict=True)
+        if panel_client:
+            expiry = int(panel_client.get("expiry_time") or 0) // 1000
+            if expiry > int(time.time()) or panel_client.get("enable") is not False:
+                await send_with_photo(
+                    bot, callback,
+                    "Для этого аккаунта уже создан VPN-доступ. Откройте раздел «Подписка» или напишите в поддержку.",
+                    InlineKeyboardMarkup(inline_keyboard=[
+                        [InlineKeyboardButton(text="Подписка", callback_data="my_keys")],
+                        [InlineKeyboardButton(text="Поддержка", url=support_url("subscription"))],
+                    ]),
+                    photo=PLANS,
+                )
+                return
+    except Exception as exc:
+        logger.warning("Paid trial eligibility check failed for user %d (%s)", user_id, type(exc).__name__)
+        await send_with_photo(
+            bot, callback,
+            "Не удалось проверить доступность пробного тарифа. Попробуйте позже.",
+            InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="Поддержка", url=support_url("subscription"))],
+            ]),
+            photo=PLANS,
+        )
+        return
+
+    pending = await get_trial_claim_reservation(user_id)
+    if pending:
+        await send_with_photo(
+            bot, callback,
+            "Оформление пробного тарифа уже начато. Если вы не завершили оплату, напишите в поддержку — проверим заказ.",
+            InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="Поддержка по оплате", url=support_url("payment"))],
+            ]),
+            photo=PAYMENT,
+        )
+        return
+
+    claim_id = await reserve_trial_claim(user_id)
+    if not claim_id:
+        await send_with_photo(
+            bot, callback,
+            "Пробный тариф уже использован или его оформление проверяется.",
+            InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="Тарифы и цены", callback_data="buy_vpn")],
+                [InlineKeyboardButton(text="Поддержка", url=support_url())],
+            ]),
+            photo=PLANS,
+        )
+        return
+
+    params = {
+        "price_rub": 10, "days": 7, "months": 1, "devices": 2,
+        "promo_code": "", "renew_key_id": None,
+        "autorenew_enabled": True, "paid_trial": True,
+        "trial_claim_id": claim_id,
+    }
+    try:
+        url, recurring = await _create_yookassa_checkout_link(user_id, params)
+    except Exception:
+        logger.exception("Could not create paid trial checkout for user %d", user_id)
+        url, recurring = "", False
+
+    if not url or not recurring:
+        # Do not leave a user permanently blocked when no payment page was created.
+        try:
+            await release_trial_claim(user_id, claim_id)
+        except Exception:
+            logger.exception("Could not release unissued paid trial claim for user %d", user_id)
+        await send_with_photo(
+            bot, callback,
+            "<b>Не удалось подготовить оплату</b>\n\n"
+            "Пробный тариф можно оформить через ЮKassa. Попробуйте позже или обратитесь в поддержку.",
+            InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="Повторить", callback_data="paid_trial", style="primary")],
+                [InlineKeyboardButton(text="Поддержка", url=support_url("payment"))],
+            ]),
+            photo=PAYMENT,
+        )
+        return
+
+    await send_with_photo(
+        bot, callback,
+        "<b>Пробный тариф · 7 дней</b>\n\n"
+        "Сегодня: <b>10 ₽</b>.\n"
+        "Через 7 дней: <b>119 ₽ за следующие 30 дней</b>, затем — раз в месяц.\n\n"
+        "Для автопродления ЮKassa сохранит способ оплаты. Отключить его можно в любой момент в разделе «Подписка».",
+        InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="Оплатить 10 ₽ через ЮKassa", url=url, style="primary")],
+            [InlineKeyboardButton(text="Условия автопродления", url="https://telegra.ph/Soglashenie-ob-avtomaticheskom-prodlenii-podpiski-ByMeVPN-10-25")],
+            [InlineKeyboardButton(text="Поддержка", url=support_url("payment"))],
+        ]),
+        photo=PAYMENT,
+    )
 
 
 # ---------------------------------------------------------------------------

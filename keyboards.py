@@ -31,10 +31,12 @@ def _customer_menu(*, has_subscription: bool, trial_used: bool) -> InlineKeyboar
         kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys", style="primary"))
         kb.row(InlineKeyboardButton(text="Тарифы и цены", callback_data="buy_vpn"))
     elif not trial_used:
-        kb.row(InlineKeyboardButton(text="Тарифы и цены", callback_data="buy_vpn", style="primary"))
+        kb.row(InlineKeyboardButton(text="7 дней · 10 ₽", callback_data="paid_trial", style="success"))
+        kb.row(InlineKeyboardButton(text="Тарифы и цены", callback_data="buy_vpn"))
     else:
         kb.row(InlineKeyboardButton(text="Выбрать подписку", callback_data="buy_vpn", style="primary"))
-    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
+    kb.row(InlineKeyboardButton(text="Белые списки", callback_data="whitelist_shop"))
+    kb.row(InlineKeyboardButton(text="Бонусные дни", callback_data="free_vpn", style="primary"))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
         InlineKeyboardButton(text="Поддержка", url=support_url()),
@@ -75,7 +77,8 @@ def main_menu_active(
         )
     kb.row(connect_button)
     kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys", style="primary"))
-    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary", icon_custom_emoji_id=ICON_IDS["free"]))
+    kb.row(InlineKeyboardButton(text="Белые списки", callback_data="whitelist_shop"))
+    kb.row(InlineKeyboardButton(text="Бонусные дни", callback_data="free_vpn", style="primary", icon_custom_emoji_id=ICON_IDS["free"]))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
         InlineKeyboardButton(text="Поддержка", url=support_url()),
@@ -100,7 +103,8 @@ def main_menu_panel_active(
         kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys"))
     else:
         kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys", style="primary"))
-    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
+    kb.row(InlineKeyboardButton(text="Белые списки", callback_data="whitelist_shop"))
+    kb.row(InlineKeyboardButton(text="Бонусные дни", callback_data="free_vpn", style="primary"))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
         InlineKeyboardButton(text="Поддержка", url=support_url()),
@@ -119,8 +123,9 @@ def main_menu_expired(*, key_ids: list[int]) -> InlineKeyboardMarkup:
         kb.row(InlineKeyboardButton(text="Продлить подписку", callback_data="my_keys", style="primary"))
     else:
         kb.row(InlineKeyboardButton(text="Выбрать подписку", callback_data="buy_vpn", style="primary"))
+    kb.row(InlineKeyboardButton(text="Белые списки", callback_data="whitelist_shop"))
     kb.row(
-        InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"),
+        InlineKeyboardButton(text="Бонусные дни", callback_data="free_vpn", style="primary"),
         InlineKeyboardButton(text="Поддержка", url=support_url()),
     )
     return kb.as_markup()

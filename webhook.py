@@ -1135,6 +1135,23 @@ async def _process_payment(bot: Bot, payment_id: str, verified_payment: Optional
             )
             return
         amount_rub = int(amount_decimal)
+        if metadata.get("paid_trial") == "1":
+            from constants import get_price_for_months
+            claim_id = str(metadata.get("trial_claim_id") or "")
+            recurring_quote = _recurring_terms_for_saved_method(metadata, amount_rub, days, devices)
+            if (
+                amount_rub != 10 or days != 7 or devices != 2
+                or int(metadata.get("months") or 0) != 1
+                or metadata.get("auto_renew_consent") != "1"
+                or recurring_quote != get_price_for_months(1, 2)
+                or not claim_id or len(claim_id) > 128
+            ):
+                logger.error("Paid trial invoice %s has invalid immutable terms", payment_id)
+                await _notify_admin(
+                    bot,
+                    f"Платёж {payment_id}: параметры пробного тарифа не совпали с условиями. Автоматическая выдача остановлена.",
+                )
+                return
         expected_amount = metadata.get("amount_rub")
         if expected_amount is not None:
             try:
@@ -1297,6 +1314,16 @@ async def _process_payment(bot: Bot, payment_id: str, verified_payment: Optional
         )
 
         if success:
+            if metadata.get("paid_trial") == "1":
+                from database import complete_trial_claim
+                claim_id = str(metadata.get("trial_claim_id") or "")
+                if not claim_id or not await complete_trial_claim(user_id, claim_id):
+                    await update_payment_status(pay_db_id, "recovery_required")
+                    await _notify_admin(
+                        bot,
+                        f"Пробный платёж {payment_id} выдан, но резерв пробного тарифа не подтверждён. Нужна ручная сверка.",
+                    )
+                    return
             if _uses_legacy_mobile_v2_order_ledger(metadata) and not await _mark_mobile_v2_yookassa_fulfilled(payment_id):
                 await update_payment_status(pay_db_id, "recovery_required")
                 await _notify_admin(bot, "⚠️ Подписка выдана, но мобильный статус платежа не удалось сохранить. Нужна ручная сверка.")

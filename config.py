@@ -152,6 +152,11 @@ if _legacy_inbound_id:
             ",".join(map(str, XUI_INBOUND_IDS)),
         )
 XUI_INBOUND_ID = XUI_INBOUND_IDS[0]  # primary (обратная совместимость)
+# Dedicated inbound for paid white-list data packages. Never append this to
+# XUI_INBOUND_IDS: regular unlimited subscriptions must not receive this route.
+XUI_WHITELIST_INBOUND_ID = int(os.getenv("XUI_WHITELIST_INBOUND_ID", "117"))
+if XUI_WHITELIST_INBOUND_ID <= 0 or XUI_WHITELIST_INBOUND_ID in XUI_INBOUND_IDS:
+    raise ValueError("XUI_WHITELIST_INBOUND_ID must be positive and separate from XUI_INBOUND_IDS")
 # Current panel remarks, verified against the live inbounds on 2026-12-08.
 # The panel remark is preferred at runtime; these labels are a safe fallback.
 XUI_INBOUND_NAMES = {
@@ -169,9 +174,15 @@ XUI_INBOUND_NAMES = {
     111: "🇪🇸Spain",
     113: "🇩🇪Germany",
     115: "🇩🇪Germany",
+    117: "ByMeVPN · Белые списки",
     118: "🇸🇪Sweden",
     121: "🇸🇪Sweden Mobile",
 }
+# Dedicated inbound for capped white-list data packages. Never add this to XUI_INBOUND_IDS.
+WHITELIST_INBOUND_ID = int(os.getenv("XUI_WHITELIST_INBOUND_ID", "117"))
+if WHITELIST_INBOUND_ID <= 0:
+    raise ValueError("XUI_WHITELIST_INBOUND_ID must be a positive integer")
+
 XUI_SUB_PATH = os.getenv("XUI_SUB_PATH", "sub")
 
 # ============================================================================
@@ -239,22 +250,19 @@ APP_CONNECT_TLS_KEY_FILE = os.getenv("APP_CONNECT_TLS_KEY_FILE") or ""
 # Trial and Referral Configuration
 # ============================================================================
 TRIAL_DAYS = 7
-TRIAL_PRICE = 0
+TRIAL_PRICE = 10
 
 # ============================================================================
 # Pricing Configuration
-# Aligned with constants.py single source of truth:
-#   1  мес.            → 89 ₽ (89 ₽/мес)
-#   3  месяца → 237 ₽ (79 ₽ × 3 месяца)
-#   6  месяцев → 414 ₽ (69 ₽ × 6 месяцев)
-#   12 месяцев → 708 ₽ (59 ₽ × 12 месяцев)
+# Compatibility constants for the 2-device tier. The canonical price matrix
+# and all total calculations live in constants.py.
 # ============================================================================
 from constants import get_total_price, TARIFF_DAYS
 
-PRICE_1_MONTH = get_total_price(1, 2)    # 89 ₽
-PRICE_3_MONTHS = get_total_price(3, 2)   # 237 ₽ (79 * 3)
-PRICE_6_MONTHS = get_total_price(6, 2)   # 414 ₽ (69 * 6)
-PRICE_12_MONTHS = get_total_price(12, 2) # 708 ₽ (59 * 12)
+PRICE_1_MONTH = get_total_price(1, 2)
+PRICE_3_MONTHS = get_total_price(3, 2)
+PRICE_6_MONTHS = get_total_price(6, 2)
+PRICE_12_MONTHS = get_total_price(12, 2)
 
 DAYS_1M  = TARIFF_DAYS[1]   # 30
 DAYS_3M  = TARIFF_DAYS[3]   # 90
