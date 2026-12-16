@@ -77,8 +77,8 @@ async def cmd_keys(message: Message, bot: Bot):
     await send_with_photo(
         bot, message,
         "<b>Обновляем данные подписки</b>\n\n"
-        "Мы сверяем данные действующего доступа. "
-        "Мы проверим ваш оплаченный срок. Повторно оформлять заказ не нужно.",
+        "Мы сверяем данные действующего доступа и оплаченный срок. "
+        "Повторно оформлять заказ не нужно.",
         InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="Поддержка", url=support_url("subscription"))],
             [InlineKeyboardButton(text="← Главное меню", callback_data="back_to_menu")],
@@ -190,8 +190,8 @@ async def cb_my_keys(callback: CallbackQuery, bot: Bot):
         return
     text = (
         "<b>Обновляем данные подписки</b>\n\n"
-        "Мы сверим данные действующего доступа. "
-        "Проверим ваш оплаченный срок и обновим информацию о подписке."
+        "Мы сверим данные подписки и обновим информацию об оплаченном сроке. "
+        "Повторно оформлять заказ не нужно."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Поддержка", url=support_url("subscription"))],
