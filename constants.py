@@ -71,6 +71,9 @@ BASE_MONTHLY_PRICES = MONTHLY_PRICE_MATRIX[2]
 # Used only to quote prorated in-term device upgrades.
 DEVICE_PRICE_EXTRA = {2: 0, 5: 30, 10: 130}
 
+# One-time data packages for the separate white-list inbound (RUB).
+WHITELIST_PACKAGES = {10: 39, 20: 69, 50: 139, 100: 249}
+
 # Days included per subscription period
 TARIFF_DAYS = {
     1: 30,    # 1 мес.
