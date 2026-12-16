@@ -67,8 +67,8 @@ promo eligibility, or auto-renew rules as part of a visual change.
 
 ### Rewards and support
 - Free days: channel subscription, referrals, and advertising.
-- Referral headline metrics: 50% commission in RUB (Telegram Stars excluded) and
-  +15 days for the first referred friend.
+- Referral headline metrics: 50% commission on the first successful RUB subscription payment (Telegram Stars excluded) and
+  +5 days for each first-time referred user.
 - Referral balance and payout history are separate from invitation statistics.
 - FAQ starts with categories: connection, subscription, payment, account/other.
 - Advertising requirements and bonus tiers are separate screens.

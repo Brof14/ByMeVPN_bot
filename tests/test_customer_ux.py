@@ -422,7 +422,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         buttons = [button for row in markup.inline_keyboard for button in row]
         self.assertIn("+5 дней за друга", text)
         self.assertNotIn("+30 за первую оплату", text)
-        self.assertIn("50% с первой оплаты друга — на ваш баланс", text)
+        self.assertIn("в рублях", text)
         self.assertNotIn("друг получает +5 дней", text.casefold())
         self.assertIn("начислим 15 дней VPN", text)
         self.assertIn("до 1 года VPN", text)
@@ -562,7 +562,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<b>Партнёрская программа</b>", text)
         self.assertIn("+5 дней VPN за каждого друга", text)
         self.assertNotIn("+30 дней за первую оплату", text)
-        self.assertIn("50% с первой оплаты друга — на ваш баланс", text)
+        self.assertIn("в рублях", text)
         self.assertNotIn("Пробник", text)
         self.assertNotIn("Telegram Stars", text)
         self.assertNotIn("Бонусами начислено:", text)

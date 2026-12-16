@@ -78,7 +78,7 @@ async def _send_autorenew_upcoming(bot: Bot, item: dict, sub: dict) -> None:
     }.get((sub.get("payment_method_type") or "").lower(), "сохранённый способ оплаты")
 
     text = (
-        "<b>Скоро продление подписки</b>\n\n"
+        "<b>Следующее продление подписки</b>\n\n"
         f"Списание: <b>{date_str}</b>\n"
         f"Сумма: <b>{charge_label}</b> за {sub.get('days') or 30} дней ({devices} устр.)\n"
         f"Способ оплаты: {pm_title}\n\n"
@@ -129,7 +129,7 @@ async def _send_urgent_notification(bot: Bot, item: dict) -> bool:
     else:
         text = (
             f"<b>Подписка закончится через {days_left} {get_day_word(days_left)}</b>\n\n"
-            f"VPN будет работать до <b>{date_str}</b>. Продлите сейчас — срок добавится к текущему, "
+            f"VPN будет работать до <b>{date_str}</b>. При продлении новый срок добавится к текущему, "
             "а настройки сохранятся."
         )
         action = "Продлить подписку"
@@ -422,7 +422,7 @@ async def _referral_nudge_pass(bot: Bot) -> None:
                 user_id,
                 "<b>Бонусные дни за друзей</b>\n\n"
                 f"+{REFERRAL_SIGNUP_BONUS_DAYS} дней VPN за каждого друга, который впервые запустит бота по вашей ссылке.\n"
-                "50% с первой оплаты друга — на ваш баланс.",
+                "50% от первой успешной оплаты подписки друга в рублях — на ваш баланс.",
                 parse_mode="HTML",
                 reply_markup=InlineKeyboardMarkup(inline_keyboard=[
                     [share_button],
@@ -468,8 +468,8 @@ async def _checkout_recovery_pass(bot: Bot) -> int:
                 user_id,
                 "<b>Ваш заказ сохранён</b>\n\n"
                 f"<blockquote>{period} · {devices} устр.\nОплата ещё не завершена.</blockquote>\n"
-                "Вернитесь к заказу — тариф уже выбран.\n"
-                "Если вы уже оплатили, ничего делать не нужно: доступ появится автоматически.",
+                "Тариф уже выбран — можно продолжить оформление с этого шага.\n"
+                "Если оплата прошла, доступ появится после подтверждения платежа.",
                 parse_mode="HTML",
                 reply_markup=keyboard,
             )
@@ -522,8 +522,8 @@ async def _connection_reminder_pass(bot: Bot) -> None:
         try:
             await bot.send_message(
                 item["user_id"],
-                "<b>Помочь подключить VPN?</b>\n\n"
-                "Откройте страницу подключения, чтобы добавить подписку в приложение.",
+                "<b>Продолжить подключение VPN?</b>\n\n"
+                "Откройте инструкцию, чтобы добавить подписку в приложение.",
                 parse_mode="HTML",
                 reply_markup=InlineKeyboardMarkup(inline_keyboard=[
                     [InlineKeyboardButton(text="Подключить VPN", callback_data=f"key_instructions:{key_id}")],

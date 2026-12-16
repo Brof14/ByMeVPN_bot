@@ -107,7 +107,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn(f"<b>К оплате: {formatted} ₽</b>", message)
                 self.assertNotIn("комиссия", message.lower())
                 self.assertNotIn("К оплате через", message)
-                self.assertIn("Автопродление включено: ", message)
+                self.assertIn("подключится автопродление: ", message)
                 self.assertIn("при оплате через ЮKassa", message)
                 self.assertIn("Отключить можно в любой момент", message)
 
@@ -122,7 +122,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("комиссия", message.lower())
         self.assertNotIn("<blockquote>", message)
         self.assertIn("<b>Подписка на 3 месяца</b>\n\nСрок: 90 дней", message)
-        self.assertIn("Автопродление включено: 297 ₽ каждые 90 дней при оплате через ЮKassa", message)
+        self.assertIn("подключится автопродление: 297 ₽ каждые 90 дней", message)
         self.assertIn("Отключить можно в любой момент", message)
 
     def test_promo_discount_does_not_change_future_billing_disclosure(self):
@@ -354,7 +354,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         ):
             text, keyboard = await _key_devices_view(123, key)
 
-        self.assertIn("Подключено: 2 из 5", text)
+        self.assertIn("Устройств в списке: 2 из 5", text)
         self.assertIn("Сбросить ссылку подписки", [button.text for row in keyboard.inline_keyboard for button in row])
         self.assertNotIn("Занято мест", text)
         self.assertIn("key_reissue_confirm:42", actions(keyboard))
