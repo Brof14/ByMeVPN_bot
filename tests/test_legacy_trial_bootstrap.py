@@ -208,7 +208,7 @@ class LegacyTrialBootstrapTests(unittest.IsolatedAsyncioTestCase):
 
             database = TestDatabase()
             panel_client = {"client": None, "state": {"devices": [], "limit_hwid": 2, "limit_ip": 0}}
-            panel_expiry = int(time.time() + 3 * 86400) * 1000
+            panel_expiry = int(time.time() + 7 * 86400) * 1000
             client_uuid = "test-panel-client-uuid"
 
             async def get_by_email(_email):
