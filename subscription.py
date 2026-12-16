@@ -67,29 +67,29 @@ def _activation_reason(
             "autorenew": "автопродление",
         }.get(method)
         if provider:
-            return f"Причина: {action} на {day_label}, оплата через {provider}."
-        return f"Причина: {action} на {day_label}."
+            return f"Оплата: через {provider}."
+        return "Оплата подтверждена."
     if method in {"trial", "admin_trial", "admin_mass_trial_5d"}:
         source = "администратором" if method in {"admin_trial", "admin_mass_trial_5d"} else ""
         prefix = f"пробный период выдан {source}" if source else "бесплатный пробный период"
-        return f"Причина: {prefix} на {day_label}."
+        return "Бесплатный пробный период."
     if method == "promo":
-        return f"Причина: применён промокод на {day_label}."
+        return "Доступ начислен по промокоду."
     if method == "ref_signup_bonus":
-        return f"Причина: начислено за друга по реферальной ссылке (+{day_label})."
+        return "Бонус за приглашение друга."
     if method == "ref_bonus":
-        return f"Причина: начислено за оплату друга по реферальной ссылке (+{day_label})."
+        return "Бонус за оплату приглашённого друга."
     if method == "ad_bonus":
-        return f"Причина: начислено за пост в Telegram-канале (+{day_label})."
+        return "Бонус за публикацию в Telegram-канале."
     if method == "channel_bonus":
-        return f"Причина: начислено за подписку на Telegram-канал (+{day_label})."
+        return "Бонус за подписку на Telegram-канал."
     if method == "giveaway_prize":
-        return f"Причина: приз розыгрыша (+{day_label})."
+        return "Приз розыгрыша."
     if method == "gift":
-        return f"Причина: подарок на {day_label}."
+        return "Подарок."
     if method == "admin_grant" or "admin" in method:
-        return f"Причина: подписка выдана администратором на {day_label}."
-    return f"Причина: {action} на {day_label}."
+        return "Подписка предоставлена администратором."
+    return "Оплата подтверждена."
 
 
 def _activation_message(
@@ -107,7 +107,7 @@ def _activation_message(
         f"{title}\n\n{bonus_note}"
         f"{reason_line}"
         f"Срок подписки: <b>{_days_label(days)}</b>\n"
-        f"Устройств по тарифу: <b>до {limit_ip}</b>\n"
+        f"Лимит устройств: <b>до {limit_ip}</b>\n"
         f"{expiry_line}\n"
         "Нажмите «Подключить VPN», чтобы добавить подписку на устройство."
     )
@@ -444,7 +444,7 @@ async def _deliver_key_unlocked(
                     f"{bonus_note}"
                     f"{reason}\n"
                     f"Доступ продлён на <b>{_days_label(days)}</b>.\n"
-                    f"Устройств по тарифу: <b>до {limit_ip}</b>\n"
+                    f"Лимит устройств: <b>до {limit_ip}</b>\n"
                     f"Действует до: <b>{format_timestamp(new_expiry)[:10]}</b>\n\n"
                     "Настраивать VPN заново не нужно."
                 )
@@ -500,8 +500,8 @@ async def _deliver_key_unlocked(
                     )
                     await bot.send_message(
                         chat_id,
-                        "Оплата получена, но активация VPN пока не завершена. "
-                        "Не оплачивайте повторно. Мы проверим операцию и восстановим доступ.",
+                        "Оплата получена, доступ активируется. Мы проверим статус и обновим подписку. "
+                        "Повторно оформлять заказ не нужно.",
                     )
                 except Exception:
                     pass

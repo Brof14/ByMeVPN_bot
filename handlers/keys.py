@@ -76,9 +76,9 @@ async def cmd_keys(message: Message, bot: Bot):
     # choice between multiple supposedly independent active subscriptions.
     await send_with_photo(
         bot, message,
-        "<b>Подписка требует проверки</b>\n\n"
-        "Обнаружены несколько записей действующего доступа. "
-        "Не оформляйте новый платёж: поддержка проверит оплаченный срок.",
+        "<b>Обновляем данные подписки</b>\n\n"
+        "Мы сверяем данные действующего доступа и оплаченный срок. "
+        "Повторно оформлять заказ не нужно.",
         InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="Поддержка", url=support_url("subscription"))],
             [InlineKeyboardButton(text="← Главное меню", callback_data="back_to_menu")],
@@ -189,9 +189,9 @@ async def cb_my_keys(callback: CallbackQuery, bot: Bot):
         await send_with_photo(bot, callback, text, key_history_kb(keys), photo=KEY)
         return
     text = (
-        "<b>Подписка требует проверки</b>\n\n"
-        "В учёте обнаружено несколько записей действующего VPN. "
-        "Не оплачивайте повторно: поддержка проверит срок и объединение доступа."
+        "<b>Обновляем данные подписки</b>\n\n"
+        "Мы сверим данные подписки и обновим информацию об оплаченном сроке. "
+        "Повторно оформлять заказ не нужно."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Поддержка", url=support_url("subscription"))],
@@ -410,7 +410,7 @@ async def _key_devices_view(user_id: int, key: dict, page: int = 0) -> tuple[str
     limit = int(info.get("limit_hwid") or 0)
     lines = ["<b>Мои устройства</b>"]
     if limit:
-        lines.append(f"<blockquote>Подключено: {len(devices)} из {limit}</blockquote>")
+        lines.append(f"<blockquote>Устройств в списке: {len(devices)} из {limit}</blockquote>")
     if not devices:
         lines.append("Пока ни одно устройство не подключено.")
 
@@ -508,8 +508,8 @@ async def cb_key_device_delete_prompt(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "<b>Удалить устройство?</b>\n\n"
-        "Устройство исчезнет из списка. Если VPN останется настроенным, "
-        "оно может зарегистрироваться снова."
+        "Устройство будет удалено из списка. Если подписка останется на нём, "
+        "оно может снова появиться после подключения."
     )
     await send_or_edit(bot, callback, text, confirm_delete_device_kb(key_id, device_id), photo=DEVICES)
 
@@ -639,12 +639,12 @@ async def cb_key_diagnostics(callback: CallbackQuery, bot: Bot):
         "проверка временно недоступна"
     )
     text = (
-        "<b>Проверка подключения</b>\n\n"
-        f"Подписка в ByMeVPN: <b>{local_text}</b>.\n"
-        f"Доступ на сервере: <b>{panel_text}</b>.\n"
+        "<b>Статус подписки</b>\n\n"
+        f"Подписка: <b>{local_text}</b>.\n"
+        f"Доступ для подключения: <b>{panel_text}</b>.\n"
         f"{device_line}\n\n"
-        "Проверка не запускает VPN-туннель и не отправляет ключи. "
-        "Если VPN не подключается, откройте страницу подключения или поддержку."
+        "Эта проверка показывает состояние подписки, но не проверяет соединение на устройстве. "
+        "Для подключения откройте инструкцию или обратитесь в поддержку."
     )
     from aiogram.types import InlineKeyboardMarkup
     try:
@@ -699,9 +699,9 @@ async def cb_key_reissue_confirm(callback: CallbackQuery, bot: Bot, state: FSMCo
         "expires_at": int(time.time()) + 300,
     })
     text = (
-        "<b>Сбросить ссылку подписки?</b>\n"
-        "<blockquote>Старая ссылка перестанет работать. VPN нужно будет подключить заново на каждом устройстве.</blockquote>"
-        "Срок и лимит устройств сохранятся."
+        "<b>Заменить ссылку подключения?</b>\n"
+        "<blockquote>Старая ссылка перестанет работать. На каждом устройстве нужно будет добавить подписку заново.</blockquote>"
+        "Срок подписки и лимит устройств сохранятся."
     )
     await send_or_edit(bot, callback, text, confirm_reissue_kb(key_id, challenge), photo=KEY)
 
@@ -761,12 +761,12 @@ async def cb_key_reissue(callback: CallbackQuery, bot: Bot, state: FSMContext):
         return
     updated = await get_key_by_id(key_id)
     if not updated or updated["user_id"] != callback.from_user.id:
-        await send_or_edit(bot, callback, "Подписка обновлена. Откройте раздел «Подписка», чтобы получить новую ссылку.", key_settings_kb(key_id), photo=KEY)
+        await send_or_edit(bot, callback, "Ссылка подключения обновлена. Откройте раздел «Подписка», чтобы получить новую ссылку для устройств.", key_settings_kb(key_id), photo=KEY)
         return
     text, keyboard = await _key_info_content(callback.from_user.id, updated)
     await send_or_edit(
         bot, callback,
-        "<b>Ссылка обновлена</b>\nСтарая ссылка отключена. Подключите VPN заново на каждом устройстве.\n\n" + text,
+        "<b>Ссылка обновлена</b>\nДобавьте новую ссылку на каждом устройстве, чтобы продолжить пользоваться VPN.\n\n" + text,
         keyboard, photo=KEY,
     )
 
@@ -800,8 +800,8 @@ def _get_payment_methods_text(
     if not card_title:
         return (
             "<b>Автопродление</b>\n\n"
-            "Не подключено. При оплате через ЮKassa оно включается автоматически. "
-            "Telegram Stars и CryptoBot — разовые платежи."
+            "Автопродление не подключено. При оплате через ЮKassa оно подключается, если способ оплаты поддерживает сохранение. "
+            "Telegram Stars и CryptoBot используются для разовой оплаты."
         )
 
     active = bool(sub and sub.get("status") == "active")
@@ -811,7 +811,7 @@ def _get_payment_methods_text(
         return (
             "<b>Автопродление</b>\n\n"
             f"Способ оплаты: <b>{escape(card_title)}</b>\n"
-            "Нельзя однозначно выбрать подписку: возможно, их несколько. До уточнения новых списаний не будет."
+            "Для этого способа оплаты найдено несколько подписок. Пока данные уточняются, новые списания не выполняются."
         )
 
     status = "включено" if active else "выключено"
@@ -1255,9 +1255,9 @@ async def cb_key_delete(callback: CallbackQuery, bot: Bot):
     text = (
         f"<b>Удалить доступ «{remark}»?</b>\n\n"
         + (f"Подписка ещё активна{until}. " if active else "")
-        + "Удаление сразу отключит VPN по этому ключу и не сохранит оставшийся срок.\n\n"
-        "Если хотите только отменить будущие списания, отключите автопродление. "
-        "Существующий доступ при этом сохранится."
+        + "Доступ по этой подписке отключится сразу. Неиспользованные дни не сохранятся.\n\n"
+        "Если вы хотите только остановить будущие списания, выберите «Только отключить автопродление» — "
+        "действующий доступ останется до конца оплаченного срока."
     )
     await send_or_edit(bot, callback, text, confirm_delete_kb(key_id), photo=KEY)
 

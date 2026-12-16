@@ -67,8 +67,8 @@ promo eligibility, or auto-renew rules as part of a visual change.
 
 ### Rewards and support
 - Free days: channel subscription, referrals, and advertising.
-- Referral headline metrics: 50% commission in RUB (Telegram Stars excluded) and
-  +15 days for the first referred friend.
+- Referral headline metrics: 50% commission on the first successful RUB subscription payment (Telegram Stars excluded) and
+  +5 days for each first-time referred user.
 - Referral balance and payout history are separate from invitation statistics.
 - FAQ starts with categories: connection, subscription, payment, account/other.
 - Advertising requirements and bonus tiers are separate screens.
@@ -86,6 +86,14 @@ A UX-only change must not alter:
 
 Do not claim an iOS ByMeVPN app or live server monitoring unless those capabilities
 are actually shipped and backed by data.
+
+## Customer copy tone
+
+- Keep customer messages calm, clear and respectful.
+- Describe the current status and the next useful action without dramatizing routine errors.
+- Prefer positive, factual phrasing over repeated warnings, alarm symbols or artificial urgency.
+- Explain payment, renewal, access and security conditions plainly; never hide a material condition to make a message sound friendlier.
+- Avoid internal implementation terms when a customer only needs to know what happened and what to do next.
 
 ## Validation
 

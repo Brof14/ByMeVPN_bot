@@ -78,9 +78,9 @@ async def _upgrade_context(user_id: int, key_id: int) -> dict:
 async def _show_upgrade_error(bot: Bot, callback: CallbackQuery, message: str):
     await send_with_photo(
         bot, callback,
-        f"<b>Увеличение лимита недоступно</b>\n"
+        f"<b>Лимит устройств не изменён</b>\n"
         f"{message}\n"
-        "Подписка не изменена. Не оплачивайте старый счёт повторно.",
+        "Статус заказа можно проверить ниже.",
         InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="Подписка", callback_data="my_keys")],
             [InlineKeyboardButton(text="Проверить доплату", callback_data="device_upgrade_status")],
@@ -104,7 +104,7 @@ async def cb_upgrade_device_screen(callback: CallbackQuery, bot: Bot):
         return
     except Exception:
         logger.exception("Cannot quote device upgrade for %s", callback.from_user.id)
-        await _show_upgrade_error(bot, callback, "Не удалось подтвердить лимит на сервере. Попробуйте позже.")
+        await _show_upgrade_error(bot, callback, "Пока не удалось обновить лимит устройств. Попробуйте позже.")
         return
 
     rows = []
@@ -218,15 +218,14 @@ async def cb_device_upgrade_provider(callback: CallbackQuery, bot: Bot):
         )
         if not order_id:
             raise ValueError(
-                "Предыдущий счёт ещё может быть оплачен. "
-                "Не оплачивайте повторно; если нужно, обратитесь в поддержку."
+                "У вас уже есть счёт на увеличение лимита. Его статус можно проверить ниже."
             )
     except (ValueError, IndexError) as exc:
         await _show_upgrade_error(bot, callback, str(exc))
         return
     except Exception:
         logger.exception("Cannot safely create alternative provider upgrade checkout")
-        await _show_upgrade_error(bot, callback, "Сейчас нельзя создать новый счёт. Попробуйте позже.")
+        await _show_upgrade_error(bot, callback, "Сейчас не получилось подготовить оплату. Попробуйте позже.")
         return
 
     payment_url = ""
@@ -275,9 +274,8 @@ async def cb_device_upgrade_provider(callback: CallbackQuery, bot: Bot):
         logger.exception("Device upgrade provider checkout requires reconciliation")
         await send_with_photo(
             bot, callback,
-            "<b>Не удалось подтвердить счёт</b>\n\n"
-            "Счёт мог быть создан, но его сохранение не подтверждено. "
-            "Не оплачивайте повторно — поддержка проверит заказ.",
+            "<b>Статус счёта пока не подтверждён</b>\n\n"
+            "Напишите в поддержку — проверим заказ и подскажем, как продолжить.",
             InlineKeyboardMarkup(inline_keyboard=[
                 [InlineKeyboardButton(text="Поддержка по оплате", url=support_url("payment"))],
                 [InlineKeyboardButton(text="← К подписке", callback_data=f"key_info:{key_id}")],
@@ -342,8 +340,7 @@ async def cb_device_upgrade_status(callback: CallbackQuery, bot: Bot):
                 logger.warning("Provider status unavailable for device upgrade")
         if provider_status in {"succeeded", "paid"}:
             description = (
-                "Провайдер подтвердил оплату. Лимит ещё проверяется на сервере. "
-                "Не создавайте второй счёт."
+                "Провайдер подтвердил оплату. Обновляем лимит устройств; статус появится автоматически."
             )
         elif provider_status in {"canceled", "expired"}:
             # Only the provider's verified terminal state permits releasing
@@ -352,12 +349,11 @@ async def cb_device_upgrade_status(callback: CallbackQuery, bot: Bot):
             description = (
                 "Провайдер подтвердил отмену или истечение счёта. "
                 "Можно выбрать новый лимит и способ оплаты. "
-                "Если деньги всё же списались, сначала обратитесь в поддержку."
+                "Если списание уже отображается, напишите в поддержку — проверим платёж."
             )
         else:
             description = (
-                "Подтверждение нового лимита ещё ожидается. "
-                "Если уже оплатили, не платите повторно; проверка выполняется автоматически."
+                "Обновление лимита ещё ожидается. После подтверждения платежа статус появится автоматически."
             )
         text = (
             "<b>Доплата проверяется</b>\n\n"
@@ -366,9 +362,8 @@ async def cb_device_upgrade_status(callback: CallbackQuery, bot: Bot):
         )
     else:
         text = (
-            "<b>Срок действия счёта истёк</b>\n\n"
-            "Если деньги уже списались, не создавайте новый счёт — "
-            "поддержка проверит оплату."
+            "<b>Срок действия счёта завершился</b>\n\n"
+            "Если оплата прошла, напишите в поддержку — проверим платёж перед новым оформлением."
         )
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Мои устройства", callback_data="my_keys")],
@@ -406,8 +401,7 @@ async def cb_upgrade_device_buy(callback: CallbackQuery, bot: Bot):
         if not order_id:
             await _show_upgrade_error(
                 bot, callback,
-                "Предыдущий счёт ещё ожидает оплаты. Не оплачивайте повторно. "
-                "Если он не нужен, повторите оформление через 15 минут.",
+                "Предыдущий счёт ещё активен. Завершите оплату по нему или дождитесь окончания срока действия.",
             )
             return
     except (ValueError, IndexError) as exc:
@@ -745,9 +739,8 @@ async def process_provider_device_upgrade(
         try:
             await bot.send_message(
                 user_id,
-                "Оплата за дополнительные устройства получена, но подтверждение "
-                "нового лимита пока не завершено. Не платите повторно. "
-                "Поддержка проверит ваш заказ.",
+                "Оплата получена. Проверяем обновление лимита устройств; статус появится автоматически. "
+                "При необходимости можно обратиться в поддержку.",
                 reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
                     InlineKeyboardButton(text="Поддержка", url=support_url("payment")),
                 ]]),
@@ -877,8 +870,8 @@ async def _process_device_upgrade_charge_locked(message, bot: Bot, payment, char
                 logger.exception("Could not notify admin about device upgrade")
         await bot.send_message(
             user_id,
-            "Оплата за устройства получена, но проверка нового лимита не завершена. "
-            "Не платите повторно — поддержка проверит состояние подписки.",
+            "Оплата получена. Проверяем обновление лимита устройств; статус появится автоматически. "
+            "При необходимости можно обратиться в поддержку.",
             reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
                 InlineKeyboardButton(text="Поддержка", url=support_url()),
             ]]),
