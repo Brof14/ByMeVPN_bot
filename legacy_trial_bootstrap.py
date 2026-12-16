@@ -459,7 +459,7 @@ def install_legacy_trial_bootstrap(router: Any, namespace: dict[str, Any]) -> No
 
     @router.post("/subscription/trial")
     async def activate_trial(req: trial_request_model, request: Request, user_id: int = Depends(namespace["get_current_user_id"])):
-        trial_days, device_limit = 3, 2
+        trial_days, device_limit = 7, 2
         headers = _normalized_headers(namespace["_subscription_headers_from_request"](request))
         opted_in = namespace["_entitlement_requested"](headers)
         if opted_in:

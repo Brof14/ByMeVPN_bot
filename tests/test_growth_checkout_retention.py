@@ -100,7 +100,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
     async def test_legacy_checkout_never_converts_one_time_into_recurring(self):
         from handlers.buy import _get_checkout_params
         state = SimpleNamespace(get_data=AsyncMock(return_value={
-            "months": 1, "devices": 2, "price_rub": 89, "days": 30,
+            "months": 1, "devices": 2, "price_rub": 119, "days": 30,
         }))
         params = await _get_checkout_params(state, 101)
         self.assertTrue(params["autorenew_enabled"])
@@ -109,7 +109,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
     async def test_customer_can_disable_autorenew_before_checkout(self):
         """Check current checkout without changing explicitly excluded audit 3.2."""
         from keyboards import payment_kb
-        callbacks = [b.callback_data for row in payment_kb(89, 30).inline_keyboard for b in row]
+        callbacks = [b.callback_data for row in payment_kb(119, 30).inline_keyboard for b in row]
         self.assertEqual(callbacks.count("pay_yookassa"), 1)
         self.assertNotIn("autorenew_checkout_toggle", callbacks)
 
