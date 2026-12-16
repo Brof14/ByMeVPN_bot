@@ -42,6 +42,14 @@ class ConfirmedPaymentFunnelTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(report["paid_from_views"], 0)
         self.assertEqual(report["by_currency"], {})
 
+    async def test_telegram_free_trial_event_is_included_in_admin_funnel(self):
+        await self.database.log_analytics_event(721, "free_trial_activated")
+        await self.database.ensure_user(722)
+        await self.database.log_analytics_event(722, "bot_started", source="direct")
+        await self.database.log_analytics_event(722, "trial_started")
+        funnel = await self.database.get_conversion_funnel(30)
+        self.assertEqual(funnel["totals"]["trial"], 2)
+
     async def test_verified_positive_payment_counts_once(self):
         await self.database.log_analytics_event(721, "subscription_created", amount=0)
         await self.database.log_analytics_event(721, "tariff_selected", tariff="1m")
