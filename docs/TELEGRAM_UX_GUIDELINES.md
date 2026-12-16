@@ -87,6 +87,14 @@ A UX-only change must not alter:
 Do not claim an iOS ByMeVPN app or live server monitoring unless those capabilities
 are actually shipped and backed by data.
 
+## Customer copy tone
+
+- Keep customer messages calm, clear and respectful.
+- Describe the current status and the next useful action without dramatizing routine errors.
+- Prefer positive, factual phrasing over repeated warnings, alarm symbols or artificial urgency.
+- Explain payment, renewal, access and security conditions plainly; never hide a material condition to make a message sound friendlier.
+- Avoid internal implementation terms when a customer only needs to know what happened and what to do next.
+
 ## Validation
 
 - Run the full unit/regression suite and the signer contract workflow.
