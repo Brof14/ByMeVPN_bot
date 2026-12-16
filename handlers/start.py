@@ -277,13 +277,17 @@ async def _send_main_menu(
             text = (
                 "<b>ByMeVPN</b>\n\n"
                 "Вы пришли по приглашению.\n\n"
-                "<b>3 дня бесплатно</b>\nБез оплаты и банковской карты."
+                "<b>3 дня бесплатно</b>\n"
+                "Без оплаты и привязки карты.\n\n"
+                "Нажмите «Начать бесплатно». После активации бот отправит ссылку для подключения."
             )
         else:
             text = (
-                "<b>ByMeVPN</b>\n"
-                "VPN для телефона и компьютера.\n"
-                "<b>3 дня бесплатно, без карты.</b>"
+                "<b>ByMeVPN</b>\n\n"
+                "VPN для телефона и компьютера.\n\n"
+                "<b>3 дня бесплатно</b>\n"
+                "Без оплаты и привязки карты.\n\n"
+                "Нажмите «Начать бесплатно». После активации бот отправит ссылку для подключения."
             )
         kb = main_menu_new_user()
     elif state == "existing":
@@ -967,6 +971,7 @@ async def cb_free_vpn(callback: CallbackQuery, bot: Bot):
 
 async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
     """Render a compact rewards hub with state-aware actions."""
+    from constants import REFERRAL_SIGNUP_BONUS_DAYS
     user_id = callback.from_user.id
     try:
         from database import log_analytics_event
@@ -1019,8 +1024,8 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
         "<b>Канал ByMeVPN · +15 дней</b>\n"
         f"<blockquote>{channel_title}</blockquote>\n"
         f"Статус: {channel_state}\n\n"
-        "<b>Приглашайте друзей · +15 дней за друга</b>\n"
-        "<blockquote>Пригласите друга по своей ссылке: он получит 3 дня бесплатно, вы — +15 дней.\n"
+        f"<b>Приглашайте друзей · +{REFERRAL_SIGNUP_BONUS_DAYS} дней за друга</b>\n"
+        f"<blockquote>Пригласите друга по своей ссылке: он получит 3 дня бесплатно, вы — +{REFERRAL_SIGNUP_BONUS_DAYS} дней.\n"
         "50% с первой оплаты друга — на ваш баланс.</blockquote>\n"
         "<b>Реклама · до 1 года VPN</b>\n"
         "<blockquote>Разместите пост о ByMeVPN в своём Telegram-канале "
