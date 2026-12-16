@@ -12,20 +12,20 @@ class ExactTariffTermTests(unittest.TestCase):
         self.assertEqual(TARIFF_BONUS_MONTHS, {1: 0, 3: 0, 6: 0, 12: 0})
         self.assertEqual(TARIFF_DAYS, {1: 30, 3: 90, 6: 180, 12: 360})
 
-    def test_total_price_is_monthly_price_times_selected_months(self):
+    def test_total_price_matches_published_tariff_matrix(self):
         expected = {
-            (1, 2): (89, 30),
-            (3, 2): (237, 90),
-            (6, 2): (414, 180),
-            (12, 2): (708, 360),
-            (1, 5): (109, 30),
-            (3, 5): (297, 90),
-            (6, 5): (534, 180),
-            (12, 5): (948, 360),
-            (1, 10): (129, 30),
-            (3, 10): (357, 90),
-            (6, 10): (654, 180),
-            (12, 10): (1188, 360),
+            (1, 2): (119, 30),
+            (3, 2): (329, 90),
+            (6, 2): (599, 180),
+            (12, 2): (1079, 360),
+            (1, 5): (149, 30),
+            (3, 5): (419, 90),
+            (6, 5): (769, 180),
+            (12, 5): (1379, 360),
+            (1, 10): (249, 30),
+            (3, 10): (699, 90),
+            (6, 10): (1299, 180),
+            (12, 10): (2299, 360),
         }
         for args, result in expected.items():
             with self.subTest(months=args[0], devices=args[1]):
