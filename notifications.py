@@ -417,10 +417,11 @@ async def _referral_nudge_pass(bot: Bot) -> None:
                     )
             except Exception:
                 logger.debug("Direct share unavailable, using referral page")
+            from constants import REFERRAL_SIGNUP_BONUS_DAYS
             await bot.send_message(
                 user_id,
                 "<b>Бонусные дни за друзей</b>\n\n"
-                "+15 дней VPN за каждого друга, который впервые запустит бота по вашей ссылке.\n"
+                f"+{REFERRAL_SIGNUP_BONUS_DAYS} дней VPN за каждого друга, который впервые запустит бота по вашей ссылке.\n"
                 "50% с первой оплаты друга — на ваш баланс.",
                 parse_mode="HTML",
                 reply_markup=InlineKeyboardMarkup(inline_keyboard=[
