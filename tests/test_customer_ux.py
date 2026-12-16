@@ -77,7 +77,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertIn("3 дня бесплатно", share_text)
         self.assertIn("без оплаты и привязки карты", share_text)
         self.assertIn("мне начислят +5 дней", share_text)
-        self.assertIn("50% от твоей первой оплаты в рублях", share_text)
+        self.assertIn("За первую успешную оплату твоей подписки в рублях мне начислят 50% от суммы.", share_text)
         self.assertNotIn("тебе начислят +5 дней", share_text)
         self.assertNotIn("5352436388", share_text)
         self.assertIn("partner_withdraw", callbacks(partner_main_kb(link)))
@@ -192,7 +192,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         ):
             await _start_free_trial(object(), callback)
         reserve.assert_not_awaited()
-        self.assertIn("действующего доступа", send.await_args.args[2])
+        self.assertIn("действующий доступ", send.await_args.args[2])
 
     async def test_repeated_trial_request_is_rejected_by_shared_usage_flag(self):
         from handlers.start import _start_free_trial
@@ -428,7 +428,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertIn("до 1 года VPN", text)
         self.assertNotIn("Пробник", text)
         self.assertNotIn("Telegram Stars", text)
-        self.assertNotIn("зависит от числа подписчиков", text)
+        self.assertIn("Размер бонуса зависит от числа подписчиков канала.", text)
         self.assertEqual(len(buttons), 4)
         self.assertTrue(buttons[0].url.startswith("https://t.me/"))
         self.assertEqual(callbacks(markup), ["partner", "ad_program", "back_to_menu"])

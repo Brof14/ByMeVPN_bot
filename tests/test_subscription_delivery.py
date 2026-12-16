@@ -23,7 +23,7 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
             "<b>Подписка активирована</b>", "", 3, 2, 1_800_000_000,
         )
         self.assertIn("Срок подписки: <b>3 дня</b>", text)
-        self.assertIn("Устройств по тарифу: <b>до 2</b>", text)
+        self.assertIn("Лимит устройств: <b>до 2</b>", text)
         self.assertIn("Подписка действует до:", text)
         self.assertIn("Нажмите «Подключить VPN»", text)
         self.assertIn("чтобы добавить подписку на устройство", text)

@@ -1006,7 +1006,7 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
         channel_state = "Отменён"
     elif channel_status == "reserved":
         reward_rows = []
-        channel_title = "Подписка на канал подтверждена, начисление 15 дней VPN проверяется. От вас больше ничего не требуется."
+        channel_title = "Подписка на канал подтверждена, начисление проверяется. 15 дней VPN будут добавлены автоматически."
         channel_state = "Проверяем начисление"
     else:
         reward_rows = [[

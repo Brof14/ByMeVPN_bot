@@ -230,7 +230,7 @@ class TestGiveawayAutomation(unittest.IsolatedAsyncioTestCase):
         text = bot.send_message.await_args.args[1]
         self.assertIn("Участие бесплатное", text)
         self.assertIn("кто впервые запустил бота", text)
-        self.assertIn("и оформил подписку", text)
+        self.assertIn("и затем оформил подписку", text)
         self.assertIn("Нажмите «Участвовать», чтобы увидеть свою ссылку и прогресс", text)
         self.assertIn("5 призовых мест каждый месяц", text)
         self.assertIn("1 место — 90 дней VPN", text)
