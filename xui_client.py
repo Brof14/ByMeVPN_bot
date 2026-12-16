@@ -771,6 +771,83 @@ async def create_xui_user(
         return None
 
 
+async def create_xui_data_package(
+    user_id: int, payment_id: str, data_limit_gb: int,
+) -> Optional[Dict[str, Any]]:
+    """Create or safely recover one isolated, quota-limited white-list profile.
+
+    Each paid invoice gets a deterministic panel email and subscription ID.
+    The client is created only on the dedicated white-list inbound; it is
+    never added to the regular unlimited subscription inbounds.
+    """
+    import hashlib
+
+    user_id = int(user_id)
+    payment_id = str(payment_id or "").strip()
+    data_limit_gb = int(data_limit_gb)
+    if user_id <= 0 or not payment_id or data_limit_gb not in (10, 20, 50, 100):
+        raise ValueError("invalid white-list package identity or quota")
+
+    suffix = hashlib.sha256(payment_id.encode("utf-8")).hexdigest()[:16]
+    email = f"wl_{user_id}_{suffix}"
+    client_uuid = str(uuid_lib.uuid5(uuid_lib.NAMESPACE_URL, f"bymevpn:whitelist:{payment_id}"))
+    sub_id = hashlib.sha256(f"bymevpn-sub:{payment_id}".encode("utf-8")).hexdigest()[:16]
+    inbound_id = int(XUI_WHITELIST_INBOUND_ID)
+
+    try:
+        api = await _get_api()
+        # Validate the configured dedicated inbound before creating anything.
+        inbound = await _api_call_with_retry(api.inbound.get_by_id, inbound_id)
+        if inbound is None:
+            raise RuntimeError("white-list inbound is unavailable")
+        existing = None
+        try:
+            existing = await _api_call_with_retry(api.client.get_by_email, email)
+        except Exception as exc:
+            if not _device_client_not_found(exc) and not _inbound_record_missing(exc):
+                raise
+        if existing is None:
+            client_dict = {
+                "email": email,
+                "id": client_uuid,
+                "enable": True,
+                "expiry_time": 0,
+                "limit_ip": 0,
+                "total_gb": data_limit_gb,
+                "sub_id": sub_id,
+                "remark": "ByMeVPN · Белые списки",
+            }
+            await _api_call_with_retry(api.client.add, inbound_id, [Client(**client_dict)])
+            existing = await _api_call_with_retry(api.client.get_by_email, email)
+
+        actual_uuid = str(getattr(existing, "uuid", "") or "")
+        actual_sub_id = str(getattr(existing, "sub_id", "") or "")
+        actual_limit = int(getattr(existing, "total_gb", 0) or 0)
+        actual_enabled = getattr(existing, "enable", None)
+        if (
+            not existing or actual_uuid != client_uuid or actual_sub_id != sub_id
+            or actual_limit != data_limit_gb
+            or actual_enabled is False
+        ):
+            logger.error("White-list package readback mismatch for payment %s", payment_id)
+            return None
+
+        return {
+            "email": email,
+            "uuid": actual_uuid,
+            "sub_id": actual_sub_id,
+            "data_limit_gb": actual_limit,
+            "inbound_id": inbound_id,
+            "subscription_url": build_public_sub_url(actual_sub_id),
+        }
+    except Exception as exc:
+        logger.exception(
+            "White-list package provisioning failed for payment %s (%s)",
+            payment_id, type(exc).__name__,
+        )
+        return None
+
+
 async def get_xui_user(user_id: int) -> Optional[Dict[str, Any]]:
     email = str(user_id)
     try:
