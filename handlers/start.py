@@ -755,7 +755,7 @@ async def _start_free_trial(bot: Bot, callback: CallbackQuery, ref_id: int | Non
             user_id=user_id,
             chat_id=user_id,
             config_name=f"ByMeVPN_{user_id}",
-            days=3,
+            days=7,
             limit_ip=2,
             is_paid=False,
             amount=0,
@@ -784,7 +784,7 @@ async def _start_free_trial(bot: Bot, callback: CallbackQuery, ref_id: int | Non
         expiry = int((panel_client or {}).get("expiry_time") or 0) // 1000
         if (not isinstance(panel_client, dict) or panel_client.get("enable") is False
                 or expiry <= int(time.time())
-                or abs(expiry - (trial_started_at + 3 * 86400)) > 5
+                or abs(expiry - (trial_started_at + 7 * 86400)) > 5
                 or not isinstance(panel_state, dict)
                 or int(panel_state.get("limit_hwid") or 0) != 2
                 or int(panel_state.get("limit_ip") or 0) != 0
