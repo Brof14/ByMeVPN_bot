@@ -46,6 +46,8 @@ ICON_IDS: dict[str, str] = _IconCatalog({
     "connect": "5877465816030515018",       # link
     "devices": "5967591100532134862",       # phone
     "device_tier": "5877485980901971030",   # data
+    "device_option": "6019098624678435283", # device option selector
+    "site": "5879585266426973039",          # website/globe
     "settings": "5877260593903177342",      # TgAndroidIcons gear
     "copy": "5877301185639091664",          # copy
     "renew": "5877410604225924969",         # updates
@@ -483,6 +485,7 @@ MINIMALIST_BW_ICON_IDS = frozenset({
     "5985433648810171091", "5899757765743615694", "5879770735999717115",
     "5874960879434338403", "5875019892284985369", "5909201569898827582",
     "5872829476143894491", "5879813604068298387", "6023826881160157558",
+    "6019098624678435283", "5879585266426973039",
 })
 
 _DESTRUCTIVE_PREFIXES = (
@@ -503,7 +506,7 @@ _ACTION_ICONS = {
     "my_keys": "subscription",
     "buy_vpn": "plans",
     "free_vpn": "free",
-    "trial_free": "free",
+    "trial_free": "stars",
     "about": "about",
     "faq": "support",
     "support_faq": "support",

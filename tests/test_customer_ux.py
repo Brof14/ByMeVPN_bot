@@ -300,19 +300,23 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertIs(edit.await_args.args[1], target)
         self.assertNotIn("photo", edit.await_args.kwargs)
 
-    async def test_paid_delivery_uses_a_text_key_card(self):
+    async def test_paid_delivery_keeps_the_approved_artwork(self):
         from subscription import _send_delivery_message
+        from bot_assets import MENU
 
         bot = SimpleNamespace(send_message=AsyncMock())
         with (
             patch("subscription.send_or_edit", new=AsyncMock()) as edit,
+            patch("subscription.send_photo_message", new=AsyncMock()) as send_photo,
         ):
             delivered = await _send_delivery_message(bot, 123, "Подписка", "https://example.test/sub")
 
         self.assertTrue(delivered)
         edit.assert_not_awaited()
-        bot.send_message.assert_awaited_once()
-        self.assertEqual(bot.send_message.await_args.kwargs["text"], "Подписка")
+        send_photo.assert_awaited_once()
+        self.assertEqual(send_photo.await_args.args[2], MENU)
+        self.assertEqual(send_photo.await_args.args[3], "Подписка")
+        bot.send_message.assert_not_awaited()
 
     async def test_trial_handler_delivers_into_the_callback_message(self):
         from types import SimpleNamespace

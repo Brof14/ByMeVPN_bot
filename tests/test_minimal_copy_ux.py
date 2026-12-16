@@ -54,6 +54,11 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual("5 устройств", next(button.text for row in checkout.inline_keyboard for button in row if button.callback_data == "tariff_3_5"))
         self.assertFalse(any("✓" in button.text for row in checkout.inline_keyboard for button in row))
+        self.assertTrue(all(
+            button.icon_custom_emoji_id == "6019098624678435283"
+            for row in checkout.inline_keyboard for button in row
+            if (button.callback_data or "").startswith("tariff_")
+        ))
         self.assertIn("promo_enter", actions(checkout))
         self.assertIn("checkout_payment", actions(checkout))
 
@@ -115,7 +120,8 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Трафик: без лимита", message)
         self.assertIn("<b>К оплате: 297 ₽</b>", message)
         self.assertNotIn("комиссия", message.lower())
-        self.assertIn("<blockquote>", message)
+        self.assertNotIn("<blockquote>", message)
+        self.assertIn("<b>Подписка на 3 месяца</b>\n\nСрок: 90 дней", message)
         self.assertIn("Автопродление включено: 297 ₽ каждые 90 дней при оплате через ЮKassa", message)
         self.assertIn("Отключить можно в любой момент", message)
 

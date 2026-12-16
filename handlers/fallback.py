@@ -1,4 +1,4 @@
-"""Fallback for unknown commands and text; never erase customer chat history.
+"""Fallback for unknown commands and text; open the main menu immediately.
 
 Keep this router last and restrict it to idle FSM state. Do not log raw
 customer text (it can contain login URLs, subscription links, or credentials).
@@ -6,32 +6,37 @@ customer text (it can contain login URLs, subscription links, or credentials).
 from aiogram import Bot, Router, F
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
-from aiogram.types import Message, InlineKeyboardMarkup
+from aiogram.types import Message
 
 from async_utils import monitor_performance
-from bot_style import themed_button as InlineKeyboardButton
-from keyboards import support_url
 
 router = Router()
 
 
-async def _show_menu_hint(message: Message, *, unknown_command: bool = False) -> None:
-    caption = "Такой команды нет." if unknown_command else "Не совсем понял запрос. Выберите нужный раздел в меню."
-    needs_help = not unknown_command and any(phrase in (message.text or "").lower() for phrase in ("не подключ", "не работает vpn", "ошибка vpn", "vpn отключ"))
-    buttons = [[InlineKeyboardButton(text="Открыть меню", callback_data="back_to_menu")]]
-    if needs_help:
-        caption = "Похоже, возникла проблема с подключением. Напишите нам в поддержку или откройте меню."
-        buttons.insert(0, [InlineKeyboardButton(text="Поддержка", url=support_url())])
-    await message.answer(caption, reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons))
+async def _open_main_menu(message: Message, bot: Bot) -> None:
+    from database import ensure_user
+    from handlers.start import _send_main_menu
+
+    user = message.from_user
+    try:
+        await ensure_user(user.id, getattr(user, "username", None))
+    except Exception:
+        pass
+    name = (
+        getattr(user, "full_name", None)
+        or getattr(user, "first_name", None)
+        or "Друг"
+    )
+    await _send_main_menu(bot, message, user.id, name)
 
 
 @router.message(F.command, StateFilter(None))
 @monitor_performance("fallback_command")
 async def fallback_command(message: Message, bot: Bot, state: FSMContext) -> None:
-    await _show_menu_hint(message, unknown_command=True)
+    await _open_main_menu(message, bot)
 
 
 @router.message(F.text & ~F.command, StateFilter(None))
 @monitor_performance("fallback_text")
 async def fallback_text(message: Message, bot: Bot, state: FSMContext) -> None:
-    await _show_menu_hint(message)
+    await _open_main_menu(message, bot)

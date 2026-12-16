@@ -15,19 +15,35 @@ from utils import send_or_edit
 
 
 class CustomerChatSafetyTests(unittest.IsolatedAsyncioTestCase):
-    async def test_unknown_text_never_deletes_previous_messages(self):
+    async def test_unknown_text_opens_main_menu_without_deleting_messages(self):
         message = SimpleNamespace(
-            text="не понял", from_user=SimpleNamespace(id=123, username=None, first_name="Иван"),
+            text="не понял",
+            from_user=SimpleNamespace(id=123, username=None, first_name="Иван", full_name="Иван"),
             chat=SimpleNamespace(id=123), message_id=8, answer=AsyncMock(),
         )
         bot = SimpleNamespace(delete_message=AsyncMock())
         with patch("database.ensure_user", new=AsyncMock()), patch(
             "handlers.start._send_main_menu", new=AsyncMock()
-        ):
+        ) as menu:
             await fallback.fallback_text(message, bot, object())
         bot.delete_message.assert_not_awaited()
-        message.answer.assert_awaited_once()
-        self.assertIn("меню", message.answer.await_args.args[0].lower())
+        menu.assert_awaited_once_with(bot, message, 123, "Иван")
+        message.answer.assert_not_awaited()
+
+    async def test_unknown_command_opens_main_menu_immediately(self):
+        message = SimpleNamespace(
+            text="/unknown",
+            from_user=SimpleNamespace(id=456, username="u", first_name="Анна", full_name="Анна"),
+            chat=SimpleNamespace(id=456), message_id=9, answer=AsyncMock(),
+        )
+        bot = SimpleNamespace(delete_message=AsyncMock())
+        with patch("database.ensure_user", new=AsyncMock()), patch(
+            "handlers.start._send_main_menu", new=AsyncMock()
+        ) as menu:
+            await fallback.fallback_command(message, bot, object())
+        bot.delete_message.assert_not_awaited()
+        menu.assert_awaited_once_with(bot, message, 456, "Анна")
+        message.answer.assert_not_awaited()
 
     async def test_failed_photo_caption_edit_preserves_original_screen(self):
         old = SimpleNamespace(chat=SimpleNamespace(id=123), message_id=55, photo=[object()])

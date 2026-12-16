@@ -15,6 +15,15 @@ _SUPPORT_URL = "https://t.me/ByMeVPNSupportBot"
 _DEVICE_BUTTON_LABELS = {2: "2", 5: "5 устройств", 10: "10"}
 
 
+def _device_option_button(months: int, count: int) -> InlineKeyboardButton:
+    """Device allowance choices share one clear device emoji."""
+    return InlineKeyboardButton(
+        text=_DEVICE_BUTTON_LABELS[count],
+        callback_data=f"tariff_{int(months)}_{count}",
+        icon_custom_emoji_id=ICON_IDS["device_option"],
+    )
+
+
 def _customer_menu(*, has_subscription: bool, trial_used: bool) -> InlineKeyboardMarkup:
     """One dominant action per home state; secondary navigation stays neutral."""
     kb = InlineKeyboardBuilder()
@@ -192,10 +201,7 @@ def checkout_device_kb(
     devices = validate_device_limit(devices)
     kb = InlineKeyboardBuilder()
     device_buttons = {
-        count: InlineKeyboardButton(
-            text=_DEVICE_BUTTON_LABELS[count],
-            callback_data=f"tariff_{int(months)}_{count}",
-        )
+        count: _device_option_button(months, count)
         for count in (2, 5, 10)
     }
     kb.row(device_buttons[2], device_buttons[5])
@@ -232,22 +238,16 @@ def payment_provider_kb(
     """One-screen checkout. Ready provider links open without another bot screen."""
     urls = provider_urls or {}
     kb = InlineKeyboardBuilder()
-    kb.row(*[
-        InlineKeyboardButton(
-            text=_DEVICE_BUTTON_LABELS[count],
-            callback_data=f"tariff_{int(months)}_{count}",
-        )
-        for count in (2, 5, 10)
-    ])
+    kb.row(*[_device_option_button(months, count) for count in (2, 5, 10)])
     kb.row(_payment_button(
         label=f"ЮKassa · {price_rub} ₽", callback="pay_yookassa",
         url=str(urls.get("yookassa") or ""), style="primary",
         icon_id=ICON_IDS["card"],
     ))
-    kb.row(InlineKeyboardButton(
-        text=f"Stars · {price_rub}",
-        callback_data="pay_stars",
-        icon_custom_emoji_id=ICON_IDS["stars"],
+    kb.row(_payment_button(
+        label=f"Stars · {price_rub}", callback="pay_stars",
+        url=str(urls.get("stars") or ""), style=None,
+        icon_id=ICON_IDS["stars"],
     ))
     kb.row(_payment_button(
         label=f"CryptoBot · {price_rub} ₽", callback="pay_crypto",
@@ -267,13 +267,7 @@ def payment_kb(
 ) -> InlineKeyboardMarkup:
     """Choose device allowance, then select a payment provider."""
     kb = InlineKeyboardBuilder()
-    kb.row(*[
-        InlineKeyboardButton(
-            text=_DEVICE_BUTTON_LABELS[count],
-            callback_data=f"tariff_{int(months)}_{count}",
-        )
-        for count in (2, 5, 10)
-    ])
+    kb.row(*[_device_option_button(months, count) for count in (2, 5, 10)])
     kb.row(InlineKeyboardButton(
         text=f"Stars · {price_rub}",
         callback_data="pay_stars",

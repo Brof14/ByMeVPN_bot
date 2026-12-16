@@ -38,9 +38,13 @@ class PremiumButtonDesignTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(by_callback["my_keys"].style, "primary")
 
     def test_trial_and_destructive_actions_are_distinct(self):
-        trial = buttons(main_menu_new_user())[0]
+        with patch.dict(os.environ, {"BOT_PREMIUM_BUTTON_ICONS": "1"}):
+            new_menu = main_menu_new_user()
+        trial = buttons(new_menu)[0]
+        free_days = next(b for b in buttons(new_menu) if b.callback_data == "free_vpn")
         self.assertEqual(trial.callback_data, "trial_free")
         self.assertEqual(trial.style, "success")
+        self.assertNotEqual(trial.icon_custom_emoji_id, free_days.icon_custom_emoji_id)
         delete = themed_button(text="Удалить", callback_data="key_device_delete:5:10")
         back = themed_button(text="Назад", callback_data="back_to_menu")
         self.assertEqual(delete.style, "danger")

@@ -281,6 +281,7 @@ class AdForwardingTests(unittest.IsolatedAsyncioTestCase):
                 )
                 self.assertEqual(kb.inline_keyboard[1][0].url, "https://t.me/ByMeVPN")
                 self.assertEqual(kb.inline_keyboard[1][1].url, "https://bymevpn.duckdns.org")
+                self.assertEqual(kb.inline_keyboard[1][1].icon_custom_emoji_id, "5879585266426973039")
                 self.assertFalse(any(b.text == "Поддержка" for b in buttons(kb)))
 
 

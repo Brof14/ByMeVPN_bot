@@ -21,7 +21,11 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
     def test_ready_provider_links_open_directly_from_checkout(self):
         kb = payment_provider_kb(
             357, months=3, devices=10,
-            provider_urls={"yookassa": "https://pay.example/yk", "crypto": "https://pay.example/crypto"},
+            provider_urls={
+                "yookassa": "https://pay.example/yk",
+                "crypto": "https://pay.example/crypto",
+                "stars": "https://t.me/$stars",
+            },
         )
         by_label = {button.text: button for button in buttons(kb)}
         self.assertEqual(by_label["ЮKassa · 357 ₽"].url, "https://pay.example/yk")
@@ -29,8 +33,8 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(by_label["CryptoBot · 357 ₽"].url, "https://pay.example/crypto")
         self.assertIsNone(by_label["CryptoBot · 357 ₽"].callback_data)
         stars = by_label["Stars · 357"]
-        self.assertEqual(stars.callback_data, "pay_stars")
-        self.assertIsNone(stars.url)
+        self.assertEqual(stars.url, "https://t.me/$stars")
+        self.assertIsNone(stars.callback_data)
         self.assertFalse(any("⭐" in button.text for button in buttons(kb)))
         self.assertEqual(
             [button.text for button in buttons(kb) if (button.callback_data or "").startswith("tariff_")],
@@ -59,17 +63,21 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
                   new=AsyncMock(return_value=("https://pay.example/yk", True))),
             patch("handlers.buy._create_crypto_checkout_link",
                   new=AsyncMock(return_value=("https://pay.example/crypto", ""))),
+            patch("handlers.buy._create_stars_checkout_link",
+                  new=AsyncMock(return_value="https://t.me/$stars")),
             patch("handlers.buy.send_with_photo", new=AsyncMock()) as send,
         ):
             await _show_checkout(object(), callback, state, data)
         text = send.await_args.args[2]
         keyboard = send.await_args.args[3]
         self.assertIn("<b>Подписка на 3 месяца</b>", text)
-        self.assertIn("<blockquote>", text)
+        self.assertNotIn("<blockquote>", text)
+        self.assertIn("Срок: 90 дней", text)
         self.assertIn("Автопродление включено", text)
         urls = {button.text: button.url for button in buttons(keyboard)}
         self.assertEqual(urls["ЮKassa · 357 ₽"], "https://pay.example/yk")
         self.assertEqual(urls["CryptoBot · 357 ₽"], "https://pay.example/crypto")
+        self.assertEqual(urls["Stars · 357"], "https://t.me/$stars")
         state.update_data.assert_awaited_once()
 
     def test_subscription_screen_has_no_payment_history_button(self):

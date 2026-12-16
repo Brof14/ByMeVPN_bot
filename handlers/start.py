@@ -269,10 +269,7 @@ async def _send_main_menu(
             [InlineKeyboardButton(text="Повторить проверку", callback_data="back_to_menu")],
             [InlineKeyboardButton(text="Поддержка", url=support_url("subscription"))],
         ])
-        if isinstance(target, Message):
-            await bot.send_message(chat_id=user_id, text=text, reply_markup=kb)
-        else:
-            await send_with_photo(bot, target, text, kb, photo=MENU)
+        await send_with_photo(bot, target, text, kb, photo=MENU)
         return
 
     if state == "new":
@@ -371,21 +368,6 @@ async def _send_main_menu(
             ])
         else:
             kb = main_menu_with_keys(trial_used=True)
-
-    # A saved checkout is a recovery opportunity, not a new marketing broadcast.
-    # Only show it to customers without an active subscription and never charge
-    # from a stored draft: the payment page recalculates the amount.
-    if state in {"new", "existing", "expired"}:
-        try:
-            from database import get_checkout_draft
-            draft = await get_checkout_draft(user_id)
-        except Exception:
-            draft = None
-        if draft:
-            kb = InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="Продолжить оформление", callback_data="checkout_resume")],
-                *kb.inline_keyboard,
-            ])
 
     await send_with_photo(bot, target, text, kb, photo=MENU)
 
@@ -892,7 +874,7 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
         [InlineKeyboardButton(text="Документы", callback_data="legal")],
         [
             InlineKeyboardButton(text="Новости", url="https://t.me/ByMeVPN", icon_custom_emoji_id=ICON_IDS["ads"]),
-            InlineKeyboardButton(text="Сайт", url="https://bymevpn.duckdns.org", icon_custom_emoji_id=ICON_IDS["connect"]),
+            InlineKeyboardButton(text="Сайт", url="https://bymevpn.duckdns.org", icon_custom_emoji_id=ICON_IDS["site"]),
         ],
         [InlineKeyboardButton(text="← Назад", callback_data="back_to_menu")],
     ])

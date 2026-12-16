@@ -13,7 +13,8 @@ from aiogram.exceptions import TelegramForbiddenError, TelegramBadRequest
 
 from config import ADMIN_ID
 from constants import format_timestamp
-from utils import send_or_edit, send_with_photo, safe_answer
+from utils import send_or_edit, send_with_photo, send_photo_message, safe_answer
+from bot_assets import MENU
 import database
 from database import (
     add_key, get_referrer, add_payment, set_trial_used, log_key_error,
@@ -34,16 +35,78 @@ router = Router()
 _delivery_locks = weakref.WeakValueDictionary()
 
 
-def _activation_message(title: str, bonus_note: str, days: int, limit_ip: int, expiry: int | None = None) -> str:
-    """One clear confirmation and a single next action."""
+def _days_label(days: int) -> str:
+    """Return a grammatically correct Russian day count."""
+    days = int(days)
     word = "день" if days % 10 == 1 and days % 100 != 11 else (
         "дня" if days % 10 in (2, 3, 4) and days % 100 not in (12, 13, 14)
         else "дней"
     )
+    return f"{days} {word}"
+
+
+def _activation_reason(
+    method: str,
+    days: int,
+    is_paid: bool = False,
+    amount: int = 0,
+    currency: str = "RUB",
+    *,
+    extended: bool = False,
+) -> str:
+    """Explain why the subscription or extension was granted."""
+    method = str(method or "").lower()
+    day_label = _days_label(days)
+    action = "продление" if extended else "покупка"
+    if method in {"yookassa", "stars", "cryptobot", "card", "autorenew"} or (is_paid and amount > 0):
+        provider = {
+            "yookassa": "ЮKassa",
+            "stars": "Telegram Stars",
+            "cryptobot": "CryptoBot",
+            "card": "карта",
+            "autorenew": "автопродление",
+        }.get(method)
+        if provider:
+            return f"Причина: {action} на {day_label}, оплата через {provider}."
+        return f"Причина: {action} на {day_label}."
+    if method in {"trial", "admin_trial", "admin_mass_trial_5d"}:
+        source = "администратором" if method in {"admin_trial", "admin_mass_trial_5d"} else ""
+        prefix = f"пробный период выдан {source}" if source else "бесплатный пробный период"
+        return f"Причина: {prefix} на {day_label}."
+    if method == "promo":
+        return f"Причина: применён промокод на {day_label}."
+    if method == "ref_signup_bonus":
+        return f"Причина: начислено за друга по реферальной ссылке (+{day_label})."
+    if method == "ref_bonus":
+        return f"Причина: начислено за оплату друга по реферальной ссылке (+{day_label})."
+    if method == "ad_bonus":
+        return f"Причина: начислено за пост в Telegram-канале (+{day_label})."
+    if method == "channel_bonus":
+        return f"Причина: начислено за подписку на Telegram-канал (+{day_label})."
+    if method == "giveaway_prize":
+        return f"Причина: приз розыгрыша (+{day_label})."
+    if method == "gift":
+        return f"Причина: подарок на {day_label}."
+    if method == "admin_grant" or "admin" in method:
+        return f"Причина: подписка выдана администратором на {day_label}."
+    return f"Причина: {action} на {day_label}."
+
+
+def _activation_message(
+    title: str,
+    bonus_note: str,
+    days: int,
+    limit_ip: int,
+    expiry: int | None = None,
+    reason: str = "",
+) -> str:
+    """One clear confirmation and a single next action."""
     expiry_line = f"Подписка действует до: <b>{format_timestamp(expiry)[:10]}</b>\n" if expiry else ""
+    reason_line = f"{reason}\n" if reason else ""
     return (
         f"{title}\n\n{bonus_note}"
-        f"Срок подписки: <b>{days} {word}</b>\n"
+        f"{reason_line}"
+        f"Срок подписки: <b>{_days_label(days)}</b>\n"
         f"Устройств по тарифу: <b>до {limit_ip}</b>\n"
         f"{expiry_line}\n"
         "Нажмите «Подключить VPN», чтобы добавить подписку на устройство."
@@ -85,12 +148,8 @@ async def _send_delivery_message(
             # Keep the originating customer screen and edit it in place.
             await send_or_edit(bot, edit_target, text, markup)
         else:
-            await bot.send_message(
-                chat_id=chat_id,
-                text=text,
-                parse_mode="HTML",
-                reply_markup=markup,
-            )
+            # Every activation screen keeps the approved ByMeVPN artwork.
+            await send_photo_message(bot, chat_id, MENU, text, markup)
         return True
     except (TelegramBadRequest, TelegramForbiddenError) as e:
         logger.error("Delivery message not delivered to %s (provisioning already done): %s", chat_id, e)
@@ -377,10 +436,14 @@ async def _deliver_key_unlocked(
                     f"Вам автоматически начислен приз <b>+{days} дней</b>.\n\n"
                     if method == "giveaway_prize" else ""
                 )
+                reason = _activation_reason(
+                    method, days, is_paid, amount, currency, extended=True,
+                )
                 text = (
                     f"{title}\n\n"
                     f"{bonus_note}"
-                    f"Доступ продлён на <b>{days} дней</b>.\n"
+                    f"{reason}\n"
+                    f"Доступ продлён на <b>{_days_label(days)}</b>.\n"
                     f"Устройств по тарифу: <b>до {limit_ip}</b>\n"
                     f"Действует до: <b>{format_timestamp(new_expiry)[:10]}</b>\n\n"
                     "Настраивать VPN заново не нужно."
@@ -488,7 +551,10 @@ async def _deliver_key_unlocked(
                 f"Вам автоматически начислен приз <b>+{days} дней</b>.\n\n"
                 if method == "giveaway_prize" else ""
             )
-            text = _activation_message(title, bonus_note, days, limit_ip, new_expiry)
+            reason = _activation_reason(method, days, is_paid, amount, currency)
+            text = _activation_message(
+                title, bonus_note, days, limit_ip, new_expiry, reason=reason,
+            )
             delivered = await _send_delivery_message(
                 bot, chat_id, text, sub_url, edit_target=delivery_target, key_id=key_id,
             )
@@ -600,7 +666,10 @@ async def _deliver_key_unlocked(
             f"Вам автоматически начислен приз <b>+{days} дней</b>.\n\n"
             if method == "giveaway_prize" else ""
         )
-        text = _activation_message(title, bonus_note, days, limit_ip)
+        reason = _activation_reason(method, days, is_paid, amount, currency)
+        text = _activation_message(
+            title, bonus_note, days, limit_ip, reason=reason,
+        )
         
         delivered = await _send_delivery_message(
             bot, chat_id, text, subscription_url, edit_target=delivery_target, key_id=key_id,

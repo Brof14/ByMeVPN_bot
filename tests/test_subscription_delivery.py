@@ -255,7 +255,7 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
     async def test_imported_key_uses_authoritative_xui_expiry(self):
         """SQLite must mirror the extended expiry returned by 3x-ui."""
         bot = MagicMock()
-        bot.send_photo = AsyncMock()
+        bot.send_photo = AsyncMock(return_value=type("SentPhoto", (), {"photo": []})())
         bot.send_message = AsyncMock()
         panel_client = {
             "subscription_url": "https://panel.example/sub/existing-sub-id",
@@ -332,8 +332,10 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
             5,
             expiry=ANY,
         )
-        bot.send_photo.assert_not_awaited()
-        bot.send_message.assert_awaited_once()
+        bot.send_photo.assert_awaited_once()
+        bot.send_message.assert_not_awaited()
+        caption = bot.send_photo.await_args.kwargs["caption"]
+        self.assertIn("Причина: подписка выдана администратором на 30 дней.", caption)
         analytics.assert_awaited_once_with(
             user_id=5283200584,
             event_type="key_issued",
@@ -406,8 +408,11 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result)
         set_expiry.assert_awaited_once_with(7, xui_update["expiry_time"] // 1000, limit_ip=5)
         record_payment.assert_awaited_once()
-        bot.send_photo.assert_not_awaited()
-        bot.send_message.assert_awaited_once()
+        bot.send_photo.assert_awaited_once()
+        bot.send_message.assert_not_awaited()
+        caption = bot.send_photo.await_args.kwargs["caption"]
+        self.assertIn("Причина: продление на 30 дней, оплата через ЮKassa.", caption)
+        self.assertIn("Настраивать VPN заново не нужно.", caption)
 
 
 if __name__ == "__main__":

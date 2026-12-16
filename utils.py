@@ -86,7 +86,7 @@ async def _remember_photo_file_id(key: str | None, message: Message, bot: Bot | 
     if not key:
         return
     photos = getattr(message, "photo", None) or []
-    if not photos:
+    if not isinstance(photos, (list, tuple)) or not photos:
         return
     namespace = _bot_media_namespace(bot)
     await _load_photo_cache(bot)

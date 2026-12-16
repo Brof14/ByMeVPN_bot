@@ -40,7 +40,7 @@ from database import (
 )
 from utils import send_with_photo, send_or_edit, safe_answer
 from bot_assets import PLANS, RENEWAL, PAYMENT, PROMO_CODE
-from bot_style import themed_button as InlineKeyboardButton
+from bot_style import ICON_IDS, themed_button as InlineKeyboardButton
 
 logger = logging.getLogger(__name__)
 router = Router()
@@ -158,11 +158,11 @@ def _payment_method_text(data: dict) -> str:
     price_label = f"{price_rub:,}".replace(",", " ")
     lines = [
         f"<b>Подписка на {period}</b>",
-        "<blockquote>",
+        "",
         f"Срок: {actual_days} дней",
         f"Устройств: до {devices}",
         "Трафик: без лимита",
-        "</blockquote>",
+        "",
         f"<b>К оплате: {price_label} ₽</b>",
     ]
     original = int(data.get("original_price") or price_rub)
@@ -173,7 +173,8 @@ def _payment_method_text(data: dict) -> str:
         lines.extend([
             "",
             f"Автопродление включено: {recurring_label} ₽ каждые {recurring_days} дней "
-            "при оплате через ЮKassa. Отключить можно в любой момент в разделе «Подписка».",
+            "при оплате через ЮKassa.\n"
+            "Отключить можно в любой момент в разделе «Подписка».",
         ])
     else:
         lines.extend(["", "Автопродление выключено."])
@@ -201,7 +202,7 @@ async def _show_checkout(
     devices = validate_device_limit(view["devices"])
     price_rub = int(view["price_rub"])
     display = {**view, "months": months, "devices": devices, "price_rub": price_rub}
-    provider_urls = await _checkout_provider_urls(callback.from_user.id, state, display)
+    provider_urls = await _checkout_provider_urls(bot, callback.from_user.id, state, display)
     await send_with_photo(
         bot, callback,
         _payment_method_text(display),
@@ -633,7 +634,36 @@ async def _create_crypto_checkout_link(user_id: int, params: dict) -> tuple[str,
     return str(url or ""), ""
 
 
-async def _checkout_provider_urls(user_id: int, state: FSMContext, view: dict) -> dict[str, str]:
+async def _create_stars_checkout_link(bot: Bot, user_id: int, params: dict) -> str:
+    """Create a direct Telegram Stars invoice link for one-screen checkout."""
+    creator = getattr(bot, "create_invoice_link", None)
+    if not callable(creator):
+        return ""
+    price_rub = int(params["price_rub"])
+    days = int(params["days"])
+    months = int(params["months"])
+    devices = validate_device_limit(params["devices"])
+    promo_code = str(params.get("promo_code") or "")
+    payload = f"stars_{user_id}_{days}_{devices}_{months}_{promo_code}_{int(time.time())}"
+    try:
+        url = await creator(
+            title=f"ByMeVPN — {days} дней",
+            description=f"Подписка на {days} дней, до {devices} устройств",
+            payload=payload,
+            provider_token="",
+            currency="XTR",
+            prices=[LabeledPrice(label=f"VPN на {days} дней", amount=price_rub)],
+        )
+    except Exception as exc:
+        logger.warning("Telegram Stars invoice link failed for user %d (%s)", user_id, type(exc).__name__)
+        return ""
+    url = str(url or "")
+    if not url.startswith("https://"):
+        return ""
+    return url
+
+
+async def _checkout_provider_urls(bot: Bot, user_id: int, state: FSMContext, view: dict) -> dict[str, str]:
     """Prefetch direct payment links for this exact order so checkout stays one screen.
 
     The cache is keyed by the full order and consent choice. If a provider is
@@ -650,30 +680,35 @@ async def _checkout_provider_urls(user_id: int, state: FSMContext, view: dict) -
         return {
             "yookassa": str(cached.get("yookassa") or ""),
             "crypto": str(cached.get("crypto") or ""),
+            "stars": str(cached.get("stars") or ""),
         }
 
     yookassa_url = ""
     crypto_url = ""
+    stars_url = ""
     try:
         results = await asyncio.wait_for(
             asyncio.gather(
                 _create_yookassa_checkout_link(user_id, view),
                 _create_crypto_checkout_link(user_id, view),
+                _create_stars_checkout_link(bot, user_id, view),
                 return_exceptions=True,
             ),
             timeout=8.0,
         )
     except asyncio.TimeoutError:
         logger.warning("Checkout link prefetch timed out for user %s; using tap-to-pay fallback", user_id)
-        results = [Exception("timeout"), Exception("timeout")]
-    if len(results) == 2:
-        yk_result, crypto_result = results
+        results = [Exception("timeout"), Exception("timeout"), Exception("timeout")]
+    if len(results) == 3:
+        yk_result, crypto_result, stars_result = results
         if isinstance(yk_result, tuple) and yk_result and str(yk_result[0]).startswith("https://"):
             yookassa_url = str(yk_result[0])
         if isinstance(crypto_result, tuple) and crypto_result and str(crypto_result[0]).startswith("https://"):
             crypto_url = str(crypto_result[0])
+        if isinstance(stars_result, str) and stars_result.startswith("https://"):
+            stars_url = stars_result
 
-    entry = {"yookassa": yookassa_url, "crypto": crypto_url}
+    entry = {"yookassa": yookassa_url, "crypto": crypto_url, "stars": stars_url}
     try:
         cache = dict(cache) if isinstance(cache, dict) else {}
         cache[cache_key] = entry
@@ -829,6 +864,32 @@ async def cb_pay_stars(callback: CallbackQuery, bot: Bot, state: FSMContext):
 
     # Stars amount = rubles (1:1)
     stars = price_rub
+    stars_url = await _create_stars_checkout_link(bot, user_id, params)
+    if stars_url:
+        from database import log_analytics_event
+        await log_analytics_event(
+            user_id, "checkout_started", tariff=f"{months}m", devices=devices,
+            amount=price_rub, payment_provider="stars",
+        )
+        kb = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(
+                text=f"Оплатить через Telegram Stars · {stars}",
+                url=stars_url,
+                icon_custom_emoji_id=ICON_IDS["stars"],
+                style="primary",
+            )],
+            [InlineKeyboardButton(text="← К заказу", callback_data="checkout_payment")],
+        ])
+        await _edit_checkout_message(
+            bot, callback,
+            "<b>Оплата через Telegram Stars</b>\n\n"
+            f"К оплате: <b>{stars} Stars</b>\n"
+            f"Срок: {days} дней · Устройств: до {devices}\n\n"
+            "Нажмите кнопку ниже, чтобы открыть оплату.",
+            kb,
+        )
+        return
+
     payload = f"stars_{user_id}_{days}_{devices}_{months}_{promo_code}_{int(time.time())}"
 
     try:
