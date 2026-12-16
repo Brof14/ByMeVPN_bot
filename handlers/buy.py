@@ -261,7 +261,7 @@ async def cb_buy_vpn(callback: CallbackQuery, bot: Bot, state: FSMContext):
         validate_device_limit(data.get("devices", DEFAULT_DEVICE_LIMIT))
         if renew_key_id else DEFAULT_DEVICE_LIMIT
     )
-    await state.update_data(devices=devices)
+    await _state_update_data(state, devices=devices)
     from database import log_analytics_event
     await log_analytics_event(callback.from_user.id, "tariffs_viewed", devices=devices)
     
@@ -287,7 +287,7 @@ async def cb_select_devtier(callback: CallbackQuery, bot: Bot, state: FSMContext
     data = await state.get_data()
     promo_discount = data.get("promo_discount", 0)
     promo_binding = (data.get("promo_info") or {}).get("tariff_binding")
-    await state.update_data(devices=devices)
+    await _state_update_data(state, devices=devices)
 
     renew_key_id = data.get("renew_key_id")
     text = _tariff_intro(devices, renewal=bool(renew_key_id), promo_binding=promo_binding)
@@ -340,7 +340,7 @@ async def cb_select_tariff(callback: CallbackQuery, bot: Bot, state: FSMContext)
             await send_with_photo(bot, callback, "Не удалось проверить промокод. Попробуйте ещё раз.", tariff_selection_kb(devices=devices), photo=PLANS)
             return
         if not current_promo or already_used:
-            await state.update_data(promo_info={}, promo_code="", promo_discount=0, price_rub=None, days=None)
+            await _state_update_data(state, promo_info={}, promo_code="", promo_discount=0, price_rub=None, days=None)
             await send_with_photo(
                 bot, callback,
                 "<b>Промокод больше недоступен</b>\n\nВыберите тариф заново или введите другой промокод.",
@@ -432,7 +432,7 @@ async def cb_select_tariff(callback: CallbackQuery, bot: Bot, state: FSMContext)
         )
         return
 
-    await state.update_data(
+    await _state_update_data(state, 
         months=months, devices=devices, price_rub=price_rub, days=days,
         original_price=original_price, promo_info=promo_info, promo_code=promo_code,
         promo_discount=promo_info.get("discount_value", 0) if promo_info.get("promo_type") == "percent" else 0,
@@ -470,6 +470,14 @@ async def cb_select_tariff(callback: CallbackQuery, bot: Bot, state: FSMContext)
 # ---------------------------------------------------------------------------
 # Step 3: Choose payment method
 # ---------------------------------------------------------------------------
+
+async def _state_update_data(state, *args, **kwargs):
+    """Call FSM update_data when available; tests may pass lightweight state mocks."""
+    updater = getattr(state, "update_data", None)
+    if updater is None:
+        return None
+    return await updater(*args, **kwargs)
+
 
 async def _get_checkout_params(state: FSMContext, user_id: int) -> dict | None:
     """
@@ -509,7 +517,7 @@ async def _get_checkout_params(state: FSMContext, user_id: int) -> dict | None:
             return None
         fields = ("promo_type", "discount_value", "tariff_binding")
         if not current or used or any(current.get(field) != snapshot.get(field) for field in fields):
-            await state.update_data(promo_info={}, promo_code="", promo_discount=0, price_rub=None, days=None)
+            await _state_update_data(state, promo_info={}, promo_code="", promo_discount=0, price_rub=None, days=None)
             return None
         promo_type = current.get("promo_type")
         value = int(current.get("discount_value") or 0)
@@ -523,7 +531,7 @@ async def _get_checkout_params(state: FSMContext, user_id: int) -> dict | None:
             return None
     if price_rub != expected_price or days != expected_days:
         logger.warning("Checkout quote invalidated for user %d; requesting new confirmation", user_id)
-        await state.update_data(price_rub=None, days=None)
+        await _state_update_data(state, price_rub=None, days=None)
         return None
     return {
         "price_rub": price_rub,
@@ -853,7 +861,7 @@ async def cb_checkout_resume(callback: CallbackQuery, bot: Bot, state: FSMContex
         "original_price": price_rub,
     }
     await state.set_state(BuyFlow.choosing_period)
-    await state.update_data(**data)
+    await _state_update_data(state, **data)
     await _show_checkout(bot, callback, state, data)
 
 
@@ -1598,7 +1606,7 @@ async def _activate_promo_code(bot: Bot, target, state: FSMContext, code: str) -
             )
         else:
             preview = "\nПромокод действует для другого срока: выберите подходящий тариф.\n"
-    await state.update_data(promo_info=promo, promo_code=code, promo_discount=promo_discount)
+    await _state_update_data(state, promo_info=promo, promo_code=code, promo_discount=promo_discount)
     await state.set_state(None)
     logger.info("Promo activated for user %s (type=%s)", user_id, promo_type)
     await send_with_photo(

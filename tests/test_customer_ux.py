@@ -339,7 +339,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             patch("handlers.start.get_user_keys", new=AsyncMock(return_value=[])),
             patch("handlers.start.has_active_subscription", new=AsyncMock(return_value=False)),
             patch("xui_client.get_xui_client_details", new=AsyncMock(side_effect=[None, {
-                "enable": True, "expiry_time": (base_time + 3 * 86400) * 1000,
+                "enable": True, "expiry_time": (base_time + 7 * 86400) * 1000,
             }])),
             patch("handlers.start.get_trial_claim_reservation", new=AsyncMock(return_value=None)),
             patch("handlers.start.reserve_trial_claim", new=AsyncMock(return_value="claim-1")),

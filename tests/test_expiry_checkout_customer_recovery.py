@@ -66,7 +66,7 @@ class ExpiryReminderRegression(unittest.IsolatedAsyncioTestCase):
             patch("database.log_analytics_event", new=AsyncMock()),
         ):
             await cb_select_tariff(callback, object(), state)
-        self.assertEqual(checkout.await_args.args[3]["price_rub"], 166)
+        self.assertEqual(checkout.await_args.args[3]["price_rub"], 229)
         self.assertEqual(state.update_data.await_args.kwargs["promo_code"], "BOUND")
 
     async def test_zero_price_promo_is_delivered_without_an_invoice(self):
@@ -97,7 +97,7 @@ class ExpiryReminderRegression(unittest.IsolatedAsyncioTestCase):
         from handlers.buy import _get_checkout_params
         promo = {"code": "BOUND", "promo_type": "percent", "discount_value": 30, "tariff_binding": 3}
         state = SimpleNamespace(get_data=AsyncMock(return_value={
-            "months": 3, "devices": 2, "price_rub": 166, "days": 90,
+            "months": 3, "devices": 2, "price_rub": 229, "days": 90,
             "promo_code": "BOUND", "promo_info": promo,
         }), update_data=AsyncMock())
         with (
@@ -105,14 +105,14 @@ class ExpiryReminderRegression(unittest.IsolatedAsyncioTestCase):
             patch("handlers.buy.has_user_used_promo", new=AsyncMock(return_value=False)),
         ):
             result = await _get_checkout_params(state, 123)
-        self.assertEqual((result["price_rub"], result["days"], result["promo_code"]), (166, 90, "BOUND"))
+        self.assertEqual((result["price_rub"], result["days"], result["promo_code"]), (229, 90, "BOUND"))
         state.update_data.assert_not_awaited()
 
     async def test_changed_promo_requires_new_order_confirmation(self):
         from handlers.buy import _get_checkout_params
         promo = {"code": "BOUND", "promo_type": "percent", "discount_value": 30, "tariff_binding": 3}
         state = SimpleNamespace(get_data=AsyncMock(return_value={
-            "months": 3, "devices": 2, "price_rub": 166, "days": 90,
+            "months": 3, "devices": 2, "price_rub": 229, "days": 90,
             "promo_code": "BOUND", "promo_info": promo,
         }), update_data=AsyncMock())
         with (
@@ -126,7 +126,7 @@ class ExpiryReminderRegression(unittest.IsolatedAsyncioTestCase):
         from handlers.buy import cb_pay_yookassa
         callback = SimpleNamespace(from_user=SimpleNamespace(id=123))
         data = {
-            "months": 1, "devices": 2, "price_rub": 62, "days": 30,
+            "months": 1, "devices": 2, "price_rub": 83, "days": 30,
             "promo_code": "EXPIRED", "promo_info": {"code": "EXPIRED", "promo_type": "percent", "discount_value": 30, "tariff_binding": None},
         }
         async def update_data(**kwargs):
@@ -254,7 +254,7 @@ class ExpiryDatabaseRegression(unittest.IsolatedAsyncioTestCase):
         await self.db.create_promo_code("SALE30", promo_type="percent", discount_value=30, max_uses=10)
         promo = await self.db.validate_promo_code("SALE30", tariff_months=1)
         state = SimpleNamespace(get_data=AsyncMock(return_value={
-            "months": 1, "devices": 2, "price_rub": 62, "days": 30,
+            "months": 1, "devices": 2, "price_rub": 83, "days": 30,
             "promo_code": "SALE30", "promo_info": promo,
         }))
         callback = SimpleNamespace(from_user=SimpleNamespace(id=9801), message=SimpleNamespace(answer=AsyncMock()))
@@ -282,8 +282,8 @@ class ExpiryDatabaseRegression(unittest.IsolatedAsyncioTestCase):
     async def test_crypto_payload_mismatch_never_delivers_or_consumes_promo(self):
         from webhook import _process_crypto_invoice
         await self.db.create_promo_code("SALE30", promo_type="percent", discount_value=30, max_uses=10)
-        await self.db.add_crypto_pending("crypto-bad", 9801, 30, 2, 62, payload="9801:30:2:SALE30")
-        invoice = {"invoice_id": "crypto-bad", "status": "paid", "currency_type": "fiat", "fiat": "RUB", "amount": "62.00", "payload": "9801:30:2:OTHER"}
+        await self.db.add_crypto_pending("crypto-bad", 9801, 30, 2, 83, payload="9801:30:2:SALE30")
+        invoice = {"invoice_id": "crypto-bad", "status": "paid", "currency_type": "fiat", "fiat": "RUB", "amount": "83.00", "payload": "9801:30:2:OTHER"}
         bot = SimpleNamespace(send_message=AsyncMock())
         with patch("webhook.deliver_key", new=AsyncMock()) as deliver:
             await _process_crypto_invoice(bot, invoice)

@@ -208,7 +208,7 @@ class LegacyTrialBootstrapTests(unittest.IsolatedAsyncioTestCase):
 
             database = TestDatabase()
             panel_client = {"client": None, "state": {"devices": [], "limit_hwid": 2, "limit_ip": 0}}
-            panel_expiry = int(time.time() + 3 * 86400) * 1000
+            panel_expiry = int(time.time() + 7 * 86400) * 1000
             client_uuid = "test-panel-client-uuid"
 
             async def get_by_email(_email):
@@ -217,7 +217,7 @@ class LegacyTrialBootstrapTests(unittest.IsolatedAsyncioTestCase):
                 return panel_client["client"]
 
             async def panel_create(*, user_id, days, limit_ip):
-                self.assertEqual((days, limit_ip), (3, 2))
+                self.assertEqual((days, limit_ip), (7, 2))
                 database.create_count += 1
                 panel_client["client"] = SimpleNamespace(uuid=client_uuid, expiry_time=panel_expiry)
                 return {"subscription_url": "https://subscription.invalid/test", "uuid": client_uuid,

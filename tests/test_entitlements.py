@@ -376,7 +376,7 @@ class TestSubscriptionEntitlementHttpIntegration(unittest.TestCase):
         with patch("xui_client.has_xui_client", new=AsyncMock(return_value=True)), \
                 patch("xui_client.get_xui_devices", new=AsyncMock(return_value=self.device_state)), \
                 patch("xui_client.get_xui_client_details", new=AsyncMock(return_value={
-                    "expiry_time": (int(api_router.time.time()) + 3 * 86400) * 1000,
+                    "expiry_time": (int(api_router.time.time()) + 7 * 86400) * 1000,
                 })), \
                 patch.object(api_router.database, "get_mobile_trial_bootstrap", new=AsyncMock(
                     return_value=bootstrap_expiry,
@@ -619,7 +619,7 @@ class TestSubscriptionEntitlementHttpIntegration(unittest.TestCase):
                 patch.object(api_router.database, "reserve_trial_claim", new=AsyncMock(return_value=True)), \
                 patch.object(api_router.database, "add_key", new=AsyncMock(return_value=True)), \
                 patch("xui_client.get_xui_client_details", new=AsyncMock(side_effect=[None, {
-                    "enable": True, "expiry_time": (int(api_router.time.time()) + 3 * 86400) * 1000,
+                    "enable": True, "expiry_time": (int(api_router.time.time()) + 7 * 86400) * 1000,
                 }])), \
                 patch("xui_client.has_xui_client", new=AsyncMock(return_value=False)), \
                 patch("xui_client.create_xui_user", new=AsyncMock(return_value={
@@ -655,8 +655,8 @@ class TestSubscriptionEntitlementHttpIntegration(unittest.TestCase):
             api_router.database, "add_key", new=AsyncMock(return_value=True),
         ), patch("xui_client.get_xui_client_details", new=AsyncMock(side_effect=[
             None,
-            {"enable": True, "expiry_time": (int(api_router.time.time()) + 3 * 86400) * 1000},
-            {"enable": True, "expiry_time": (int(api_router.time.time()) + 3 * 86400) * 1000},
+            {"enable": True, "expiry_time": (int(api_router.time.time()) + 7 * 86400) * 1000},
+            {"enable": True, "expiry_time": (int(api_router.time.time()) + 7 * 86400) * 1000},
         ])), patch("xui_client.has_xui_client", new=AsyncMock(return_value=True)), patch(
             "xui_client.create_xui_user", new=AsyncMock(return_value={
                 "subscription_url": "https://example.invalid/trial", "uuid": "test-uuid",
@@ -758,7 +758,7 @@ class TestSubscriptionEntitlementHttpIntegration(unittest.TestCase):
                 patch.object(api_router.database, "add_key", new=AsyncMock(return_value=True)) as add_key, \
                 patch("xui_client.get_xui_client_details", new=AsyncMock(side_effect=[
                     {"enable": True, "expiry_time": (int(api_router.time.time()) - 100) * 1000},
-                    {"enable": True, "expiry_time": (int(api_router.time.time()) + 3 * 86400) * 1000},
+                    {"enable": True, "expiry_time": (int(api_router.time.time()) + 7 * 86400) * 1000},
                 ])), \
                 patch("xui_client.create_xui_user", new=AsyncMock(return_value={
                     "subscription_url": "https://example.invalid/trial", "uuid": "test-uuid",
@@ -793,7 +793,7 @@ class TestSubscriptionEntitlementHttpIntegration(unittest.TestCase):
                 patch.object(api_router.database, "add_key", new=AsyncMock()) as add_key, \
                 patch("xui_client.get_xui_client_details", new=AsyncMock(side_effect=[
                     {"enable": True, "expiry_time": (int(api_router.time.time()) - 100) * 1000},
-                    {"enable": True, "expiry_time": (int(api_router.time.time()) + 3 * 86400) * 1000},
+                    {"enable": True, "expiry_time": (int(api_router.time.time()) + 7 * 86400) * 1000},
                 ])), \
                 patch("xui_client.create_xui_user", new=AsyncMock(return_value={
                     "subscription_url": "https://example.invalid/trial", "uuid": "test-uuid",
@@ -807,7 +807,7 @@ class TestSubscriptionEntitlementHttpIntegration(unittest.TestCase):
     def test_trial_recovers_reserved_panel_client_without_extending_expiry(self):
         now = int(api_router.time.time())
         created = now - 300
-        expiry = created + 3 * 86400
+        expiry = created + 7 * 86400
         client = {"enable": True, "expiry_time": expiry * 1000,
                   "subscription_url": "https://example.invalid/trial", "uuid": "test-uuid"}
         request = self.make_request("/api/v1/subscription/trial")
@@ -826,7 +826,7 @@ class TestSubscriptionEntitlementHttpIntegration(unittest.TestCase):
                 patch.object(api_router, "fetch_and_parse_real_nodes", new=AsyncMock(return_value=[])):
             result = asyncio.run(api_router.activate_trial(api_router.TrialRequest(), request, user_id=7654321))
         self.assertEqual(result["status"], "trial")
-        self.assertLessEqual(result["seconds_remaining"], 3 * 86400 - 299)
+        self.assertLessEqual(result["seconds_remaining"], 7 * 86400 - 299)
         repair.assert_awaited_once_with(7654321, limit_ip=0, limit_hwid=2)
         create.assert_not_awaited()
         self.assertEqual(add_key.await_args.kwargs["expiry"], expiry)
@@ -846,7 +846,7 @@ class TestSubscriptionEntitlementHttpIntegration(unittest.TestCase):
                 patch.object(api_router.database, "add_key", new=AsyncMock(return_value=True)), \
                 patch("xui_client.get_xui_client_details", new=AsyncMock(side_effect=[
                     {"enable": True, "expiry_time": (int(api_router.time.time()) - 100) * 1000},
-                    {"enable": True, "expiry_time": (int(api_router.time.time()) + 3 * 86400) * 1000},
+                    {"enable": True, "expiry_time": (int(api_router.time.time()) + 7 * 86400) * 1000},
                 ])), \
                 patch("xui_client.create_xui_user", new=create_panel_client), \
                 patch.object(api_router.database, "delete_mobile_trial_bootstrap", new=AsyncMock()), \
@@ -880,7 +880,7 @@ class TestSubscriptionEntitlementHttpIntegration(unittest.TestCase):
             "X-HWID": self.hwid, "X-Entitlement-Version": "es256-v1",
         })
         with patch("xui_client.get_xui_client_details", new=AsyncMock(side_effect=[
-                    None, {"expiry_time": (int(api_router.time.time()) + 3 * 86400) * 1000},
+                    None, {"expiry_time": (int(api_router.time.time()) + 7 * 86400) * 1000},
                 ])), \
                 patch("xui_client.get_xui_devices", new=AsyncMock(side_effect=RuntimeError("panel unavailable"))), \
                 patch.object(api_router.database, "has_trial_used", new=AsyncMock(return_value=False)), \

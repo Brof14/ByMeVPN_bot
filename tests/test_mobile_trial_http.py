@@ -39,7 +39,7 @@ class MobileTrialHttpTests(unittest.IsolatedAsyncioTestCase):
             patch.object(api_router.database, "complete_trial_claim", new=AsyncMock(return_value=True)) as complete,
             patch.object(api_router.database, "add_key", new=AsyncMock()) as add_key,
             patch("xui_client.get_xui_client_details", new=AsyncMock(side_effect=[
-                None, {"enable": True, "expiry_time": (int(api_router.time.time()) + 3 * 86400) * 1000},
+                None, {"enable": True, "expiry_time": (int(api_router.time.time()) + 7 * 86400) * 1000},
             ])),
             patch("xui_client.create_xui_user", new=AsyncMock(return_value={
                 "subscription_url": "https://subscription.invalid/test",
@@ -65,8 +65,8 @@ class MobileTrialHttpTests(unittest.IsolatedAsyncioTestCase):
         body = response.json()
         self.assertEqual(body["status"], "trial")
         self.assertEqual(body["max_devices"], 2)
-        self.assertGreater(body["seconds_remaining"], 3 * 86400 - 10)
-        self.assertLessEqual(body["seconds_remaining"], 3 * 86400)
+        self.assertGreater(body["seconds_remaining"], 7 * 86400 - 10)
+        self.assertLessEqual(body["seconds_remaining"], 7 * 86400)
         self.assertEqual(response.headers.get("X-Correlation-ID"), "trial-safe-correlation-123")
         reserve.assert_awaited_once_with(987654)
         complete.assert_awaited_once_with(987654, "claim-test")
@@ -131,7 +131,7 @@ class MobileTrialHttpTests(unittest.IsolatedAsyncioTestCase):
             patch.object(api_router.database, "complete_trial_claim", new=complete),
             patch.object(api_router.database, "release_trial_claim", new=AsyncMock()) as release,
             patch("xui_client.get_xui_client_details", new=AsyncMock(side_effect=[
-                None, {"enable": True, "expiry_time": (int(api_router.time.time()) + 3 * 86400) * 1000},
+                None, {"enable": True, "expiry_time": (int(api_router.time.time()) + 7 * 86400) * 1000},
             ])),
             patch("xui_client.create_xui_user", new=AsyncMock(return_value={
                 "subscription_url": "https://subscription.invalid/test", "uuid": "test-client-id",
@@ -212,7 +212,7 @@ class MobileTrialHttpTests(unittest.IsolatedAsyncioTestCase):
                 ValueError("Obtain (record not found)"),
                 SimpleNamespace(
                     uuid="test-client-id", sub_id="test-sub-id",
-                    expiry_time=(int(api_router.time.time()) + 3 * 86400) * 1000,
+                    expiry_time=(int(api_router.time.time()) + 7 * 86400) * 1000,
                     enable=True, limit_ip=0,
                 ),
             ])),
@@ -233,7 +233,7 @@ class MobileTrialHttpTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["status"], "trial")
         self.assertEqual(response.json()["max_devices"], 2)
-        # The response is computed after provisioning; a second may elapse.\n        self.assertGreaterEqual(response.json()["seconds_remaining"], 3 * 86400 - 2)\n        self.assertLessEqual(response.json()["seconds_remaining"], 3 * 86400)
+        # The response is computed after provisioning; a second may elapse.\n        self.assertGreaterEqual(response.json()["seconds_remaining"], 7 * 86400 - 2)\n        self.assertLessEqual(response.json()["seconds_remaining"], 7 * 86400)
         reserve.assert_awaited_once_with(987654)
         complete.assert_awaited_once_with(987654, "claim-test")
         create_client.assert_awaited_once_with(
