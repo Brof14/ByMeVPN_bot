@@ -165,7 +165,7 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertIn('window.addEventListener("load",()=>window.setTimeout(()=>{const n=', page)
         self.assertIn("Скачайте Happ для Windows", page)
         self.assertIn("Если Happ не открылся", page)
-        self.assertIn("Откройте ByMeVPN и добавьте подписку.", page)
+        self.assertIn("Установите приложение, добавьте подписку и включите VPN.", page)
         self.assertIn("Не удалось определить устройство автоматически. Выберите свою платформу.", page)
         self.assertIn("Подключение без JavaScript", page)
         self.assertIn("Рекомендуем", page)
