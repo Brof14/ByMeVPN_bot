@@ -10,7 +10,7 @@ from datetime import datetime
 # ============================================================================
 # Time Constants
 # ============================================================================
-TRIAL_DAYS = 3          # Number of free trial days
+TRIAL_DAYS = 7          # Paid introductory period
 SECONDS_PER_DAY = 86400  # Seconds in a day
 CAPTION_LIMIT = 1024    # Telegram caption character limit
 
@@ -53,19 +53,15 @@ DEFAULT_DEVICE_LIMIT = 2
 VALID_DEVICE_LIMITS = (2, 5, 10)
 
 # Base monthly prices for 2 devices
-BASE_MONTHLY_PRICES = {
-    1: 89,
-    3: 79,
-    6: 69,
-    12: 59,
+# Monthly-equivalent prices by device tier. Long-term discounts are already
+# reflected in each period's monthly rate; no hidden bonus days are added.
+MONTHLY_PRICE_MATRIX = {
+    2: {1: 119, 3: 109, 6: 99, 12: 89},
+    5: {1: 149, 3: 139, 6: 124, 12: 109},
+    10: {1: 249, 3: 229, 6: 199, 12: 179},
 }
-
-# Fixed device price extra per month relative to 2 devices (no multipliers, no percentages)
-DEVICE_PRICE_EXTRA = {
-    2: 0,
-    5: 20,
-    10: 40,
-}
+BASE_MONTHLY_PRICES = MONTHLY_PRICE_MATRIX[2]
+DEVICE_PRICE_EXTRA = {2: 0, 5: 30, 10: 130}
 
 # Days included per subscription period
 TARIFF_DAYS = {
@@ -114,11 +110,11 @@ def validate_device_limit(limit: int) -> int:
 def get_monthly_price(months: int, devices: int = DEFAULT_DEVICE_LIMIT) -> int:
     """
     Per-month display price for tariff selection.
-    Formula: BASE_MONTHLY_PRICES[months] + DEVICE_PRICE_EXTRA[devices]
+    The matrix is the single source of truth for all device tiers.
     """
     dev = validate_device_limit(devices)
     m = months if months in BASE_MONTHLY_PRICES else 1
-    return BASE_MONTHLY_PRICES[m] + DEVICE_PRICE_EXTRA[dev]
+    return MONTHLY_PRICE_MATRIX[dev][m]
 
 
 def get_monthly_display(months: int, devices: int = DEFAULT_DEVICE_LIMIT) -> int:
@@ -168,57 +164,24 @@ def get_price_for_months(months: int, devices: int = DEFAULT_DEVICE_LIMIT) -> tu
 
 
 DEVICE_CONFIG = {
-    2: {
-        "name": "2 устройства",
-        "badge": "Базовый",
-        "description": "Смартфон + Ноутбук",
+    devices: {
+        "name": f"{devices} устройств",
+        "badge": {2: "Базовый", 5: "Оптимальный", 10: "Семейный"}[devices],
+        "description": {
+            2: "Смартфон + ноутбук",
+            5: "Для нескольких устройств",
+            10: "Для семьи и всех устройств",
+        }[devices],
         "prices": {
-            1: (get_total_price(1, 2), TARIFF_DAYS[1]),    # (89, 30)
-            3: (get_total_price(3, 2), TARIFF_DAYS[3]),    # (316, 120)
-            6: (get_total_price(6, 2), TARIFF_DAYS[6]),    # (552, 240)
-            12: (get_total_price(12, 2), TARIFF_DAYS[12]), # (885, 450)
+            months: (get_total_price(months, devices), TARIFF_DAYS[months])
+            for months in (1, 3, 6, 12)
         },
         "monthly_display": {
-            1: get_monthly_price(1, 2),   # 89
-            3: get_monthly_price(3, 2),   # 79
-            6: get_monthly_price(6, 2),   # 69
-            12: get_monthly_price(12, 2), # 59
+            months: get_monthly_price(months, devices)
+            for months in (1, 3, 6, 12)
         },
-    },
-    5: {
-        "name": "5 устройств",
-        "badge": "Оптимальный",
-        "description": "Для всей семьи или нескольких гаджетов",
-        "prices": {
-            1: (get_total_price(1, 5), TARIFF_DAYS[1]),    # (109, 30)
-            3: (get_total_price(3, 5), TARIFF_DAYS[3]),    # (396, 120)
-            6: (get_total_price(6, 5), TARIFF_DAYS[6]),    # (712, 240)
-            12: (get_total_price(12, 5), TARIFF_DAYS[12]), # (1185, 450)
-        },
-        "monthly_display": {
-            1: get_monthly_price(1, 5),   # 109
-            3: get_monthly_price(3, 5),   # 99
-            6: get_monthly_price(6, 5),   # 89
-            12: get_monthly_price(12, 5), # 79
-        },
-    },
-    10: {
-        "name": "10 устройств",
-        "badge": "Семейный",
-        "description": "Максимальный доступ для всех устройств и друзей",
-        "prices": {
-            1: (get_total_price(1, 10), TARIFF_DAYS[1]),    # (129, 30)
-            3: (get_total_price(3, 10), TARIFF_DAYS[3]),    # (476, 120)
-            6: (get_total_price(6, 10), TARIFF_DAYS[6]),    # (872, 240)
-            12: (get_total_price(12, 10), TARIFF_DAYS[12]), # (1485, 450)
-        },
-        "monthly_display": {
-            1: get_monthly_price(1, 10),   # 129
-            3: get_monthly_price(3, 10),   # 119
-            6: get_monthly_price(6, 10),   # 109
-            12: get_monthly_price(12, 10), # 99
-        },
-    },
+    }
+    for devices in VALID_DEVICE_LIMITS
 }
 
 # Backward compatibility defaults (mapped to 2 devices base tier)
