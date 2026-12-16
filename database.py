@@ -3320,7 +3320,7 @@ async def add_referral_event(
 
 
 async def get_referrals_missing_signup_bonus(referrer_id: int, limit: int = 100) -> list[int]:
-    """Return referred user IDs whose 15-day signup bonus is still pending."""
+    """Return referred user IDs whose configured signup bonus is still pending."""
     db = await get_db()
     cur = await db.execute(
         """SELECT r.referred_id FROM referrals r
@@ -6960,7 +6960,7 @@ async def get_conversion_funnel(days: int = 30) -> dict:
         )
         SELECT c.start_source AS source,
           COUNT(DISTINCT c.user_id),
-          COUNT(DISTINCT CASE WHEN e.event_type='trial_started' THEN c.user_id END),
+          COUNT(DISTINCT CASE WHEN e.event_type IN ('trial_started', 'free_trial_activated') THEN c.user_id END),
           COUNT(DISTINCT CASE WHEN EXISTS (
             SELECT 1 FROM payments p
             WHERE p.user_id=c.user_id AND p.status='success' AND p.amount>0

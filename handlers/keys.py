@@ -1426,8 +1426,9 @@ async def cb_key_delete_confirm(callback: CallbackQuery, bot: Bot):
 @router.callback_query(F.data.startswith("ref_bonus_activate:"))
 async def cb_ref_bonus_activate(callback: CallbackQuery):
     """Explain that old paid-referral day-bonus buttons are no longer valid."""
+    from constants import REFERRAL_SIGNUP_BONUS_DAYS
     await safe_answer(callback, "Это предложение больше не действует.", alert=True)
     await callback.message.answer(
-        "В партнёрской программе действует +15 дней за каждого друга, "
+        f"В партнёрской программе действует +{REFERRAL_SIGNUP_BONUS_DAYS} дней за каждого друга, "
         "который впервые запустит бота по вашей ссылке, и 50% с его первой оплаты."
     )

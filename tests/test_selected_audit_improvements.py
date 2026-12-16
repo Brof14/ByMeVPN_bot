@@ -158,6 +158,12 @@ class ActualEconomicsTests(unittest.IsolatedAsyncioTestCase):
             days=30, payload="stars-payment-100", status="success", tariff="basic",
             devices=2, provider="test", provider_payment_id="stars-payment-100",
         )
+        from referral_cash import record_payment_commission
+        commission = await record_payment_commission(
+            referrer_id=100, referred_id=200, provider="test",
+            payment_ref="small-payment-200", amount_rub=20,
+        )
+        self.assertEqual(commission, 10)
         with patch.dict(os.environ, {
             "BYMEVPN_COSTS_30D_VPS_RUB": "2",
             "BYMEVPN_COSTS_30D_MARKETING_RUB": "1",
@@ -168,7 +174,11 @@ class ActualEconomicsTests(unittest.IsolatedAsyncioTestCase):
             report = await economic_overview()
         self.assertEqual(report["payments"]["RUB"]["gross"], 20)
         self.assertEqual(report["payments"]["XTR"]["gross"], 100)
-        self.assertEqual(report["known_rub_balance"], 16)
+        self.assertEqual(report["known_rub_balance"], 6)
+        self.assertEqual(report["referral_commissions_rub"], 10)
+        self.assertEqual(report["referral_commission_count"], 1)
+        self.assertEqual(report["average_ticket_by_currency"]["RUB"], 20.0)
+        self.assertEqual(report["average_ticket_by_currency"]["XTR"], 100.0)
         self.assertTrue(report["costs_complete"])
         self.assertIsNone(report["ltv_rub"])
         risks = await referral_risk_snapshot(days=1, min_invites=5)

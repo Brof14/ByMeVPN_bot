@@ -15,7 +15,7 @@ from config import ADMIN_ID
 from database import get_referral_stats_enhanced, get_referred_users_list
 from utils import send_with_photo, safe_answer, get_cached_bot_info
 from bot_assets import REFERRALS, MY_INVITATIONS
-from constants import format_timestamp
+from constants import format_timestamp, REFERRAL_SIGNUP_BONUS_DAYS
 from bot_style import themed_button as InlineKeyboardButton
 
 router = Router()
@@ -27,7 +27,7 @@ def referral_share_url(link: str) -> str:
     text = (
         "Попробуй ByMeVPN — VPN для телефона и компьютера.\n"
         "3 дня бесплатно, без оплаты и привязки карты.\n"
-        "Если впервые запустишь бота по моей ссылке, мне начислят +15 дней "
+        f"Если впервые запустишь бота по моей ссылке, мне начислят +{REFERRAL_SIGNUP_BONUS_DAYS} дней "
         "и 50% от твоей первой оплаты в рублях."
     )
     return f"https://t.me/share/url?url={quote_plus(link)}&text={quote_plus(text)}"
@@ -68,7 +68,7 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
         "<b>Партнёрская программа</b>\n"
         "Приглашайте друзей и получайте дни VPN и деньги.\n\n"
         "<b>Что вы получите</b>\n"
-        "<blockquote>+15 дней VPN за каждого друга, который впервые запустит бота по вашей ссылке.\n"
+        f"<blockquote>+{REFERRAL_SIGNUP_BONUS_DAYS} дней VPN за каждого друга, который впервые запустит бота по вашей ссылке.\n"
         "50% с первой оплаты друга — на ваш баланс.</blockquote>\n"
         "<b>Ваша ссылка</b>\n"
         f"<code>{link}</code>\n\n"

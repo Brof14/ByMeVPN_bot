@@ -663,6 +663,24 @@ async def _create_stars_checkout_link(bot: Bot, user_id: int, params: dict) -> s
     return url
 
 
+async def _record_checkout_started_once(user_id: int, view: dict, provider_urls: dict[str, str]) -> None:
+    """Record checkout when a valid provider invoice link has actually been prepared."""
+    providers = sorted(provider for provider, url in provider_urls.items() if url)
+    if not providers:
+        return
+    try:
+        from database import log_analytics_event_once
+        months = int(view.get("months") or 0)
+        devices = int(view.get("devices") or 0)
+        await log_analytics_event_once(
+            user_id,
+            "checkout_started",
+            details=f"{months}m/{devices} devices; invoices={','.join(providers)}",
+        )
+    except Exception as exc:
+        logger.warning("Could not record prepared checkout for user %s (%s)", user_id, type(exc).__name__)
+
+
 async def _checkout_provider_urls(bot: Bot, user_id: int, state: FSMContext, view: dict) -> dict[str, str]:
     """Prefetch direct payment links for this exact order so checkout stays one screen.
 
@@ -677,11 +695,13 @@ async def _checkout_provider_urls(bot: Bot, user_id: int, state: FSMContext, vie
     cache = state_data.get("checkout_provider_links") if isinstance(state_data, dict) else None
     cached = cache.get(cache_key) if isinstance(cache, dict) else None
     if isinstance(cached, dict):
-        return {
+        cached_urls = {
             "yookassa": str(cached.get("yookassa") or ""),
             "crypto": str(cached.get("crypto") or ""),
             "stars": str(cached.get("stars") or ""),
         }
+        await _record_checkout_started_once(user_id, view, cached_urls)
+        return cached_urls
 
     yookassa_url = ""
     crypto_url = ""
@@ -709,6 +729,7 @@ async def _checkout_provider_urls(bot: Bot, user_id: int, state: FSMContext, vie
             stars_url = stars_result
 
     entry = {"yookassa": yookassa_url, "crypto": crypto_url, "stars": stars_url}
+    await _record_checkout_started_once(user_id, view, entry)
     try:
         cache = dict(cache) if isinstance(cache, dict) else {}
         cache[cache_key] = entry
