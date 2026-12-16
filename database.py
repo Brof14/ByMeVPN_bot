@@ -3320,7 +3320,7 @@ async def add_referral_event(
 
 
 async def get_referrals_missing_signup_bonus(referrer_id: int, limit: int = 100) -> list[int]:
-    """Return referred user IDs whose 15-day signup bonus is still pending."""
+    """Return referred user IDs whose configured signup bonus is still pending."""
     db = await get_db()
     cur = await db.execute(
         """SELECT r.referred_id FROM referrals r
