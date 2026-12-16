@@ -172,8 +172,8 @@ def _payment_method_text(data: dict) -> str:
         recurring_label = f"{recurring_price:,}".replace(",", " ")
         lines.extend([
             "",
-            f"При оплате через ЮKassa подключится автопродление: {recurring_label} ₽ каждые {recurring_days} дней.\n"
-            "Отключить его можно в любой момент в разделе «Подписка».",
+            f"Автопродление подключится при оплате через ЮKassa: {recurring_label} ₽ каждые {recurring_days} дней.\n"
+            "Отключить можно в любой момент в разделе «Подписка».",
             "Оплата через Telegram Stars и CryptoBot — разовая, без автопродления.",
         ])
     else:
@@ -1049,7 +1049,7 @@ async def cb_checkout_check_payment(callback: CallbackQuery, bot: Bot):
         details = "По этому счёту списание не подтверждено. Вы можете вернуться к тарифам."
     elif pending:
         title = "<b>Статус оплаты временно недоступен</b>"
-        details = "Сейчас не удалось получить статус платежа. Попробуйте проверить его позже; если оплата прошла, мы поможем разобраться."
+        details = "Платёж ещё проверяется. Попробуйте обновить статус позже. Если он уже прошёл, повторная оплата не потребуется."
     else:
         # This view must not manufacture a provider transaction after a timeout:
         # an invoice may exist at YooKassa without a local pending row.
