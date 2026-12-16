@@ -147,6 +147,11 @@ if _legacy_inbound_id:
             ",".join(map(str, XUI_INBOUND_IDS)),
         )
 XUI_INBOUND_ID = XUI_INBOUND_IDS[0]  # primary (обратная совместимость)
+# Dedicated inbound for paid white-list data packages. Never append this to
+# XUI_INBOUND_IDS: regular unlimited subscriptions must not receive this route.
+XUI_WHITELIST_INBOUND_ID = int(os.getenv("XUI_WHITELIST_INBOUND_ID", "117"))
+if XUI_WHITELIST_INBOUND_ID <= 0 or XUI_WHITELIST_INBOUND_ID in XUI_INBOUND_IDS:
+    raise ValueError("XUI_WHITELIST_INBOUND_ID must be positive and separate from XUI_INBOUND_IDS")
 # Current panel remarks, verified against the live inbounds on 2026-12-08.
 # The panel remark is preferred at runtime; these labels are a safe fallback.
 XUI_INBOUND_NAMES = {
@@ -164,6 +169,7 @@ XUI_INBOUND_NAMES = {
     111: "🇪🇸Spain",
     113: "🇩🇪Germany",
     115: "🇩🇪Germany",
+    117: "ByMeVPN · Белые списки",
 }
 XUI_SUB_PATH = os.getenv("XUI_SUB_PATH", "sub")
 
