@@ -250,10 +250,10 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
 
         auto = profiles[0]
         self.assertEqual(auto["remarks"], "🇪🇺Авто · Самый быстрый")
-        # TCP Reality and XHTTP compete in the probe pool; gRPC stays out.
+        # TCP Reality, XHTTP and gRPC Reality compete in the probe pool.
         self.assertEqual(
             [item["tag"] for item in auto["outbounds"]],
-            ["node-0", "node-1", "direct", "block"],
+            ["node-0", "node-1", "node-2", "direct", "block"],
         )
         self.assertEqual(auto["burstObservatory"], BURST_OBSERVATORY)
         self.assertNotIn("observatory", auto)
@@ -329,6 +329,8 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
             if rule.get("outboundTag") == "block" and rule.get("domain")
         )
         self.assertIn("domain:doubleclick.net", adblock["domain"])
+        self.assertIn("domain:ads.youtube.com", adblock["domain"])
+        self.assertIn("domain:youtube.112.2o7.net", adblock["domain"])
         self.assertNotIn("geosite:category-ads-all", adblock["domain"])
         ru_domain = next(
             rule for rule in rules
@@ -375,11 +377,11 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
         auto = json_subscription.build_least_ping_config(self.nodes)
         self.assertEqual(
             [item["tag"] for item in auto["outbounds"]],
-            ["node-0", "node-1", "direct", "block"],
+            ["node-0", "node-1", "node-2", "direct", "block"],
         )
         self.assertEqual(
-            [item["streamSettings"]["network"] for item in auto["outbounds"][:2]],
-            ["tcp", "xhttp"],
+            [item["streamSettings"]["network"] for item in auto["outbounds"][:3]],
+            ["tcp", "xhttp", "grpc"],
         )
         # XHTTP survives network changes, so it is the balancer fallback.
         self.assertEqual(
@@ -408,6 +410,33 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
             profile["outbounds"][0]["streamSettings"]["network"], "grpc"
         )
         self.assertEqual(profile["routing"]["rules"], SINGLE_RULES)
+
+    def test_grpc_reality_stays_in_automatic_fastest_pool(self):
+        auto = json_subscription.build_least_ping_config(self.nodes)
+        self.assertIn(
+            "grpc",
+            [
+                item["streamSettings"]["network"]
+                for item in auto["outbounds"]
+                if item["tag"].startswith("node-")
+            ],
+        )
+
+    def test_country_profiles_follow_requested_order(self):
+        nodes = json_subscription.parse_supported_nodes(
+            _base64_body(
+                _link("es.example.com", "🇪🇸Испания"),
+                _link("pl.example.com", "🇵🇱Польша"),
+                _link("se.example.com", "🇸🇪Швеция", network="grpc"),
+                _link("de.example.com", "🇩🇪Германия"),
+                _link("se2.example.com", "🇸🇪Швеция (mobile)", network="xhttp"),
+            )
+        )
+        profiles = json_subscription.build_profiles(nodes)
+        self.assertEqual(
+            [profile["remarks"] for profile in profiles[2:]],
+            ["🇩🇪Германия", "🇸🇪Швеция", "🇵🇱Польша", "🇪🇸Испания"],
+        )
 
     def test_adblock_rule_is_present_in_every_profile(self):
         profiles = json_subscription.build_profiles(self.nodes)

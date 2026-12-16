@@ -44,6 +44,8 @@ from routing_data import (
 
 AUTO_REMARKS = "🇪🇺Авто · Самый быстрый"
 MOBILE_REMARKS = "🇪🇺Авто · Мобильный интернет"
+# Requested customer-facing country order after the two automatic profiles.
+COUNTRY_PROFILE_RANK = {"de": 0, "se": 1, "pl": 2, "es": 3}
 PROBE_URL = "https://www.gstatic.com/generate_204"
 PROBE_INTERVAL = "10s"
 MOBILE_PROBE_INTERVAL = "30s"
@@ -67,6 +69,9 @@ ADBLOCK_DOMAINS = [
     "2mdn.net",
     "admob.com",
     "app-measurement.com",
+    # YouTube ad endpoints (video stream stays on googlevideo.com untouched)
+    "ads.youtube.com",
+    "youtube.112.2o7.net",
     # Amazon / Microsoft
     "amazon-adsystem.com",
     "assoc-amazon.com",
@@ -537,13 +542,29 @@ def auto_nodes(nodes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     time and deliver about 1.5x the throughput of TCP Reality, so they must
     compete in the leastPing pool instead of being skipped. TCP Reality nodes
     stay in the pool as a resilient fallback for networks where XHTTP is
-    filtered. Other transports (gRPC, ws) are still left out.
+    filtered. Other Reality transports such as the Sweden gRPC inbound also
+    compete in the automatic pool; non-Reality transports are still left out.
     """
     selected = list(fast_nodes(nodes))
     for node in xhttp_nodes(nodes):
         if node not in selected:
             selected.append(node)
+    for node in nodes:
+        if node in selected:
+            continue
+        config = node.get("config") or {}
+        if str(config.get("security") or "").lower() == "reality":
+            selected.append(node)
     return selected
+
+
+def _country_profile_rank(node: Dict[str, Any]) -> int:
+    """Sort country profiles as Germany, Sweden, Poland, Spain; unknown last."""
+    from server_metadata import detect_server_geo
+
+    remark = str(node.get("remark") or node.get("display_name") or "")
+    _, country_code, _, _, _ = detect_server_geo(remark)
+    return COUNTRY_PROFILE_RANK.get(country_code, len(COUNTRY_PROFILE_RANK))
 
 
 def _dns_config() -> Dict[str, Any]:
@@ -769,12 +790,15 @@ def build_profiles(nodes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     # mobile automatic profile, so it must not duplicate countries here.
     # Every other enabled inbound (for example a gRPC reserve) still gets a
     # single-node profile, otherwise it would be invisible in the subscription.
+    # Keep the requested country order after the two automatic profiles while
+    # preserving relative order inside one country.
     countries = fast_nodes(nodes)
-    profiles.extend(build_single_config(node) for node in countries)
     covered = countries + xhttp_nodes(nodes)
-    profiles.extend(
-        build_single_config(node) for node in nodes if node not in covered
-    )
+    single_nodes = list(countries) + [
+        node for node in nodes if node not in covered
+    ]
+    single_nodes.sort(key=_country_profile_rank)
+    profiles.extend(build_single_config(node) for node in single_nodes)
     return profiles
 
 
