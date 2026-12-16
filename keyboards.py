@@ -31,8 +31,7 @@ def _customer_menu(*, has_subscription: bool, trial_used: bool) -> InlineKeyboar
         kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys", style="primary"))
         kb.row(InlineKeyboardButton(text="Тарифы и цены", callback_data="buy_vpn"))
     elif not trial_used:
-        kb.row(InlineKeyboardButton(text="Начать бесплатно · 3 дня", callback_data="trial_free", style="success"))
-        kb.row(InlineKeyboardButton(text="Тарифы и цены", callback_data="buy_vpn"))
+        kb.row(InlineKeyboardButton(text="Тарифы и цены", callback_data="buy_vpn", style="primary"))
     else:
         kb.row(InlineKeyboardButton(text="Выбрать подписку", callback_data="buy_vpn", style="primary"))
     kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
@@ -192,6 +191,18 @@ def tariff_selection_kb(
     kb.row(InlineKeyboardButton(text="← Назад", callback_data="back_to_menu"))
     return kb.as_markup()
 
+
+
+def whitelist_plans_kb() -> InlineKeyboardMarkup:
+    """Show white-list traffic plans. Purchase is gated by active subscription."""
+    kb = InlineKeyboardBuilder()
+    for gb, price in ((10, 39), (20, 69), (50, 139), (100, 249)):
+        kb.row(InlineKeyboardButton(
+            text=f"{gb} ГБ · {price} ₽",
+            callback_data=f"whitelist_buy:{gb}",
+        ))
+    kb.row(InlineKeyboardButton(text="← К тарифам", callback_data="buy_vpn"))
+    return kb.as_markup()
 
 
 def checkout_device_kb(

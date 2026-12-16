@@ -29,7 +29,7 @@ from config import PRICE_1_MONTH, DAYS_1M
 from states import BuyFlow, PromoFlow
 from keyboards import (
     tariff_selection_kb, payment_kb, checkout_device_kb,
-    payment_provider_kb, support_url,
+    payment_provider_kb, support_url, whitelist_plans_kb,
 )
 from payments import create_yookassa_payment, create_crypto_payment, crypto_invoice_payload, record_fulfilled_promo
 from subscription import deliver_key
@@ -113,6 +113,7 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
     text = (
         "<b>Выберите срок подписки</b>\n"
         f"{device_label} · Чем дольше срок, тем выгоднее каждый месяц.\n\n"
+        "Есть белые списки для активной подписки: «Белые списки».\n\n"
         "Оплачивая заказ, вы принимаете "
         "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a>, "
         "<a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a> "
@@ -1516,3 +1517,52 @@ async def receive_promo_code(message: Message, state: FSMContext):
     except Exception:
         logger.exception("Promo activation failed")
         await message.answer("Не удалось проверить код. Попробуйте ещё раз позже.")
+
+
+@router.callback_query(F.data == "whitelist_view")
+async def cb_whitelist_view(callback: CallbackQuery, bot: Bot):
+    await safe_answer(callback)
+    text = (
+        "<b>Белые списки</b>\n"
+        "Дополнительный трафик для обхода ограничений.\n"
+        "Доступно при активной подписке ByMeVPN.\n\n"
+        "10 ГБ · 39 ₽\n"
+        "20 ГБ · 69 ₽\n"
+        "50 ГБ · 139 ₽\n"
+        "100 ГБ · 249 ₽"
+    )
+    await send_with_photo(bot, callback, text, whitelist_plans_kb(), photo=PLANS)
+
+
+@router.callback_query(F.data.startswith("whitelist_buy:"))
+async def cb_whitelist_buy(callback: CallbackQuery, bot: Bot):
+    await safe_answer(callback)
+    try:
+        gb = int(callback.data.split(":")[1])
+    except (IndexError, ValueError):
+        gb = 0
+    price = {10: 39, 20: 69, 50: 139, 100: 249}.get(gb, 0)
+    from database import has_active_subscription
+    if not await has_active_subscription(callback.from_user.id):
+        await send_with_photo(
+            bot, callback,
+            "Белые списки доступны только при активной подписке ByMeVPN. "
+            "Сначала оформите подписку, затем вернитесь к белым спискам.",
+            InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="Тарифы и цены", callback_data="buy_vpn", style="primary")],
+                [InlineKeyboardButton(text="← В меню", callback_data="back_to_menu")],
+            ]),
+            photo=PLANS,
+        )
+        return
+    await send_with_photo(
+        bot, callback,
+        f"<b>Белые списки · {gb} ГБ</b>\n"
+        f"К оплате: {price} ₽\n\n"
+        "Активация выполняется после оплаты. Если нужна помощь, откройте поддержку.",
+        InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="Поддержка", url=support_url("payment"), style="primary")],
+            [InlineKeyboardButton(text="← К белым спискам", callback_data="whitelist_view")],
+        ]),
+        photo=PLANS,
+    )

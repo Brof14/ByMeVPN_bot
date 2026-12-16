@@ -10,7 +10,7 @@ from datetime import datetime
 # ============================================================================
 # Time Constants
 # ============================================================================
-TRIAL_DAYS = 3          # Number of free trial days
+TRIAL_DAYS = 7          # Paid trial period in days
 SECONDS_PER_DAY = 86400  # Seconds in a day
 CAPTION_LIMIT = 1024    # Telegram caption character limit
 
@@ -54,17 +54,17 @@ VALID_DEVICE_LIMITS = (2, 5, 10)
 
 # Base monthly prices for 2 devices
 BASE_MONTHLY_PRICES = {
-    1: 89,
-    3: 79,
-    6: 69,
-    12: 59,
+    1: 119,
+    3: 109,
+    6: 99,
+    12: 89,
 }
 
 # Fixed device price extra per month relative to 2 devices (no multipliers, no percentages)
 DEVICE_PRICE_EXTRA = {
     2: 0,
-    5: 20,
-    10: 40,
+    5: 30,
+    10: 130,
 }
 
 # Days included per subscription period
@@ -233,6 +233,14 @@ PERIOD_LABELS = {
     3:  "3 мес.",
     6:  "6 мес.",
     12: "1 год",
+}
+
+# White-list plans: traffic in GB -> price in RUB.
+WHITE_LIST_PLANS = {
+    10: 39,
+    20: 69,
+    50: 139,
+    100: 249,
 }
 
 

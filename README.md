@@ -7,6 +7,9 @@ A Python Telegram bot project for VPN subscriptions and account operations. Its 
 ## Documented workflows
 
 - Telegram onboarding and subscription selection
+- Trial: 7 days for 10 RUB with auto-renewal for 2 devices
+- White lists: 10/20/50/100 GB plans (39/69/139/249 RUB), available with an active subscription
+- Regular plans: 2 devices 119 RUB, 5 devices 149 RUB, 10 devices 249 RUB per month
 - VPN access provisioning through 3x-ui
 - YooKassa payment processing and webhook handling
 - Referral bonuses and renewal reminders
