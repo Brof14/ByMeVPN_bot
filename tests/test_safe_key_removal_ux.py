@@ -31,9 +31,9 @@ class DeleteAccessUXTests(unittest.IsolatedAsyncioTestCase):
             await cb_key_delete(callback, object())
         text = send.await_args.args[2]
         self.assertIn("ещё активна", text)
-        self.assertIn("Удаление сразу отключит VPN", text)
-        self.assertIn("отменить будущие списания", text)
-        self.assertIn("не сохранит оставшийся срок", text)
+        self.assertIn("Доступ по этой подписке отключится сразу", text)
+        self.assertIn("остановить будущие списания", text)
+        self.assertIn("Неиспользованные дни не сохранятся", text)
 
 
 if __name__ == "__main__":

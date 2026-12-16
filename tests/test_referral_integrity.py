@@ -2,7 +2,7 @@
 Referral integrity regression tests.
 
 Referral invariants under test:
-  - +15-day signup reward is idempotent;
+  - +5-day signup reward is idempotent;
   - 50% commission is credited only for the first full successful RUB payment;
   - trial and Telegram Stars do not create cash commission;
   - renewals do not create a second commission;
@@ -179,7 +179,7 @@ class TestReferralIntegrity(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(pay_id_1, pay_id_2, "duplicate must map to the original payments row")
 
     async def test_07_failed_signup_bonus_is_retryable_and_not_duplicated(self):
-        """A panel outage leaves the 15-day signup reward pending for retry."""
+        """A panel outage leaves the 5-day signup reward pending for retry."""
         from unittest.mock import AsyncMock, patch
 
         await self._seed_pair(referrer_id=711, referred_id=722)
@@ -199,7 +199,7 @@ class TestReferralIntegrity(unittest.IsolatedAsyncioTestCase):
         events = await database.get_referral_events(711)
         signup_rewards = [e for e in events if e["referred_id"] == 722 and e["event_type"] == "registration_bonus"]
         self.assertEqual(len(signup_rewards), 1)
-        self.assertEqual(signup_rewards[0]["days_awarded"], 15)
+        self.assertEqual(signup_rewards[0]["days_awarded"], 5)
 
     async def test_08_legacy_paid_referral_day_rewards_are_not_distributed(self):
         await self._seed_pair(referrer_id=911, referred_id=922)

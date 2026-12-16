@@ -57,7 +57,7 @@ class CheckoutRecoveryTests(unittest.IsolatedAsyncioTestCase):
         lookup.assert_awaited_once_with("safe-test-id")
         message = send.await_args.args[2]
         self.assertIn("Оплата получена", message)
-        self.assertIn("Повторно платить не нужно", message)
+        self.assertIn("Повторно оформлять заказ не нужно", message)
         actions = [
             (button.callback_data, button.url) for row in send.await_args.args[3].inline_keyboard
             for button in row
@@ -77,7 +77,7 @@ class CheckoutRecoveryTests(unittest.IsolatedAsyncioTestCase):
         ):
             await cb_checkout_check_payment(callback, object())
         self.assertIn("Статус оплаты временно недоступен", send.await_args.args[2])
-        self.assertIn("Не оплачивайте повторно", send.await_args.args[2])
+        self.assertIn("повторная оплата не потребуется", send.await_args.args[2])
 
     async def test_missing_pending_invoice_does_not_infer_success(self):
         from handlers.buy import cb_checkout_check_payment

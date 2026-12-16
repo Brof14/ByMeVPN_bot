@@ -110,7 +110,7 @@ if (
 
 # Inbound set is configurable for controlled panel migrations; production defaults
 # to the currently used client subscription set (verified 2026-12-08).
-_DEFAULT_XUI_INBOUND_IDS = "85,106,108,109,111,113,115"
+_DEFAULT_XUI_INBOUND_IDS = "85,106,108,109,111,113,115,118,121"
 
 
 def _parse_xui_inbound_ids(value: str | None) -> list[int]:
@@ -130,6 +130,11 @@ def _parse_xui_inbound_ids(value: str | None) -> list[int]:
 
 
 XUI_INBOUND_IDS: list[int] = _parse_xui_inbound_ids(os.getenv("XUI_INBOUND_IDS"))
+# Sweden is part of the current app's server pool even when an older VPS .env
+# explicitly lists the previous inbound set. Keep both node types provisioned.
+for _required_sweden_inbound in (118, 121):
+    if _required_sweden_inbound not in XUI_INBOUND_IDS:
+        XUI_INBOUND_IDS.append(_required_sweden_inbound)
 # XUI_INBOUND_ID is accepted only as a derived compatibility alias. The plural
 # list is authoritative: an old singular value must never override a configured
 # subscription set during a panel migration.
@@ -164,6 +169,8 @@ XUI_INBOUND_NAMES = {
     111: "🇪🇸Spain",
     113: "🇩🇪Germany",
     115: "🇩🇪Germany",
+    118: "🇸🇪Sweden",
+    121: "🇸🇪Sweden Mobile",
 }
 XUI_SUB_PATH = os.getenv("XUI_SUB_PATH", "sub")
 

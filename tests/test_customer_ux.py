@@ -76,9 +76,9 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         share_text = query["text"][0]
         self.assertIn("3 дня бесплатно", share_text)
         self.assertIn("без оплаты и привязки карты", share_text)
-        self.assertIn("мне начислят +15 дней", share_text)
-        self.assertIn("50% от твоей первой оплаты в рублях", share_text)
-        self.assertNotIn("тебе начислят +15 дней", share_text)
+        self.assertIn("мне начислят +5 дней", share_text)
+        self.assertIn("За первую успешную оплату твоей подписки в рублях мне начислят 50% от суммы.", share_text)
+        self.assertNotIn("тебе начислят +5 дней", share_text)
         self.assertNotIn("5352436388", share_text)
         self.assertIn("partner_withdraw", callbacks(partner_main_kb(link)))
         self.assertNotIn("partner_payout_history", callbacks(partner_main_kb(link)))
@@ -128,6 +128,10 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         ):
             await _send_main_menu(object(), SimpleNamespace(), 123, "User")
         self.assertIn("trial_free", callbacks(send.await_args.args[3]))
+        welcome = send.await_args.args[2]
+        self.assertIn("VPN для телефона и компьютера", welcome)
+        self.assertIn("Нажмите «Начать бесплатно»", welcome)
+        self.assertIn("бот отправит ссылку для подключения", welcome)
 
     async def test_used_trial_menu_does_not_show_trial_button(self):
         from handlers.start import _send_main_menu
@@ -188,7 +192,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         ):
             await _start_free_trial(object(), callback)
         reserve.assert_not_awaited()
-        self.assertIn("действующего доступа", send.await_args.args[2])
+        self.assertIn("действующий доступ", send.await_args.args[2])
 
     async def test_repeated_trial_request_is_rejected_by_shared_usage_flag(self):
         from handlers.start import _start_free_trial
@@ -416,15 +420,15 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         text = send.call_args.args[2]
         markup = send.call_args.args[3]
         buttons = [button for row in markup.inline_keyboard for button in row]
-        self.assertIn("+15 дней за друга", text)
+        self.assertIn("+5 дней за друга", text)
         self.assertNotIn("+30 за первую оплату", text)
-        self.assertIn("50% с первой оплаты друга — на ваш баланс", text)
-        self.assertNotIn("друг получает +15 дней", text.casefold())
+        self.assertIn("в рублях", text)
+        self.assertNotIn("друг получает +5 дней", text.casefold())
         self.assertIn("начислим 15 дней VPN", text)
         self.assertIn("до 1 года VPN", text)
         self.assertNotIn("Пробник", text)
         self.assertNotIn("Telegram Stars", text)
-        self.assertNotIn("зависит от числа подписчиков", text)
+        self.assertIn("Размер бонуса зависит от числа подписчиков канала.", text)
         self.assertEqual(len(buttons), 4)
         self.assertTrue(buttons[0].url.startswith("https://t.me/"))
         self.assertEqual(callbacks(markup), ["partner", "ad_program", "back_to_menu"])
@@ -524,6 +528,8 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<b>ByMeVPN</b>", welcome)
         self.assertIn("Вы пришли по приглашению", welcome)
         self.assertIn("3 дня бесплатно", welcome)
+        self.assertIn("Нажмите «Начать бесплатно»", welcome)
+        self.assertIn("бот отправит ссылку для подключения", welcome)
 
     def test_key_settings_hide_destructive_action(self):
         markup = key_settings_kb(9)
@@ -554,9 +560,9 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
 
         text = send.call_args.args[2]
         self.assertIn("<b>Партнёрская программа</b>", text)
-        self.assertIn("+15 дней VPN за каждого друга", text)
+        self.assertIn("+5 дней VPN за каждого друга", text)
         self.assertNotIn("+30 дней за первую оплату", text)
-        self.assertIn("50% с первой оплаты друга — на ваш баланс", text)
+        self.assertIn("в рублях", text)
         self.assertNotIn("Пробник", text)
         self.assertNotIn("Telegram Stars", text)
         self.assertNotIn("Бонусами начислено:", text)

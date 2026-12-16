@@ -23,7 +23,7 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
             "<b>Подписка активирована</b>", "", 3, 2, 1_800_000_000,
         )
         self.assertIn("Срок подписки: <b>3 дня</b>", text)
-        self.assertIn("Устройств по тарифу: <b>до 2</b>", text)
+        self.assertIn("Лимит устройств: <b>до 2</b>", text)
         self.assertIn("Подписка действует до:", text)
         self.assertIn("Нажмите «Подключить VPN»", text)
         self.assertIn("чтобы добавить подписку на устройство", text)
@@ -335,7 +335,7 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
         bot.send_photo.assert_awaited_once()
         bot.send_message.assert_not_awaited()
         caption = bot.send_photo.await_args.kwargs["caption"]
-        self.assertIn("Причина: подписка выдана администратором на 30 дней.", caption)
+        self.assertIn("Подписка предоставлена администратором.", caption)
         analytics.assert_awaited_once_with(
             user_id=5283200584,
             event_type="key_issued",
@@ -411,7 +411,7 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
         bot.send_photo.assert_awaited_once()
         bot.send_message.assert_not_awaited()
         caption = bot.send_photo.await_args.kwargs["caption"]
-        self.assertIn("Причина: продление на 30 дней, оплата через ЮKassa.", caption)
+        self.assertIn("Оплата: через ЮKassa.", caption)
         self.assertIn("Настраивать VPN заново не нужно.", caption)
 
 

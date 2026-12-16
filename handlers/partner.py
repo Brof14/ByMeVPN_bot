@@ -15,7 +15,7 @@ from config import ADMIN_ID
 from database import get_referral_stats_enhanced, get_referred_users_list
 from utils import send_with_photo, safe_answer, get_cached_bot_info
 from bot_assets import REFERRALS, MY_INVITATIONS
-from constants import format_timestamp
+from constants import format_timestamp, REFERRAL_SIGNUP_BONUS_DAYS
 from bot_style import themed_button as InlineKeyboardButton
 
 router = Router()
@@ -60,16 +60,16 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
 
     notes = []
     if balance_rub < 0:
-        notes.append("Баланс отрицательный из-за возврата. Новые комиссии сначала погасят эту сумму.")
+        notes.append("После возврата ранее начисленное вознаграждение было скорректировано. Новые начисления сначала учтут эту сумму.")
     if pending_rewards:
         notes.append(f"Начисление бонуса за {pending_rewards} приглашённого проверяется.")
     notes_block = ("\n\n" + "\n".join(notes)) if notes else ""
     text = (
         "<b>Партнёрская программа</b>\n"
-        "Приглашайте друзей и получайте дни VPN и деньги.\n\n"
+        "Приглашайте друзей и получайте бонусные дни и денежное вознаграждение.\n\n"
         "<b>Что вы получите</b>\n"
-        "<blockquote>+15 дней VPN за каждого друга, который впервые запустит бота по вашей ссылке.\n"
-        "50% с первой оплаты друга — на ваш баланс.</blockquote>\n"
+        f"+{REFERRAL_SIGNUP_BONUS_DAYS} дней VPN за каждого друга, который впервые запустит бота по вашей ссылке.\n"
+        "50% от первой успешной оплаты его подписки в рублях — на ваш баланс.\n\n"
         "<b>Ваша ссылка</b>\n"
         f"<code>{link}</code>\n\n"
         "<b>Статистика</b>\n"
@@ -418,8 +418,8 @@ async def _show_payout_confirmation(
         "<b>Проверьте заявку</b>\n\n"
         f"Сумма: <b>{int(data['amount'])} ₽</b>\n"
         f"Реквизиты: {details}\n\n"
-        "После отправки сумма будет зарезервирована. Перевод выполняется вручную; "
-        "статус заявки обновится в этом сообщении.",
+        "После отправки сумма будет зарезервирована. Заявка проверяется вручную; "
+        "статус и результат появятся в этом сообщении.",
         reply_markup=_payout_confirm_kb(),
     )
 
@@ -567,7 +567,7 @@ async def partner_payout_confirm(callback: CallbackQuery, state: FSMContext, bot
         callback, state,
         f"<b>Заявка #{payout_id} принята</b>\n\n"
         f"Сумма: <b>{int(data['amount'])} ₽</b>. Средства зарезервированы. "
-        "Перевод выполняется вручную; после проверки статус обновится здесь.",
+        "Заявка проверяется вручную. Статус и результат появятся здесь.",
     )
     await state.clear()
 

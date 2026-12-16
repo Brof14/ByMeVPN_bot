@@ -173,12 +173,12 @@ def _payment_method_text(data: dict) -> str:
         recurring_label = f"{recurring_price:,}".replace(",", " ")
         lines.extend([
             "",
-            f"Автопродление включено: {recurring_label} ₽ каждые {recurring_days} дней "
-            "при оплате через ЮKassa.\n"
+            f"Автопродление подключится при оплате через ЮKassa: {recurring_label} ₽ каждые {recurring_days} дней.\n"
             "Отключить можно в любой момент в разделе «Подписка».",
+            "Оплата через Telegram Stars и CryptoBot — разовая, без автопродления.",
         ])
     else:
-        lines.extend(["", "Автопродление выключено."])
+        lines.extend(["", "Это разовая оплата — автопродление не подключится."])
     return "\n".join(lines)
 
 
@@ -664,6 +664,24 @@ async def _create_stars_checkout_link(bot: Bot, user_id: int, params: dict) -> s
     return url
 
 
+async def _record_checkout_started_once(user_id: int, view: dict, provider_urls: dict[str, str]) -> None:
+    """Record checkout when a valid provider invoice link has actually been prepared."""
+    providers = sorted(provider for provider, url in provider_urls.items() if url)
+    if not providers:
+        return
+    try:
+        from database import log_analytics_event_once
+        months = int(view.get("months") or 0)
+        devices = int(view.get("devices") or 0)
+        await log_analytics_event_once(
+            user_id,
+            "checkout_started",
+            details=f"{months}m/{devices} devices; invoices={','.join(providers)}",
+        )
+    except Exception as exc:
+        logger.warning("Could not record prepared checkout for user %s (%s)", user_id, type(exc).__name__)
+
+
 async def _checkout_provider_urls(bot: Bot, user_id: int, state: FSMContext, view: dict) -> dict[str, str]:
     """Prefetch direct payment links for this exact order so checkout stays one screen.
 
@@ -678,11 +696,13 @@ async def _checkout_provider_urls(bot: Bot, user_id: int, state: FSMContext, vie
     cache = state_data.get("checkout_provider_links") if isinstance(state_data, dict) else None
     cached = cache.get(cache_key) if isinstance(cache, dict) else None
     if isinstance(cached, dict):
-        return {
+        cached_urls = {
             "yookassa": str(cached.get("yookassa") or ""),
             "crypto": str(cached.get("crypto") or ""),
             "stars": str(cached.get("stars") or ""),
         }
+        await _record_checkout_started_once(user_id, view, cached_urls)
+        return cached_urls
 
     yookassa_url = ""
     crypto_url = ""
@@ -710,6 +730,7 @@ async def _checkout_provider_urls(bot: Bot, user_id: int, state: FSMContext, vie
             stars_url = stars_result
 
     entry = {"yookassa": yookassa_url, "crypto": crypto_url, "stars": stars_url}
+    await _record_checkout_started_once(user_id, view, entry)
     try:
         cache = dict(cache) if isinstance(cache, dict) else {}
         cache[cache_key] = entry
@@ -961,8 +982,8 @@ async def cb_pay_yookassa(callback: CallbackQuery, bot: Bot, state: FSMContext):
         await send_with_photo(
             bot, callback,
             "<b>Оплата через ЮKassa</b>\n\n"
-            "Не удалось открыть оплату. Если деньги уже списались, не платите повторно — "
-            "проверьте статус платежа.",
+            "Не удалось открыть страницу оплаты. Если вы уже оплатили заказ, дождитесь обновления статуса. "
+            "Повторно оформлять заказ не нужно.",
             InlineKeyboardMarkup(inline_keyboard=[
                 [InlineKeyboardButton(
                     text="Проверить платёж", callback_data="checkout_check_payment",
@@ -1020,21 +1041,21 @@ async def cb_checkout_check_payment(callback: CallbackQuery, bot: Bot):
 
     if status == "succeeded":
         title = "<b>Оплата получена</b>"
-        details = "Доступ может ещё обрабатываться. Откройте подписку, чтобы проверить результат. Повторно платить не нужно."
+        details = "Доступ активируется. Откройте раздел «Подписка», чтобы посмотреть статус. Повторно оформлять заказ не нужно."
     elif status in {"pending", "waiting_for_capture"}:
         title = "<b>Платёж обрабатывается</b>"
-        details = "Подтверждение оплаты пока не получено. Не создавайте повторный платёж, пока проверка не завершится."
+        details = "Платёж ещё обрабатывается. Статус обновится после подтверждения; повторно оформлять заказ не нужно."
     elif status == "canceled":
         title = "<b>Платёж отменён</b>"
         details = "По этому счёту списание не подтверждено. Вы можете вернуться к тарифам."
     elif pending:
         title = "<b>Статус оплаты временно недоступен</b>"
-        details = "Не оплачивайте повторно, если банк уже показал списание. Повторите проверку немного позже."
+        details = "Платёж ещё проверяется. Попробуйте обновить статус позже. Если он уже прошёл, повторная оплата не потребуется."
     else:
         # This view must not manufacture a provider transaction after a timeout:
         # an invoice may exist at YooKassa without a local pending row.
         title = "<b>Платёж для проверки не найден</b>"
-        details = "Подтверждённого счёта ЮKassa в текущей записи нет. Если банк уже списал деньги, передайте обращение в поддержку."
+        details = "Пока не удалось найти подтверждение платежа. Если сумма уже отображается в банке, напишите в поддержку — мы проверим заказ."
 
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Подписка", callback_data="my_keys")],
@@ -1073,8 +1094,8 @@ async def cb_pay_crypto(callback: CallbackQuery, bot: Bot, state: FSMContext):
         await send_with_photo(
             bot, callback,
             "<b>Оплата через CryptoBot</b>\n\n"
-            "Не удалось сохранить заказ. Если деньги уже списались, не платите повторно — "
-            "напишите в поддержку.",
+            "Не удалось сохранить заказ. Если оплата уже прошла, мы проверим её и поможем активировать доступ. "
+            "Повторно оплачивать не нужно.",
             InlineKeyboardMarkup(inline_keyboard=[
                 [InlineKeyboardButton(text="Написать в поддержку",
                                       url="https://t.me/ByMeVPNSupportBot")],

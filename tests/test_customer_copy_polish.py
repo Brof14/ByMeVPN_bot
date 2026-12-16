@@ -65,6 +65,7 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
                   new=AsyncMock(return_value=("https://pay.example/crypto", ""))),
             patch("handlers.buy._create_stars_checkout_link",
                   new=AsyncMock(return_value="https://t.me/$stars")),
+            patch("database.log_analytics_event_once", new=AsyncMock(return_value=True)) as checkout_event,
             patch("handlers.buy.send_with_photo", new=AsyncMock()) as send,
         ):
             await _show_checkout(object(), callback, state, data)
@@ -73,12 +74,14 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<b>Подписка на 3 месяца</b>", text)
         self.assertNotIn("<blockquote>", text)
         self.assertIn("Срок: 90 дней", text)
-        self.assertIn("Автопродление включено", text)
+        self.assertIn("Автопродление подключится при оплате через ЮKassa", text)
         urls = {button.text: button.url for button in buttons(keyboard)}
         self.assertEqual(urls["ЮKassa · 357 ₽"], "https://pay.example/yk")
         self.assertEqual(urls["CryptoBot · 357 ₽"], "https://pay.example/crypto")
         self.assertEqual(urls["Stars · 357"], "https://t.me/$stars")
         state.update_data.assert_awaited_once()
+        checkout_event.assert_awaited_once()
+        self.assertEqual(checkout_event.await_args.args[:2], (123, "checkout_started"))
 
     def test_subscription_screen_has_no_payment_history_button(self):
         kb = key_detail_kb(42, is_active=True)
@@ -94,7 +97,7 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
 
 
 class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
-    async def test_free_days_has_clear_sections_and_blockquotes(self):
+    async def test_free_days_has_clear_sections_and_bonus_terms(self):
         from handlers.start import _render_free_vpn
 
         callback = SimpleNamespace(from_user=SimpleNamespace(id=123))
@@ -106,12 +109,12 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         ):
             await _render_free_vpn(callback, object())
         text = send.await_args.args[2]
-        for heading in ("<b>Канал ByMeVPN · +15 дней</b>", "<b>Приглашайте друзей · +15 дней за друга</b>", "<b>Реклама · до 1 года VPN</b>"):
+        for heading in ("<b>Подписка на канал · +15 дней</b>", "<b>Приглашения · +5 дней за друга</b>", "<b>Реклама · до 1 года VPN</b>"):
             self.assertIn(heading, text)
-        self.assertGreaterEqual(text.count("<blockquote>"), 3)
+        self.assertNotIn("<blockquote>", text)
         self.assertNotIn("Пробник", text)
-        self.assertNotIn("Telegram Stars", text)
-        self.assertNotIn("зависит от числа подписчиков", text)
+        self.assertIn("в рублях", text)
+        self.assertIn("Размер бонуса зависит от числа подписчиков канала.", text)
         self.assertNotIn("От 1 месяца", text)
         self.assertIn("до 1 года", text)
         self.assertLessEqual(len(text), 1024)

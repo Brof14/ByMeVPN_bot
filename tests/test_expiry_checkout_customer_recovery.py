@@ -579,7 +579,7 @@ class PaymentProviderFailures(unittest.IsolatedAsyncioTestCase):
         ):
             await cb_pay_yookassa(callback, object(), self.state())
         release.assert_awaited_once_with(123, "test-lease")
-        self.assertIn("Не удалось открыть оплату", send.await_args.args[2])
+        self.assertIn("Не удалось открыть страницу оплаты", send.await_args.args[2])
 
     async def test_crypto_invoice_never_shown_if_persistence_failed(self):
         from handlers.buy import cb_pay_crypto

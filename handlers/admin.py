@@ -170,7 +170,8 @@ async def cb_admin_source_revenue(callback: CallbackQuery):
         return
     lines = ["<b>Источники привлечения · 30 дней</b>", "",
              "Выручка валовая, без комиссий, возвратов, VPS и рекламных затрат.",
-             "Telegram Stars не пересчитываются в рубли."]
+             "Telegram Stars не пересчитываются в рубли.",
+             "CAC по источникам не рассчитан: рекламные расходы пока не распределены по каналам."]
     for name, row in list(cohorts["by_source"].items())[:15]:
         gross = row["gross_by_currency"]
         money = ", ".join(
@@ -214,7 +215,11 @@ async def cb_admin_economics(callback: CallbackQuery):
     )
     lines += ["", "<b>Успешные платежи</b>"]
     for currency, summary in data["payments"].items():
-        lines.append(f"{escape(currency)}: <b>{summary['gross']}</b> · {summary['count']} платежей")
+        average = data["average_ticket_by_currency"].get(currency)
+        average_label = f" · средний платёж {average:.2f} {escape(currency)}" if average is not None else ""
+        lines.append(
+            f"{escape(currency)}: <b>{summary['gross']}</b> · {summary['count']} платежей{average_label}"
+        )
     if not data["payments"]:
         lines.append("Нет подтверждённых платежей за период.")
     lines += ["", "<b>Возвраты в учёте</b>"]
@@ -227,6 +232,12 @@ async def cb_admin_economics(callback: CallbackQuery):
               "processing": "Комиссии", "other": "Прочее"}
     for code, amount in data["costs_rub"].items():
         lines.append(f"{labels[code]}: {amount if amount is not None else 'не указаны'}")
+    lines += [
+        "",
+        "<b>Реферальные вознаграждения</b>",
+        f"Денежные комиссии начислены: <b>{data['referral_commissions_rub']} ₽</b> · {data['referral_commission_count']} начислений",
+        f"Бонусные дни в когорте приглашений: <b>{data['referral_bonus_days']}</b> · не денежный расход",
+    ]
     if data["known_rub_balance"] is not None:
         lines.append(f"Частичный результат по RUB: <b>{data['known_rub_balance']} ₽</b>")
     else:
@@ -237,6 +248,10 @@ async def cb_admin_economics(callback: CallbackQuery):
             f"<b>{data['marketing_spend_per_new_payer_rub']:.2f} ₽</b> "
             "(не CAC; без разбивки по источникам)"
         )
+    lines.extend([
+        "CAC по источникам: не рассчитан — нет расходов, распределённых по каждому source.",
+        "LTV: не рассчитан — нужны созревшие когорты и накопленная выручка по сроку жизни клиентов.",
+    ])
     lines += [
         "",
         "Этапы воронки — независимые события, не обязательная последовательность.",

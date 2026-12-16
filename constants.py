@@ -14,8 +14,8 @@ TRIAL_DAYS = 7          # Paid trial period in days
 SECONDS_PER_DAY = 86400  # Seconds in a day
 CAPTION_LIMIT = 1024    # Telegram caption character limit
 
-# Approved referral reward: +15 days when a referred user first starts the bot.
-REFERRAL_SIGNUP_BONUS_DAYS = 15
+# Approved referral reward: +5 days when a referred user first starts the bot.
+REFERRAL_SIGNUP_BONUS_DAYS = 5
 
 # ============================================================================
 # Days-grant safety bound (single source of truth)

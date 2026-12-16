@@ -287,12 +287,12 @@ async def _send_main_menu(
             )
         kb = main_menu_new_user()
     elif state == "existing":
-        text = "<b>ByMeVPN</b>\n\nВыберите тариф."
+        text = "<b>ByMeVPN</b>\n\nВыберите подходящий тариф."
         kb = main_menu_existing(trial_used=True)
     elif state == "expired":
         text = (
             "<b>Подписка закончилась</b>\n\n"
-            "Продлите доступ, чтобы снова подключить VPN."
+            "Выберите тариф, чтобы снова пользоваться VPN."
         )
         # Keep existing subscribers on their subscription details; renewal is
         # available there and is not a separate action in the main menu.
@@ -707,7 +707,7 @@ async def _start_free_trial(bot: Bot, callback: CallbackQuery, ref_id: int | Non
         return
     if panel_client and not _panel_client_is_expired(panel_client):
         await _trial_feedback(bot, callback, 
-            "Не удалось подтвердить отсутствие действующего доступа. Пробный период не списан; попробуйте позже."
+            "У этого аккаунта уже есть действующий доступ. Откройте раздел «Подписка», чтобы посмотреть его срок."
         )
         return
 
@@ -715,7 +715,7 @@ async def _start_free_trial(bot: Bot, callback: CallbackQuery, ref_id: int | Non
     if pending:
         if int(time.time()) - int(pending.get("created_at") or 0) < 120:
             await _trial_feedback(bot, callback, 
-                "Пробный период уже проверяется. Обновите статус через минуту."
+                "Проверка пробного периода ещё идёт. Статус обновится автоматически; повторно нажимать не нужно."
             )
             return
         try:
@@ -795,7 +795,7 @@ async def _start_free_trial(bot: Bot, callback: CallbackQuery, ref_id: int | Non
     except Exception as exc:
         logger.warning("Free trial panel confirmation failed (%s)", type(exc).__name__)
         await _trial_feedback(bot, callback, 
-            "Пробный период создан, но проверка доступа ещё не завершена. Обновите статус позже."
+            "Пробный период активируется. Статус подписки обновится автоматически."
         )
         return
 
@@ -861,7 +861,7 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "<b>О сервисе ByMeVPN</b>\n"
-        "Быстрый VPN для телефона и компьютера — в одно касание.\n\n"
+        "Быстрый VPN для телефона и компьютера.\n\n"
         "<blockquote>Безлимитный трафик\n"
         "Стабильное подключение 24/7\n"
         "Подписка в Telegram — без лишних настроек</blockquote>\n"
@@ -968,6 +968,7 @@ async def cb_free_vpn(callback: CallbackQuery, bot: Bot):
 
 async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
     """Render a compact rewards hub with state-aware actions."""
+    from constants import REFERRAL_SIGNUP_BONUS_DAYS
     user_id = callback.from_user.id
     try:
         from database import log_analytics_event
@@ -999,11 +1000,11 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
             logger.debug("Could not read the latest key expiry for user %d", user_id)
     elif channel_status == "revoked":
         reward_rows = []
-        channel_title = "Бонус за подписку на канал отменён после отписки. Повторно он не начисляется."
+        channel_title = "Вы уже использовали бонус за подписку на канал. Он действует, пока вы подписаны; повторно получить его нельзя."
         channel_state = "Отменён"
     elif channel_status == "reserved":
         reward_rows = []
-        channel_title = "Подписка подтверждена, начисление проверяется — ничего делать не нужно."
+        channel_title = "Подписка на канал подтверждена, начисление проверяется. 15 дней VPN будут добавлены автоматически."
         channel_state = "Проверяем начисление"
     else:
         reward_rows = [[
@@ -1011,21 +1012,20 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
                 text="Подписаться на канал", url=CHANNEL_BONUS_URL, style="primary",
             ),
         ]]
-        channel_title = "Подпишитесь на канал — начислим 15 дней VPN. Пока вы подписаны, бонус остаётся с вами."
+        channel_title = "Подпишитесь на канал ByMeVPN — начислим 15 дней VPN. Бонус действует, пока вы подписаны."
         channel_state = "Не подключён"
 
     text = (
         "<b>Бесплатные дни</b>\n"
-        "Получайте дни VPN бесплатно — без оплаты.\n\n"
-        "<b>Канал ByMeVPN · +15 дней</b>\n"
-        f"<blockquote>{channel_title}</blockquote>\n"
+        "Получайте дополнительные дни VPN за участие в программах ByMeVPN.\n\n"
+        "<b>Подписка на канал · +15 дней</b>\n"
+        f"{channel_title}\n"
         f"Статус: {channel_state}\n\n"
-        "<b>Приглашайте друзей · +15 дней за друга</b>\n"
-        "<blockquote>Пригласите друга по своей ссылке: он получит 3 дня бесплатно, вы — +15 дней.\n"
-        "50% с первой оплаты друга — на ваш баланс.</blockquote>\n"
+        f"<b>Приглашения · +{REFERRAL_SIGNUP_BONUS_DAYS} дней за друга</b>\n"
+        f"Друг получит 3 дня бесплатно, а вам начислим +{REFERRAL_SIGNUP_BONUS_DAYS} дней после его первого запуска бота по вашей ссылке.\n"
+        "50% с первой оплаты друга — на ваш баланс. Учитывается первая успешная оплата подписки в рублях.\n\n"
         "<b>Реклама · до 1 года VPN</b>\n"
-        "<blockquote>Разместите пост о ByMeVPN в своём Telegram-канале "
-        "и получите бесплатную подписку до 1 года.</blockquote>"
+        "Перешлите официальный пост ByMeVPN в свой Telegram-канал. Размер бонуса зависит от числа подписчиков канала."
     )
     rows = [
         *reward_rows,
