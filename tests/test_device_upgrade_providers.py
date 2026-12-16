@@ -347,7 +347,7 @@ class ProviderDeviceUpgradeTests(unittest.IsolatedAsyncioTestCase):
             patch("handlers.device_upgrades.send_with_photo", new=AsyncMock()) as send,
         ):
             await cb_device_upgrade_status(event, self.bot)
-        self.assertIn("ещё ожидается", send.await_args.args[2])
+        self.assertIn("Обновление лимита ещё ожидается", send.await_args.args[2])
         self.assertEqual(
             (await database.get_device_upgrade_order(order_id))["status"], "pending"
         )
