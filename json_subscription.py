@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import copy
 import logging
 import re
 from typing import Any, Dict, List, Optional
@@ -34,6 +35,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 
 from config import XUI_SUB_PATH, XUI_URL
+import whitelist_node
 from routing_data import (
     PRIVATE_DOMAINS,
     PRIVATE_IPS,
@@ -397,7 +399,7 @@ def _alpn(value: str) -> List[str]:
     return [item.strip() for item in (value or "").split(",") if item.strip()]
 
 
-def _stream_settings(config: Dict[str, Any]) -> Dict[str, Any]:
+def _stream_settings(config: Dict[str, Any], *, exact_xhttp_extra: bool = False) -> Dict[str, Any]:
     network = str(config.get("network") or "tcp").lower()
     security = str(config.get("security") or "none").lower()
     stream: Dict[str, Any] = {"network": network, "security": security}
@@ -446,10 +448,21 @@ def _stream_settings(config: Dict[str, Any]) -> Dict[str, Any]:
         }
         if config.get("transport_host"):
             xhttp["host"] = config["transport_host"]
+        extra = config.get("transport_extra")
+        if isinstance(extra, dict) and extra:
+            if exact_xhttp_extra:
+                # The dedicated white-list inbound requires the full panel
+                # XHTTP ``extra`` object verbatim (padding, uplink method,
+                # session reuse limits, etc.), not just a keepalive hint.
+                xhttp["extra"] = copy.deepcopy(extra)
+            else:
+                for key, value in copy.deepcopy(extra).items():
+                    xhttp[key] = value
         # Reuse the HTTP/2 session instead of reconnecting for every burst of
         # mobile traffic. This is a client-side hint only; the panel inbound
         # does not need any matching server-side option.
-        xhttp["xmux"] = {"hKeepAlivePeriod": 30}
+        if not exact_xhttp_extra and "xmux" not in xhttp:
+            xhttp["xmux"] = {"hKeepAlivePeriod": 30}
         stream["xhttpSettings"] = xhttp
     return stream
 
@@ -475,7 +488,9 @@ def build_outbound(node: Dict[str, Any], tag: str) -> Dict[str, Any]:
                 }
             ]
         },
-        "streamSettings": _stream_settings(config),
+        "streamSettings": _stream_settings(
+            config, exact_xhttp_extra=whitelist_node.is_whitelist_node(node),
+        ),
     }
 
 
@@ -508,27 +523,33 @@ def _base_config(remarks: str) -> Dict[str, Any]:
     }
 
 
+def _regular_nodes(nodes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Nodes for the automatic/country pools, excluding the paid white-list."""
+    return [node for node in nodes if not whitelist_node.is_whitelist_node(node)]
+
+
 def fast_nodes(nodes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Nodes eligible for single-country profiles: fast TCP Reality only.
 
     Country profiles are stable single-node configs, so they are built from the
     TCP Reality pool and never from XHTTP. When there are no TCP Reality nodes
-    at all, fall back to every node.
+    at all, fall back to every regular node.
     """
+    regular = _regular_nodes(nodes)
     selected = []
-    for node in nodes:
+    for node in regular:
         config = node.get("config") or {}
         network = str(config.get("network") or "").lower()
         security = str(config.get("security") or "").lower()
         if network == "tcp" and security == "reality":
             selected.append(node)
-    return selected or list(nodes)
+    return selected or list(regular)
 
 
 def xhttp_nodes(nodes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Nodes eligible for the mobile pool: XHTTP transport only."""
+    """Nodes eligible for the mobile pool: regular XHTTP transport only."""
     selected = []
-    for node in nodes:
+    for node in _regular_nodes(nodes):
         config = node.get("config") or {}
         if str(config.get("network") or "").lower() == "xhttp":
             selected.append(node)
@@ -549,7 +570,7 @@ def auto_nodes(nodes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     for node in xhttp_nodes(nodes):
         if node not in selected:
             selected.append(node)
-    for node in nodes:
+    for node in _regular_nodes(nodes):
         if node in selected:
             continue
         config = node.get("config") or {}
@@ -782,23 +803,32 @@ def build_single_config(node: Dict[str, Any]) -> Dict[str, Any]:
 def build_profiles(nodes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     if not nodes:
         return []
-    profiles = [build_least_ping_config(nodes)]
-    mobile = build_mobile_config(nodes)
-    if mobile is not None:
-        profiles.append(mobile)
+    whitelist_nodes = [
+        node for node in nodes if whitelist_node.is_whitelist_node(node)
+    ]
+    regular = _regular_nodes(nodes)
+    profiles = []
+    if regular:
+        profiles.append(build_least_ping_config(nodes))
+        mobile = build_mobile_config(nodes)
+        if mobile is not None:
+            profiles.append(mobile)
     # Country profiles mirror the fast TCP pool only: XHTTP lives in the
     # mobile automatic profile, so it must not duplicate countries here.
     # Every other enabled inbound (for example a gRPC reserve) still gets a
     # single-node profile, otherwise it would be invisible in the subscription.
     # Keep the requested country order after the two automatic profiles while
     # preserving relative order inside one country.
-    countries = fast_nodes(nodes)
-    covered = countries + xhttp_nodes(nodes)
+    countries = fast_nodes(regular)
+    covered = countries + xhttp_nodes(regular)
     single_nodes = list(countries) + [
-        node for node in nodes if node not in covered
+        node for node in regular if node not in covered
     ]
     single_nodes.sort(key=_country_profile_rank)
     profiles.extend(build_single_config(node) for node in single_nodes)
+    # The paid white-list profile is always the dedicated last entry and is
+    # never mixed into the automatic/mobile balancers.
+    profiles.extend(build_single_config(node) for node in whitelist_nodes)
     return profiles
 
 

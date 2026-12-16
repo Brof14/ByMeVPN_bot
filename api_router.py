@@ -41,6 +41,7 @@ from telegram_auth_storage_compat import install_telegram_auth_storage_compat
 from mobile_refresh_compat import install_mobile_refresh_storage_compat
 from google_signin import GoogleIdTokenError, verify_google_id_token
 from desktop_vpn_capabilities import windows_vpn_compatible
+import whitelist_node
 
 logger = logging.getLogger(__name__)
 
@@ -441,6 +442,18 @@ def _transport_extra(net_type: str) -> Dict[str, Any]:
     return {}
 
 
+def _parse_transport_extra(net_type: str, raw_extra: str) -> Dict[str, Any]:
+    """Preserve the server-owned XHTTP ``extra`` JSON when the feed includes it."""
+    if raw_extra:
+        try:
+            parsed = json.loads(raw_extra)
+        except (TypeError, ValueError):
+            parsed = None
+        if isinstance(parsed, dict):
+            return parsed
+    return _transport_extra(net_type)
+
+
 def _node_purpose(net_type: str) -> str:
     """``mobile`` nodes are used under the hood by the mobile auto mode."""
     return "mobile" if _is_xhttp(net_type) else "country"
@@ -460,6 +473,17 @@ def _auto_transport_rank(node: Dict[str, Any]) -> int:
     if network in ("tcp", "raw"):
         return 1
     return 2
+
+
+def _server_sort_key(node: Dict[str, Any]) -> tuple:
+    """Reality first; the dedicated white-list node is always shown last."""
+    config = node.get("config") or {}
+    return (
+        1 if whitelist_node.is_whitelist_node(node) else 0,
+        0 if config.get("security") == "reality" else 1,
+        _auto_transport_rank(node),
+        str(node.get("country_code") or ""),
+    )
 
 
 def parse_single_node_line(line: str, index: int, fallback_uuid: Optional[str] = None) -> Optional[Dict[str, Any]]:
@@ -499,6 +523,9 @@ def parse_single_node_line(line: str, index: int, fallback_uuid: Optional[str] =
                               or params.get("path") or [""])[0]
             transport_host = params.get("host", [""])[0]
             transport_mode = params.get("mode", [""])[0]
+            transport_extra = _parse_transport_extra(
+                net_type, params.get("extra", [""])[0],
+            )
 
             country, country_code, base_city, flag = _detect_geo(remark)
             sec_lower = security.lower()
@@ -513,7 +540,7 @@ def parse_single_node_line(line: str, index: int, fallback_uuid: Optional[str] =
 
             node_code = f"node_{index}_{server_ip.replace('.', '_')}_{port}"
 
-            return {
+            node = {
                 "node_code": node_code,
                 "country": country,
                 "country_code": country_code,
@@ -548,10 +575,19 @@ def parse_single_node_line(line: str, index: int, fallback_uuid: Optional[str] =
                     "transport_path": transport_path,
                     "transport_host": transport_host,
                     "transport_mode": transport_mode,
-                    "transport_extra": _transport_extra(net_type),
+                    "transport_extra": transport_extra,
                     "alpn": params.get("alpn", [""])[0],
                 },
             }
+            if whitelist_node.is_whitelist_local_node(node["config"], clean_remark):
+                return whitelist_node.apply_whitelist_public_settings(node)
+            if _is_xhttp(net_type) and isinstance(node["config"].get("transport_extra"), dict):
+                # Keep the existing client-side keepalive hint for regular
+                # XHTTP nodes while preserving any server-provided extra keys.
+                node["config"]["transport_extra"].setdefault(
+                    "xmux", {"hKeepAlivePeriod": XHTTP_KEEPALIVE_SECONDS},
+                )
+            return node
         elif line.startswith("hysteria2://") or line.startswith("hy2://"):
             clean = line.split("://", 1)[1]
             hash_parts = clean.split("#", 1)
@@ -718,13 +754,7 @@ async def fetch_and_parse_real_nodes(
         if node:
             servers.append(node)
 
-    servers.sort(
-        key=lambda s: (
-            0 if s.get("config", {}).get("security") == "reality" else 1,
-            _auto_transport_rank(s),
-            str(s.get("country_code") or ""),
-        )
-    )
+    servers.sort(key=_server_sort_key)
     return servers
 
 
@@ -748,13 +778,7 @@ async def _panel_share_links_as_nodes(
         node = parse_single_node_line(line, index, fallback_uuid)
         if node:
             nodes.append(node)
-    nodes.sort(
-        key=lambda s: (
-            0 if s.get("config", {}).get("security") == "reality" else 1,
-            _auto_transport_rank(s),
-            str(s.get("country_code") or ""),
-        )
-    )
+    nodes.sort(key=_server_sort_key)
     return nodes
 
 
