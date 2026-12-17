@@ -233,8 +233,11 @@ class PaidTrialReservationRecoveryTests(unittest.IsolatedAsyncioTestCase):
         release.assert_not_awaited()
         create_link.assert_not_awaited()
         text = send.await_args.args[2]
-        self.assertIn("Пробный тариф · 7 дней за 10 ₽", text)
-        self.assertIn("Stars и CryptoBot", text)
+        self.assertIn("7 дней за 10 ₽", text)
+        self.assertNotIn("автопродление", text.lower())
+        self.assertEqual([button.text for button in _buttons(send.await_args.args[3])], [
+            "ЮKassa · 10 ₽", "Telegram Stars · 10 ⭐", "CryptoBot · 10 ₽", "← Назад",
+        ])
         markup = send.await_args.args[3]
         self.assertEqual(
             [button.callback_data for button in _buttons(markup)],
