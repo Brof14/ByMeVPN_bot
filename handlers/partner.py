@@ -26,9 +26,7 @@ def referral_share_url(link: str) -> str:
     """One consistent, editable friend-to-friend invitation everywhere."""
     text = (
         "Попробуй ByMeVPN — VPN для телефона и компьютера.\n"
-        f"Пробный тариф: 7 дней за 10 ₽.\n"
-        f"Если впервые запустишь бота по моей ссылке, мне начислят +{REFERRAL_SIGNUP_BONUS_DAYS} дней "
-        "и 50% от твоей первой оплаты в рублях."
+        "Для новых пользователей есть пробный доступ на 7 дней за 10 ₽."
     )
     return f"https://t.me/share/url?url={quote_plus(link)}&text={quote_plus(text)}"
 
@@ -62,20 +60,14 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
         notes.append(f"Начисление бонуса за {pending_rewards} приглашённого проверяется.")
     notes_block = ("\n\n" + "\n".join(notes)) if notes else ""
     text = (
-        "<b>Партнёрская программа</b>\n"
-        "Приглашайте друзей и получайте вознаграждение.\n\n"
-        "<blockquote>"
-        f"+{REFERRAL_SIGNUP_BONUS_DAYS} дней за первый запуск друга.\n"
-        "50% от его первой оплаты подписки в рублях."
-        "</blockquote>\n"
+        "<b>Приглашайте друзей в ByMeVPN</b>\n"
+        f"+{REFERRAL_SIGNUP_BONUS_DAYS} дней — когда друг впервые запустит бота по вашей ссылке.\n"
+        "Ещё 50% от его первой оплаты в рублях поступит на партнёрский баланс.\n\n"
         "<b>Ваша ссылка</b>\n"
         f"<code>{link}</code>\n\n"
-        "<b>Статистика</b>\n"
-        "<blockquote>"
-        f"Приглашено: {registrations}\n"
-        f"Оплатили: {paid_referrals}\n"
-        f"Баланс: {balance_rub} ₽"
-        "</blockquote>"
+        "<b>Результат</b>\n"
+        f"Приглашено: {registrations} · оплатили: {paid_referrals}\n"
+        f"Баланс: <b>{balance_rub} ₽</b>"
         f"{notes_block}"
     )
     await send_with_photo(bot, callback, text, partner_main_kb(link), photo=REFERRALS)
