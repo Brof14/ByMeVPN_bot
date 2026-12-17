@@ -754,7 +754,7 @@ def render_connection_choice_page(
         ],
     }
     safe_devices = []
-    for item in (devices or [])[:20]:
+    for item in ([] if family_mode else (devices or []))[:20]:
         if not isinstance(item, dict):
             continue
         try:
