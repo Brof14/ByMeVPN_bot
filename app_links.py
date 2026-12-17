@@ -254,9 +254,7 @@ def read_connect_ticket(ticket: str, *, now: int | None = None) -> dict[str, str
 
 
 WHITELIST_CHECKOUT_TTL_SECONDS = 20 * 60
-GIFT_CHECKOUT_TTL_SECONDS = 20 * 60
 _VALID_WHITELIST_PACKAGES = frozenset({10, 20, 50, 100})
-_VALID_GIFT_MONTHS = frozenset({1, 3, 6, 12})
 _VALID_CHECKOUT_PROVIDERS = frozenset({"yookassa", "stars", "cryptobot"})
 
 
@@ -347,52 +345,6 @@ def read_whitelist_checkout_ticket(ticket: str, *, now: int | None = None) -> di
     ):
         raise ValueError("invalid checkout ticket")
     return {"user_id": uid, "package_gb": gb, "provider": provider, "order_ref": reference}
-
-
-def build_gift_checkout_url(
-    user_id: int,
-    months: int,
-    *,
-    gift_code: str | None = None,
-    now: int | None = None,
-) -> str:
-    """Create an encrypted website checkout link for one real gift order."""
-    uid, period = int(user_id), int(months)
-    if uid <= 0 or period not in _VALID_GIFT_MONTHS:
-        raise ValueError("invalid gift checkout terms")
-    if gift_code is None:
-        from miniapp_gifts import new_gift_code
-        code = new_gift_code()
-    else:
-        code = str(gift_code or "").strip().upper()
-    if not re.fullmatch(r"[A-Z2-9]{5}-[A-Z2-9]{5}", code):
-        raise ValueError("invalid gift code")
-    issued = int(now if now is not None else time.time())
-    ticket = _build_signed_checkout_ticket({
-        "uid": uid, "months": period, "code": code,
-        "iat": issued, "exp": issued + GIFT_CHECKOUT_TTL_SECONDS,
-    }, aad=b"bymevpn-gift-checkout-v1")
-    return f"{_connect_public_origin()}/gift/checkout?ticket={quote(ticket, safe='')}"
-
-
-def read_gift_checkout_ticket(ticket: str, *, now: int | None = None) -> dict:
-    """Verify the owner-bound period and pre-generated gift code."""
-    value = _read_signed_checkout_payload(
-        ticket, aad=b"bymevpn-gift-checkout-v1",
-        ttl_seconds=GIFT_CHECKOUT_TTL_SECONDS, now=now,
-    )
-    try:
-        uid = int(value["uid"])
-        months = int(value["months"])
-        code = str(value["code"]).strip().upper()
-    except (KeyError, TypeError, ValueError):
-        raise ValueError("invalid checkout ticket") from None
-    if (
-        uid <= 0 or months not in _VALID_GIFT_MONTHS
-        or not re.fullmatch(r"[A-Z2-9]{5}-[A-Z2-9]{5}", code)
-    ):
-        raise ValueError("invalid checkout ticket")
-    return {"user_id": uid, "months": months, "gift_code": code}
 
 
 def _permanent_connect_signature(
@@ -487,7 +439,6 @@ def render_connection_choice_page(
     paid_referrals: int = 0,
     referral_url: str = "",
     whitelist_links: list[dict] | None = None,
-    gift_links: dict[str, str] | None = None,
 ) -> str:
     """Render the compact, owner-specific ByMeVPN winter cabinet and connection screen."""
     from html import escape
@@ -580,7 +531,6 @@ def render_connection_choice_page(
     apps_json = _js_string(json.dumps(apps, ensure_ascii=False))
     devices_json = _js_string(json.dumps(safe_devices, ensure_ascii=False))
     whitelist_json = _js_string(json.dumps(whitelist_links or [], ensure_ascii=False))
-    gifts_json = _js_string(json.dumps(gift_links or {}, ensure_ascii=False))
     referral_json = _js_string(str(referral_url or ""))
     user_label = escape(str(user_name or "").strip()[:80], quote=True)
     return (
@@ -588,7 +538,6 @@ def render_connection_choice_page(
         .replace("__APPS__", apps_json, 1)
         .replace("__DEVICES__", devices_json, 1)
         .replace("__WHITELIST__", whitelist_json, 1)
-        .replace("__GIFT_LINKS__", gifts_json, 1)
         .replace("__REFERRAL_URL__", referral_json, 1)
         .replace("__USER_NAME__", user_label, 1)
         .replace("__EXPIRES_AT__", str(expiry), 1)

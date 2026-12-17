@@ -359,7 +359,7 @@ async def connection_choice_page(request: Request, ticket: str = "", u: int = 0,
     from app_links import (
         APP_LOGIN_CONTENT_SECURITY_POLICY, read_connect_ticket,
         render_connection_choice_page, verify_permanent_connect_token,
-        build_whitelist_checkout_url, build_gift_checkout_url,
+        build_whitelist_checkout_url,
     )
     error_code = "invalid_link"
     expires_at = 0
@@ -371,7 +371,6 @@ async def connection_choice_page(request: Request, ticket: str = "", u: int = 0,
     paid_referrals = 0
     referral_url = ""
     whitelist_links = []
-    gift_links = {}
     try:
         if u and s:
             # Fast reject malformed public requests without querying the
@@ -519,13 +518,6 @@ async def connection_choice_page(request: Request, ticket: str = "", u: int = 0,
                         })
                 except Exception:
                     logger.warning("Connection page could not prepare white-list packages", exc_info=True)
-            if __import__("os").getenv("MOBILE_V2_WEBHOOK_GUARD_ENABLED", "").strip() == "1":
-                try:
-                    for months in (1, 3, 6, 12):
-                        gift_links[str(months)] = build_gift_checkout_url(resolved_user_id, months)
-                except Exception:
-                    logger.warning("Connection page could not prepare gift shortcuts", exc_info=True)
-
         page = render_connection_choice_page(
             payload["subscription_url"],
             payload["user_name"],
@@ -538,7 +530,6 @@ async def connection_choice_page(request: Request, ticket: str = "", u: int = 0,
             paid_referrals=paid_referrals,
             referral_url=referral_url,
             whitelist_links=whitelist_links,
-            gift_links=gift_links,
         )
     except ValueError as exc:
         error_code = str(exc) if str(exc) in {"expired", "duplicate_active", "revoked"} else "invalid_link"
@@ -663,59 +654,6 @@ async def website_whitelist_checkout(request: Request, ticket: str = ""):
         "<body style='margin:0;padding:32px;background:#081522;color:#f4f8fc;font:16px/1.5 system-ui'>"
         f"<main style='max-width:440px;margin:auto'><h1>{title}</h1><p>{message}</p>"
         "<a style='color:#75c8ef' href='https://t.me/ByMeVPNbot?start=web_traffic'>Вернуться к ByMeVPN</a></main></body></html>"
-    )
-    return HTMLResponse(page, status_code=status, headers=headers)
-
-
-@app.get("/gift/checkout", include_in_schema=False)
-async def website_gift_checkout(request: Request, ticket: str = ""):
-    """Verify a gift ticket, recover the matching YooKassa invoice and redirect."""
-    from fastapi.responses import HTMLResponse, RedirectResponse
-    from app_links import APP_LOGIN_CONTENT_SECURITY_POLICY, read_gift_checkout_ticket
-
-    headers = {
-        "Cache-Control": "no-store, max-age=0",
-        "Referrer-Policy": "no-referrer",
-        "X-Robots-Tag": "noindex, nofollow",
-        "X-Content-Type-Options": "nosniff",
-        "Content-Security-Policy": APP_LOGIN_CONTENT_SECURITY_POLICY,
-    }
-    try:
-        checkout = read_gift_checkout_ticket(ticket)
-        user_id = int(checkout["user_id"])
-        import database
-        if await database.is_account_tombstoned(user_id):
-            raise ValueError("account_closed")
-        from web_portal_api import _create_web_gift
-        invoice = await _create_web_gift(
-            f"{int(checkout['months'])}m",
-            {"gift_code": str(checkout["gift_code"])},
-            user_id,
-        )
-        url = str((invoice or {}).get("payment_url") or "")
-        if not url.startswith("https://"):
-            raise RuntimeError("gift provider did not return a secure invoice URL")
-        return RedirectResponse(url, status_code=303, headers=headers)
-    except ValueError:
-        title, message, status = (
-            "Ссылка недоступна",
-            "Ссылка на подарок устарела. Вернитесь на страницу подключения и выберите подарок ещё раз.",
-            400,
-        )
-    except Exception:
-        logger.exception("Website gift invoice could not be prepared")
-        title, message, status = (
-            "Не удалось открыть оплату",
-            "Подарок не оформлен. Обновите страницу подключения и повторите попытку.",
-            503,
-        )
-    page = (
-        "<!doctype html><html lang='ru'><meta charset='utf-8'>"
-        "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-        f"<title>{title} · ByMeVPN</title>"
-        "<body style='margin:0;padding:32px;background:#081522;color:#f4f8fc;font:16px/1.5 system-ui'>"
-        f"<main style='max-width:440px;margin:auto'><h1>{title}</h1><p>{message}</p>"
-        "<a style='color:#75c8ef' href='https://t.me/ByMeVPNbot'>Вернуться в ByMeVPN</a></main></body></html>"
     )
     return HTMLResponse(page, status_code=status, headers=headers)
 
@@ -2023,7 +1961,6 @@ async def start_connection_tls_server() -> None:
     secure_app.add_api_route("/connect", connection_choice_page, methods=["GET"])
     secure_app.add_api_route("/connect/metrics", collect_connection_page_metrics, methods=["POST"], include_in_schema=False)
     secure_app.add_api_route("/whitelist/checkout", website_whitelist_checkout, methods=["GET"], include_in_schema=False)
-    secure_app.add_api_route("/gift/checkout", website_gift_checkout, methods=["GET"], include_in_schema=False)
     secure_app.add_api_route("/app/login", app_login_redirect, methods=["GET"])
 
     logo_path = Path(__file__).resolve().parent / "static" / "bymevpn-mark.png"

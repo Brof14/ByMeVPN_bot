@@ -20,10 +20,7 @@ from app_links import (
     CONNECT_TICKET_TTL_SECONDS,
     build_whitelist_checkout_url,
     read_whitelist_checkout_ticket,
-    build_gift_checkout_url,
-    read_gift_checkout_ticket,
     WHITELIST_CHECKOUT_TTL_SECONDS,
-    GIFT_CHECKOUT_TTL_SECONDS,
     render_app_open_page,
     render_connection_choice_page,
 )
@@ -68,16 +65,7 @@ class TestAppLinkBuilders(unittest.TestCase):
                     white_ticket, now=1_000_000 + WHITELIST_CHECKOUT_TTL_SECONDS,
                 )
 
-            gift_url = build_gift_checkout_url(123, 3, now=1_000_000)
-            gift_ticket = parse_qs(urlsplit(gift_url).query)["ticket"][0]
-            gift = read_gift_checkout_ticket(gift_ticket, now=1_000_001)
-            self.assertEqual(gift["user_id"], 123)
-            self.assertEqual(gift["months"], 3)
-            self.assertRegex(gift["gift_code"], r"^[A-Z2-9]{5}-[A-Z2-9]{5}$")
-            with self.assertRaisesRegex(ValueError, "expired"):
-                read_gift_checkout_ticket(
-                    gift_ticket, now=1_000_000 + GIFT_CHECKOUT_TTL_SECONDS,
-                )
+
 
         with (
             patch("app_links.APP_CONNECT_PAGE_URL", "https://connect.example"),
@@ -231,7 +219,6 @@ class TestAppOpenPage(unittest.TestCase):
                         {"label":"Stars","url":"https://connect.example/s"},
                         {"label":"CryptoBot","url":"https://connect.example/c"}],
             }],
-            gift_links={"1":"https://connect.example/gift"},
         )
         for label in ("Android", "iPhone / iPad", "Windows", "macOS", "Linux"):
             self.assertIn(label, page)
@@ -251,12 +238,9 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertIn("Pixel 9", page)
         self.assertIn("250 ₽", page)
         self.assertIn("https://t.me/ByMeVPNbot?start=123", page)
-        self.assertIn("gift", page)
         self.assertIn("navigator.share", page)
         self.assertIn('id="copy-subscription"', page)
         self.assertIn('id="copy-referral"', page)
-        self.assertIn('id="gift-open"', page)
-        self.assertIn('id="gift-options"', page)
         self.assertIn('id="share-referral"', page)
         self.assertIn('window.addEventListener("load",()=>window.setTimeout(()=>{const n=', page)
         self.assertIn('navigator.sendBeacon("/connect/metrics"', page)
