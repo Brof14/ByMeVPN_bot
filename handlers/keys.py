@@ -341,6 +341,12 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
             f"Действует до: {expiry}\n"
             f"{device_label}</blockquote>"
         )
+        if subscription_url:
+            text += (
+                "\n\n<b>Ссылка для VPN-клиента</b>\n"
+                f"<blockquote><code>{escape(subscription_url)}</code></blockquote>"
+                "Скопируйте её и вставьте в Happ, INCY или другой VPN-клиент."
+            )
     else:
         text = (
             "<b>Подписка завершена</b>\n"
@@ -796,12 +802,13 @@ def _get_payment_methods_text(
     sub: dict | None = None,
     expiry_str: str = "",
 ) -> str:
-    """Show billing state without repeating obvious button instructions."""
+    """Explain renewal state, next charge and what disabling it changes."""
     if not card_title:
         return (
-            "<b>Автопродление</b>\n\n"
-            "Автопродление не подключено. При оплате через ЮKassa оно подключается, если способ оплаты поддерживает сохранение. "
-            "Telegram Stars и CryptoBot используются для разовой оплаты."
+            "<b>Автопродление</b>\n"
+            "<blockquote>Статус: <b>выключено</b></blockquote>"
+            "Автопродление доступно при оплате через ЮKassa, если способ оплаты поддерживает сохранение. "
+            "Telegram Stars и CryptoBot — разовые платежи. Без сохранённого способа оплаты новых списаний не будет."
         )
 
     active = bool(sub and sub.get("status") == "active")
@@ -809,25 +816,34 @@ def _get_payment_methods_text(
     days = int(sub.get("days") or 30) if sub else 30
     if active and sub.get("ambiguous_key"):
         return (
-            "<b>Автопродление</b>\n\n"
-            f"Способ оплаты: <b>{escape(card_title)}</b>\n"
-            "Для этого способа оплаты найдено несколько подписок. Пока данные уточняются, новые списания не выполняются."
+            "<b>Автопродление</b>\n"
+            f"<blockquote>Способ оплаты: <b>{escape(card_title)}</b></blockquote>"
+            "К способу оплаты привязано несколько подписок. Пока привязка уточняется, автоматические списания приостановлены."
         )
 
-    status = "включено" if active else "выключено"
-    lines = [
-        f"Статус: <b>{status.capitalize()}</b>",
-        f"Способ оплаты: <b>{escape(card_title)}</b>",
-    ]
     if active:
-        lines.append(f"Следующее продление: <b>{amount} ₽</b> за {days} дней.")
+        details = [
+            "Статус: <b>Включено</b>",
+            f"Способ оплаты: <b>{escape(card_title)}</b>",
+            f"Следующее списание: <b>{amount} ₽</b>",
+            f"Продление: {days} дней",
+        ]
         if expiry_str:
-            lines.append(f"Дата: <b>{expiry_str}</b>")
+            details.append(f"Дата списания: <b>{expiry_str}</b>")
+        explanation = (
+            "Сумма будет списана автоматически с сохранённого способа оплаты после окончания текущего срока. "
+            "Отключить автопродление можно здесь до следующего платежа."
+        )
     else:
-        lines.append("Новых списаний не будет.")
+        details = [
+            "Статус: <b>Выключено</b>",
+            f"Способ оплаты: <b>{escape(card_title)}</b>",
+        ]
         if expiry_str:
-            lines.append(f"Доступ действует до <b>{expiry_str}</b>.")
-    return "<b>Автопродление</b>\n\n" + "\n".join(lines)
+            details.append(f"Доступ действует до: <b>{expiry_str}</b>")
+        explanation = "Новых автоматических списаний не будет. Доступ сохранится до конца уже оплаченного срока."
+    return "<b>Автопродление</b>\n<blockquote>" + "\n".join(details) + "</blockquote>" + explanation
+
 
 
 async def _load_autorenew_context(user_id: int, key_id: int) -> tuple[dict | None, str, str]:

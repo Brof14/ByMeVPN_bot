@@ -971,6 +971,57 @@ async def _edit_checkout_message(bot: Bot, callback: CallbackQuery, text: str, m
 # Paid introductory subscription
 # ---------------------------------------------------------------------------
 
+
+async def _show_paid_trial_checkout(bot: Bot, callback: CallbackQuery, checkout: dict) -> None:
+    provider = str(checkout.get("provider") or "")
+    url = str(checkout.get("payment_url") or "")
+    if not url.startswith("https://"):
+        await send_with_photo(
+            bot, callback,
+            "<b>Оплата пробного тарифа готовится</b>\n\nНе создавайте второй счёт. Если ссылка не появится, напишите в поддержку.",
+            InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Поддержка", url=support_url("payment"))]]),
+            photo=PAYMENT,
+        )
+        return
+    if provider == "stars":
+        button, price_line, terms = "Оплатить · 10 ⭐", "Сегодня: <b>10 ⭐</b>.", "Разовая оплата. Автоматических списаний нет."
+    elif provider == "cryptobot":
+        button, price_line, terms = "Оплатить через CryptoBot · 10 ₽", "Сегодня: <b>10 ₽</b>.", "Разовая оплата. Автоматических списаний нет."
+    else:
+        button, price_line = "Оплатить · 10 ₽", "Сегодня: <b>10 ₽</b>."
+        terms = (
+            "Далее: <b>119 ₽ за 30 дней</b> при сохранении способа оплаты. Автопродление можно отключить в разделе «Подписка»."
+            if bool(checkout.get("auto_renew")) else
+            "Автопродление не подключено. Через 7 дней доступ закончится."
+        )
+    text = (
+        "<b>Пробный тариф · 7 дней</b>\n"
+        "<blockquote>Срок: 7 дней\nУстройства: до 2</blockquote>"
+        f"{price_line}\n\n{terms}\n\n"
+        "После подтверждения платежа доступ активируется автоматически."
+    )
+    rows = [[InlineKeyboardButton(text=button, url=url, style="primary", icon_custom_emoji_id=ICON_IDS["card"])]]
+    if provider == "yookassa" and bool(checkout.get("auto_renew")):
+        rows.append([InlineKeyboardButton(text="Условия автопродления", url="https://telegra.ph/Soglashenie-ob-avtomaticheskom-prodlenii-podpiski-ByMeVPN-10-25")])
+    await send_with_photo(bot, callback, text, InlineKeyboardMarkup(inline_keyboard=rows), photo=PAYMENT)
+
+
+async def _show_paid_trial_methods(bot: Bot, callback: CallbackQuery) -> None:
+    text = (
+        "<b>Пробный тариф · 7 дней за 10 ₽</b>\n"
+        "<blockquote>7 дней доступа\nДо 2 устройств\nБезлимитный трафик</blockquote>"
+        "Выберите способ оплаты.\n\n"
+        "<b>ЮKassa</b> — может подключить автопродление: 119 ₽ за следующие 30 дней, если способ оплаты поддерживает сохранение.\n"
+        "<b>Stars и CryptoBot</b> — разовая оплата без автопродления."
+    )
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="ЮKassa · 10 ₽", callback_data="paid_trial_provider:yookassa", style="primary", icon_custom_emoji_id=ICON_IDS["card"])],
+        [InlineKeyboardButton(text="Telegram Stars · 10 ⭐", callback_data="paid_trial_provider:stars")],
+        [InlineKeyboardButton(text="CryptoBot · 10 ₽", callback_data="paid_trial_provider:cryptobot")],
+    ])
+    await send_with_photo(bot, callback, text, keyboard, photo=PAYMENT)
+
+
 async def _resume_paid_trial_reservation(
     bot: Bot, callback: CallbackQuery, user_id: int, pending: dict,
 ) -> str:
@@ -999,6 +1050,24 @@ async def _resume_paid_trial_reservation(
             ]),
             photo=PAYMENT,
         )
+        return "handled"
+
+    try:
+        from database import get_trial_claim_checkout
+        checkout = await get_trial_claim_checkout(user_id, claim_id)
+    except Exception:
+        logger.exception("Could not load persisted trial checkout for user %d", user_id)
+        checkout = None
+    if checkout:
+        if checkout.get("status") == "ready" and checkout.get("payment_url"):
+            await _show_paid_trial_checkout(bot, callback, checkout)
+        else:
+            await send_with_photo(
+                bot, callback,
+                "<b>Счёт уже создаётся</b>\n\nПовторный платёж не создаём. Если ссылка не появится, обратитесь в поддержку.",
+                InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Поддержка", url=support_url("payment"))]]),
+                photo=PAYMENT,
+            )
         return "handled"
 
     try:
@@ -1149,43 +1218,233 @@ async def _resume_paid_trial_reservation(
     return "handled"
 
 
+
+@router.callback_query(F.data.startswith("paid_trial_provider:"))
+async def cb_paid_trial_provider(callback: CallbackQuery, bot: Bot):
+    """Create one provider-bound checkout for the active paid-trial claim."""
+    await safe_answer(callback)
+    if await _block_unresolved_access_payment(callback, bot):
+        return
+
+    provider = str((callback.data or "").split(":", 1)[1]).strip().lower()
+    if provider not in {"yookassa", "cryptobot", "stars"}:
+        await callback.answer("Способ оплаты недоступен.", show_alert=True)
+        return
+
+    user_id = int(callback.from_user.id)
+    from database import (
+        get_trial_claim_reservation,
+        begin_trial_claim_checkout,
+        finish_trial_claim_checkout,
+        abandon_trial_claim_checkout,
+        add_crypto_pending,
+    )
+    reservation = await get_trial_claim_reservation(user_id)
+    if not reservation:
+        await send_with_photo(
+            bot, callback, "Сначала оформите пробный тариф.",
+            InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="Пробный тариф", callback_data="paid_trial", style="primary")],
+            ]),
+            photo=PAYMENT,
+        )
+        return
+
+    claim_id = str(reservation.get("claim_id") or "")
+    checkout = await begin_trial_claim_checkout(user_id, claim_id, provider)
+    if not checkout:
+        await send_with_photo(
+            bot, callback,
+            "Не удалось подтвердить оформление пробного тарифа. Напишите в поддержку.",
+            InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="Поддержка", url=support_url("payment"))],
+            ]),
+            photo=PAYMENT,
+        )
+        return
+
+    # A claim can have only one provider invoice. Repeated taps and stale
+    # bot messages must never create a second independently payable invoice.
+    if not checkout.get("newly_created"):
+        if checkout.get("status") == "ready" and checkout.get("payment_url"):
+            await _show_paid_trial_checkout(bot, callback, checkout)
+        else:
+            await send_with_photo(
+                bot, callback,
+                "<b>Счёт уже создаётся или требует проверки</b>\n\n"
+                "Повторную оплату не создаём. Напишите в поддержку, чтобы проверить статус.",
+                InlineKeyboardMarkup(inline_keyboard=[
+                    [InlineKeyboardButton(text="Поддержка", url=support_url("payment"))],
+                ]),
+                photo=PAYMENT,
+            )
+        return
+
+    payment_url = ""
+    invoice_id = ""
+    auto_renew = False
+    try:
+        if provider == "yookassa":
+            params = {
+                "price_rub": 10, "days": 7, "months": 1, "devices": 2,
+                "promo_code": "", "renew_key_id": None,
+                "autorenew_enabled": True, "paid_trial": True,
+                "trial_claim_id": claim_id,
+            }
+            payment_url, recurring = await _create_yookassa_checkout_link(user_id, params)
+            if not payment_url:
+                raise RuntimeError("YooKassa checkout URL unavailable")
+            auto_renew = bool(recurring)
+            if not await finish_trial_claim_checkout(
+                user_id,
+                claim_id,
+                provider,
+                payment_url,
+                provider_payment_id="",
+                auto_renew=auto_renew,
+            ):
+                raise RuntimeError("YooKassa trial checkout was not durably saved")
+
+        elif provider == "cryptobot":
+            from payments import create_crypto_payment, CryptoPayCreateError
+
+            external_payload = f"trial:{user_id}:{claim_id}"
+            try:
+                result = await create_crypto_payment(
+                    10,
+                    "ByMeVPN — пробный тариф на 7 дней",
+                    user_id,
+                    7,
+                    2,
+                    external_payload=external_payload,
+                    raise_errors=True,
+                )
+            except CryptoPayCreateError as exc:
+                if not exc.outcome_unknown:
+                    await abandon_trial_claim_checkout(user_id, claim_id, provider)
+                raise
+            if not result:
+                await abandon_trial_claim_checkout(user_id, claim_id, provider)
+                raise RuntimeError("CryptoBot did not return an invoice")
+
+            payment_url, invoice_id = map(str, result)
+            if not payment_url.startswith("https://") or not invoice_id:
+                raise RuntimeError("CryptoBot returned an invalid invoice")
+            saved = await add_crypto_pending(
+                invoice_id,
+                user_id,
+                7,
+                2,
+                10,
+                payload=external_payload,
+            )
+            if saved is False:
+                raise RuntimeError("CryptoBot invoice was not persisted")
+
+        else:  # Telegram Stars
+            creator = getattr(bot, "create_invoice_link", None)
+            if not callable(creator):
+                await abandon_trial_claim_checkout(user_id, claim_id, provider)
+                raise RuntimeError("Telegram Stars invoice link is unavailable")
+
+            invoice_payload = f"trialstars:{user_id}:{claim_id}:{int(time.time())}"
+            payment_url = str(await creator(
+                title="ByMeVPN — 7 дней",
+                description="Пробный доступ на 7 дней, до 2 устройств",
+                payload=invoice_payload,
+                provider_token="",
+                currency="XTR",
+                prices=[LabeledPrice(label="Пробный тариф на 7 дней", amount=10)],
+            ) or "")
+            if not payment_url.startswith("https://"):
+                await abandon_trial_claim_checkout(user_id, claim_id, provider)
+                raise RuntimeError("Telegram Stars did not return an invoice URL")
+            invoice_id = invoice_payload
+
+        if not await finish_trial_claim_checkout(
+            user_id,
+            claim_id,
+            provider,
+            payment_url,
+            provider_payment_id=invoice_id,
+            auto_renew=auto_renew,
+        ):
+            raise RuntimeError("Trial checkout was not durably saved")
+
+    except Exception as exc:
+        logger.error(
+            "Paid trial %s checkout failed for user %d (%s)",
+            provider, user_id, type(exc).__name__,
+        )
+        await send_with_photo(
+            bot, callback,
+            "<b>Не удалось подготовить счёт</b>\n\n"
+            "Не создавайте повторную оплату. Попробуйте позже или обратитесь в поддержку.",
+            InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="Поддержка", url=support_url("payment"))],
+            ]),
+            photo=PAYMENT,
+        )
+        return
+
+    await _show_paid_trial_checkout(bot, callback, {
+        "provider": provider,
+        "payment_url": payment_url,
+        "provider_payment_id": invoice_id,
+        "auto_renew": auto_renew,
+    })
+
+
 @router.callback_query(F.data == "paid_trial")
 async def cb_paid_trial(callback: CallbackQuery, bot: Bot):
-    """Offer one 7-day introductory period, paid through recurring-capable YooKassa."""
+    """Offer one 7-day paid introductory period with three payment methods."""
     await safe_answer(callback)
     user_id = int(callback.from_user.id)
     if await _block_unresolved_access_payment(callback, bot):
         return
 
     from database import (
-        has_trial_used, has_ever_had_key, get_user_keys,
-        has_active_subscription, get_trial_claim_reservation,
-        reserve_trial_claim, release_trial_claim,
+        has_trial_used,
+        has_ever_had_key,
+        get_user_keys,
+        has_active_subscription,
+        get_trial_claim_reservation,
+        reserve_trial_claim,
     )
     try:
         trial_used, ever_had_key, keys, active = await asyncio.gather(
-            has_trial_used(user_id), has_ever_had_key(user_id),
-            get_user_keys(user_id), has_active_subscription(user_id),
+            has_trial_used(user_id),
+            has_ever_had_key(user_id),
+            get_user_keys(user_id),
+            has_active_subscription(user_id),
         )
         if trial_used or ever_had_key or keys or active:
             await send_with_photo(
-                bot, callback,
+                bot,
+                callback,
                 "<b>Пробный тариф доступен только новым пользователям</b>\n\n"
                 "Выберите обычную подписку, чтобы подключить ByMeVPN.",
                 InlineKeyboardMarkup(inline_keyboard=[
-                    [InlineKeyboardButton(text="Тарифы и цены", callback_data="buy_vpn", style="primary", icon_custom_emoji_id=ICON_IDS["plans"])],
+                    [InlineKeyboardButton(
+                        text="Тарифы и цены",
+                        callback_data="buy_vpn",
+                        style="primary",
+                        icon_custom_emoji_id=ICON_IDS["plans"],
+                    )],
                     [InlineKeyboardButton(text="Поддержка", url=support_url("subscription"))],
                 ]),
                 photo=PLANS,
             )
             return
+
         from xui_client import get_xui_client_details
         panel_client = await get_xui_client_details(user_id, strict=True)
         if panel_client:
             expiry = int(panel_client.get("expiry_time") or 0) // 1000
             if expiry > int(time.time()) or panel_client.get("enable") is not False:
                 await send_with_photo(
-                    bot, callback,
+                    bot,
+                    callback,
                     "Для этого аккаунта уже создан VPN-доступ. Откройте раздел «Подписка» или напишите в поддержку.",
                     InlineKeyboardMarkup(inline_keyboard=[
                         [InlineKeyboardButton(text="Подписка", callback_data="my_keys")],
@@ -1195,12 +1454,21 @@ async def cb_paid_trial(callback: CallbackQuery, bot: Bot):
                 )
                 return
     except Exception as exc:
-        logger.warning("Paid trial eligibility check failed for user %d (%s)", user_id, type(exc).__name__)
+        logger.warning(
+            "Paid trial eligibility check failed for user %d (%s)",
+            user_id, type(exc).__name__,
+        )
         await send_with_photo(
-            bot, callback,
+            bot,
+            callback,
             "Не удалось проверить доступность пробного тарифа. Попробуйте позже.",
             InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="Повторить", callback_data="paid_trial", style="primary", icon_custom_emoji_id=ICON_IDS["refresh"])],
+                [InlineKeyboardButton(
+                    text="Повторить",
+                    callback_data="paid_trial",
+                    style="primary",
+                    icon_custom_emoji_id=ICON_IDS["refresh"],
+                )],
                 [InlineKeyboardButton(text="Поддержка", url=support_url("subscription"))],
             ]),
             photo=PLANS,
@@ -1216,11 +1484,17 @@ async def cb_paid_trial(callback: CallbackQuery, bot: Bot):
     claim_id = await reserve_trial_claim(user_id)
     if not claim_id:
         await send_with_photo(
-            bot, callback,
+            bot,
+            callback,
             "Пробный тариф уже использован или его оформление проверяется. "
             "Проверьте статус или выберите обычную подписку.",
             InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="Проверить статус", callback_data="paid_trial", style="primary", icon_custom_emoji_id=ICON_IDS["refresh"])],
+                [InlineKeyboardButton(
+                    text="Проверить статус",
+                    callback_data="paid_trial",
+                    style="primary",
+                    icon_custom_emoji_id=ICON_IDS["refresh"],
+                )],
                 [InlineKeyboardButton(text="Тарифы и цены", callback_data="buy_vpn")],
                 [InlineKeyboardButton(text="Поддержка", url=support_url("payment"))],
             ]),
@@ -1228,53 +1502,11 @@ async def cb_paid_trial(callback: CallbackQuery, bot: Bot):
         )
         return
 
-    params = {
-        "price_rub": 10, "days": 7, "months": 1, "devices": 2,
-        "promo_code": "", "renew_key_id": None,
-        "autorenew_enabled": True, "paid_trial": True,
-        "trial_claim_id": claim_id,
-    }
-    try:
-        url, recurring = await _create_yookassa_checkout_link(user_id, params)
-    except Exception:
-        logger.exception("Could not create paid trial checkout for user %d", user_id)
-        url, recurring = "", False
-
-    if not url or not recurring:
-        # Do not leave a user permanently blocked when no payment page was created.
-        try:
-            await release_trial_claim(user_id, claim_id)
-        except Exception:
-            logger.exception("Could not release unissued paid trial claim for user %d", user_id)
-        await send_with_photo(
-            bot, callback,
-            "<b>Не удалось подготовить оплату</b>\n\n"
-            "Пробный тариф можно оформить через ЮKassa. Попробуйте ещё раз или обратитесь в поддержку.",
-            InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="Повторить", callback_data="paid_trial", style="primary", icon_custom_emoji_id=ICON_IDS["refresh"])],
-                [InlineKeyboardButton(text="Поддержка", url=support_url("payment"))],
-            ]),
-            photo=PAYMENT,
-        )
-        return
-
-    await send_with_photo(
-        bot, callback,
-        "<b>Пробный тариф · 7 дней</b>\n\n"
-        "Сегодня: <b>10 ₽</b>.\n"
-        "Через 7 дней: <b>119 ₽ за следующие 30 дней</b>, затем — раз в месяц.\n\n"
-        "Для автопродления ЮKassa сохранит способ оплаты. Отключить его можно в любой момент в разделе «Подписка».",
-        InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="Оплатить 10 ₽ через ЮKassa", url=url, style="primary", icon_custom_emoji_id=ICON_IDS["card"])],
-            [InlineKeyboardButton(text="Я оплатил · проверить", callback_data="paid_trial", icon_custom_emoji_id=ICON_IDS["refresh"])],
-            [InlineKeyboardButton(text="Условия автопродления", url="https://telegra.ph/Soglashenie-ob-avtomaticheskom-prodlenii-podpiski-ByMeVPN-10-25")],
-            [InlineKeyboardButton(text="Поддержка", url=support_url("payment"))],
-        ]),
-        photo=PAYMENT,
-    )
+    await _show_paid_trial_methods(bot, callback)
 
 
-# ---------------------------------------------------------------------------
+
+
 # Payment: YooKassa
 # ---------------------------------------------------------------------------
 
@@ -1459,6 +1691,18 @@ def _stars_invoice_error(pre: PreCheckoutQuery) -> str | None:
     try:
         if pre.currency != "XTR" or int(pre.total_amount) <= 0:
             return invalid
+        if str(pre.invoice_payload or "").startswith("trialstars:"):
+            trial_parts = str(pre.invoice_payload).split(":")
+            if (
+                len(trial_parts) != 4 or int(trial_parts[1]) != pre.from_user.id
+                or int(pre.total_amount) != 10 or not trial_parts[3].isdigit()
+            ):
+                return invalid
+            issued_at = int(trial_parts[3])
+            now = int(time.time())
+            if issued_at > now + 60 or now - issued_at > 48 * 60 * 60:
+                return invalid
+            return None
         parts = pre.invoice_payload.split("_")
         if len(parts) < 7 or parts[0] != "stars":
             return invalid
@@ -1502,6 +1746,19 @@ async def pre_checkout(pre: PreCheckoutQuery):
         try:
             if await is_account_tombstoned(pre.from_user.id):
                 error = "Аккаунт удалён. Новые оплаты заблокированы. Обратитесь в поддержку."
+            elif str(pre.invoice_payload or "").startswith("trialstars:"):
+                _, raw_user_id, claim_id, _ = str(pre.invoice_payload).split(":")
+                from database import get_trial_claim_reservation, get_trial_claim_checkout
+                reservation = await get_trial_claim_reservation(pre.from_user.id)
+                checkout = await get_trial_claim_checkout(pre.from_user.id, claim_id)
+                if (
+                    int(raw_user_id) != pre.from_user.id
+                    or not reservation or reservation.get("claim_id") != claim_id
+                    or not checkout or checkout.get("provider") != "stars"
+                    or checkout.get("status") != "ready"
+                    or checkout.get("provider_payment_id") != pre.invoice_payload
+                ):
+                    error = "Счёт пробного тарифа недействителен. Откройте бота и оформите его заново."
         except Exception:
             logger.exception("Stars pre-checkout account status check failed")
             error = "Не удалось проверить аккаунт. Повторите оплату позже."
@@ -1573,6 +1830,158 @@ async def on_successful_payment(message: Message, bot: Bot, state: FSMContext):
             await _process_successful_stars_payment(message, bot, state, payment, charge_id)
 
 
+
+async def _process_paid_trial_stars_payment(
+    message: Message, bot: Bot, payment, charge_id: str,
+) -> None:
+    """Fulfil a paid trial with idempotent billing and claim validation."""
+    user_id = int(message.from_user.id)
+    payload = str(payment.invoice_payload or "")
+    try:
+        parts = payload.split(":")
+        if (
+            len(parts) != 4
+            or parts[0] != "trialstars"
+            or int(parts[1]) != user_id
+            or int(payment.total_amount) != 10
+            or payment.currency != "XTR"
+            or not parts[3].isdigit()
+        ):
+            raise ValueError("invalid trial invoice")
+        claim_id = parts[2]
+        issued_at = int(parts[3])
+        now = int(time.time())
+        if issued_at > now + 60 or now - issued_at > 48 * 60 * 60:
+            raise ValueError("expired trial invoice")
+    except Exception as exc:
+        logger.error(
+            "Stars trial payment %s has malformed invoice (%s)",
+            charge_id, type(exc).__name__,
+        )
+        _, pay_db_id = await record_payment_idempotent(
+            user_id=user_id,
+            amount=int(payment.total_amount),
+            currency="XTR",
+            method="stars",
+            days=0,
+            payload=charge_id,
+            status="recovery_required",
+            tariff="Trial Stars payment — manual review",
+            devices=2,
+            provider="stars",
+            provider_payment_id=charge_id,
+        )
+        if pay_db_id:
+            from database import get_payment_by_id
+            existing = await get_payment_by_id(pay_db_id)
+            if existing and existing.get("status") == "success":
+                return
+            await update_payment_status(pay_db_id, "recovery_required")
+        from config import ADMIN_ID
+        try:
+            await bot.send_message(
+                ADMIN_ID,
+                f"⚠️ Stars оплата пробника требует сверки: user <code>{user_id}</code>, "
+                f"charge <code>{charge_id}</code>.",
+                parse_mode="HTML",
+            )
+            await bot.send_message(
+                user_id,
+                "Оплата получена, но заказ требует проверки. Не оплачивайте повторно — обратитесь в @ByMeVPNSupportBot.",
+            )
+        except Exception:
+            pass
+        return
+
+    is_new, pay_db_id = await record_payment_idempotent(
+        user_id=user_id,
+        amount=int(payment.total_amount),
+        currency="XTR",
+        method="stars",
+        days=7,
+        payload=charge_id,
+        status="processing",
+        tariff="Пробный тариф · 7 дней · 2 устройства",
+        devices=2,
+        provider="stars",
+        provider_payment_id=charge_id,
+    )
+    if not is_new:
+        from database import get_payment_by_id
+        existing = await get_payment_by_id(pay_db_id) if pay_db_id else None
+        status = existing.get("status") if existing else None
+        # A duplicate Telegram update must never convert an already successful
+        # payment back to recovery_required, nor race the first delivery.
+        if status in {"success", "processing", "recovery_required"}:
+            return
+        if status != "failed":
+            return
+        await update_payment_status(pay_db_id, "processing")
+
+    from database import get_trial_claim_reservation, get_trial_claim_checkout
+    reservation = await get_trial_claim_reservation(user_id)
+    checkout = await get_trial_claim_checkout(user_id, claim_id)
+    if (
+        not reservation
+        or reservation.get("claim_id") != claim_id
+        or not checkout
+        or checkout.get("provider") != "stars"
+        or checkout.get("status") != "ready"
+        or checkout.get("provider_payment_id") != payload
+    ):
+        await update_payment_status(pay_db_id, "recovery_required")
+        from config import ADMIN_ID
+        try:
+            await bot.send_message(
+                ADMIN_ID,
+                f"⚠️ Stars пробник {charge_id}: платёж есть, но резерв не совпал. Нужна ручная сверка.",
+            )
+            await bot.send_message(
+                user_id,
+                "Оплата получена, но требуется проверка заказа. Не оплачивайте повторно — обратитесь в @ByMeVPNSupportBot.",
+            )
+        except Exception:
+            pass
+        return
+
+    success = await deliver_key(
+        bot=bot,
+        user_id=user_id,
+        chat_id=message.chat.id,
+        config_name=f"ByMeVPN_{user_id}",
+        days=7,
+        limit_ip=2,
+        is_paid=True,
+        amount=int(payment.total_amount),
+        currency="XTR",
+        method="stars",
+        payload=charge_id,
+        extend_existing=True,
+    )
+    if not success:
+        await update_payment_status(pay_db_id, "recovery_required")
+        return
+
+    from database import complete_trial_claim
+    if not await complete_trial_claim(user_id, claim_id):
+        await update_payment_status(pay_db_id, "recovery_required")
+        from config import ADMIN_ID
+        try:
+            await bot.send_message(
+                ADMIN_ID,
+                f"⚠️ Пробник Stars {charge_id} выдан, но claim не подтверждён; требуется сверка.",
+            )
+        except Exception:
+            pass
+        return
+
+    await update_payment_status(pay_db_id, "success")
+    try:
+        await message.delete()
+    except Exception:
+        pass
+
+
 async def _process_successful_stars_payment(
     message: Message, bot: Bot, state: FSMContext, payment, charge_id: str
 ) -> None:
@@ -1580,6 +1989,9 @@ async def _process_successful_stars_payment(
     payload = payment.invoice_payload
     stars = payment.total_amount
     currency = payment.currency  # XTR
+    if str(payload or "").startswith("trialstars:"):
+        await _process_paid_trial_stars_payment(message, bot, payment, charge_id)
+        return
 
     # The invoice payload is the immutable order snapshot. Never use mutable FSM
     # state to decide what was paid for.

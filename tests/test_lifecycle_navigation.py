@@ -80,7 +80,7 @@ class CustomerNavigationTests(unittest.IsolatedAsyncioTestCase):
         expired = actions(key_detail_kb(7, is_active=False))
         home = actions(main_menu_with_keys(trial_used=True))
 
-        self.assertNotIn("key_tiktok:7", active)
+        self.assertIn("key_tiktok:7", active)
         self.assertIn("key_renew:7", active)
         self.assertIn("key_devices:7", active)
         self.assertIn("manage_payment_methods:7", active)

@@ -696,14 +696,17 @@ async def cb_back_to_menu(callback: CallbackQuery, bot: Bot, state: FSMContext):
 async def cb_about(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
-        "<b>О сервисе ByMeVPN</b>\n"
-        "Быстрый VPN для телефона и компьютера.\n\n"
+        "<b>ByMeVPN — VPN-подписка в Telegram</b>\n"
+        "Быстрый VPN для телефона и компьютера — подписка, которая полностью живёт в Telegram.\n"
+        "Оформление, оплата и управление доступом — прямо в боте.\n\n"
         "<blockquote>Безлимитный трафик\n"
-        "Подписка и управление доступом — в Telegram</blockquote>\n"
-        "<b>Пробный тариф: 7 дней за 10 ₽</b> для новых аккаунтов.\n"
-        "Далее — 119 ₽ за 30 дней при автопродлении через ЮKassa; отключить можно в любой момент.\n\n"
-        "Приложения доступны для Android и Windows. Для iPhone, iPad, Mac и Linux "
-        "есть понятные инструкции по подключению."
+        "До 2 устройств в одной подписке — лимит можно увеличить\n"
+        "Без отдельного логина и пароля</blockquote>\n"
+        "<b>Скорость. Анонимность. Честность.</b>\n\n"
+        "Подключайтесь через приложение ByMeVPN на Android и Windows или через Happ и INCY "
+        "на других устройствах.\n\n"
+        "Пробный тариф: 7 дней за 10 ₽ для новых аккаунтов. При оплате через ЮKassa можно подключить "
+        "автопродление — 119 ₽ за следующие 30 дней. Его можно отключить в любой момент."
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -802,8 +805,9 @@ async def cb_free_vpn(callback: CallbackQuery, bot: Bot):
 
 
 async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
-    """Render a compact rewards hub with state-aware actions."""
+    """Render a concise rewards hub; current giveaways are announced via notifications."""
     from constants import REFERRAL_SIGNUP_BONUS_DAYS
+
     user_id = callback.from_user.id
     try:
         from database import log_analytics_event
@@ -835,51 +839,50 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
             logger.debug("Could not read the latest key expiry for user %d", user_id)
     elif channel_status == "revoked":
         reward_rows = []
-        channel_title = "Вы уже использовали бонус за подписку на канал. Он действует, пока вы подписаны; повторно получить его нельзя."
-        channel_state = "Отменён"
+        channel_title = "Бонус уже использован и сейчас не действует."
+        channel_state = "Не активен"
     elif channel_status == "reserved":
         reward_rows = []
-        channel_title = "Подписка на канал подтверждена, начисление проверяется. 15 дней VPN будут добавлены автоматически."
-        channel_state = "Проверяем начисление"
+        channel_title = "Подписка подтверждена, начисление проверяется. 15 дней появятся автоматически."
+        channel_state = "Начисляем"
     else:
         reward_rows = [[
             InlineKeyboardButton(
-                text="Подписаться на канал", url=CHANNEL_BONUS_URL, style="primary",
+                text="Подписаться на канал",
+                url=CHANNEL_BONUS_URL,
+                style="primary",
             ),
         ]]
-        channel_title = "Подпишитесь на канал ByMeVPN — начислим 15 дней VPN. Бонус действует, пока вы подписаны."
+        channel_title = "Подпишитесь на канал ByMeVPN — начислим 15 дней VPN. Пока вы подписаны, бонус действует."
         channel_state = "Не подключён"
 
     text = (
         "<b>Бонусные дни</b>\n"
-        "Получайте дополнительные дни VPN за участие в программах ByMeVPN.\n\n"
+        "Получайте бесплатные дни за друзей, публикации в Telegram, подписку на канал и розыгрыши.\n\n"
         "<b>Подписка на канал · +15 дней</b>\n"
         f"{channel_title}\n"
         f"Статус: {channel_state}\n\n"
         f"<b>Приглашения · +{REFERRAL_SIGNUP_BONUS_DAYS} дней за друга</b>\n"
-        f"Друг сможет начать с пробного тарифа за 10 ₽, а вам начислим +{REFERRAL_SIGNUP_BONUS_DAYS} дней после его первого запуска бота по вашей ссылке.\n"
-        "50% с первой оплаты друга — на ваш баланс. Учитывается первая успешная оплата подписки в рублях.\n\n"
+        "Получайте дни за каждого друга, который впервые запустит бота по вашей ссылке. "
+        "50% от его первой оплаты подписки в рублях — в партнёрской программе.\n\n"
         "<b>Реклама · до 1 года VPN</b>\n"
-        "Перешлите официальный пост ByMeVPN в свой Telegram-канал. Размер бонуса зависит от числа подписчиков канала."
+        "Разместите официальный пост ByMeVPN в своём Telegram-канале. "
+        "Размер бонуса зависит от числа подписчиков канала.\n\n"
+        "О новых розыгрышах сообщаем в уведомлениях."
     )
     rows = [
         *reward_rows,
-        [InlineKeyboardButton(text="Пригласить друга", callback_data="partner")],
-        [InlineKeyboardButton(text="Бонус за рекламу", callback_data="ad_program")],
+        [InlineKeyboardButton(text="Пригласить друзей", callback_data="partner")],
+        [InlineKeyboardButton(text="VPN за рекламу", callback_data="ad_program")],
+        [InlineKeyboardButton(text="← Назад", callback_data="back_to_menu")],
     ]
-    try:
-        from database import get_active_automated_giveaway
-        active_giveaway = await get_active_automated_giveaway()
-    except Exception:
-        active_giveaway = None
-    if active_giveaway:
-        rows.insert(0, [InlineKeyboardButton(
-            text="Розыгрыш · 5 мест", callback_data=f"giveaway_info:{active_giveaway['id']}",
-            style="primary",
-        )])
-    rows.append([InlineKeyboardButton(text="← Назад", callback_data="back_to_menu")])
-    kb = InlineKeyboardMarkup(inline_keyboard=rows)
-    await send_with_photo(bot, callback, text, kb, photo=FREE_VPN)
+    await send_with_photo(
+        bot,
+        callback,
+        text,
+        InlineKeyboardMarkup(inline_keyboard=rows),
+        photo=FREE_VPN,
+    )
 
 
 @router.callback_query(F.data.startswith("giveaway_info:"))

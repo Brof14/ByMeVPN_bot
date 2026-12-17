@@ -605,6 +605,19 @@ CREATE TABLE IF NOT EXISTS trial_claim_reservations (
     created_at INTEGER NOT NULL,
     FOREIGN KEY (user_id) REFERENCES users(user_id)
 );
+CREATE TABLE IF NOT EXISTS trial_claim_checkouts (
+    claim_id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    provider TEXT NOT NULL CHECK(provider IN ('yookassa','cryptobot','stars')),
+    status TEXT NOT NULL DEFAULT 'creating' CHECK(status IN ('creating','ready')),
+    payment_url TEXT NOT NULL DEFAULT '',
+    provider_payment_id TEXT NOT NULL DEFAULT '',
+    auto_renew INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_trial_claim_checkouts_user
+    ON trial_claim_checkouts(user_id, created_at);
 """
 
 
@@ -4670,6 +4683,132 @@ async def get_trial_claim_reservation(user_id: int) -> Optional[dict]:
     return {"claim_id": str(row[0]), "created_at": int(row[1])}
 
 
+
+
+async def begin_trial_claim_checkout(user_id: int, claim_id: str, provider: str) -> dict | None:
+    """Atomically bind one reserved trial to one payment provider."""
+    user_id = int(user_id)
+    claim_id = str(claim_id or "").strip()
+    provider = str(provider or "").strip().lower()
+    if user_id <= 0 or not claim_id or provider not in {"yookassa", "cryptobot", "stars"}:
+        return None
+    db = await get_db()
+    async with _db_semaphore:
+        await ensure_trial_claim_reservation_schema(db)
+        await db.execute("BEGIN IMMEDIATE")
+        try:
+            reservation = await (await db.execute(
+                "SELECT 1 FROM trial_claim_reservations WHERE user_id=? AND claim_id=?",
+                (user_id, claim_id),
+            )).fetchone()
+            if not reservation:
+                await db.rollback()
+                return None
+            row = await (await db.execute(
+                "SELECT claim_id,user_id,provider,status,payment_url,provider_payment_id,auto_renew,created_at "
+                "FROM trial_claim_checkouts WHERE claim_id=?",
+                (claim_id,),
+            )).fetchone()
+            if row:
+                await db.commit()
+                keys = ("claim_id", "user_id", "provider", "status", "payment_url",
+                        "provider_payment_id", "auto_renew", "created_at")
+                result = dict(zip(keys, row))
+                result["newly_created"] = False
+                return result
+            await db.execute(
+                "INSERT INTO trial_claim_checkouts "
+                "(claim_id,user_id,provider,status,created_at) VALUES(?,?,?,'creating',?)",
+                (claim_id, user_id, provider, int(time.time())),
+            )
+            await db.commit()
+            return {
+                "claim_id": claim_id, "user_id": user_id, "provider": provider,
+                "status": "creating", "payment_url": "", "provider_payment_id": "",
+                "auto_renew": 0, "created_at": int(time.time()),
+                "newly_created": True,
+            }
+        except Exception:
+            await db.rollback()
+            raise
+
+
+async def get_trial_claim_checkout(user_id: int, claim_id: str) -> dict | None:
+    user_id = int(user_id)
+    claim_id = str(claim_id or "").strip()
+    if user_id <= 0 or not claim_id:
+        return None
+    db = await get_db()
+    async with _db_semaphore:
+        await ensure_trial_claim_reservation_schema(db)
+        row = await (await db.execute(
+            "SELECT claim_id,user_id,provider,status,payment_url,provider_payment_id,auto_renew,created_at "
+            "FROM trial_claim_checkouts WHERE user_id=? AND claim_id=?",
+            (user_id, claim_id),
+        )).fetchone()
+    if not row:
+        return None
+    keys = ("claim_id", "user_id", "provider", "status", "payment_url",
+            "provider_payment_id", "auto_renew", "created_at")
+    return dict(zip(keys, row))
+
+
+async def finish_trial_claim_checkout(
+    user_id: int, claim_id: str, provider: str, payment_url: str,
+    provider_payment_id: str = "", auto_renew: bool = False,
+) -> bool:
+    """Expose a provider URL only after its invoice is durably tracked."""
+    user_id = int(user_id)
+    claim_id = str(claim_id or "").strip()
+    provider = str(provider or "").strip().lower()
+    payment_url = str(payment_url or "").strip()
+    provider_payment_id = str(provider_payment_id or "").strip()
+    if (
+        user_id <= 0 or not claim_id or provider not in {"yookassa", "cryptobot", "stars"}
+        or not payment_url.startswith("https://")
+        or len(payment_url) > 2048 or len(provider_payment_id) > 128
+    ):
+        return False
+    db = await get_db()
+    async with _db_semaphore:
+        await ensure_trial_claim_reservation_schema(db)
+        await db.execute("BEGIN IMMEDIATE")
+        try:
+            reservation = await (await db.execute(
+                "SELECT 1 FROM trial_claim_reservations WHERE user_id=? AND claim_id=?",
+                (user_id, claim_id),
+            )).fetchone()
+            if not reservation:
+                await db.rollback()
+                return False
+            cursor = await db.execute(
+                "UPDATE trial_claim_checkouts SET status='ready',payment_url=?,provider_payment_id=?,"
+                "auto_renew=? WHERE user_id=? AND claim_id=? AND provider=? AND status='creating'",
+                (payment_url, provider_payment_id, int(bool(auto_renew)), user_id, claim_id, provider),
+            )
+            if cursor.rowcount != 1:
+                await db.rollback()
+                return False
+            await db.commit()
+            return True
+        except Exception:
+            await db.rollback()
+            raise
+
+
+async def abandon_trial_claim_checkout(user_id: int, claim_id: str, provider: str) -> bool:
+    """Remove only an invoice attempt known not to have been created."""
+    db = await get_db()
+    async with _db_semaphore:
+        await ensure_trial_claim_reservation_schema(db)
+        cursor = await db.execute(
+            "DELETE FROM trial_claim_checkouts WHERE user_id=? AND claim_id=? "
+            "AND provider=? AND status='creating' AND provider_payment_id=''",
+            (int(user_id), str(claim_id), str(provider)),
+        )
+        await db.commit()
+    return cursor.rowcount > 0
+
 async def has_trial_claim_reservation(user_id: int) -> bool:
     return await get_trial_claim_reservation(user_id) is not None
 
@@ -4690,6 +4829,7 @@ async def complete_trial_claim(user_id: int, claim_id: str) -> bool:
                     return False
                 await db.execute("UPDATE users SET trial_used=1 WHERE user_id=?", (int(user_id),))
                 await db.execute("DELETE FROM trial_claim_reservations WHERE user_id=?", (int(user_id),))
+                await db.execute("DELETE FROM trial_claim_checkouts WHERE user_id=? AND claim_id=?", (int(user_id), str(claim_id)))
                 await db.commit()
             except Exception:
                 await db.rollback()
@@ -4706,6 +4846,11 @@ async def release_trial_claim(user_id: int, claim_id: str) -> bool:
             "DELETE FROM trial_claim_reservations WHERE user_id=? AND claim_id=?",
             (int(user_id), str(claim_id)),
         )
+        if cursor.rowcount:
+            await db.execute(
+                "DELETE FROM trial_claim_checkouts WHERE user_id=? AND claim_id=?",
+                (int(user_id), str(claim_id)),
+            )
         await db.commit()
     if cursor.rowcount:
         invalidate_user_cache(int(user_id))
