@@ -354,12 +354,13 @@ def _same_subscription_url(left: str, right: str) -> bool:
 
 
 @app.get("/connect")
-async def connection_choice_page(request: Request, ticket: str = "", u: int = 0, s: str = "", k: int = 0):
+async def connection_choice_page(request: Request, ticket: str = "", u: int = 0, s: str = "", k: int = 0, f: int = 0, n: str = ""):
     """Resolve the exact VPN subscription and validate a revocable link."""
     from fastapi.responses import HTMLResponse
     from app_links import (
         APP_LOGIN_CONTENT_SECURITY_POLICY, read_connect_ticket,
         render_connection_choice_page, verify_permanent_connect_token,
+        verify_family_connect_token, build_family_connect_page_url,
         build_whitelist_checkout_url,
     )
     error_code = "invalid_link"
@@ -369,9 +370,19 @@ async def connection_choice_page(request: Request, ticket: str = "", u: int = 0,
     device_limit = 0
     whitelist_links = []
     return_path = ""
+    family_mode = f == 1
+    family_inviter_name = "".join(
+        ch for ch in str(n or "") if ch.isprintable()
+    )[:128]
+    if f not in (0, 1) or (family_mode and not family_inviter_name):
+        return_path = ""
+        error_code = "invalid_link"
     try:
+        if error_code == "invalid_link" and (f not in (0, 1) or (family_mode and not family_inviter_name)):
+            raise ValueError("invalid_link")
         if u and s:
-            return_path = "/connect?" + urlencode({"u": u, "k": k, "s": s})
+            if not family_mode:
+                return_path = "/connect?" + urlencode({"u": u, "k": k, "s": s})
             # Fast reject malformed public requests without querying the
             # database or VPN panel. The full credential-bound HMAC below is
             # still the actual authorization check.
@@ -383,13 +394,20 @@ async def connection_choice_page(request: Request, ticket: str = "", u: int = 0,
             link_state = await database.get_connect_link_state(u)
 
             def _link_is_current(subscription_url: str, key_id: int) -> bool:
+                if family_mode:
+                    return bool(
+                        link_state and verify_family_connect_token(
+                            u, key_id, subscription_url, family_inviter_name, s,
+                            link_seed=link_state["seed"],
+                        )
+                    )
                 if link_state and verify_permanent_connect_token(
                     u, s, subscription_url, key_id=key_id,
                     link_seed=link_state["seed"],
                 ):
                     return True
-                # Existing user links created before this schema migration
-                # remain usable until a successful reissue rotates the epoch.
+                # Existing owner links remain usable until their signing epoch
+                # is explicitly revoked by a subscription-link reset.
                 return (
                     not link_state or not link_state["legacy_revoked"]
                 ) and verify_permanent_connect_token(
@@ -472,9 +490,42 @@ async def connection_choice_page(request: Request, ticket: str = "", u: int = 0,
             if chosen and int(chosen.get("limit_ip") or 0) > 0:
                 device_limit = int(chosen["limit_ip"])
 
+            family_url = ""
+            if resolved_user_id and not family_mode and expires_at > now:
+                try:
+                    owner_record = await database.find_user_by_id(resolved_user_id)
+                    username = str((owner_record or {}).get("username") or "").strip()
+                    family_inviter_name = f"@{username}" if username else "пользователь ByMeVPN"
+                    delivery_bot = getattr(app.state, "bot", None)
+                    if delivery_bot is not None:
+                        owner_chat = await delivery_bot.get_chat(resolved_user_id)
+                        display_name = " ".join(
+                            part for part in (
+                                str(getattr(owner_chat, "first_name", "") or "").strip(),
+                                str(getattr(owner_chat, "last_name", "") or "").strip(),
+                            ) if part
+                        ).strip()
+                        if display_name:
+                            family_inviter_name = display_name[:128]
+                    family_seed = (
+                        link_state["seed"] if link_state
+                        else await database.get_or_create_connect_link_seed(resolved_user_id)
+                    )
+                    selected_key_id = int(chosen.get("id") or 0) if chosen else 0
+                    family_url = build_family_connect_page_url(
+                        subscription_url,
+                        family_inviter_name,
+                        user_id=resolved_user_id,
+                        key_id=selected_key_id,
+                        link_seed=family_seed,
+                    )
+                except Exception:
+                    logger.warning("Could not prepare family connection link for user %s", resolved_user_id, exc_info=True)
+                    family_url = ""
+
             # White lists stay visible to everyone, but checkout is prepared
             # only while the regular VPN subscription is active (trial counts).
-            eligible_for_white_lists = bool(resolved_user_id and expires_at > now)
+            eligible_for_white_lists = bool(resolved_user_id and expires_at > now and not family_mode)
             if eligible_for_white_lists:
                 try:
                     from constants import WHITELIST_PACKAGES
@@ -512,6 +563,9 @@ async def connection_choice_page(request: Request, ticket: str = "", u: int = 0,
             devices=page_devices,
             whitelist_links=whitelist_links,
             return_path=return_path,
+            family_mode=family_mode,
+            inviter_name=family_inviter_name if family_mode else "",
+            family_url=family_url if not family_mode else "",
         )
     except ValueError as exc:
         error_code = str(exc) if str(exc) in {"expired", "duplicate_active", "revoked"} else "invalid_link"
