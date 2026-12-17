@@ -8,6 +8,7 @@ the app immediately and keeps a manual button as a fallback.
 from __future__ import annotations
 
 import html
+import re
 from functools import lru_cache
 from pathlib import Path
 import base64
@@ -15,6 +16,7 @@ import hashlib
 import hmac
 import json
 import os
+import secrets
 import time
 from urllib.parse import quote, urlencode, urlsplit
 
@@ -27,7 +29,7 @@ APP_SCHEME = "bymevpn"
 # default policy; without it browsers hide the logo and show its alt text.
 APP_LOGIN_CONTENT_SECURITY_POLICY = (
     "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; "
-    "script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    "script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'"
 )
 
 # Keep the redirect page small and predictable; these limits also protect the
@@ -251,6 +253,100 @@ def read_connect_ticket(ticket: str, *, now: int | None = None) -> dict[str, str
         raise ValueError("invalid or expired connection ticket") from exc
 
 
+WHITELIST_CHECKOUT_TTL_SECONDS = 20 * 60
+_VALID_WHITELIST_PACKAGES = frozenset({10, 20, 50, 100})
+_VALID_CHECKOUT_PROVIDERS = frozenset({"yookassa", "stars", "cryptobot"})
+
+
+def _connect_public_origin() -> str:
+    """Return the configured HTTPS origin used by signed customer handoff pages."""
+    base = urlsplit(APP_CONNECT_PAGE_URL)
+    if (
+        base.scheme != "https" or not base.hostname or base.path
+        or base.query or base.fragment or base.username is not None
+        or base.password is not None
+    ):
+        raise RuntimeError("APP_CONNECT_PAGE_URL must be a public HTTPS origin")
+    return APP_CONNECT_PAGE_URL.rstrip("/")
+
+
+def _read_signed_checkout_payload(
+    ticket: str,
+    *,
+    aad: bytes,
+    ttl_seconds: int,
+    now: int | None = None,
+) -> dict:
+    if not ticket or len(ticket) > 4096:
+        raise ValueError("invalid checkout ticket")
+    try:
+        raw = base64.urlsafe_b64decode(ticket + "=" * (-len(ticket) % 4))
+        if len(raw) < 29:
+            raise ValueError
+        plaintext = _connect_aead().decrypt(raw[:12], raw[12:], aad)
+        value = json.loads(plaintext)
+        current = int(now if now is not None else time.time())
+        issued, expiry = int(value["iat"]), int(value["exp"])
+        if issued > current + 5 or expiry != issued + ttl_seconds or current >= expiry:
+            raise ValueError
+        return value
+    except Exception as exc:
+        raise ValueError("invalid or expired checkout ticket") from exc
+
+
+def _build_signed_checkout_ticket(payload: dict, *, aad: bytes) -> str:
+    plaintext = json.dumps(payload, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+    nonce = os.urandom(12)
+    encrypted = _connect_aead().encrypt(nonce, plaintext, aad)
+    return base64.urlsafe_b64encode(nonce + encrypted).decode("ascii").rstrip("=")
+
+
+def build_whitelist_checkout_url(
+    user_id: int,
+    package_gb: int,
+    provider: str,
+    *,
+    order_ref: str | None = None,
+    now: int | None = None,
+) -> str:
+    """Create an encrypted, short-lived one-click redirect to a white-list invoice."""
+    uid, gb = int(user_id), int(package_gb)
+    method = str(provider or "").strip().lower()
+    if uid <= 0 or gb not in _VALID_WHITELIST_PACKAGES or method not in _VALID_CHECKOUT_PROVIDERS:
+        raise ValueError("invalid white-list checkout terms")
+    reference = str(order_ref or secrets.token_urlsafe(18)).strip()
+    if not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", reference):
+        raise ValueError("invalid white-list order reference")
+    issued = int(now if now is not None else time.time())
+    ticket = _build_signed_checkout_ticket({
+        "uid": uid, "gb": gb, "provider": method, "ref": reference,
+        "iat": issued, "exp": issued + WHITELIST_CHECKOUT_TTL_SECONDS,
+    }, aad=b"bymevpn-whitelist-checkout-v1")
+    return f"{_connect_public_origin()}/whitelist/checkout?ticket={quote(ticket, safe='')}"
+
+
+def read_whitelist_checkout_ticket(ticket: str, *, now: int | None = None) -> dict:
+    """Verify ownership, package, provider and expiry for a one-click invoice redirect."""
+    value = _read_signed_checkout_payload(
+        ticket, aad=b"bymevpn-whitelist-checkout-v1",
+        ttl_seconds=WHITELIST_CHECKOUT_TTL_SECONDS, now=now,
+    )
+    try:
+        uid = int(value["uid"])
+        gb = int(value["gb"])
+        provider = str(value["provider"])
+        reference = str(value["ref"])
+    except (KeyError, TypeError, ValueError):
+        raise ValueError("invalid checkout ticket") from None
+    if (
+        uid <= 0 or gb not in _VALID_WHITELIST_PACKAGES
+        or provider not in _VALID_CHECKOUT_PROVIDERS
+        or not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", reference)
+    ):
+        raise ValueError("invalid checkout ticket")
+    return {"user_id": uid, "package_gb": gb, "provider": provider, "order_ref": reference}
+
+
 def _permanent_connect_signature(
     user_id: int, subscription_url: str, key_id: int | None = None,
     *, link_seed: str = "",
@@ -335,10 +431,22 @@ def render_connection_choice_page(
     user_name: str = "",
     *,
     expires_at: int | None = None,
+    user_id: int | None = None,
+    device_limit: int = 0,
+    devices: list[dict] | None = None,
+    partner_balance: int = 0,
+    invited_count: int = 0,
+    paid_referrals: int = 0,
+    referral_url: str = "",
+    whitelist_links: list[dict] | None = None,
 ) -> str:
-    """Render the branded connection guide with entitlement details and a second-device QR."""
+    """Render the compact, owner-specific ByMeVPN winter cabinet and connection screen."""
+    from html import escape
+
     sub = _js_string(subscription_url)
     expiry = max(0, int(expires_at or 0))
+    now = int(time.time())
+    is_active = expiry > now
     qr_markup = '<div class="qr-placeholder">QR-код временно недоступен</div>'
     try:
         import io
@@ -347,19 +455,24 @@ def render_connection_choice_page(
 
         qr = qrcode.QRCode(
             version=None,
-            error_correction=qrcode.constants.ERROR_CORRECT_Q,
-            box_size=7,
+            error_correction=qrcode.constants.ERROR_CORRECT_H,
+            box_size=8,
             border=2,
         )
         qr.add_data("happ://add/" + subscription_url)
         qr.make(fit=True)
         buffer = io.BytesIO()
-        qr.make_image(image_factory=SvgPathImage).save(buffer)
+        qr.make_image(
+            image_factory=SvgPathImage,
+            fill_color="#168CCB",
+            back_color="#F3FBFF",
+        ).save(buffer)
         qr_svg = buffer.getvalue().decode("utf-8")
         qr_markup = qr_svg[qr_svg.find("<svg"):]
     except Exception:
-        # Manual import and the existing app selector remain available.
+        # Keep the existing manual import route available if the QR renderer is unavailable.
         pass
+
     encoded_sub = quote(subscription_url, safe="")
     tun = {"name": "v2rayTun", "icon": "v2raytun", "deep": "v2raytun://import/" + subscription_url, "download": "https://v2raytun.com/"}
     hiddify = {"name": "Hiddify", "icon": "hiddify", "deep": "hiddify://install-sub?url=" + encoded_sub + "#ByMeVPN", "download": "https://github.com/hiddify/hiddify-app/releases/latest"}
@@ -404,13 +517,40 @@ def render_connection_choice_page(
             hiddify,
         ],
     }
+    safe_devices = []
+    for item in (devices or [])[:10]:
+        if not isinstance(item, dict):
+            continue
+        safe_devices.append({
+            "name": str(item.get("model") or item.get("os") or "Устройство")[:80],
+            "os": str(item.get("os") or "")[:40],
+            "os_version": str(item.get("os_version") or "")[:40],
+            "last_seen": max(0, int(item.get("last_seen") or 0)),
+        })
+
     apps_json = _js_string(json.dumps(apps, ensure_ascii=False))
-    from html import escape
+    devices_json = _js_string(json.dumps(safe_devices, ensure_ascii=False))
+    whitelist_json = _js_string(json.dumps(whitelist_links or [], ensure_ascii=False))
+    referral_json = _js_string(str(referral_url or ""))
+    user_label = escape(str(user_name or "").strip()[:80], quote=True)
     return (
         _connection_page_template()
         .replace("__APPS__", apps_json, 1)
+        .replace("__DEVICES__", devices_json, 1)
+        .replace("__WHITELIST__", whitelist_json, 1)
+        .replace("__REFERRAL_URL__", referral_json, 1)
+        .replace("__USER_NAME__", user_label, 1)
+        .replace("__EXPIRES_AT__", str(expiry), 1)
+        .replace("__DEVICE_LIMIT__", str(max(0, int(device_limit or 0))), 1)
+        .replace("__DEVICE_COUNT__", str(len(safe_devices)), 1)
+        .replace("__PARTNER_BALANCE_LABEL__", (f"{int(partner_balance or 0):,} ₽").replace(",", " "), 1)
+        .replace("__INVITED_COUNT_LABEL__", str(max(0, int(invited_count or 0))), 1)
+        .replace("__PAID_REFERRALS_LABEL__", f"Приглашено · {max(0, int(paid_referrals or 0))} оплатили", 1)
+        .replace("__PARTNER_BALANCE__", str(int(partner_balance or 0)), 1)
+        .replace("__INVITED_COUNT__", str(max(0, int(invited_count or 0))), 1)
+        .replace("__PAID_REFERRALS__", str(max(0, int(paid_referrals or 0))), 1)
+        .replace("__USER_ID__", str(max(0, int(user_id or 0))), 1)
         .replace("__SUB_HTML__", escape(subscription_url, quote=True), 1)
         .replace("__SUB__", sub, 1)
-        .replace("__EXPIRES_AT__", str(expiry), 1)
         .replace("__QR_SVG__", qr_markup, 1)
     )

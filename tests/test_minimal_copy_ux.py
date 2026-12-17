@@ -92,7 +92,9 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         intro = _tariff_intro(10, renewal=True)
         self.assertIn("<b>Выберите срок подписки</b>", intro)
         self.assertIn("10 устройств · Чем дольше срок, тем выгоднее каждый месяц.", intro)
-        self.assertNotIn("<blockquote>", intro)
+        self.assertIn("<blockquote>", intro)
+        self.assertIn("Белые списки — дополнительные пакеты трафика", intro)
+        self.assertIn("действующей платной VPN-подписке", intro)
         self.assertIn(">оферту</a>", intro)
         self.assertIn(">политику конфиденциальности</a>", intro)
         self.assertIn(">условия автопродления</a>", intro)
@@ -118,11 +120,11 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         })
         self.assertIn("Срок: 90 дней", message)
         self.assertIn("Устройств: до 5", message)
-        self.assertIn("Трафик: без лимита", message)
+        self.assertIn("В обычной VPN-подписке нет ограничений по объёму трафика.", message)
         self.assertIn("<b>К оплате: 419 ₽</b>", message)
         self.assertNotIn("комиссия", message.lower())
-        self.assertNotIn("<blockquote>", message)
-        self.assertIn("<b>Подписка на 3 месяца</b>\n\nСрок: 90 дней", message)
+        self.assertIn("<blockquote>", message)
+        self.assertIn("<b>Подписка на 3 месяца</b>\n\n<blockquote>\nСрок: 90 дней", message)
         self.assertIn("Автопродление подключится при оплате через ЮKassa: 419 ₽ каждые 90 дней", message)
         self.assertIn("Отключить можно в любой момент", message)
 
@@ -181,17 +183,30 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             get_data=AsyncMock(return_value=data),
             update_data=AsyncMock(),
         )
-        with patch("handlers.buy.send_with_photo", new=AsyncMock()) as send:
+        with (
+            patch("handlers.buy.send_with_photo", new=AsyncMock()) as send,
+            patch(
+                "handlers.buy._checkout_provider_urls",
+                new=AsyncMock(return_value={
+                    "yookassa": "https://pay.example/yk",
+                    "crypto": "https://pay.example/crypto",
+                    "stars": "https://t.me/$stars",
+                }),
+            ) as provider_links,
+        ):
             await _show_checkout(object(), callback, state, data)
+        provider_links.assert_awaited_once()
         self.assertIs(send.await_args.args[1], callback)
         self.assertEqual(send.await_args.kwargs["photo"], PAYMENT)
         self.assertIn("<b>Подписка на 1 месяц</b>", send.await_args.args[2])
         self.assertIn("Устройств: до 2", send.await_args.args[2])
-        self.assertIn("Трафик: без лимита", send.await_args.args[2])
+        self.assertIn("В обычной VPN-подписке нет ограничений по объёму трафика.", send.await_args.args[2])
         self.assertIn("К оплате: 119 ₽", send.await_args.args[2])
-        self.assertIn("pay_yookassa", actions(send.await_args.args[3]))
-        self.assertIn("pay_crypto", actions(send.await_args.args[3]))
-        self.assertIn("pay_stars", actions(send.await_args.args[3]))
+        provider_buttons = [button for row in send.await_args.args[3].inline_keyboard for button in row]
+        provider_urls = {button.text: button.url for button in provider_buttons}
+        self.assertEqual(provider_urls["ЮKassa · 119 ₽"], "https://pay.example/yk")
+        self.assertEqual(provider_urls["CryptoBot · 119 ₽"], "https://pay.example/crypto")
+        self.assertEqual(provider_urls["Stars · 119"], "https://t.me/$stars")
         self.assertIn("promo_enter", actions(send.await_args.args[3]))
 
     async def test_text_callback_is_edited_in_place_without_deleting_history(self):

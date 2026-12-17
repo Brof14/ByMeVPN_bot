@@ -54,7 +54,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         text = _checkout_confirmation_text(base)
         self.assertIn("Срок: 90 дней", text)
         self.assertIn("Устройств: до 2", text)
-        self.assertIn("Трафик: без лимита", text)
+        self.assertIn("В обычной VPN-подписке нет ограничений по объёму трафика.", text)
         self.assertIn("329 ₽", text)
         self.assertIn("90 дней", text)
         self.assertIn("Автопродление подключится при оплате через ЮKassa: 329 ₽ каждые 90 дней", text)

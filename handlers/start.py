@@ -476,6 +476,99 @@ async def cmd_start(
             await message.answer("Произошла ошибка при авторизации. Попробуйте ещё раз из приложения.")
             return
 
+    # Website shortcuts open the matching existing bot section. No Mini App route is used.
+    if len(args) > 1 and args[1].strip() in {
+        "web_devices", "web_traffic", "web_renew", "web_notifications",
+        "web_partner", "web_bonus",
+    }:
+        shortcut = args[1].strip()
+        if shortcut == "web_devices":
+            keys = await get_user_keys(user_id)
+            selected = max(
+                keys,
+                key=lambda item: int(item.get("expiry") or 0),
+                default=None,
+            )
+            if selected:
+                try:
+                    from handlers.keys import _key_devices_view
+                    device_text, device_keyboard = await _key_devices_view(user_id, selected)
+                    await message.answer(device_text, parse_mode="HTML", reply_markup=device_keyboard)
+                except Exception:
+                    logger.exception("Could not open website device shortcut for user %d", user_id)
+                    await message.answer(
+                        "<b>Устройства ByMeVPN</b>\nСписок временно недоступен. Откройте раздел подписки или попробуйте ещё раз.",
+                        parse_mode="HTML",
+                        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                            [InlineKeyboardButton(text="Подписка", callback_data="my_keys")],
+                        ]),
+                    )
+            else:
+                await message.answer(
+                    "<b>Устройства ByMeVPN</b>\nПодключённые устройства появятся здесь после активации VPN-подписки.",
+                    parse_mode="HTML",
+                    reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                        [InlineKeyboardButton(text="Выбрать подписку", callback_data="buy_vpn", style="primary")],
+                    ]),
+                )
+            return
+
+        destinations = {
+            "web_traffic": (
+                "<b>Белые списки</b>\nПакеты трафика для мобильного интернета во время ограничений и глушения сети.",
+                "whitelist_shop",
+                "Открыть белые списки",
+            ),
+            "web_renew": (
+                "<b>Продление подписки</b>\nВыберите срок и количество устройств.",
+                "buy_vpn",
+                "Выбрать тариф",
+            ),
+            "web_partner": (
+                "<b>Партнёрская программа</b>\nПриглашайте друзей и получайте вознаграждения за их первые оплаты.",
+                "partner",
+                "Открыть партнёрскую программу",
+            ),
+            "web_bonus": (
+                "<b>Бонусные дни</b>\nПолучайте дни за друзей, публикации в Telegram, подписку на канал и участие в розыгрышах.",
+                "free_vpn",
+                "Открыть бонусы",
+            ),
+        }
+        if shortcut == "web_notifications":
+            from database import is_promotional_opted_out
+            opted_out = await is_promotional_opted_out(user_id)
+            is_enabled = not opted_out
+            text = (
+                "<b>Настройки уведомлений</b>\n"
+                f"Новости и предложения сейчас: <b>{'включены' if is_enabled else 'отключены'}</b>.\n\n"
+                "<blockquote>Сервисные сообщения о платежах, подписке и безопасности приходят независимо от этой настройки.</blockquote>"
+            )
+            action = InlineKeyboardButton(
+                text="Отключить промоуведомления" if is_enabled else "Включить промоуведомления",
+                callback_data="marketing_optout" if is_enabled else "marketing_optin",
+                icon_custom_emoji_id=ICON_IDS["notifications_off" if is_enabled else "notifications_on"],
+            )
+            await message.answer(
+                text,
+                parse_mode="HTML",
+                reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                    [action],
+                    [InlineKeyboardButton(text="← В меню", callback_data="back_to_menu")],
+                ]),
+            )
+            return
+        text, callback_data, label = destinations[shortcut]
+        await message.answer(
+            text,
+            parse_mode="HTML",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text=label, callback_data=callback_data, style="primary")],
+                [InlineKeyboardButton(text="← В меню", callback_data="back_to_menu")],
+            ]),
+        )
+        return
+
     # Promo deep link: https://t.me/<bot>?start=promo_CODE
     # Telegram opens the bot with /start promo_CODE; it cannot send /promo CODE
     # directly from an inline URL button.
@@ -696,16 +789,15 @@ async def cb_back_to_menu(callback: CallbackQuery, bot: Bot, state: FSMContext):
 async def cb_about(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
-        "ℹ️ <b>О сервисе</b>\n"
-        "<blockquote>ByMeVPN — VPN-подписка, которая целиком живёт в Telegram: оформление, оплата и управление подключением — прямо в этом боте.</blockquote>\n"
-        "🟢 <b>Без автосписаний при оплате Stars и CryptoBot.</b> Для ЮKassa автопродление можно отключить.\n"
-        "👤 <b>Без отдельной регистрации.</b> Аккаунт — ваш Telegram.\n"
-        "∞ <b>Безлимитный трафик.</b>\n"
-        "📱 <b>До 2 устройств</b> в базовом тарифе — лимит можно увеличить.\n"
+        "<b>О сервисе ByMeVPN</b>\n"
+        "<blockquote>VPN для телефона, компьютера и других устройств. Подпиской удобно управлять в Telegram, а подключение занимает несколько шагов.</blockquote>\n"
+        "👤 <b>Без отдельной регистрации.</b> Ваш аккаунт — Telegram.\n"
+        "📱 <b>До 10 устройств.</b> Количество зависит от выбранного тарифа.\n"
+        "🔄 <b>Трафик основной VPN-подписки не ограничен.</b>\n"
         "💳 <b>Оплата картой, Telegram Stars или CryptoBot.</b>\n\n"
-        "Подключение — через ByMeVPN для Android и Windows или Happ и INCY на других устройствах.\n"
-        "Поддержка: @ByMeVPNSupportBot\n\n"
-        "<b>Для новых пользователей: 7 дней за 10 ₽.</b>"
+        "Приложения ByMeVPN доступны для Android и Windows. На других платформах можно использовать Happ и INCY.\n"
+        "🎁 Приглашайте друзей, получайте бонусные дни, участвуйте в розыгрышах и получайте награды за публикации в Telegram.\n\n"
+        "<b>Новым пользователям — 7 дней доступа за 10 ₽.</b>"
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[

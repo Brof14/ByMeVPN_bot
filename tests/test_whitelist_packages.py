@@ -105,15 +105,20 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch("handlers.buy.safe_answer", new=AsyncMock()),
             patch("database.has_active_subscription", new=AsyncMock(return_value=False)),
+            patch("database.has_regular_paid_subscription", new=AsyncMock(return_value=False)),
             patch("handlers.buy.send_with_photo", new=AsyncMock()) as send,
         ):
             await cb_whitelist_view(callback, object())
-        self.assertIn("Пакеты доступны при активной подписке ByMeVPN", send.await_args.args[2])
+        self.assertIn("Покупка доступна при действующей платной VPN-подписке ByMeVPN.", send.await_args.args[2])
         self.assertNotIn("whitelist_buy:10", _button_callbacks(send.await_args.args[3]))
 
         with (
             patch("handlers.buy.safe_answer", new=AsyncMock()),
             patch("database.has_active_subscription", new=AsyncMock(return_value=True)),
+            patch("database.has_regular_paid_subscription", new=AsyncMock(return_value=True)),
+            patch("database.has_regular_paid_subscription", new=AsyncMock(return_value=True)),
+            patch("database.has_regular_paid_subscription", new=AsyncMock(return_value=True)),
+            patch("database.has_regular_paid_subscription", new=AsyncMock(return_value=True)),
             patch("handlers.buy.send_with_photo", new=AsyncMock()) as send,
         ):
             await cb_whitelist_view(callback, object())
@@ -131,12 +136,13 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch("handlers.buy.safe_answer", new=AsyncMock()),
             patch("database.has_active_subscription", new=AsyncMock(return_value=False)),
+            patch("database.has_regular_paid_subscription", new=AsyncMock(return_value=False)),
             patch("handlers.buy.create_yookassa_payment", new=AsyncMock()) as create,
             patch("handlers.buy.send_with_photo", new=AsyncMock()) as send,
         ):
             await cb_whitelist_buy(callback, object())
         create.assert_not_awaited()
-        self.assertIn("Пакеты доступны при активной подписке", send.await_args.args[2])
+        self.assertIn("Покупка доступна при действующей платной VPN-подписке", send.await_args.args[2])
 
     async def test_package_selection_offers_three_payment_providers_without_creating_invoice(self):
         from handlers.buy import cb_whitelist_buy
@@ -145,9 +151,12 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch("handlers.buy.safe_answer", new=AsyncMock()),
             patch("database.has_active_subscription", new=AsyncMock(return_value=True)),
+            patch("database.has_regular_paid_subscription", new=AsyncMock(return_value=True)),
             patch("handlers.buy.send_with_photo", new=AsyncMock()) as send,
             patch("handlers.buy.create_yookassa_payment", new=AsyncMock()) as yookassa,
             patch("payments.create_crypto_payment", new=AsyncMock()) as crypto,
+            patch("app_links.APP_CONNECT_PAGE_URL", "https://connect.example"),
+            patch.dict("os.environ", {"APP_HANDOFF_SECRET": "checkout-test-secret"}),
         ):
             await cb_whitelist_buy(callback, object())
 
@@ -155,17 +164,18 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         crypto.assert_not_awaited()
         text = send.await_args.args[2]
         self.assertIn("Белые списки · 10 ГБ", text)
+        self.assertIn("счёт откроется сразу", text)
         markup = send.await_args.args[3]
-        callbacks = _button_callbacks(markup)
+        buttons = [button for row in markup.inline_keyboard for button in row]
         self.assertEqual(
-            callbacks,
-            {
-                "whitelist_pay:10:yookassa",
-                "whitelist_pay:10:stars",
-                "whitelist_pay:10:cryptobot",
-                "whitelist_shop",
-            },
+            [button.text for button in buttons],
+            ["ЮKassa · 39 ₽", "Telegram Stars · 39", "CryptoBot · 39 ₽", "← К пакетам"],
         )
+        self.assertTrue(all(button.url.startswith("https://connect.example/whitelist/checkout?ticket=") for button in buttons[:3]))
+        self.assertTrue(all(button.callback_data is None for button in buttons[:3]))
+        self.assertIsNone(buttons[0].icon_custom_emoji_id)
+        self.assertTrue(buttons[1].icon_custom_emoji_id)
+        self.assertIsNone(buttons[2].icon_custom_emoji_id)
 
     async def test_yookassa_whitelist_checkout_exposes_only_payment_and_back(self):
         from handlers.buy import cb_whitelist_pay
@@ -188,6 +198,7 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
             patch("handlers.buy.safe_answer", new=AsyncMock()),
             patch("handlers.buy._block_unresolved_access_payment", new=AsyncMock(return_value=False)),
             patch("database.has_active_subscription", new=AsyncMock(return_value=True)),
+            patch("database.has_regular_paid_subscription", new=AsyncMock(return_value=True)),
             patch("database.is_account_tombstoned", new=AsyncMock(return_value=False)),
             patch("whitelist_packages.get_latest_pending_order_for_user", new=AsyncMock(return_value=None)),
             patch("database.claim_yookassa_checkout_attempt", new=AsyncMock(return_value={"token": "lease", "idempotency_key": "idem"})),
@@ -231,6 +242,7 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
             patch("handlers.buy.safe_answer", new=AsyncMock()),
             patch("handlers.buy._block_unresolved_access_payment", new=AsyncMock(return_value=False)),
             patch("database.has_active_subscription", new=AsyncMock(return_value=True)),
+            patch("database.has_regular_paid_subscription", new=AsyncMock(return_value=True)),
             patch("database.is_account_tombstoned", new=AsyncMock(return_value=False)),
             patch("whitelist_packages.get_latest_pending_order_for_user", new=AsyncMock(return_value=None)),
             patch("database.claim_yookassa_checkout_attempt", new=AsyncMock(return_value={"token": "lease", "idempotency_key": "idem"})),
@@ -283,6 +295,7 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
             patch("handlers.buy.safe_answer", new=AsyncMock()),
             patch("handlers.buy._block_unresolved_access_payment", new=AsyncMock(return_value=False)),
             patch("database.has_active_subscription", new=AsyncMock(return_value=True)),
+            patch("database.has_regular_paid_subscription", new=AsyncMock(return_value=True)),
             patch("database.is_account_tombstoned", new=AsyncMock(return_value=False)),
             patch("whitelist_packages.get_latest_pending_order_for_user", new=AsyncMock(return_value=None)),
             patch("database.claim_yookassa_checkout_attempt", new=AsyncMock(return_value={"token": "lease", "idempotency_key": "idem"})),

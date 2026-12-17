@@ -114,7 +114,8 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
     text = (
         "<b>Выберите срок подписки</b>\n"
         f"{device_label} · Чем дольше срок, тем выгоднее каждый месяц.\n\n"
-        "Дополнительно: «Белые списки» — пакеты трафика для обхода ограничений при активной подписке.\n\n"
+        "<blockquote>Белые списки — дополнительные пакеты трафика для доступа к мобильному интернету во время ограничений и глушения сети.\n"
+        "Покупка доступна при действующей платной VPN-подписке ByMeVPN.</blockquote>\n\n"
         "Оплачивая заказ, вы принимаете "
         "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a>, "
         "<a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a> "
@@ -161,9 +162,11 @@ def _payment_method_text(data: dict) -> str:
     lines = [
         f"<b>Подписка на {period}</b>",
         "",
+        "<blockquote>",
         f"Срок: {actual_days} дней",
         f"Устройств: до {devices}",
-        "Трафик: без лимита",
+        "В обычной VPN-подписке нет ограничений по объёму трафика.",
+        "</blockquote>",
         "",
         f"<b>К оплате: {price_label} ₽</b>",
     ]
@@ -2288,8 +2291,8 @@ async def _show_whitelist_gate(bot: Bot, callback: CallbackQuery) -> None:
     await send_with_photo(
         bot, callback,
         "<b>Белые списки</b>\n"
-        "<blockquote>Дополнительный трафик для мобильного интернета при ограничениях и глушении сети.</blockquote>\n"
-        "Пакеты доступны при активной подписке ByMeVPN.",
+        "<blockquote>Дополнительные пакеты трафика для мобильного интернета во время ограничений и глушения сети.</blockquote>\n"
+        "Покупка доступна при действующей платной VPN-подписке ByMeVPN.",
         InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(
                 text="Тарифы и цены", callback_data="buy_vpn",
@@ -2328,13 +2331,16 @@ async def _show_whitelist_invoice(
 
     amount = int(order.get("amount_rub") or 0)
     currency = str(order.get("currency") or "RUB")
-    amount_label = f"{amount} ⭐" if currency == "XTR" else f"{amount} ₽"
+    amount_label = str(amount) if currency == "XTR" else f"{amount} ₽"
     if provider == "stars":
-        button_label = f"Оплатить · {amount} ⭐"
+        button_label = f"Оплатить · {amount}"
+        provider_icon = ICON_IDS["stars"]
     elif provider == "cryptobot":
         button_label = f"Оплатить через CryptoBot · {amount} ₽"
+        provider_icon = None
     else:
         button_label = f"Оплатить · {amount} ₽"
+        provider_icon = None
 
     text = (
         f"<b>Белые списки · {int(order['package_gb'])} ГБ</b>\n"
@@ -2349,7 +2355,7 @@ async def _show_whitelist_invoice(
                 text=button_label,
                 url=url,
                 style="primary",
-                icon_custom_emoji_id=ICON_IDS["card"],
+                icon_custom_emoji_id=provider_icon,
             )],
             [InlineKeyboardButton(text="← К белым спискам", callback_data="whitelist_shop")],
         ]),
@@ -2360,11 +2366,14 @@ async def _show_whitelist_invoice(
 @router.callback_query(F.data.in_({"whitelist_shop", "whitelist_view"}))
 async def cb_whitelist_view(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
-    from database import has_active_subscription
+    from database import has_active_subscription, has_regular_paid_subscription
     try:
-        active = await has_active_subscription(int(callback.from_user.id))
+        active = (
+            await has_active_subscription(int(callback.from_user.id))
+            and await has_regular_paid_subscription(int(callback.from_user.id))
+        )
     except Exception:
-        logger.exception("Could not verify subscription for white-list view")
+        logger.exception("Could not verify paid subscription for white-list view")
         active = False
     if not active:
         await _show_whitelist_gate(bot, callback)
@@ -2385,7 +2394,7 @@ async def cb_whitelist_view(callback: CallbackQuery, bot: Bot):
 
 @router.callback_query(F.data.startswith("whitelist_buy:"))
 async def cb_whitelist_buy(callback: CallbackQuery, bot: Bot):
-    """Select a package first; the following screen offers all payment providers."""
+    """Show direct provider payment links; one tap opens the provider checkout."""
     await safe_answer(callback)
     try:
         gb = int(str(callback.data).split(":", 1)[1])
@@ -2403,30 +2412,56 @@ async def cb_whitelist_buy(callback: CallbackQuery, bot: Bot):
         )
         return
 
-    from database import has_active_subscription
+    from database import has_active_subscription, has_regular_paid_subscription
+    user_id = int(callback.from_user.id)
     try:
-        active = await has_active_subscription(int(callback.from_user.id))
+        eligible = (
+            await has_active_subscription(user_id)
+            and await has_regular_paid_subscription(user_id)
+        )
     except Exception:
-        logger.exception("Could not verify subscription for white-list purchase")
-        active = False
-    if not active:
+        logger.exception("Could not verify paid subscription for white-list purchase")
+        eligible = False
+    if not eligible:
         await _show_whitelist_gate(bot, callback)
         return
 
     text = (
         f"<b>Белые списки · {gb} ГБ</b>\n"
         f"<blockquote>{price} ₽ · отдельный профиль\n"
-        "Остаток переносится до полного расходования.</blockquote>\n"
-        "Выберите способ оплаты."
+        "Пакетный трафик переносится и не сгорает до полного расходования.</blockquote>\n"
+        "Выберите способ оплаты — счёт откроется сразу."
     )
+    from app_links import build_whitelist_checkout_url
+    providers = (
+        ("yookassa", f"ЮKassa · {price} ₽", None, "primary"),
+        ("stars", f"Telegram Stars · {price}", ICON_IDS["stars"], None),
+        ("cryptobot", f"CryptoBot · {price} ₽", None, None),
+    )
+    rows = []
+    for provider, label, icon_id, style in providers:
+        try:
+            url = build_whitelist_checkout_url(user_id, gb, provider)
+        except (RuntimeError, ValueError):
+            # Preserve the legacy callback only for deployments where the
+            # public HTTPS checkout origin has not been configured.
+            rows.append([InlineKeyboardButton(
+                text=label,
+                callback_data=f"whitelist_pay:{gb}:{provider}",
+                style=style,
+                icon_custom_emoji_id=icon_id,
+            )])
+        else:
+            rows.append([InlineKeyboardButton(
+                text=label,
+                url=url,
+                style=style,
+                icon_custom_emoji_id=icon_id,
+            )])
+    rows.append([InlineKeyboardButton(text="← К пакетам", callback_data="whitelist_shop")])
     await send_with_photo(
         bot, callback, text,
-        InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text=f"ЮKassa · {price} ₽", callback_data=f"whitelist_pay:{gb}:yookassa", style="primary")],
-            [InlineKeyboardButton(text=f"Telegram Stars · {price} ⭐", callback_data=f"whitelist_pay:{gb}:stars")],
-            [InlineKeyboardButton(text=f"CryptoBot · {price} ₽", callback_data=f"whitelist_pay:{gb}:cryptobot")],
-            [InlineKeyboardButton(text="← К пакетам", callback_data="whitelist_shop")],
-        ]),
+        InlineKeyboardMarkup(inline_keyboard=rows),
         photo=PAYMENT,
     )
 
@@ -2457,6 +2492,7 @@ async def cb_whitelist_pay(callback: CallbackQuery, bot: Bot):
         claim_yookassa_checkout_attempt,
         release_yookassa_checkout_attempt,
         has_active_subscription,
+        has_regular_paid_subscription,
         is_account_tombstoned,
     )
     from whitelist_packages import (
@@ -2469,7 +2505,10 @@ async def cb_whitelist_pay(callback: CallbackQuery, bot: Bot):
     )
 
     try:
-        if not await has_active_subscription(user_id):
+        if not (
+            await has_active_subscription(user_id)
+            and await has_regular_paid_subscription(user_id)
+        ):
             await _show_whitelist_gate(bot, callback)
             return
         if await is_account_tombstoned(user_id):
@@ -2509,8 +2548,8 @@ async def cb_whitelist_pay(callback: CallbackQuery, bot: Bot):
         else:
             await send_with_photo(
                 bot, callback,
-                "<b>Предыдущий заказ ещё обрабатывается</b>\n"
-                "<blockquote>После подтверждения или сверки оплаты статус обновится автоматически. Новый счёт пока не создаём, чтобы исключить повторное списание.</blockquote>",
+                "<b>Счёт недоступен</b>\n"
+                "<blockquote>Обновите список пакетов и выберите способ оплаты ещё раз.</blockquote>",
                 InlineKeyboardMarkup(inline_keyboard=[
                     [InlineKeyboardButton(text="← К белым спискам", callback_data="whitelist_shop")],
                 ]),
