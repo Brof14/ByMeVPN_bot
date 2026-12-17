@@ -45,6 +45,8 @@ class PremiumButtonDesignTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(trial.callback_data, "paid_trial")
         self.assertIn("10 ₽", trial.text)
         self.assertEqual(trial.style, "success")
+        from bot_style import ICON_IDS
+        self.assertEqual(trial.icon_custom_emoji_id, ICON_IDS["stars"])
         self.assertNotEqual(trial.icon_custom_emoji_id, free_days.icon_custom_emoji_id)
         delete = themed_button(text="Удалить", callback_data="key_device_delete:5:10")
         back = themed_button(text="Назад", callback_data="back_to_menu")
