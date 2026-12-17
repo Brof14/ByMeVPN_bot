@@ -361,6 +361,7 @@ async def connection_choice_page(ticket: str = "", u: int = 0, s: str = "", k: i
         render_connection_choice_page, verify_permanent_connect_token,
     )
     error_code = "invalid_link"
+    expires_at = 0
     try:
         if u and s:
             # Fast reject malformed public requests without querying the
@@ -439,10 +440,15 @@ async def connection_choice_page(ticket: str = "", u: int = 0, s: str = "", k: i
 
             if expires <= now:
                 raise ValueError("expired")
+            expires_at = expires
             payload = {"subscription_url": subscription_url, "user_name": ""}
         else:
             payload = read_connect_ticket(ticket)
-        page = render_connection_choice_page(payload["subscription_url"], payload["user_name"])
+        page = render_connection_choice_page(
+            payload["subscription_url"],
+            payload["user_name"],
+            expires_at=expires_at,
+        )
     except ValueError as exc:
         error_code = str(exc) if str(exc) in {"expired", "duplicate_active"} else "invalid_link"
     except Exception:

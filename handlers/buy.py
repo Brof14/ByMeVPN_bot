@@ -1691,6 +1691,11 @@ def _stars_invoice_error(pre: PreCheckoutQuery) -> str | None:
     try:
         if pre.currency != "XTR" or int(pre.total_amount) <= 0:
             return invalid
+        if str(pre.invoice_payload or "").startswith("wlstars:"):
+            parts = str(pre.invoice_payload).split(":")
+            if len(parts) != 2 or not parts[1].startswith("wl_"):
+                return invalid
+            return None
         if str(pre.invoice_payload or "").startswith("trialstars:"):
             trial_parts = str(pre.invoice_payload).split(":")
             if (
@@ -1746,6 +1751,9 @@ async def pre_checkout(pre: PreCheckoutQuery):
         try:
             if await is_account_tombstoned(pre.from_user.id):
                 error = "Аккаунт удалён. Новые оплаты заблокированы. Обратитесь в поддержку."
+            elif str(pre.invoice_payload or "").startswith("wlstars:"):
+                from whitelist_packages import validate_whitelist_stars_checkout
+                error = await validate_whitelist_stars_checkout(pre)
             elif str(pre.invoice_payload or "").startswith("trialstars:"):
                 _, raw_user_id, claim_id, _ = str(pre.invoice_payload).split(":")
                 from database import get_trial_claim_reservation, get_trial_claim_checkout
@@ -1989,6 +1997,10 @@ async def _process_successful_stars_payment(
     payload = payment.invoice_payload
     stars = payment.total_amount
     currency = payment.currency  # XTR
+    if str(payload or "").startswith("wlstars:"):
+        from whitelist_packages import process_whitelist_stars_payment
+        await process_whitelist_stars_payment(message, bot, payment, charge_id)
+        return
     if str(payload or "").startswith("trialstars:"):
         await _process_paid_trial_stars_payment(message, bot, payment, charge_id)
         return

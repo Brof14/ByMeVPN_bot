@@ -32,8 +32,6 @@ CREATE TABLE IF NOT EXISTS whitelist_package_orders (
 );
 CREATE INDEX IF NOT EXISTS idx_whitelist_orders_user
     ON whitelist_package_orders(user_id, created_at);
-CREATE INDEX IF NOT EXISTS idx_whitelist_orders_provider
-    ON whitelist_package_orders(provider, provider_payment_id);
 """
 
 
@@ -55,6 +53,10 @@ async def _ensure_schema(db) -> None:
     await db.execute(
         "UPDATE whitelist_package_orders SET provider_payment_id=payment_id "
         "WHERE provider='yookassa' AND COALESCE(provider_payment_id,'')=''"
+    )
+    await db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_whitelist_orders_provider "
+        "ON whitelist_package_orders(provider, provider_payment_id)"
     )
     await db.commit()
 
@@ -220,7 +222,7 @@ async def get_latest_pending_order_for_user(user_id: int) -> dict | None:
             "SELECT payment_id,user_id,package_gb,amount_rub,status,panel_email,"
             "subscription_url,created_at,fulfilled_at,provider,provider_payment_id,"
             "payment_url,currency FROM whitelist_package_orders "
-            "WHERE user_id=? AND status='pending' "
+            "WHERE user_id=? AND status IN ('pending','reconciliation_required') "
             "ORDER BY created_at DESC,payment_id DESC LIMIT 1",
             (int(user_id),),
         )).fetchone()
@@ -624,7 +626,7 @@ async def process_whitelist_stars_payment(message, bot, payment, charge_id: str)
         and order.get("provider") == "stars"
         and order.get("provider_payment_id") == payload
         and order.get("currency") == "XTR"
-        and order.get("status") == "pending"
+        and order.get("status") in {"pending", "reconciliation_required", "fulfilled"}
         and payment.currency == "XTR"
         and int(payment.total_amount) == int(order["amount_rub"])
         and int(payment.total_amount) == PACKAGE_PRICES_RUB.get(int(order["package_gb"]), -1)

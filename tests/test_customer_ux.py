@@ -55,18 +55,18 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         bot.me.assert_awaited_once_with()
         bot.get_me.assert_not_awaited()
 
-    def test_referral_buttons_use_one_copy_icon_and_premium_action_icons(self):
+    def test_referral_keyboard_keeps_only_invite_and_balance_actions(self):
         from bot_style import ICON_IDS
         link = "https://t.me/ByMeVPNbot?start=987654321"
         with patch.dict(os.environ, {"BOT_PREMIUM_BUTTON_ICONS": "1"}):
             markup = partner_main_kb(link)
         buttons = [button for row in markup.inline_keyboard for button in row]
-        invite = buttons[0]
-        copy = buttons[1]
-        withdraw = buttons[2]
+        invite, withdraw, back = buttons
         self.assertEqual(invite.icon_custom_emoji_id, ICON_IDS["referrals"])
-        self.assertIsNone(copy.icon_custom_emoji_id)
         self.assertEqual(withdraw.icon_custom_emoji_id, ICON_IDS["wallet"])
+        self.assertEqual(back.callback_data, "free_vpn")
+        self.assertFalse(any(button.copy_text for button in buttons))
+        self.assertFalse(any(button.text == "Скопировать ссылку" for button in buttons))
 
     def test_referral_share_copy_uses_dynamic_link_and_requested_message(self):
         link = "https://t.me/ByMeVPNbot?start=987654321"
@@ -458,23 +458,17 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
 
         text = send.call_args.args[2]
         self.assertIn("<b>Партнёрская программа</b>", text)
-        self.assertIn("+5 дней VPN за каждого друга", text)
+        self.assertIn("+5 дней за первый запуск друга", text)
+        self.assertIn("50% от его первой оплаты подписки в рублях", text)
         self.assertNotIn("+30 дней за первую оплату", text)
-        self.assertIn("в рублях", text)
         self.assertNotIn("Пробник", text)
-        self.assertNotIn("Telegram Stars", text)
-        self.assertNotIn("Бонусами начислено:", text)
         self.assertIn("Приглашено: 1", text)
         self.assertIn("Оплатили: 1", text)
         self.assertIn("Баланс: 0 ₽", text)
-        buttons = [b for row in send.call_args.args[3].inline_keyboard for b in row]
-        copied = next(b for b in buttons if b.text == "Скопировать ссылку")
-        self.assertEqual(copied.copy_text.text, "https://t.me/ByMeVPNbot?start=123")
-        self.assertEqual(
-            next(index for index, row in enumerate(send.call_args.args[3].inline_keyboard) if copied in row),
-            1,
-        )
         self.assertIn("<b>Ваша ссылка</b>\n<code>https://t.me/ByMeVPNbot?start=123</code>", text)
+        buttons = [b for row in send.call_args.args[3].inline_keyboard for b in row]
+        self.assertEqual([b.text for b in buttons], ["Пригласить друга", "Баланс и выплаты", "← Назад"])
+        self.assertFalse(any(b.copy_text for b in buttons))
         self.assertFalse(any(b.callback_data == "partner_referrals_list" for b in buttons))
         self.assertFalse(any(b.text == "Скопировать текст для канала" for b in buttons))
 
