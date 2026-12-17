@@ -1428,12 +1428,13 @@ async def _process_payment(bot: Bot, payment_id: str, verified_payment: Optional
                     except Exception as notify_e:
                         logger.debug("Failed to send one-time renewal fallback to user %d: %s", user_id, notify_e)
 
-            # A successful first payment earns at most one referral bonus.
-            from referral_system_new import award_referral_for_payment
-            await award_referral_for_payment(
-                user_id, payment_id, amount=amount_rub, bot=bot,
-                provider="yookassa", currency="RUB",
-            )
+            # Introductory trial payments do not qualify for the referral purchase bonus.
+            if metadata.get("paid_trial") != "1":
+                from referral_system_new import award_referral_for_payment
+                await award_referral_for_payment(
+                    user_id, payment_id, amount=amount_rub, bot=bot,
+                    provider="yookassa", currency="RUB",
+                )
         else:
             await update_payment_status(pay_db_id, "failed")
             logger.error("YooKassa payment %s provisioning failed for user %d", payment_id, user_id)
@@ -1570,6 +1571,34 @@ async def _process_crypto_invoice(bot: Bot, invoice: dict) -> None:
                 )
             return
 
+        trial_claim_id = None
+        pending_payload = str(pending.get("payload") or "")
+        if pending_payload.startswith("trial:"):
+            trial_parts = pending_payload.split(":")
+            if (
+                len(trial_parts) != 3 or not trial_parts[1].isdigit()
+                or int(trial_parts[1]) != int(pending["user_id"])
+                or int(pending["days"]) != 7
+                or int(pending["devices"]) != 2
+                or int(pending["amount_rub"]) != 10
+            ):
+                logger.error("Crypto Bot trial invoice %s has invalid stored order terms", invoice_id)
+                await _notify_admin(bot, f"⚠️ Crypto Bot пробник {invoice_id}: некорректные данные заказа.")
+                return
+            trial_claim_id = trial_parts[2]
+            from database import get_trial_claim_reservation, get_trial_claim_checkout
+            reservation = await get_trial_claim_reservation(int(pending["user_id"]))
+            checkout = await get_trial_claim_checkout(int(pending["user_id"]), trial_claim_id)
+            if (
+                not reservation or reservation.get("claim_id") != trial_claim_id
+                or not checkout or checkout.get("provider") != "cryptobot"
+                or checkout.get("status") != "ready"
+                or str(checkout.get("provider_payment_id") or "") != str(invoice_id)
+            ):
+                logger.error("Crypto Bot trial invoice %s is not bound to the active claim", invoice_id)
+                await _notify_admin(bot, f"⚠️ Crypto Bot пробник {invoice_id}: счёт не связан с активной заявкой.")
+                return
+
         # Mobile Crypto Pay invoices carry an opaque per-request payload. Bind
         # those invoices to the owner-scoped mobile request and verify the
         # server catalog terms before the shared provisioning path runs.
@@ -1672,6 +1701,15 @@ async def _process_crypto_invoice(bot: Bot, invoice: dict) -> None:
         )
 
         if success:
+            if trial_claim_id:
+                from database import complete_trial_claim
+                if not await complete_trial_claim(user_id, trial_claim_id):
+                    await update_payment_status(pay_db_id, "recovery_required")
+                    await _notify_admin(
+                        bot,
+                        f"⚠️ Crypto Bot пробник {invoice_id} выдан, но резерв не подтверждён. Нужна ручная сверка.",
+                    )
+                    return
             await update_payment_status(pay_db_id, "success")
             promo_code = _crypto_pending_promo(pending)
             if promo_code:
@@ -1684,12 +1722,13 @@ async def _process_crypto_invoice(bot: Bot, invoice: dict) -> None:
                 pass
             logger.info("CryptoBot invoice %s successfully fulfilled for user %d", invoice_id, user_id)
 
-            # Referral reward: single canonical path (mirrors YooKassa's rule).
-            from referral_system_new import award_referral_for_payment
-            await award_referral_for_payment(
-                user_id, str(invoice_id), amount=amount_rub, bot=bot,
-                provider="cryptobot", currency="RUB",
-            )
+            # Introductory trial payment does not count as a regular referral purchase.
+            if not trial_claim_id:
+                from referral_system_new import award_referral_for_payment
+                await award_referral_for_payment(
+                    user_id, str(invoice_id), amount=amount_rub, bot=bot,
+                    provider="cryptobot", currency="RUB",
+                )
         else:
             await update_payment_status(pay_db_id, "failed")
             logger.error("CryptoBot invoice %s provisioning failed for user %d", invoice_id, user_id)

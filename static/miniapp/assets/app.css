@@ -1114,3 +1114,161 @@ button { font-family: inherit; color: inherit; }
   .tm-plan-period { flex-basis: 38%; font-size: 15px; }
   .tm-plan-total { font-size: 18px; }
 }
+
+
+/* Connection dashboard — ByMeVPN's navy and cyan visual language. */
+.tm-sub-hero,
+.tm-connect-status,
+.tm-connect-main-card,
+.tm-connect-qr-card {
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: linear-gradient(145deg, rgba(38, 124, 203, 0.18), rgba(11, 34, 51, 0.68));
+}
+.tm-sub-hero {
+  padding: 20px;
+  margin: 4px 0 22px;
+}
+.tm-sub-hero-top,
+.tm-sub-hero-stats,
+.tm-connect-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tm-sub-eyebrow,
+.tm-connect-heading small {
+  color: var(--ink-mute);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.tm-sub-status {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 5px 10px;
+  color: var(--ink-soft);
+  background: rgba(255,255,255,.07);
+  font-size: 12px;
+  font-weight: 700;
+}
+.tm-sub-status.active {
+  color: #7de6bd;
+  background: rgba(49, 193, 139, .14);
+}
+.tm-sub-hero-title {
+  display: block;
+  margin: 14px 0 18px;
+  font-size: 25px;
+  line-height: 1.12;
+  letter-spacing: -.03em;
+}
+.tm-sub-hero-stats > div { flex: 1; min-width: 0; }
+.tm-sub-hero-stats small,
+.tm-sub-hero-stats b { display: block; }
+.tm-sub-hero-stats small { color: var(--ink-mute); font-size: 12px; margin-bottom: 5px; }
+.tm-sub-hero-stats b { font-size: 15px; }
+.tm-sub-connect > p { line-height: 1.45; }
+.tm-connect-meta {
+  padding: 13px 15px;
+  border-radius: 14px;
+  background: rgba(255,255,255,.045);
+}
+.tm-connect-meta strong,
+.tm-connect-meta small { display: block; }
+.tm-connect-meta strong { font-size: 14px; }
+.tm-connect-meta small { margin-top: 5px; color: var(--ink-soft); line-height: 1.4; }
+.tm-connect-status {
+  padding: 14px 16px;
+  margin: 2px 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tm-connect-status strong { font-size: 17px; }
+.tm-connect-status small { color: var(--ink-soft); font-size: 12px; }
+.tm-connect-section { margin: 18px 0 22px; }
+.tm-connect-heading { margin-bottom: 12px; align-items: baseline; }
+.tm-connect-heading h2 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
+.tm-connect-platform-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.tm-connect-platform,
+.tm-connect-client {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 13px 12px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  color: #fff;
+  background: rgba(255,255,255,.045);
+  text-align: left;
+  cursor: pointer;
+}
+.tm-connect-platform svg { width: 21px; height: 21px; fill: currentColor; flex: none; }
+.tm-connect-platform span { font-size: 14px; font-weight: 700; }
+.tm-connect-platform.active,
+.tm-connect-client.active {
+  border-color: var(--cyan);
+  background: rgba(70, 228, 255, .10);
+  box-shadow: inset 0 0 0 1px rgba(70,228,255,.12);
+}
+.tm-connect-client-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+.tm-connect-client img { width: 35px; height: 35px; border-radius: 10px; object-fit: cover; flex: none; }
+.tm-connect-client span { min-width: 0; }
+.tm-connect-client strong,
+.tm-connect-client small { display: block; }
+.tm-connect-client strong { font-size: 14px; }
+.tm-connect-client small { margin-top: 3px; color: var(--ink-soft); font-size: 11px; }
+.tm-connect-download {
+  display: block;
+  margin: 12px 2px 0;
+  color: var(--cyan);
+  font-weight: 700;
+  font-size: 14px;
+  text-decoration: none;
+}
+.tm-connect-download span { float: right; }
+.tm-connect-main-card { padding: 17px; }
+.tm-connect-main-card .tm-lead { line-height: 1.45; margin: 0 0 14px; }
+.tm-connect-open { margin-top: 2px; }
+.tm-connect-qr-card {
+  padding: 14px;
+  display: grid;
+  grid-template-columns: minmax(112px, 42%) 1fr;
+  align-items: center;
+  gap: 14px;
+}
+.tm-connect-qr-wrap,
+.tm-connect-qr-placeholder {
+  min-height: 116px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 13px;
+  background: #fff;
+  padding: 7px;
+  overflow: hidden;
+}
+.tm-connect-qr-wrap svg { width: 100%; height: auto; max-width: 180px; }
+.tm-connect-qr-placeholder { color: #667; font-size: 11px; text-align: center; }
+.tm-connect-qr-copy strong,
+.tm-connect-qr-copy small { display: block; }
+.tm-connect-qr-copy strong { font-size: 14px; }
+.tm-connect-qr-copy small { margin: 5px 0 12px; color: var(--ink-soft); font-size: 12px; line-height: 1.4; }
+.tm-connect-qr-copy .tm-button { min-height: 40px; padding: 9px 10px; font-size: 13px; }
+.tm-connect-finish { margin: 12px 0 36px; }
+.tm-connect-finish .tm-button { width: 100%; }
+@media (max-width: 359px) {
+  .tm-connect-qr-card { grid-template-columns: 1fr; }
+  .tm-connect-qr-wrap, .tm-connect-qr-placeholder { min-height: 150px; }
+}

@@ -551,16 +551,38 @@
     const method = state.paymentMethodData || {};
     const renewal = state.renewal || {};
     const cardLabel = method.payment_method_title
-      ? method.payment_method_title.replace(/^(\S+)\s+(\d{4})\s*(\d{2})\s*(\d{2})?$/, "•••• $2")
+      ? method.payment_method_title.replace(/^(\\S+)\\s+(\\d{4})\\s*(\\d{2})\\s*(\\d{2})?$/, "•••• $2")
       : "Карта не привязана";
+    const connectionUrl = state.connection && state.connection.subscription_url;
+    const planTitle = sub.status === "trial"
+      ? "Пробный доступ"
+      : (isActive ? (sub.plan_name || "Подписка активна") : "Подписка не активна");
+    const renewalCard = renewal.auto_renew
+      ? '<div class="tm-connect-meta"><strong>Автопродление включено</strong><small>Следующее списание будет по сохранённому способу оплаты.</small></div>'
+      : '<div class="tm-connect-meta"><strong>Автопродление выключено</strong><small>Новых автоматических списаний нет.</small></div>';
     return page("Подписка",
-      '<section class="tm-sub-section"><h2>Текущий план</h2>' +
-      '<strong class="tm-current-plan">' +
-      esc(sub.status === "trial" ? "Пробная версия " + (days === null ? "" : days + " " + plural(days, "день", "дня", "дней")) :
-        (isActive ? (sub.plan_name || "Подписка активна") : "Подписка не активна")) + "</strong>" +
-      (isActive ? '<p>Переход на тариф <em>' + esc(shortDate(sub.expires_at_unix)) + "</em></p>" : "<p>Подписка не активна</p>") +
+      '<section class="tm-sub-hero">' +
+      '<div class="tm-sub-hero-top"><span class="tm-sub-eyebrow">' + (isActive ? "ДОСТУП АКТИВЕН" : "НЕТ АКТИВНОЙ ПОДПИСКИ") + '</span>' +
+      '<span class="tm-sub-status' + (isActive ? " active" : "") + '">' + (isActive ? "Активна" : "Не активна") + "</span></div>" +
+      '<strong class="tm-sub-hero-title">' + esc(planTitle) + "</strong>" +
+      '<div class="tm-sub-hero-stats">' +
+      '<div><small>Осталось</small><b>' + (isActive && days !== null ? esc(days + " " + plural(days, "день", "дня", "дней")) : "—") + "</b></div>" +
+      '<div><small>Действует до</small><b>' + (isActive ? esc(shortDate(sub.expires_at_unix)) : "—") + "</b></div>" +
+      "</div>" +
+      "</section>" +
+      (isActive
+        ? '<section class="tm-sub-section tm-sub-connect"><h2>Подключение</h2>' +
+          '<p>Ссылка подписки подходит для Happ, INCY и других совместимых VPN-клиентов.</p>' +
+          (connectionUrl
+            ? linkField(connectionUrl, "Скопировать ссылку подписки")
+            : '<button class="tm-link-field" data-action="connect"><span>Получить ссылку подключения</span><span class="tm-copy-glyph">↗</span></button>') +
+          '<button class="tm-button tm-button-white tm-section-gap" data-action="connect">Настроить подключение</button>' +
+          "</section>"
+        : '<section class="tm-sub-section"><button class="tm-button tm-button-white" data-action="plans">Выбрать подписку</button></section>') +
+      '<div class="tm-dashed"></div>' +
+      '<section class="tm-sub-section"><h2>Тариф</h2>' +
       '<button class="tm-row" data-action="plans"><span class="tm-row-icon">◉</span>' +
-      '<span class="tm-row-copy"><strong>Сменить план</strong></span><span class="tm-arrow">›</span></button>' +
+      '<span class="tm-row-copy"><strong>Изменить тариф</strong><small>Срок и количество устройств</small></span><span class="tm-arrow">›</span></button>' +
       "</section>" +
       '<div class="tm-dashed"></div>' +
       '<section class="tm-sub-section"><h2>Способ оплаты</h2>' +
@@ -569,19 +591,23 @@
       '<span class="tm-row-copy"><strong>Изменить карту</strong></span><span class="tm-arrow">›</span></button>' +
       "</section>" +
       '<div class="tm-dashed"></div>' +
+      '<section class="tm-sub-section"><h2>Автопродление</h2>' +
+      renewalCard +
+      (renewal.auto_renew
+        ? '<button class="tm-button tm-button-glass tm-section-gap" data-action="cancel-renewal">Отключить автопродление</button>'
+        : renewal.can_enable
+          ? '<button class="tm-button tm-button-glass tm-section-gap" data-action="enable-renewal">Включить автопродление</button>'
+          : "") +
+      "</section>" +
+      '<div class="tm-dashed"></div>' +
       '<section class="tm-sub-section"><h2>Резервный вход</h2>' +
       '<button class="tm-row" data-action="backup"><span class="tm-row-icon">🔑</span>' +
-      '<span class="tm-row-copy"><strong>Резервный вход</strong></span><span class="tm-arrow">›</span></button>' +
-      "</section>" +
-      (renewal.auto_renew
-        ? '<div class="tm-dashed"></div><button class="tm-button tm-button-glass" data-action="cancel-renewal">Отменить подписку</button>'
-        : renewal.can_enable
-          ? '<div class="tm-dashed"></div><button class="tm-button tm-button-glass" data-action="enable-renewal">Включить автопродление</button>'
-          : '<div class="tm-dashed"></div><button class="tm-button tm-button-glass" data-action="cancel-renewal">Отменить подписку</button>')
+      '<span class="tm-row-copy"><strong>Резервный вход</strong><small>Дополнительный способ восстановления доступа</small></span><span class="tm-arrow">›</span></button>' +
+      "</section>"
     );
   }
 
-  function cardSheet() {
+    function cardSheet() {
     const method = state.paymentMethodData || {};
     const hasCard = !!method.has_payment_method;
     const amount = Number(method.card_verify_amount_rub) || 10;
@@ -652,20 +678,70 @@
   // ----------------------------------------------------- connect workflow
 
   function connectScreen() {
-    const rows = PLATFORMS.map(p =>
-      '<button class="tm-platform" data-action="platform" data-platform="' + p.id + '">' +
-      ICONS[p.icon] + "<div><strong>" + esc(p.name) + "</strong><small>" + esc(p.sub) + "</small></div><b>›</b></button>").join("");
-    const url = state.connection && state.connection.subscription_url;
-    return page("Выбери устройство",
-      '<div class="tm-platform-list">' + rows + "</div>" +
-      '<div class="tm-dashed"></div>' +
-      linkField(url) +
-      '<p class="tm-center-note">Или нажми на поле, чтобы скопировать ссылку подписки</p>' +
-      '<p class="tm-center-note">Другое устройство — <a href="' + SUPPORT + '" target="_blank" rel="noopener" style="color:var(--cyan)">напиши в поддержку →</a></p>'
+    const sub = state.subscription || {};
+    const clientId = state.selectedClient === "incy" ? "incy" : "happ";
+    const platform = PLATFORMS.some(item => item.id === state.selectedPlatform)
+      ? state.selectedPlatform : "android";
+    const supportedClients = ["ios", "android"].includes(platform) ? ["happ", "incy"] : ["happ"];
+    const chosenClient = supportedClients.includes(clientId) ? clientId : "happ";
+    const client = CLIENTS[chosenClient];
+    const connection = state.connection || {};
+    const url = connection.subscription_url || "";
+    const deepLink = chosenClient === "incy" ? connection.incy_link : connection.happ_link;
+    const qr = chosenClient === "incy" ? connection.qr_incy_svg : connection.qr_svg;
+    const download = client.download[platform] || client.download.android;
+    const days = daysLeft(sub);
+    const platformTabs = PLATFORMS.map(item =>
+      '<button class="tm-connect-platform' + (item.id === platform ? " active" : "") +
+      '" data-action="connection-platform" data-platform="' + item.id + '" aria-pressed="' +
+      (item.id === platform ? "true" : "false") + '">' +
+      ICONS[item.icon] + '<span>' + esc(item.name) + "</span></button>"
+    ).join("");
+    const clientTabs = supportedClients.map(id =>
+      '<button class="tm-connect-client' + (id === chosenClient ? " active" : "") +
+      '" data-action="connection-client" data-client="' + id + '" aria-pressed="' +
+      (id === chosenClient ? "true" : "false") + '">' +
+      '<img src="' + CLIENTS[id].logo + '" alt="">' +
+      "<span><strong>" + CLIENTS[id].name + "</strong><small>" +
+      (id === chosenClient ? "Выбрано" : "Доступно") + "</small></span></button>"
+    ).join("");
+    const status = active(sub)
+      ? '<section class="tm-connect-status"><span class="tm-sub-status active">Подписка активна</span>' +
+        '<strong>' + (days === null ? "Доступ открыт" : esc(days + " " + plural(days, "день", "дня", "дней"))) + "</strong>" +
+        '<small>до ' + esc(shortDate(sub.expires_at_unix)) + "</small></section>"
+      : '<section class="tm-connect-status"><strong>Нет активной подписки</strong><small>Оформите тариф, чтобы подключить устройства.</small></section>';
+    const qrBlock = qr
+      ? '<div class="tm-connect-qr-wrap">' + qr + '</div>'
+      : '<div class="tm-connect-qr-placeholder">QR-код появится после загрузки ссылки</div>';
+    const connectAction = deepLink
+      ? '<button class="tm-button tm-button-white tm-connect-open" data-action="open-client">Открыть ' + client.name + "</button>"
+      : '<button class="tm-button tm-button-white tm-connect-open" data-action="reconnect">Подготовить подключение</button>';
+    return page("Подключение",
+      status +
+      '<section class="tm-connect-section"><div class="tm-connect-heading"><h2>Устройство</h2><small>Выберите платформу</small></div>' +
+      '<div class="tm-connect-platform-grid">' + platformTabs + "</div></section>" +
+      '<section class="tm-connect-section"><div class="tm-connect-heading"><h2>VPN-клиент</h2><small>Для выбранной системы</small></div>' +
+      '<div class="tm-connect-client-grid">' + clientTabs + "</div>" +
+      '<a class="tm-connect-download" href="' + esc(download) + '" target="_blank" rel="noopener">Скачать ' + client.name + " <span>↗</span></a>" +
+      "</section>" +
+      '<section class="tm-connect-section tm-connect-main-card"><div class="tm-connect-heading"><h2>Подключить это устройство</h2></div>' +
+      '<p class="tm-lead">Откройте ссылку в ' + client.name + '. Приложение добавит конфигурацию — останется включить VPN.</p>' +
+      connectAction +
+      '<button class="tm-button tm-button-glass tm-section-gap" data-action="connection-guide">Инструкция по шагам</button>' +
+      "</section>" +
+      '<section class="tm-connect-section"><div class="tm-connect-heading"><h2>Другое устройство</h2><small>Отсканируйте QR-код</small></div>' +
+      '<div class="tm-connect-qr-card">' + qrBlock +
+      '<div class="tm-connect-qr-copy"><strong>Перенесите подписку</strong><small>Откройте ' + client.name + ' на другом устройстве и отсканируйте код.</small>' +
+      '<button class="tm-button tm-button-glass" data-action="share-connection">Поделиться ссылкой</button></div></div>' +
+      "</section>" +
+      '<section class="tm-connect-section"><div class="tm-connect-heading"><h2>Ссылка подписки</h2><small>Для ручного импорта</small></div>' +
+      (url ? linkField(url, "Скопировать ссылку") : '<p class="tm-center-note">Загружаем ссылку подключения…</p>') +
+      '<p class="tm-center-note">Ссылка конфиденциальна. Не отправляйте её незнакомым людям.</p></section>' +
+      '<div class="tm-connect-finish"><button class="tm-button tm-button-glass" data-action="confirm-connected">Уже подключил</button></div>'
     );
   }
 
-  function clientChoiceScreen() {
+    function clientChoiceScreen() {
     const options = ["happ", "incy"].map(id =>
       '<button class="tm-choice" data-action="client" data-client="' + id + '">' +
       '<img src="' + CLIENTS[id].logo + '" alt="' + CLIENTS[id].name + '">' +
@@ -1167,6 +1243,7 @@
           break;
         case "subscription":
           go("subscription");
+          if (active(state.subscription) && !state.connectionLoaded) loadConnection();
           api("/miniapp/payment-method").then(data => {
             state.paymentMethodData = data;
             if (state.screen === "subscription") render();
@@ -1282,6 +1359,21 @@
         case "connect":
           go("connect");
           if (!state.connection) loadConnection();
+          break;
+        case "connection-platform":
+          state.selectedPlatform = el.dataset.platform;
+          if (!["ios", "android"].includes(state.selectedPlatform)) state.selectedClient = "happ";
+          render();
+          break;
+        case "connection-client":
+          state.selectedClient = el.dataset.client === "incy" ? "incy" : "happ";
+          render();
+          break;
+        case "connection-guide":
+          if (state.selectedPlatform === "windows") go("manual-link");
+          else if (state.selectedPlatform === "tv") go("install-guide");
+          else if (state.selectedPlatform === "android" && state.selectedClient === "happ") go("guide-android");
+          else go("guide-ios");
           break;
         case "platform":
           state.selectedPlatform = el.dataset.platform;
