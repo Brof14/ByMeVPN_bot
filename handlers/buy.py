@@ -113,13 +113,13 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
     )
     text = (
         "<b>Выберите срок подписки</b>\n"
-        f"{device_label} · Чем дольше срок, тем выгоднее каждый месяц.\n\n"
-        "<blockquote>Белые списки — дополнительные пакеты трафика для доступа к мобильному интернету во время ограничений и глушения сети.\n"
-        "Цены и пакеты видны всем, а покупка доступна при активной подписке ByMeVPN.</blockquote>\n\n"
+        f"До {validate_device_limit(devices)} устройств. Безлимитный трафик.\n\n"
+        "<b>Белые списки</b>\n"
+        "<blockquote>Дополнительные пакеты мобильного трафика для доступа к интернету во время ограничений. "
+        "Покупка доступна при активной подписке ByMeVPN.</blockquote>\n\n"
         "Оплачивая заказ, вы принимаете "
-        "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a>, "
-        "<a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a> "
-        "и <a href='https://telegra.ph/Soglashenie-ob-avtomaticheskom-prodlenii-podpiski-ByMeVPN-10-25'>условия автопродления</a>."
+        "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a> и "
+        "<a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a>."
     )
     if promo_binding in (1, 3, 6, 12):
         text += f"\nПромокод: тариф {promo_binding} мес."
@@ -979,48 +979,76 @@ async def _show_paid_trial_checkout(bot: Bot, callback: CallbackQuery, checkout:
     provider = str(checkout.get("provider") or "")
     url = str(checkout.get("payment_url") or "")
     if not url.startswith("https://"):
-        await send_with_photo(
-            bot, callback,
-            "<b>Оплата пробного тарифа готовится</b>\n\nНе создавайте второй счёт. Если ссылка не появится, напишите в поддержку.",
-            InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Поддержка", url=support_url("payment"))]]),
-            photo=PAYMENT,
-        )
+        text = "<b>Оплата пока не открылась</b>\n\nПопробуйте ещё раз или напишите в поддержку."
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="Поддержка", url=support_url("payment"))],
+            [InlineKeyboardButton(text="← Назад", callback_data="back_to_menu", icon_custom_emoji_id=ICON_IDS["back"])],
+        ])
+        await _edit_paid_trial_screen(bot, callback, text, keyboard)
         return
+
     if provider == "stars":
-        button, price_line, terms = "Оплатить · 10 ⭐", "Сегодня: <b>10 ⭐</b>.", "Разовая оплата. Автоматических списаний нет."
-    elif provider == "cryptobot":
-        button, price_line, terms = "Оплатить через CryptoBot · 10 ₽", "Сегодня: <b>10 ₽</b>.", "Разовая оплата. Автоматических списаний нет."
-    else:
-        button, price_line = "Оплатить · 10 ₽", "Сегодня: <b>10 ₽</b>."
-        terms = (
-            "Далее: <b>119 ₽ за 30 дней</b> при сохранении способа оплаты. Автопродление можно отключить в разделе «Подписка»."
-            if bool(checkout.get("auto_renew")) else
-            "Автопродление не подключено. Через 7 дней доступ закончится."
+        button, price_line, terms, icon = (
+            "Оплатить · 10 ⭐", "К оплате: <b>10 Stars</b>.",
+            "Разовая оплата.", ICON_IDS["stars"],
         )
+    elif provider == "cryptobot":
+        button, price_line, terms, icon = (
+            "Оплатить через CryptoBot · 10 ₽", "К оплате: <b>10 ₽</b>.",
+            "Разовая оплата.", ICON_IDS["crypto"],
+        )
+    else:
+        button, price_line, icon = (
+            "Оплатить · 10 ₽", "К оплате: <b>10 ₽</b>.", ICON_IDS["card"],
+        )
+        terms = (
+            "Далее — <b>119 ₽ за 30 дней</b> при сохранении способа оплаты. "
+            "Автопродление можно отключить в разделе «Подписка»."
+            if bool(checkout.get("auto_renew")) else
+            "После 7 дней доступ закончится. Следующего списания не будет."
+        )
+
     text = (
-        "<b>Пробный тариф · 7 дней</b>\n"
-        "<blockquote>Срок: 7 дней\nУстройства: до 2</blockquote>"
+        "<b>Пробный доступ на 7 дней</b>\n"
+        "<blockquote>До 2 устройств · безлимитный трафик</blockquote>\n"
         f"{price_line}\n\n{terms}\n\n"
-        "После подтверждения платежа доступ активируется автоматически."
+        "После оплаты подписка активируется автоматически."
     )
-    rows = [[InlineKeyboardButton(text=button, url=url, style="primary", icon_custom_emoji_id=ICON_IDS["card"])]]
-    if provider == "yookassa" and bool(checkout.get("auto_renew")):
-        rows.append([InlineKeyboardButton(text="Условия автопродления", url="https://telegra.ph/Soglashenie-ob-avtomaticheskom-prodlenii-podpiski-ByMeVPN-10-25")])
-    await send_with_photo(bot, callback, text, InlineKeyboardMarkup(inline_keyboard=rows), photo=PAYMENT)
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=button, url=url, style="primary", icon_custom_emoji_id=icon)],
+        [InlineKeyboardButton(text="← Назад", callback_data="back_to_menu", icon_custom_emoji_id=ICON_IDS["back"])],
+    ])
+    await _edit_paid_trial_screen(bot, callback, text, keyboard)
+
+
+async def _edit_paid_trial_screen(bot: Bot, callback: CallbackQuery, text: str, markup) -> None:
+    """Replace the provider picker in place, keeping the payment link on one screen."""
+    message = callback.message
+    if message is not None:
+        if getattr(message, "photo", None):
+            editor = getattr(message, "edit_caption", None)
+        else:
+            editor = getattr(message, "edit_text", None)
+        if callable(editor):
+            try:
+                await editor(text, reply_markup=markup, parse_mode="HTML")
+                return
+            except Exception:
+                logger.debug("Could not edit paid trial screen in place", exc_info=True)
+    await send_with_photo(bot, callback, text, markup, photo=PAYMENT)
 
 
 async def _show_paid_trial_methods(bot: Bot, callback: CallbackQuery) -> None:
     text = (
-        "<b>Пробный тариф · 7 дней за 10 ₽</b>\n"
-        "<blockquote>7 дней доступа\nДо 2 устройств\nБезлимитный трафик</blockquote>"
-        "Выберите способ оплаты.\n\n"
-        "<b>ЮKassa</b> — может подключить автопродление: 119 ₽ за следующие 30 дней, если способ оплаты поддерживает сохранение.\n"
-        "<b>Stars и CryptoBot</b> — разовая оплата без автопродления."
+        "<b>7 дней за 10 ₽</b>\n"
+        "До 2 устройств · безлимитный трафик.\n\n"
+        "Выберите способ оплаты."
     )
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="ЮKassa · 10 ₽", callback_data="paid_trial_provider:yookassa", style="primary", icon_custom_emoji_id=ICON_IDS["card"])],
-        [InlineKeyboardButton(text="Telegram Stars · 10 ⭐", callback_data="paid_trial_provider:stars")],
-        [InlineKeyboardButton(text="CryptoBot · 10 ₽", callback_data="paid_trial_provider:cryptobot")],
+        [InlineKeyboardButton(text="Telegram Stars · 10 ⭐", callback_data="paid_trial_provider:stars", icon_custom_emoji_id=ICON_IDS["stars"])],
+        [InlineKeyboardButton(text="CryptoBot · 10 ₽", callback_data="paid_trial_provider:cryptobot", icon_custom_emoji_id=ICON_IDS["crypto"])],
+        [InlineKeyboardButton(text="← Назад", callback_data="back_to_menu", icon_custom_emoji_id=ICON_IDS["back"])],
     ])
     await send_with_photo(bot, callback, text, keyboard, photo=PAYMENT)
 
