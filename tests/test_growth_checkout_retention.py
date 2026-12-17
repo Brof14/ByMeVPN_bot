@@ -40,7 +40,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         )
         intro = _tariff_intro(10, renewal=True)
         self.assertIn("<b>Выберите срок подписки</b>", intro)
-        self.assertIn("Чем дольше срок", intro)
+        self.assertIn("Чем дольше срок, тем ниже цена за месяц.", intro)
         self.assertNotIn("3+1", intro)
         self.assertEqual(len(kb.inline_keyboard), 6)
 
@@ -159,7 +159,7 @@ class RetentionQualityTests(unittest.IsolatedAsyncioTestCase):
             patch("notifications._get_active_autorenew", new=AsyncMock(return_value=None)),
         ):
             self.assertTrue(await _send_winback_notification(bot, item))
-        self.assertIn("Вернуться", bot.send_message.await_args.args[1])
+        self.assertIn("<b>Вернуться к ByMeVPN?</b>", bot.send_message.await_args.args[1])
         actions = [b.callback_data for row in bot.send_message.await_args.kwargs["reply_markup"].inline_keyboard for b in row]
         self.assertIn("marketing_optout", actions)
         self.assertIn("key_renew:4", actions)
