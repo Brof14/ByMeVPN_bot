@@ -91,13 +91,14 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
     def test_renewal_intro_is_one_instruction(self):
         intro = _tariff_intro(10, renewal=True)
         self.assertIn("<b>Выберите срок подписки</b>", intro)
-        self.assertIn("10 устройств · Чем дольше срок, тем выгоднее каждый месяц.", intro)
+        self.assertIn("До 10 устройств. Безлимитный трафик.", intro)
+        self.assertIn("<b>Белые списки</b>", intro)
         self.assertIn("<blockquote>", intro)
-        self.assertIn("Белые списки — дополнительные пакеты трафика", intro)
+        self.assertIn("Дополнительные пакеты мобильного трафика", intro)
         self.assertIn("покупка доступна при активной подписке ByMeVPN", intro)
         self.assertIn(">оферту</a>", intro)
         self.assertIn(">политику конфиденциальности</a>", intro)
-        self.assertIn(">условия автопродления</a>", intro)
+        self.assertNotIn("условия автопродления", intro)
 
     def test_full_checkout_discloses_recurring_charge_and_documents(self):
         for months in (1, 3, 6, 12):
