@@ -972,7 +972,7 @@ async def _edit_checkout_message(bot: Bot, callback: CallbackQuery, text: str, m
 # ---------------------------------------------------------------------------
 
 
-async async def _show_paid_trial_checkout(bot: Bot, callback: CallbackQuery, checkout: dict) -> None:
+async def _show_paid_trial_checkout(bot: Bot, callback: CallbackQuery, checkout: dict) -> None:
     provider = str(checkout.get("provider") or "")
     url = str(checkout.get("payment_url") or "")
     if not url.startswith("https://"):

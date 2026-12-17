@@ -25,6 +25,44 @@ logger = logging.getLogger(__name__)
 def referral_share_url(link: str) -> str:
     """One consistent, editable friend-to-friend invitation everywhere."""
     text = (
+        "Попробуй ByMeVPN — VPN для телефона и компьютера.\n"
+        f"Пробный тариф: 7 дней за 10 ₽.\n"
+        f"Если впервые запустишь бота по моей ссылке, мне начислят +{REFERRAL_SIGNUP_BONUS_DAYS} дней "
+        "и 50% от твоей первой оплаты в рублях."
+    )
+    return f"https://t.me/share/url?url={quote_plus(link)}&text={quote_plus(text)}"
+
+
+def partner_main_kb(link: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Пригласить друга", url=referral_share_url(link), style="primary")],
+        [InlineKeyboardButton(text="Скопировать ссылку", copy_text={"text": link})],
+        [InlineKeyboardButton(text="Баланс и выплаты", callback_data="partner_withdraw")],
+        [InlineKeyboardButton(text="← Назад", callback_data="free_vpn")],
+    ])
+
+
+@router.callback_query(F.data == "partner")
+async def cb_partner(callback: CallbackQuery, bot: Bot):
+    await safe_answer(callback)
+    user_id = callback.from_user.id
+    bot_info = await get_cached_bot_info(bot)
+    link = f"https://t.me/{bot_info.username}?start={user_id}"
+    from referral_system_new import retry_pending_signup_bonuses
+    pending_rewards = await retry_pending_signup_bonuses(bot, user_id)
+    stats = await get_referral_stats_enhanced(user_id)
+
+    registrations = int(stats.get("total_registrations", 0))
+    paid_referrals = int(stats.get("paid_clients", 0))
+    balance_rub = int(stats.get("balance_rub", 0) or 0)
+
+    notes = []
+    if balance_rub < 0:
+        notes.append("После возврата ранее начисленное вознаграждение было скорректировано. Новые начисления сначала учтут эту сумму.")
+    if pending_rewards:
+        notes.append(f"Начисление бонуса за {pending_rewards} приглашённого проверяется.")
+    notes_block = ("\n\n" + "\n".join(notes)) if notes else ""
+    text = (
         "<b>Партнёрская программа</b>\n"
         "Приглашайте друзей — получайте дни VPN и деньги на баланс.\n\n"
         "<blockquote>"
