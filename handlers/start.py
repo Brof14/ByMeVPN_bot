@@ -697,6 +697,7 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "<b>ByMeVPN — VPN-подписка в Telegram</b>\n"
+        "Быстрый VPN для телефона и компьютера — подписка, которая полностью живёт в Telegram.\n"
         "Оформление, оплата и управление доступом — прямо в боте.\n\n"
         "<blockquote>Безлимитный трафик\n"
         "До 2 устройств в одной подписке — лимит можно увеличить\n"
@@ -704,7 +705,7 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
         "<b>Скорость. Анонимность. Честность.</b>\n\n"
         "Подключайтесь через приложение ByMeVPN на Android и Windows или через Happ и INCY "
         "на других устройствах.\n\n"
-        "Для новых аккаунтов: 7 дней за 10 ₽. При оплате через ЮKassa можно подключить "
+        "Пробный тариф: 7 дней за 10 ₽ для новых аккаунтов. При оплате через ЮKassa можно подключить "
         "автопродление — 119 ₽ за следующие 30 дней. Его можно отключить в любой момент."
     )
     from aiogram.types import InlineKeyboardMarkup
@@ -842,7 +843,7 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
         channel_state = "Не активен"
     elif channel_status == "reserved":
         reward_rows = []
-        channel_title = "Подписка подтверждена. 15 дней появятся автоматически."
+        channel_title = "Начисление проверяется. 15 дней появятся автоматически."
         channel_state = "Начисляем"
     else:
         reward_rows = [[
