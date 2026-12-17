@@ -312,6 +312,7 @@ def build_whitelist_checkout_url(
     provider: str,
     *,
     order_ref: str | None = None,
+    return_path: str = "",
     now: int | None = None,
 ) -> str:
     """Create an encrypted, short-lived one-click redirect to a white-list invoice."""
@@ -322,9 +323,10 @@ def build_whitelist_checkout_url(
     reference = str(order_ref or secrets.token_urlsafe(18)).strip()
     if not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", reference):
         raise ValueError("invalid white-list order reference")
+    path = _safe_return_path(return_path)
     issued = int(now if now is not None else time.time())
     ticket = _build_signed_checkout_ticket({
-        "uid": uid, "gb": gb, "provider": method, "ref": reference,
+        "uid": uid, "gb": gb, "provider": method, "ref": reference, "rp": path,
         "iat": issued, "exp": issued + WHITELIST_CHECKOUT_TTL_SECONDS,
     }, aad=b"bymevpn-whitelist-checkout-v1")
     return f"{_connect_public_origin()}/whitelist/checkout?ticket={quote(ticket, safe='')}"
@@ -341,6 +343,7 @@ def read_whitelist_checkout_ticket(ticket: str, *, now: int | None = None) -> di
         gb = int(value["gb"])
         provider = str(value["provider"])
         reference = str(value["ref"])
+        path = _safe_return_path(str(value.get("rp") or ""))
     except (KeyError, TypeError, ValueError):
         raise ValueError("invalid checkout ticket") from None
     if (
@@ -349,7 +352,10 @@ def read_whitelist_checkout_ticket(ticket: str, *, now: int | None = None) -> di
         or not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", reference)
     ):
         raise ValueError("invalid checkout ticket")
-    return {"user_id": uid, "package_gb": gb, "provider": provider, "order_ref": reference}
+    return {
+        "user_id": uid, "package_gb": gb, "provider": provider,
+        "order_ref": reference, "return_path": path,
+    }
 
 
 def _safe_return_path(value: str) -> str:
@@ -738,8 +744,11 @@ def render_connection_choice_page(
                 continue
             url = str(entry.get("url") or "")
             label = str(entry.get("label") or "")[:24]
+            provider = str(entry.get("provider") or "").strip().lower()
+            if provider not in _VALID_CHECKOUT_PROVIDERS:
+                provider = ""
             if url.startswith("https://") and label:
-                urls.append({"label": label, "url": url})
+                urls.append({"provider": provider, "label": label, "url": url})
         if urls:
             links_by_gb[gb] = urls
     whitelist_packages = [

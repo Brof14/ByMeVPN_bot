@@ -225,6 +225,8 @@ async def create_checkout_invoice(
     package_gb: int,
     provider: str,
     order_ref: str,
+    *,
+    return_url: str = "",
 ) -> dict:
     """Create or recover one owner-bound payment invoice for a website checkout ticket.
 
@@ -317,6 +319,7 @@ async def create_checkout_invoice(
                 idempotency_key=stable_key,
                 return_payment_details=True,
                 save_payment_method=False,
+                return_url=return_url or None,
             )
             if not isinstance(created, dict):
                 raise RuntimeError("YooKassa invoice was not returned")

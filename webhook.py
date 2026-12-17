@@ -487,9 +487,11 @@ async def connection_choice_page(request: Request, ticket: str = "", u: int = 0,
                         ):
                             try:
                                 providers.append({
+                                    "provider": provider,
                                     "label": label,
                                     "url": build_whitelist_checkout_url(
                                         resolved_user_id, int(package_gb), provider,
+                                        return_path=return_path,
                                     ),
                                 })
                             except Exception:
@@ -712,7 +714,10 @@ async def connect_device_delete(request: Request):
 async def website_whitelist_checkout(request: Request, ticket: str = ""):
     """Verify a signed package ticket, create/reuse its invoice, then redirect to payment."""
     from fastapi.responses import HTMLResponse, RedirectResponse
-    from app_links import APP_LOGIN_CONTENT_SECURITY_POLICY, read_whitelist_checkout_ticket
+    from app_links import (
+        APP_LOGIN_CONTENT_SECURITY_POLICY, _connect_public_origin,
+        read_whitelist_checkout_ticket,
+    )
 
     headers = {
         "Cache-Control": "no-store, max-age=0",
@@ -721,9 +726,17 @@ async def website_whitelist_checkout(request: Request, ticket: str = ""):
         "X-Content-Type-Options": "nosniff",
         "Content-Security-Policy": APP_LOGIN_CONTENT_SECURITY_POLICY,
     }
+    back_path = ""
     try:
         checkout = read_whitelist_checkout_ticket(ticket)
         user_id = int(checkout["user_id"])
+        back_path = str(checkout.get("return_path") or "")
+        return_url = ""
+        if back_path:
+            try:
+                return_url = _connect_public_origin() + back_path
+            except RuntimeError:
+                return_url = ""
         import database
         if await database.is_account_tombstoned(user_id):
             raise ValueError("account_closed")
@@ -748,6 +761,7 @@ async def website_whitelist_checkout(request: Request, ticket: str = ""):
             int(checkout["package_gb"]),
             str(checkout["provider"]),
             str(checkout["order_ref"]),
+            return_url=return_url,
         )
         url = str((invoice or {}).get("payment_url") or "")
         if not url.startswith("https://"):
@@ -765,13 +779,16 @@ async def website_whitelist_checkout(request: Request, ticket: str = ""):
         logger.exception("Website white-list invoice could not be prepared")
         title, message = "Не удалось открыть оплату", "Обновите страницу подключения и попробуйте ещё раз. Повторный счёт по уже сохранённому заказу не создаётся."
         status = 503
+    back_label = "Вернуться на страницу подключения" if back_path else "Вернуться к ByMeVPN"
+    back_href = back_path or "https://t.me/ByMeVPNbot?start=web_traffic"
+    from html import escape as html_escape
     page = (
         "<!doctype html><html lang='ru'><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width,initial-scale=1'>"
         f"<title>{title} · ByMeVPN</title>"
         "<body style='margin:0;padding:32px;background:#081522;color:#f4f8fc;font:16px/1.5 system-ui'>"
         f"<main style='max-width:440px;margin:auto'><h1>{title}</h1><p>{message}</p>"
-        "<a style='color:#75c8ef' href='https://t.me/ByMeVPNbot?start=web_traffic'>Вернуться к ByMeVPN</a></main></body></html>"
+        f"<a style='color:#75c8ef' href='{html_escape(back_href, quote=True)}'>{back_label}</a></main></body></html>"
     )
     return HTMLResponse(page, status_code=status, headers=headers)
 

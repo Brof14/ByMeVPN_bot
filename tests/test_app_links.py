@@ -58,6 +58,7 @@ class TestAppLinkBuilders(unittest.TestCase):
                 "package_gb": 50,
                 "provider": "cryptobot",
                 "order_ref": "order_ref_0123456789",
+                "return_path": "",
             })
             self.assertNotIn("order_ref_0123456789", white_url)
             with self.assertRaisesRegex(ValueError, "expired"):
@@ -165,8 +166,8 @@ class TestAppOpenPage(unittest.TestCase):
             "https://sub.example/private-profile",
             expires_at=1_900_000_000,
         )
-        self.assertIn("ВТОРОЕ УСТРОЙСТВО", page)
-        self.assertIn("Подключите ещё одно устройство", page)
+        self.assertIn("Другое устройство", page)
+        self.assertIn("Как подключить второй телефон?", page)
         self.assertIn('class="qr-image"', page)
         self.assertIn("<svg", page)
         self.assertIn('class="qr-logo"', page)
@@ -225,8 +226,14 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertIn('id="page-devices"', page)
         self.assertNotIn('id="page-profile"', page)
         self.assertIn('class="tabs"', page)
-        self.assertIn("До Нового года", page)
-        self.assertIn("ВТОРОЕ УСТРОЙСТВО", page)
+        self.assertIn('class="garland garland-side left"', page)
+        self.assertIn('class="garland garland-side right"', page)
+        self.assertIn('class="garland garland-drape"', page)
+        self.assertIn("requestAnimationFrame(tick)", page)
+        self.assertIn("Другое устройство", page)
+        self.assertNotIn("ЗИМА", page)
+        self.assertNotIn("snowbank", page)
+        self.assertNotIn("Подключить вручную", page)
         self.assertIn('src="/app/assets/bymevpn-logo.png?v=20261217"', page)
         self.assertIn("QR-код", page)
         self.assertIn("Подключить VPN", page)
