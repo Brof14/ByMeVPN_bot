@@ -189,14 +189,14 @@ class PermanentLinkTests(unittest.TestCase):
 class CheckoutPreferenceTests(unittest.IsolatedAsyncioTestCase):
     def _checkout(self, enabled):
         return {
-            "months": 1, "days": 30, "devices": 2, "price_rub": 89,
+            "months": 1, "days": 30, "devices": 2, "price_rub": 119,
             "autorenew_enabled": enabled,
         }
 
     def test_auto_renew_is_default_and_checkout_has_no_toggle_button(self):
         text = _checkout_confirmation_text(self._checkout(True))
-        self.assertIn("Автопродление подключится при оплате через ЮKassa: 89 ₽ каждые 30 дней", text)
+        self.assertIn("Автопродление подключится при оплате через ЮKassa: 119 ₽ каждые 30 дней", text)
         self.assertIn("Отключить можно в любой момент", text)
         self.assertNotIn("Автопродление выключено.", text)
-        callbacks = [button.callback_data for row in payment_kb(89, 30).inline_keyboard for button in row]
+        callbacks = [button.callback_data for row in payment_kb(119, 30).inline_keyboard for button in row]
         self.assertNotIn("checkout_autorenew_toggle", callbacks)

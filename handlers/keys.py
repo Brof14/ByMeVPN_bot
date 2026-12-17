@@ -48,7 +48,7 @@ async def cmd_keys(message: Message, bot: Bot):
     if not keys:
         await send_with_photo(bot, message,
             "<b>У вас пока нет подписки</b>\n\n"
-            "Оформите подписку или получите дополнительные дни за приглашение друга и публикацию в канале.",
+            "Оформите подписку или получите бонусные дни за приглашение друга и публикацию в канале.",
             back_to_menu(),
             photo=KEY,
         )
@@ -139,7 +139,7 @@ async def cb_my_keys(callback: CallbackQuery, bot: Bot):
                         buttons.append([InlineKeyboardButton(text="Подключить VPN", url=connect_url)])
                 buttons.extend([
                     [InlineKeyboardButton(text="Восстановить данные · поддержка", url=support_url())],
-                    [InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn")],
+                    [InlineKeyboardButton(text="Бонусные дни", callback_data="free_vpn")],
                     [InlineKeyboardButton(text="← Главное меню", callback_data="back_to_menu")],
                 ])
                 await send_with_photo(
@@ -163,11 +163,11 @@ async def cb_my_keys(callback: CallbackQuery, bot: Bot):
         else:
             text = (
                 "<b>Подписка не активна</b>\n\n"
-                "Выберите тариф или получите бесплатные дни в разделе «Бесплатные дни»."
+                "Выберите тариф или загляните в раздел «Бонусные дни»."
             )
             keyboard = InlineKeyboardMarkup(inline_keyboard=[
                 [InlineKeyboardButton(text="Тарифы", callback_data="buy_vpn")],
-                [InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn")],
+                [InlineKeyboardButton(text="Бонусные дни", callback_data="free_vpn")],
                 [InlineKeyboardButton(text="← Главное меню", callback_data="back_to_menu")],
             ])
         await send_with_photo(bot, callback, text, keyboard, photo=KEY)
@@ -988,7 +988,7 @@ async def cb_autorenew_unbind_confirm(callback: CallbackQuery, bot: Bot):
             "Автопродление можно подключить снова при следующей оплате через ЮKassa."
         )
     kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="← К ключу", callback_data=f"key_info:{key_id}")],
+        [InlineKeyboardButton(text="← К подписке", callback_data=f"key_info:{key_id}")],
     ])
     await send_or_edit(bot, callback, text, kb, photo=AUTO_RENEWAL)
 
@@ -1031,7 +1031,7 @@ async def cb_autorenew_enable(callback: CallbackQuery, bot: Bot):
             "Способ оплаты недоступен. Выберите тариф: автопродление включится, если ЮKassa сохранит способ оплаты."
         )
     kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="← К ключу", callback_data=f"key_info:{key_id}")],
+        [InlineKeyboardButton(text="← К подписке", callback_data=f"key_info:{key_id}")],
     ])
     await send_or_edit(bot, callback, text, kb, photo=AUTO_RENEWAL)
 
@@ -1249,7 +1249,7 @@ async def cb_key_delete(callback: CallbackQuery, bot: Bot):
         await safe_answer(callback, "Подписка не найдена.", alert=True)
         return
 
-    remark = escape(k.get("remark") or f"Ключ #{key_id}")
+    remark = escape(k.get("remark") or f"Подписка #{key_id}")
     active = int(k.get("expiry") or 0) > int(time.time())
     until = f" до <b>{fmt_date(k['expiry'])}</b>" if active else ""
     text = (
@@ -1301,7 +1301,7 @@ async def cb_key_delete_confirm(callback: CallbackQuery, bot: Bot):
         await safe_answer(callback, "Подписка не найдена.", alert=True)
         return
 
-    remark = escape(k.get("remark") or f"Ключ #{key_id}")
+    remark = escape(k.get("remark") or f"Подписка #{key_id}")
     user_id = callback.from_user.id
 
     async def _delete_under_account_lease():
@@ -1309,7 +1309,7 @@ async def cb_key_delete_confirm(callback: CallbackQuery, bot: Bot):
         # provisioning. Do not use a key loaded before the lease was taken.
         current = await get_key_by_id(key_id)
         if not current or current["user_id"] != user_id:
-            await callback.message.answer("Ключ уже удалён или недоступен.")
+            await callback.message.answer("Подписка уже удалена или недоступна.")
             return
 
         # A partially completed three-day trial may have a persisted key while
@@ -1344,7 +1344,7 @@ async def cb_key_delete_confirm(callback: CallbackQuery, bot: Bot):
             cancelled = await cancel_auto_renew(user_id, key_id)
             if not cancelled.get("cancelled"):
                 await callback.message.answer(
-                    "⚠️ Не удалось отключить автопродление. Ключ не удалён; попробуйте ещё раз или напишите в поддержку."
+                    "⚠️ Не удалось отключить автопродление. Подписка не удалена; попробуйте ещё раз или напишите в поддержку."
                 )
                 return
 
@@ -1390,16 +1390,16 @@ async def cb_key_delete_confirm(callback: CallbackQuery, bot: Bot):
         if not keys:
             await send_with_photo(
                 bot, callback,
-                f"Ключ «{remark}» удалён. Подключение по нему отключено.",
+                f"Подписка «{remark}» удалена. Доступ по ней отключён.",
                 back_to_menu(),
                 photo=KEY,
             )
         elif len(keys) == 1:
             text, keyboard = await _key_info_content(user_id, keys[0])
-            await send_or_edit(bot, callback, f"Ключ «{remark}» удалён.\n\n{text}", keyboard, photo=KEY)
+            await send_or_edit(bot, callback, f"Подписка «{remark}» удалена.\n\n{text}", keyboard, photo=KEY)
         else:
             text = (
-                f"Ключ «{remark}» удалён.\n\n"
+                f"Подписка «{remark}» удалена.\n\n"
                 "Остальные подписки и подключения работают как прежде. Выберите нужную подписку ниже."
             )
             now = int(time.time())

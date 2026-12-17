@@ -74,10 +74,11 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         query = parse_qs(urlsplit(button.url).query)
         self.assertEqual(query["url"], [link])
         share_text = query["text"][0]
-        self.assertIn("3 дня бесплатно", share_text)
-        self.assertIn("без оплаты и привязки карты", share_text)
-        self.assertIn("мне начислят +5 дней", share_text)
-        self.assertIn("За первую успешную оплату твоей подписки в рублях мне начислят 50% от суммы.", share_text)
+        self.assertIn("Пробный тариф: 7 дней за 10 ₽", share_text)
+        self.assertIn("Если впервые запустишь бота по моей ссылке, мне начислят +5 дней", share_text)
+        self.assertIn("50% от твоей первой оплаты в рублях", share_text)
+        self.assertNotIn("3 дня бесплатно", share_text)
+        self.assertNotIn("без оплаты и привязки карты", share_text)
         self.assertNotIn("тебе начислят +5 дней", share_text)
         self.assertNotIn("5352436388", share_text)
         self.assertIn("partner_withdraw", callbacks(partner_main_kb(link)))
@@ -127,11 +128,12 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
         ):
             await _send_main_menu(object(), SimpleNamespace(), 123, "User")
-        self.assertIn("trial_free", callbacks(send.await_args.args[3]))
+        self.assertIn("paid_trial", callbacks(send.await_args.args[3]))
         welcome = send.await_args.args[2]
         self.assertIn("VPN для телефона и компьютера", welcome)
-        self.assertIn("Нажмите «Начать бесплатно»", welcome)
-        self.assertIn("бот отправит ссылку для подключения", welcome)
+        self.assertIn("Пробный тариф: 7 дней за 10 ₽", welcome)
+        self.assertIn("Выберите «7 дней · 10 ₽»", welcome)
+        self.assertIn("бот пришлёт ссылку для подключения", welcome)
 
     async def test_used_trial_menu_does_not_show_trial_button(self):
         from handlers.start import _send_main_menu
@@ -141,7 +143,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
         ):
             await _send_main_menu(object(), SimpleNamespace(), 123, "User")
-        self.assertNotIn("trial_free", callbacks(send.await_args.args[3]))
+        self.assertNotIn("paid_trial", callbacks(send.await_args.args[3]))
 
     async def test_panel_unavailable_fails_closed_instead_of_offering_trial(self):
         from handlers.start import _user_state
@@ -170,78 +172,6 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         ):
             self.assertEqual(await _user_state(123), "active")
 
-    async def test_stale_trial_button_with_unexpired_panel_client_does_not_reserve_claim(self):
-        from handlers.start import _start_free_trial
-        callback = SimpleNamespace(
-            from_user=SimpleNamespace(id=123),
-            message=SimpleNamespace(answer=AsyncMock()),
-        )
-        now = 1_800_000_000
-        with (
-            patch("handlers.start.safe_answer", new=AsyncMock()),
-            patch("handlers.start.has_trial_used", new=AsyncMock(return_value=False)),
-            patch("handlers.start.has_ever_had_key", new=AsyncMock(return_value=False)),
-            patch("handlers.start.get_user_keys", new=AsyncMock(return_value=[])),
-            patch("handlers.start.has_active_subscription", new=AsyncMock(return_value=False)),
-            patch("handlers.start.time.time", return_value=now),
-            patch("xui_client.get_xui_client_details", new=AsyncMock(return_value={
-                "enable": True, "expiry_time": (now + 86400) * 1000,
-            })),
-            patch("handlers.start.reserve_trial_claim", new=AsyncMock()) as reserve,
-            patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
-        ):
-            await _start_free_trial(object(), callback)
-        reserve.assert_not_awaited()
-        self.assertIn("действующий доступ", send.await_args.args[2])
-
-    async def test_repeated_trial_request_is_rejected_by_shared_usage_flag(self):
-        from handlers.start import _start_free_trial
-        callback = SimpleNamespace(
-            from_user=SimpleNamespace(id=123),
-            message=SimpleNamespace(answer=AsyncMock()),
-        )
-        with (
-            patch("handlers.start.safe_answer", new=AsyncMock()),
-            patch("handlers.start.has_trial_used", new=AsyncMock(return_value=True)),
-            patch("handlers.start.has_ever_had_key", new=AsyncMock(return_value=False)),
-            patch("handlers.start.get_user_keys", new=AsyncMock(return_value=[])),
-            patch("handlers.start.has_active_subscription", new=AsyncMock(return_value=False)),
-            patch("xui_client.get_xui_client_details", new=AsyncMock()) as panel,
-            patch("handlers.start.reserve_trial_claim", new=AsyncMock()) as reserve,
-            patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
-        ):
-            await _start_free_trial(object(), callback)
-        panel.assert_not_awaited()
-        reserve.assert_not_awaited()
-        self.assertIn("уже использован", send.await_args.args[2])
-
-    async def test_trial_unused_account_can_reuse_expired_precreated_panel_client(self):
-        from handlers.start import _start_free_trial
-        callback = SimpleNamespace(
-            from_user=SimpleNamespace(id=123),
-            message=SimpleNamespace(answer=AsyncMock()),
-        )
-        now = 1_800_000_000
-        with (
-            patch("handlers.start.safe_answer", new=AsyncMock()),
-            patch("handlers.start.has_trial_used", new=AsyncMock(return_value=False)),
-            patch("handlers.start.has_ever_had_key", new=AsyncMock(return_value=False)),
-            patch("handlers.start.get_user_keys", new=AsyncMock(return_value=[])),
-            patch("handlers.start.has_active_subscription", new=AsyncMock(return_value=False)),
-            patch("handlers.start.time.time", return_value=now),
-            patch("xui_client.get_xui_client_details", new=AsyncMock(return_value={
-                "enable": False, "expiry_time": (now - 60) * 1000,
-            })),
-            patch("handlers.start.get_trial_claim_reservation", new=AsyncMock(return_value=None)),
-            patch("handlers.start.reserve_trial_claim", new=AsyncMock(return_value="claim-1")) as reserve,
-            patch("subscription.deliver_key", new=AsyncMock(return_value=False)) as deliver,
-        ):
-            await _start_free_trial(object(), callback)
-        reserve.assert_awaited_once_with(123)
-        self.assertEqual(deliver.await_args.kwargs["days"], 3)
-        self.assertEqual(deliver.await_args.kwargs["limit_ip"], 2)
-        self.assertFalse(deliver.await_args.kwargs["extend_existing"])
-
     async def test_existing_panel_account_menu_hides_trial_button(self):
         from handlers.start import _send_main_menu
         target = SimpleNamespace()
@@ -252,7 +182,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         ):
             await _send_main_menu(object(), target, 123, "User")
         actions = callbacks(send.await_args.args[3])
-        self.assertNotIn("trial_free", actions)
+        self.assertNotIn("paid_trial", actions)
         menu.assert_called_once_with(trial_used=True)
 
     async def test_active_panel_account_without_local_key_shows_expiry_limit_and_subscription_button(self):
@@ -322,45 +252,11 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(send_photo.await_args.args[3], "Подписка")
         bot.send_message.assert_not_awaited()
 
-    async def test_trial_handler_delivers_into_the_callback_message(self):
-        from types import SimpleNamespace
-        from handlers.start import _start_free_trial
-
-        callback = SimpleNamespace(
-            from_user=SimpleNamespace(id=123),
-            message=SimpleNamespace(answer=AsyncMock()),
-        )
-        bot = object()
-        base_time = 1_800_000_000
-        with (
-            patch("handlers.start.safe_answer", new=AsyncMock()),
-            patch("handlers.start.has_trial_used", new=AsyncMock(return_value=False)),
-            patch("handlers.start.has_ever_had_key", new=AsyncMock(return_value=False)),
-            patch("handlers.start.get_user_keys", new=AsyncMock(return_value=[])),
-            patch("handlers.start.has_active_subscription", new=AsyncMock(return_value=False)),
-            patch("xui_client.get_xui_client_details", new=AsyncMock(side_effect=[None, {
-                "enable": True, "expiry_time": (base_time + 7 * 86400) * 1000,
-            }])),
-            patch("handlers.start.get_trial_claim_reservation", new=AsyncMock(return_value=None)),
-            patch("handlers.start.reserve_trial_claim", new=AsyncMock(return_value="claim-1")),
-            patch("subscription.deliver_key", new=AsyncMock(return_value=True)) as deliver,
-            patch("xui_client.get_xui_devices", new=AsyncMock(return_value={
-                "limit_hwid": 2, "limit_ip": 0, "devices": [],
-            })),
-            patch("handlers.start.complete_trial_claim", new=AsyncMock(return_value=True)),
-            patch("handlers.start.time.time", return_value=base_time),
-            patch("database.log_analytics_event", new=AsyncMock()),
-        ):
-            await _start_free_trial(bot, callback)
-
-        self.assertIs(deliver.await_args.kwargs["delivery_target"], callback)
-        callback.message.answer.assert_not_awaited()
-
     def test_home_labels_for_subscriber(self):
         menu = main_menu_with_keys(trial_used=True)
         self.assertEqual(
             [b.text for row in menu.inline_keyboard for b in row],
-            ["Подписка", "Тарифы и цены", "Бесплатные дни", "О сервисе", "Поддержка"],
+            ["Подписка", "Тарифы и цены", "Бонусные дни", "О сервисе", "Поддержка"],
         )
 
     def test_tariff_screen_shows_terms_without_device_tier_controls(self):
@@ -396,8 +292,8 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(menu.inline_keyboard[0][0].callback_data, "my_keys")
         self.assertEqual(menu.inline_keyboard[0][0].style, "primary")
         used_trial = main_menu_existing(trial_used=True)
-        self.assertNotIn("trial_free", callbacks(used_trial))
-        self.assertIn("trial_free", callbacks(main_menu_new_user()))
+        self.assertNotIn("paid_trial", callbacks(used_trial))
+        self.assertIn("paid_trial", callbacks(main_menu_new_user()))
 
     def test_expired_or_active_key_menu_keeps_guide_inside_key_flow(self):
         actions = callbacks(main_menu_with_keys(trial_used=True))
@@ -525,11 +421,11 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         ):
             await _send_main_menu(SimpleNamespace(), SimpleNamespace(), 123, "Алексей", is_new_referral=True)
         welcome = send.call_args.args[2]
-        self.assertIn("<b>ByMeVPN</b>", welcome)
+        self.assertIn("<b>Добро пожаловать в ByMeVPN</b>", welcome)
         self.assertIn("Вы пришли по приглашению", welcome)
-        self.assertIn("3 дня бесплатно", welcome)
-        self.assertIn("Нажмите «Начать бесплатно»", welcome)
-        self.assertIn("бот отправит ссылку для подключения", welcome)
+        self.assertIn("Пробный тариф: 7 дней за 10 ₽", welcome)
+        self.assertIn("Выберите «7 дней · 10 ₽»", welcome)
+        self.assertIn("бот пришлёт ссылку для подключения", welcome)
 
     def test_key_settings_hide_destructive_action(self):
         markup = key_settings_kb(9)
@@ -594,7 +490,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             if button.callback_data and button.callback_data.startswith("tariff_")
         ]
         three_months = next(button for button in tariff_buttons if button.callback_data == "tariff_3_2")
-        self.assertEqual("3 месяца · 79 ₽/мес · 237 ₽", three_months.text)
+        self.assertEqual("3 месяца · 110 ₽/мес · 329 ₽", three_months.text)
         self.assertNotIn("%", three_months.text)
         self.assertEqual(three_months.icon_custom_emoji_id, "5983399041197675256")
         self.assertEqual(three_months.style, "primary")
@@ -606,7 +502,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             "payment_method_title": "",
             "payment_method_type": "sbp",
             "status": "active",
-            "amount_rub": 89,
+            "amount_rub": 119,
             "months": 1,
             "days": 30,
             "devices": 2,

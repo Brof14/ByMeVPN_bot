@@ -3712,24 +3712,31 @@ async def delete_yookassa_pending(payment_id: str) -> None:
     await db.commit()
 
 
-async def get_yookassa_pending_by_user(user_id: int) -> Optional[dict]:
-    """Get pending YooKassa payment by user_id (for config name input flow)."""
+async def get_yookassa_pending_records_by_user(user_id: int) -> list[dict]:
+    """Return every active YooKassa pending checkout owned by one user."""
     db = await get_db()
     cur = await db.execute(
         "SELECT payment_id, days, devices, amount_rub, created "
-        "FROM yookassa_pending WHERE user_id=? ORDER BY created DESC LIMIT 1",
-        (user_id,),
+        "FROM yookassa_pending WHERE user_id=? ORDER BY created DESC",
+        (int(user_id),),
     )
-    row = await cur.fetchone()
-    if not row:
-        return None
-    return {
-        "payment_id": row[0],
-        "days": row[1],
-        "devices": row[2],
-        "amount_rub": row[3],
-        "created": row[4],
-    }
+    rows = await cur.fetchall()
+    return [
+        {
+            "payment_id": row[0],
+            "days": row[1],
+            "devices": row[2],
+            "amount_rub": row[3],
+            "created": row[4],
+        }
+        for row in rows
+    ]
+
+
+async def get_yookassa_pending_by_user(user_id: int) -> Optional[dict]:
+    """Get pending YooKassa payment by user_id (for config name input flow)."""
+    records = await get_yookassa_pending_records_by_user(user_id)
+    return records[0] if records else None
 
 
 # ---------------------------------------------------------------------------

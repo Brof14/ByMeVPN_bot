@@ -308,11 +308,11 @@ async def web_bootstrap(
     period = plan_code.split("_d", 1)[0]
     plan_titles = {
         "1m": "1 месяц",
-        "3m": "4 месяца (3+1)",
-        "6m": "8 месяцев (6+2)",
-        "12m": "15 месяцев (12+3)",
+        "3m": "3 месяца",
+        "6m": "6 месяцев",
+        "12m": "12 месяцев",
     }
-    title = "Пробный период" if subscription.get("status") == "trial" else plan_titles.get(period, "Подписка")
+    title = "Пробный тариф" if subscription.get("status") == "trial" else plan_titles.get(period, "Подписка")
     plan = next((item for item in plans["plans"] if item["code"] == period), None)
     mapped_sub = None
     if active:

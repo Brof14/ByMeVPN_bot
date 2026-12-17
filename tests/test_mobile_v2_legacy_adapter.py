@@ -104,9 +104,9 @@ class LegacyMobileV2HttpTests(unittest.TestCase):
         self.assertFalse(response.json()["purchase_enabled"])
         plans = response.json()["plans"]
         expected = {
-            2: (89, 237, 414, 708),
-            5: (109, 297, 534, 948),
-            10: (129, 357, 654, 1188),
+            2: (119, 329, 599, 1079),
+            5: (149, 419, 769, 1379),
+            10: (249, 699, 1299, 2299),
         }
         for devices, prices in expected.items():
             for index, period in enumerate(("1m", "3m", "6m", "12m")):
@@ -130,7 +130,7 @@ class LegacyMobileV2HttpTests(unittest.TestCase):
         self.assertEqual(second.status_code, 200, second.text)
         self.assertEqual(first.json(), second.json())
         self.assertEqual(fake_create.await_count, 1)
-        self.assertEqual(fake_create.await_args.args[1]["price_rub"], 109)
+        self.assertEqual(fake_create.await_args.args[1]["price_rub"], 149)
         self.assertEqual(fake_create.await_args.args[1]["days"], 30)
         self.assertEqual(fake_create.await_args.args[1]["devices"], 5)
         conflicting_reuse = self.client.post("/api/v1/mobile/v2/payment/create", json={
@@ -138,7 +138,7 @@ class LegacyMobileV2HttpTests(unittest.TestCase):
         self.assertEqual(conflicting_reuse.status_code, 409)
         row = self.client.get("/api/v1/mobile/v2/plans").json()["plans"][0]
         tier = row["device_options"][1]
-        self.assertEqual((tier["price_rub"], tier["days"], tier["devices"]), (109, 30, 5))
+        self.assertEqual((tier["price_rub"], tier["days"], tier["devices"]), (149, 30, 5))
         tampered = self.client.post("/api/v1/mobile/v2/payment/create", json={
             **body, "request_id": "req_tamper123", "amount_rub": 1, "days": 1, "devices": 10})
         self.assertEqual(tampered.status_code, 422)
@@ -160,7 +160,7 @@ class LegacyMobileV2HttpTests(unittest.TestCase):
             created = self.client.post("/api/v1/mobile/v2/payment/create", json={
                 "plan_code": "1m_d5", "request_id": "hook_12345678", "provider": "yookassa"})
         self.assertEqual(created.status_code, 200)
-        base_payment = {"id": "yk-hook-1", "status": "pending", "amount": {"value": "109.00", "currency": "RUB"},
+        base_payment = {"id": "yk-hook-1", "status": "pending", "amount": {"value": "149.00", "currency": "RUB"},
                         "metadata": {"mobile_v2": "1", "mobile_order": __import__("hashlib").sha256(b"1001:hook_12345678").hexdigest()[:24],
                                      "user_id": "1001", "days": "30", "devices": "5",
                                      "plan_code": "1m_d5", "months": "1"}}
@@ -180,7 +180,7 @@ class LegacyMobileV2HttpTests(unittest.TestCase):
     def test_yookassa_early_webhook_binds_order_before_provider_response(self):
         async def provider_create(config, plan, user_id, description, order_hash):
             payment = {"id": "yk-early", "status": "succeeded",
-                       "amount": {"value": "89.00", "currency": "RUB"},
+                       "amount": {"value": "119.00", "currency": "RUB"},
                        "metadata": {"mobile_v2": "1", "mobile_order": order_hash,
                                     "user_id": str(user_id), "days": "30", "devices": "2",
                                     "plan_code": "1m_d2", "months": "1"}}
@@ -200,7 +200,7 @@ class LegacyMobileV2HttpTests(unittest.TestCase):
     def test_yookassa_webhook_during_pending_insert_cleans_stale_pending_row(self):
         async def provider_create(config, plan, user_id, description, order_hash):
             payment = {"id": "yk-racing", "status": "succeeded",
-                       "amount": {"value": "89.00", "currency": "RUB"},
+                       "amount": {"value": "119.00", "currency": "RUB"},
                        "metadata": {"mobile_v2": "1", "mobile_order": order_hash,
                                     "user_id": str(user_id), "days": "30", "devices": "2",
                                     "plan_code": "1m_d2", "months": "1"}}
@@ -222,7 +222,7 @@ class LegacyMobileV2HttpTests(unittest.TestCase):
     def test_crypto_early_webhook_binds_order_and_duplicate_is_safe(self):
         async def provider_create(config, plan, description, payload):
             invoice = {"invoice_id": "crypto-early", "payload": payload, "status": "paid",
-                       "amount": "89", "currency_type": "fiat", "fiat": "RUB"}
+                       "amount": "119", "currency_type": "fiat", "fiat": "RUB"}
             self.assertTrue(await legacy.validate_crypto_mobile_invoice(invoice))
             await legacy.mark_mobile_order_fulfilled("crypto", invoice["invoice_id"])
             return ("https://pay.invalid/crypto-early", "crypto-early")
@@ -232,7 +232,7 @@ class LegacyMobileV2HttpTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         invoice = {"invoice_id": "crypto-early", "payload": "bmv2_" +
                    __import__("hashlib").sha256(b"1001:early_crypto_123").hexdigest()[:24],
-                   "status": "paid", "amount": "89", "currency_type": "fiat", "fiat": "RUB"}
+                   "status": "paid", "amount": "119", "currency_type": "fiat", "fiat": "RUB"}
         self.assertTrue(self.client.post("/test-hooks/crypto", json=invoice).json()["allowed"])
         self.assertTrue(self.client.post("/test-hooks/crypto", json=invoice).json()["allowed"])
         check = self.client.get("/api/v1/mobile/v2/payment/check",
@@ -301,7 +301,7 @@ class LegacyMobileV2HttpTests(unittest.TestCase):
                 "amount": "1", "currency_type": "fiat", "fiat": "RUB"}).json()["allowed"])
             self.assertFalse(self.client.post("/test-hooks/yookassa", json={
                 "id": "yk-close", "status": "pending",
-                "amount": {"value": "89.00", "currency": "RUB"},
+                "amount": {"value": "119.00", "currency": "RUB"},
                 "metadata": {"mobile_v2": "1", "mobile_order":
                     __import__("hashlib").sha256(b"1001:close_yk_12345").hexdigest()[:24],
                     "user_id": "1001", "days": "30", "devices": "2", "plan_code": "1m_d2",
@@ -309,7 +309,7 @@ class LegacyMobileV2HttpTests(unittest.TestCase):
             self.assertFalse(self.client.post("/test-hooks/crypto", json={
                 "invoice_id": "crypto-close", "payload": "bmv2_" +
                     __import__("hashlib").sha256(b"1001:close_crypto_123").hexdigest()[:24],
-                "status": "active", "amount": "89", "currency_type": "fiat", "fiat": "RUB"
+                "status": "active", "amount": "119", "currency_type": "fiat", "fiat": "RUB"
             }).json()["allowed"])
         self.assertGreaterEqual(len(tracked), 2)
         self.assertTrue(all(connection.closed for connection in tracked))
@@ -322,7 +322,7 @@ class LegacyMobileV2HttpTests(unittest.TestCase):
         self.assertEqual(created.status_code, 200, created.text)
         payload = "bmv2_" + __import__("hashlib").sha256(b"1001:crypto_12345678").hexdigest()[:24]
         invoice = {"invoice_id": "crypto-71", "payload": payload, "status": "active",
-                   "amount": "357", "currency_type": "fiat", "fiat": "RUB"}
+                   "amount": "699", "currency_type": "fiat", "fiat": "RUB"}
         self.assertFalse(self.client.post("/test-hooks/crypto", json=invoice).json()["allowed"])
         invoice["status"] = "paid"
         bad_amount = dict(invoice, amount="1")

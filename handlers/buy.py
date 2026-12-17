@@ -23,6 +23,7 @@ from aiogram.types import (
 from constants import (
     PRICE_CONFIG, PERIOD_LABELS, TRIAL_DAYS,
     VALID_DEVICE_LIMITS, DEFAULT_DEVICE_LIMIT, DEVICE_CONFIG,
+    WHITELIST_PACKAGES,
     get_price_for_months, get_monthly_display, validate_device_limit,
 )
 from config import PRICE_1_MONTH, DAYS_1M
@@ -113,7 +114,7 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
     text = (
         "<b>Выберите срок подписки</b>\n"
         f"{device_label} · Чем дольше срок, тем выгоднее каждый месяц.\n\n"
-        "Есть белые списки для активной подписки: «Белые списки».\n\n"
+        "Дополнительно: «Белые списки» — пакеты трафика для обхода ограничений при активной подписке.\n\n"
         "Оплачивая заказ, вы принимаете "
         "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a>, "
         "<a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a> "
@@ -970,6 +971,184 @@ async def _edit_checkout_message(bot: Bot, callback: CallbackQuery, text: str, m
 # Paid introductory subscription
 # ---------------------------------------------------------------------------
 
+async def _resume_paid_trial_reservation(
+    bot: Bot, callback: CallbackQuery, user_id: int, pending: dict,
+) -> str:
+    """Recover a claimed trial without leaving an unactionable dead end.
+
+    Returns ``released`` only after proving the previous checkout was canceled
+    or was never bound to a provider invoice. Otherwise renders a direct
+    payment/check/support action and returns ``handled``.
+    """
+    from database import (
+        delete_yookassa_pending, get_yookassa_pending_records_by_user,
+        release_trial_claim,
+    )
+    from payments import get_yookassa_payment
+
+    claim_id = str((pending or {}).get("claim_id") or "")
+    created_at = int((pending or {}).get("created_at") or 0)
+    if not claim_id:
+        await send_with_photo(
+            bot, callback,
+            "<b>Проверяем пробный тариф</b>\n\n"
+            "Нажмите «Проверить ещё раз». Если оплата уже прошла, доступ откроется автоматически.",
+            InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="Проверить ещё раз", callback_data="paid_trial", style="primary", icon_custom_emoji_id=ICON_IDS["refresh"])],
+                [InlineKeyboardButton(text="Поддержка по оплате", url=support_url("payment"))],
+            ]),
+            photo=PAYMENT,
+        )
+        return "handled"
+
+    try:
+        records = await get_yookassa_pending_records_by_user(user_id)
+    except Exception:
+        logger.exception("Could not load pending checkouts for trial user %d", user_id)
+        records = None
+
+    if records is not None:
+        provider_unavailable = False
+        for record in records:
+            payment_id = str(record.get("payment_id") or "")
+            if not payment_id:
+                continue
+            try:
+                payment = await get_yookassa_payment(payment_id)
+            except Exception:
+                payment = None
+            if not isinstance(payment, dict):
+                # Trial invoices use days=7 and amount=10. If a matching
+                # provider lookup failed, keep the claim instead of risking a
+                # second invoice for an already-started payment.
+                if int(record.get("days") or 0) == 7 and int(record.get("amount_rub") or 0) == 10:
+                    provider_unavailable = True
+                continue
+            metadata = payment.get("metadata") or {}
+            if (
+                str(metadata.get("trial_claim_id") or "") != claim_id
+                or str(metadata.get("user_id") or "") != str(user_id)
+            ):
+                continue
+            status = str(payment.get("status") or "")
+            if status == "succeeded":
+                await send_with_photo(
+                    bot, callback,
+                    "<b>Оплата пробного тарифа получена</b>\n\n"
+                    "Подтверждаем платёж и открываем доступ. Статус обновится автоматически; "
+                    "можно проверить его кнопкой ниже.",
+                    InlineKeyboardMarkup(inline_keyboard=[
+                        [InlineKeyboardButton(text="Проверить статус", callback_data="paid_trial", style="primary", icon_custom_emoji_id=ICON_IDS["refresh"])],
+                        [InlineKeyboardButton(text="Поддержка по оплате", url=support_url("payment"))],
+                    ]),
+                    photo=PAYMENT,
+                )
+                return "handled"
+            if status in {"pending", "waiting_for_capture"}:
+                confirmation = payment.get("confirmation") or {}
+                url = str(confirmation.get("confirmation_url") or "")
+                if url.startswith("https://"):
+                    rows = [
+                        [InlineKeyboardButton(
+                            text="Продолжить оплату 10 ₽", url=url,
+                            style="primary", icon_custom_emoji_id=ICON_IDS["card"],
+                        )],
+                        [InlineKeyboardButton(text="Я оплатил · проверить", callback_data="paid_trial", icon_custom_emoji_id=ICON_IDS["refresh"])],
+                        [InlineKeyboardButton(text="Поддержка по оплате", url=support_url("payment"))],
+                    ]
+                    text = (
+                        "<b>Пробный тариф · 7 дней</b>\n\n"
+                        "Оплата уже подготовлена: <b>10 ₽</b> сейчас, далее <b>119 ₽</b> "
+                        "за следующие 30 дней.\n\n"
+                        "Продолжите оплату по кнопке ниже — после подтверждения доступ откроется автоматически."
+                    )
+                else:
+                    rows = [
+                        [InlineKeyboardButton(text="Проверить оплату", callback_data="paid_trial", style="primary", icon_custom_emoji_id=ICON_IDS["refresh"])],
+                        [InlineKeyboardButton(text="Поддержка по оплате", url=support_url("payment"))],
+                    ]
+                    text = (
+                        "<b>Счёт на пробный тариф уже создан</b>\n\n"
+                        "Если вы ещё не оплатили, откройте поддержку — поможем получить ссылку на оплату. "
+                        "Если оплата прошла, доступ откроется автоматически."
+                    )
+                await send_with_photo(
+                    bot, callback, text,
+                    InlineKeyboardMarkup(inline_keyboard=rows), photo=PAYMENT,
+                )
+                return "handled"
+            if status == "canceled":
+                try:
+                    await delete_yookassa_pending(payment_id)
+                except Exception:
+                    logger.warning("Could not clear canceled trial checkout for user %d", user_id)
+                if await release_trial_claim(user_id, claim_id):
+                    return "released"
+                await send_with_photo(
+                    bot, callback,
+                    "<b>Прошлый счёт отменён</b>\n\n"
+                    "Можно оформить пробный тариф заново одной кнопкой.",
+                    InlineKeyboardMarkup(inline_keyboard=[
+                        [InlineKeyboardButton(text="Оформить заново", callback_data="paid_trial", style="primary")],
+                        [InlineKeyboardButton(text="Поддержка по оплате", url=support_url("payment"))],
+                    ]),
+                    photo=PAYMENT,
+                )
+                return "handled"
+            await send_with_photo(
+                bot, callback,
+                "<b>Оплата пробного тарифа проверяется</b>\n\n"
+                "Провайдер ещё не подтвердил статус. Попробуйте проверить ещё раз или напишите в поддержку.",
+                InlineKeyboardMarkup(inline_keyboard=[
+                    [InlineKeyboardButton(text="Проверить ещё раз", callback_data="paid_trial", style="primary", icon_custom_emoji_id=ICON_IDS["refresh"])],
+                    [InlineKeyboardButton(text="Поддержка по оплате", url=support_url("payment"))],
+                ]),
+                photo=PAYMENT,
+            )
+            return "handled"
+        if provider_unavailable:
+            await send_with_photo(
+                bot, callback,
+                "<b>Проверяем оплату пробного тарифа</b>\n\n"
+                "Провайдер пока не ответил. Повторите проверку через минуту — "
+                "если оплата прошла, доступ откроется автоматически.",
+                InlineKeyboardMarkup(inline_keyboard=[
+                    [InlineKeyboardButton(text="Проверить ещё раз", callback_data="paid_trial", style="primary", icon_custom_emoji_id=ICON_IDS["refresh"])],
+                    [InlineKeyboardButton(text="Поддержка по оплате", url=support_url("payment"))],
+                ]),
+                photo=PAYMENT,
+            )
+            return "handled"
+
+    # No provider invoice matches this reservation. A fresh reservation may
+    # still be creating its checkout; only an aged, unbound claim is released.
+    if created_at and int(time.time()) - created_at < 60:
+        await send_with_photo(
+            bot, callback,
+            "<b>Готовим оплату пробного тарифа</b>\n\n"
+            "Обычно это занимает несколько секунд. Нажмите «Проверить ещё раз».",
+            InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="Проверить ещё раз", callback_data="paid_trial", style="primary", icon_custom_emoji_id=ICON_IDS["refresh"])],
+                [InlineKeyboardButton(text="Поддержка по оплате", url=support_url("payment"))],
+            ]),
+            photo=PAYMENT,
+        )
+        return "handled"
+    if await release_trial_claim(user_id, claim_id):
+        return "released"
+    await send_with_photo(
+        bot, callback,
+        "<b>Пробный тариф уже оформляется</b>\n\n"
+        "Повторный счёт не создаём. Нажмите «Проверить ещё раз» или напишите в поддержку.",
+        InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="Проверить ещё раз", callback_data="paid_trial", style="primary", icon_custom_emoji_id=ICON_IDS["refresh"])],
+            [InlineKeyboardButton(text="Поддержка по оплате", url=support_url("payment"))],
+        ]),
+        photo=PAYMENT,
+    )
+    return "handled"
+
+
 @router.callback_query(F.data == "paid_trial")
 async def cb_paid_trial(callback: CallbackQuery, bot: Bot):
     """Offer one 7-day introductory period, paid through recurring-capable YooKassa."""
@@ -994,7 +1173,7 @@ async def cb_paid_trial(callback: CallbackQuery, bot: Bot):
                 "<b>Пробный тариф доступен только новым пользователям</b>\n\n"
                 "Выберите обычную подписку, чтобы подключить ByMeVPN.",
                 InlineKeyboardMarkup(inline_keyboard=[
-                    [InlineKeyboardButton(text="Тарифы и цены", callback_data="buy_vpn", style="primary")],
+                    [InlineKeyboardButton(text="Тарифы и цены", callback_data="buy_vpn", style="primary", icon_custom_emoji_id=ICON_IDS["plans"])],
                     [InlineKeyboardButton(text="Поддержка", url=support_url("subscription"))],
                 ]),
                 photo=PLANS,
@@ -1021,6 +1200,7 @@ async def cb_paid_trial(callback: CallbackQuery, bot: Bot):
             bot, callback,
             "Не удалось проверить доступность пробного тарифа. Попробуйте позже.",
             InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="Повторить", callback_data="paid_trial", style="primary", icon_custom_emoji_id=ICON_IDS["refresh"])],
                 [InlineKeyboardButton(text="Поддержка", url=support_url("subscription"))],
             ]),
             photo=PLANS,
@@ -1029,24 +1209,20 @@ async def cb_paid_trial(callback: CallbackQuery, bot: Bot):
 
     pending = await get_trial_claim_reservation(user_id)
     if pending:
-        await send_with_photo(
-            bot, callback,
-            "Оформление пробного тарифа уже начато. Если вы не завершили оплату, напишите в поддержку — проверим заказ.",
-            InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="Поддержка по оплате", url=support_url("payment"))],
-            ]),
-            photo=PAYMENT,
-        )
-        return
+        outcome = await _resume_paid_trial_reservation(bot, callback, user_id, pending)
+        if outcome != "released":
+            return
 
     claim_id = await reserve_trial_claim(user_id)
     if not claim_id:
         await send_with_photo(
             bot, callback,
-            "Пробный тариф уже использован или его оформление проверяется.",
+            "Пробный тариф уже использован или его оформление проверяется. "
+            "Проверьте статус или выберите обычную подписку.",
             InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="Проверить статус", callback_data="paid_trial", style="primary", icon_custom_emoji_id=ICON_IDS["refresh"])],
                 [InlineKeyboardButton(text="Тарифы и цены", callback_data="buy_vpn")],
-                [InlineKeyboardButton(text="Поддержка", url=support_url())],
+                [InlineKeyboardButton(text="Поддержка", url=support_url("payment"))],
             ]),
             photo=PLANS,
         )
@@ -1073,9 +1249,9 @@ async def cb_paid_trial(callback: CallbackQuery, bot: Bot):
         await send_with_photo(
             bot, callback,
             "<b>Не удалось подготовить оплату</b>\n\n"
-            "Пробный тариф можно оформить через ЮKassa. Попробуйте позже или обратитесь в поддержку.",
+            "Пробный тариф можно оформить через ЮKassa. Попробуйте ещё раз или обратитесь в поддержку.",
             InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="Повторить", callback_data="paid_trial", style="primary")],
+                [InlineKeyboardButton(text="Повторить", callback_data="paid_trial", style="primary", icon_custom_emoji_id=ICON_IDS["refresh"])],
                 [InlineKeyboardButton(text="Поддержка", url=support_url("payment"))],
             ]),
             photo=PAYMENT,
@@ -1089,7 +1265,8 @@ async def cb_paid_trial(callback: CallbackQuery, bot: Bot):
         "Через 7 дней: <b>119 ₽ за следующие 30 дней</b>, затем — раз в месяц.\n\n"
         "Для автопродления ЮKassa сохранит способ оплаты. Отключить его можно в любой момент в разделе «Подписка».",
         InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="Оплатить 10 ₽ через ЮKassa", url=url, style="primary")],
+            [InlineKeyboardButton(text="Оплатить 10 ₽ через ЮKassa", url=url, style="primary", icon_custom_emoji_id=ICON_IDS["card"])],
+            [InlineKeyboardButton(text="Я оплатил · проверить", callback_data="paid_trial", icon_custom_emoji_id=ICON_IDS["refresh"])],
             [InlineKeyboardButton(text="Условия автопродления", url="https://telegra.ph/Soglashenie-ob-avtomaticheskom-prodlenii-podpiski-ByMeVPN-10-25")],
             [InlineKeyboardButton(text="Поддержка", url=support_url("payment"))],
         ]),
@@ -1542,7 +1719,7 @@ async def _process_successful_stars_payment(
         try:
             await bot.send_message(
                 user_id,
-                "<b>Оплата получена · доступ проверяется</b>\n\nНе оплачивайте повторно. Мы проверяем выдачу и сообщим, когда ключ будет готов. Если вопрос срочный: @ByMeVPNSupportBot",
+                "<b>Оплата получена · доступ проверяется</b>\n\nНе оплачивайте повторно. Мы проверяем выдачу и сообщим, когда доступ будет готов. Если вопрос срочный: @ByMeVPNSupportBot",
                 parse_mode="HTML",
             )
         except Exception:
@@ -1683,17 +1860,49 @@ async def receive_promo_code(message: Message, state: FSMContext):
         await message.answer("Не удалось проверить код. Попробуйте ещё раз позже.")
 
 
-@router.callback_query(F.data == "whitelist_view")
+async def _show_whitelist_gate(bot: Bot, callback: CallbackQuery) -> None:
+    await send_with_photo(
+        bot, callback,
+        "<b>Белые списки</b>\n\n"
+        "Дополнительный пакет трафика для обхода ограничений. "
+        "Он работает отдельным профилем и не влияет на безлимитную подписку.\n\n"
+        "Пакеты доступны при активной подписке ByMeVPN. "
+        "Сначала выберите тариф — после подключения можно сразу добавить белые списки.",
+        InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(
+                text="Тарифы и цены", callback_data="buy_vpn",
+                style="primary", icon_custom_emoji_id=ICON_IDS["plans"],
+            )],
+            [InlineKeyboardButton(text="← В меню", callback_data="back_to_menu")],
+        ]),
+        photo=PLANS,
+    )
+
+
+@router.callback_query(F.data.in_({"whitelist_shop", "whitelist_view"}))
 async def cb_whitelist_view(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
+    user_id = int(callback.from_user.id)
+    from database import has_active_subscription
+    try:
+        active = await has_active_subscription(user_id)
+    except Exception:
+        logger.exception("Could not verify subscription for white-list view")
+        await _show_whitelist_gate(bot, callback)
+        return
+    if not active:
+        await _show_whitelist_gate(bot, callback)
+        return
+    packages = "\n".join(
+        f"• <b>{gb} ГБ</b> — {price} ₽"
+        for gb, price in WHITELIST_PACKAGES.items()
+    )
     text = (
-        "<b>Белые списки</b>\n"
-        "Дополнительный трафик для обхода ограничений.\n"
-        "Доступно при активной подписке ByMeVPN.\n\n"
-        "10 ГБ · 39 ₽\n"
-        "20 ГБ · 69 ₽\n"
-        "50 ГБ · 139 ₽\n"
-        "100 ГБ · 249 ₽"
+        "<b>Белые списки</b>\n\n"
+        "Дополнительный трафик для обхода ограничений в отдельном профиле. "
+        "Он не расходует основной трафик подписки и не меняет срок её действия.\n\n"
+        f"{packages}\n\n"
+        "Пакет активируется автоматически после оплаты и доступен при активной подписке ByMeVPN."
     )
     await send_with_photo(bot, callback, text, whitelist_plans_kb(), photo=PLANS)
 
@@ -1702,31 +1911,239 @@ async def cb_whitelist_view(callback: CallbackQuery, bot: Bot):
 async def cb_whitelist_buy(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     try:
-        gb = int(callback.data.split(":")[1])
+        gb = int(str(callback.data).split(":", 1)[1])
     except (IndexError, ValueError):
         gb = 0
-    price = {10: 39, 20: 69, 50: 139, 100: 249}.get(gb, 0)
-    from database import has_active_subscription
-    if not await has_active_subscription(callback.from_user.id):
+    price = WHITELIST_PACKAGES.get(gb)
+    if not price:
         await send_with_photo(
             bot, callback,
-            "Белые списки доступны только при активной подписке ByMeVPN. "
-            "Сначала оформите подписку, затем вернитесь к белым спискам.",
+            "<b>Пакет не найден</b>\n\nВыберите доступный пакет белых списков.",
             InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="Тарифы и цены", callback_data="buy_vpn", style="primary")],
+                [InlineKeyboardButton(text="К белым спискам", callback_data="whitelist_shop", style="primary")],
                 [InlineKeyboardButton(text="← В меню", callback_data="back_to_menu")],
             ]),
             photo=PLANS,
         )
         return
+
+    user_id = int(callback.from_user.id)
+    from database import has_active_subscription, is_account_tombstoned
+    try:
+        active = await has_active_subscription(user_id)
+    except Exception:
+        logger.exception("Could not verify subscription for white-list purchase")
+        active = False
+    if not active:
+        await _show_whitelist_gate(bot, callback)
+        return
+    if await _block_unresolved_access_payment(callback, bot):
+        return
+    try:
+        if await is_account_tombstoned(user_id):
+            await send_with_photo(
+                bot, callback,
+                "<b>Аккаунт закрыт</b>\n\nОформление новых пакетов недоступно. Напишите в поддержку.",
+                InlineKeyboardMarkup(inline_keyboard=[
+                    [InlineKeyboardButton(text="Поддержка", url=support_url("payment"))],
+                ]),
+                photo=PLANS,
+            )
+            return
+    except Exception:
+        logger.exception("Could not verify account status for white-list purchase")
+        await send_with_photo(
+            bot, callback,
+            "Не удалось проверить аккаунт. Попробуйте ещё раз позже.",
+            InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="Повторить", callback_data=f"whitelist_buy:{gb}", style="primary", icon_custom_emoji_id=ICON_IDS["refresh"])],
+                [InlineKeyboardButton(text="Поддержка", url=support_url("payment"))],
+            ]),
+            photo=PLANS,
+        )
+        return
+
+    from database import (
+        claim_yookassa_checkout_attempt, delete_yookassa_pending,
+        release_yookassa_checkout_attempt,
+    )
+    from whitelist_packages import create_order
+    fingerprint = hashlib.sha256(
+        f"whitelist_package:{user_id}:{gb}:{price}".encode("utf-8")
+    ).hexdigest()
+    try:
+        lease = await claim_yookassa_checkout_attempt(user_id, fingerprint)
+    except Exception:
+        logger.exception("White-list checkout claim unavailable for user %d", user_id)
+        lease = None
+    if not lease:
+        await send_with_photo(
+            bot, callback,
+            "<b>Оплата уже готовится</b>\n\n"
+            "Подождите несколько секунд и нажмите «Проверить оплату».",
+            InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="Проверить оплату", callback_data="whitelist_status", style="primary", icon_custom_emoji_id=ICON_IDS["refresh"])],
+                [InlineKeyboardButton(text="Поддержка по оплате", url=support_url("payment"))],
+            ]),
+            photo=PLANS,
+        )
+        return
+
+    payment_id = ""
+    payment_url = ""
+    try:
+        created = await create_yookassa_payment(
+            price,
+            f"ByMeVPN · Белые списки, {gb} ГБ",
+            user_id,
+            days=0,
+            devices=2,
+            months=1,
+            extra_metadata={
+                "purpose": "whitelist_package",
+                "package_gb": str(gb),
+            },
+            idempotency_key=lease["idempotency_key"],
+            return_payment_details=True,
+            save_payment_method=False,
+        )
+        if isinstance(created, dict):
+            payment_id = str(created.get("payment_id") or "")
+            payment_url = str(created.get("payment_url") or "")
+        if not payment_id or not payment_url.startswith("https://"):
+            raise RuntimeError("provider did not confirm white-list invoice")
+        if not await create_order(payment_id, user_id, gb, price):
+            raise RuntimeError("white-list order ledger did not accept invoice")
+    except Exception:
+        logger.exception("Could not safely create white-list package checkout for user %d", user_id)
+        if payment_id and payment_url:
+            try:
+                await delete_yookassa_pending(payment_id)
+            except Exception:
+                pass
+        await send_with_photo(
+            bot, callback,
+            "<b>Не удалось подготовить оплату</b>\n\n"
+            "Счёт не создан. Повторите попытку или обратитесь в поддержку.",
+            InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="Повторить", callback_data=f"whitelist_buy:{gb}", style="primary", icon_custom_emoji_id=ICON_IDS["refresh"])],
+                [InlineKeyboardButton(text="Поддержка по оплате", url=support_url("payment"))],
+            ]),
+            photo=PLANS,
+        )
+        return
+    finally:
+        try:
+            await release_yookassa_checkout_attempt(user_id, lease["token"])
+        except Exception:
+            logger.debug("Could not release white-list checkout lease", exc_info=True)
+
     await send_with_photo(
         bot, callback,
-        f"<b>Белые списки · {gb} ГБ</b>\n"
-        f"К оплате: {price} ₽\n\n"
-        "Активация выполняется после оплаты. Если нужна помощь, откройте поддержку.",
+        f"<b>Белые списки · {gb} ГБ</b>\n\n"
+        "Отдельный профиль для обхода ограничений. Основная подписка остаётся без изменений.\n\n"
+        f"К оплате: <b>{price} ₽</b>\n"
+        "Оплата разовая. Пакет активируется автоматически после подтверждения платежа.",
         InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="Поддержка", url=support_url("payment"), style="primary")],
-            [InlineKeyboardButton(text="← К белым спискам", callback_data="whitelist_view")],
+            [InlineKeyboardButton(
+                text=f"Перейти к оплате · {price} ₽", url=payment_url,
+                style="primary", icon_custom_emoji_id=ICON_IDS["card"],
+            )],
+            [InlineKeyboardButton(text="Проверить оплату", callback_data="whitelist_status", icon_custom_emoji_id=ICON_IDS["refresh"])],
+            [InlineKeyboardButton(text="← К белым спискам", callback_data="whitelist_shop")],
+            [InlineKeyboardButton(text="Поддержка по оплате", url=support_url("payment"))],
         ]),
         photo=PLANS,
+    )
+
+
+@router.callback_query(F.data == "whitelist_status")
+async def cb_whitelist_status(callback: CallbackQuery, bot: Bot):
+    await safe_answer(callback)
+    from whitelist_packages import get_latest_order_for_user
+    try:
+        order = await get_latest_order_for_user(callback.from_user.id)
+    except Exception:
+        logger.exception("Cannot load white-list order status")
+        order = None
+    if not order:
+        await send_with_photo(
+            bot, callback,
+            "<b>Заказ белых списков не найден</b>\n\nВыберите пакет, чтобы начать оформление.",
+            InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="Белые списки", callback_data="whitelist_shop", style="primary")],
+                [InlineKeyboardButton(text="← В меню", callback_data="back_to_menu")],
+            ]),
+            photo=PLANS,
+        )
+        return
+    gb = int(order["package_gb"])
+    price = int(order["amount_rub"])
+    buttons = []
+    if order["status"] == "fulfilled":
+        text = (
+            f"<b>Белые списки · {gb} ГБ активированы</b>\n\n"
+            f"Оплата {price} ₽ подтверждена. Пакет доступен отдельным профилем в вашей подписке."
+        )
+        url = str(order.get("subscription_url") or "")
+        if url.startswith("https://"):
+            buttons.append([InlineKeyboardButton(
+                text="Открыть профиль белых списков", url=url,
+                style="primary", icon_custom_emoji_id=ICON_IDS["connect"],
+            )])
+        buttons.append([InlineKeyboardButton(text="Моя подписка", callback_data="my_keys")])
+        buttons.append([InlineKeyboardButton(text="Поддержка", url=support_url("connection"))])
+    elif order["status"] == "reconciliation_required":
+        text = (
+            f"<b>Белые списки · {gb} ГБ проверяются</b>\n\n"
+            "Оплата получена. Мы проверяем активацию пакета и сообщим, когда профиль будет готов. "
+            "Повторно оплачивать не нужно."
+        )
+        buttons.append([InlineKeyboardButton(text="Проверить ещё раз", callback_data="whitelist_status", style="primary", icon_custom_emoji_id=ICON_IDS["refresh"])])
+        buttons.append([InlineKeyboardButton(text="Поддержка по оплате", url=support_url("payment"))])
+    else:
+        provider_status = None
+        confirmation_url = ""
+        try:
+            from payments import get_yookassa_payment
+            invoice = await get_yookassa_payment(str(order["payment_id"]))
+            if isinstance(invoice, dict):
+                provider_status = invoice.get("status")
+                confirmation_url = str(((invoice.get("confirmation") or {}).get("confirmation_url")) or "")
+        except Exception:
+            logger.warning("Could not refresh white-list invoice status")
+        if provider_status in {"pending", "waiting_for_capture"} and confirmation_url.startswith("https://"):
+            text = (
+                f"<b>Белые списки · {gb} ГБ ожидают оплаты</b>\n\n"
+                f"К оплате: <b>{price} ₽</b>. После подтверждения пакет активируется автоматически."
+            )
+            buttons.append([InlineKeyboardButton(
+                text=f"Продолжить оплату · {price} ₽", url=confirmation_url,
+                style="primary", icon_custom_emoji_id=ICON_IDS["card"],
+            )])
+            buttons.append([InlineKeyboardButton(text="Проверить оплату", callback_data="whitelist_status", icon_custom_emoji_id=ICON_IDS["refresh"])])
+        elif provider_status == "succeeded":
+            text = (
+                f"<b>Оплата белых списков · {gb} ГБ получена</b>\n\n"
+                "Активируем пакет. Статус обновится автоматически; можно проверить ещё раз."
+            )
+            buttons.append([InlineKeyboardButton(text="Проверить статус", callback_data="whitelist_status", style="primary", icon_custom_emoji_id=ICON_IDS["refresh"])])
+        elif provider_status == "canceled":
+            text = (
+                f"<b>Оплата белых списков · {gb} ГБ отменена</b>\n\n"
+                "Счёт больше не действует. Можно выбрать пакет и оформить его заново."
+            )
+            buttons.append([InlineKeyboardButton(text="Выбрать пакет заново", callback_data="whitelist_shop", style="primary")])
+        else:
+            text = (
+                f"<b>Белые списки · {gb} ГБ ожидают подтверждения</b>\n\n"
+                f"К оплате: {price} ₽. Если вы уже оплатили, пакет активируется автоматически. "
+                "Проверьте статус чуть позже."
+            )
+            buttons.append([InlineKeyboardButton(text="Проверить ещё раз", callback_data="whitelist_status", style="primary", icon_custom_emoji_id=ICON_IDS["refresh"])])
+        buttons.append([InlineKeyboardButton(text="← К белым спискам", callback_data="whitelist_shop")])
+        buttons.append([InlineKeyboardButton(text="Поддержка по оплате", url=support_url("payment"))])
+    await send_with_photo(
+        bot, callback, text,
+        InlineKeyboardMarkup(inline_keyboard=buttons), photo=PLANS,
     )

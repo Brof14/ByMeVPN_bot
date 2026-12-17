@@ -28,7 +28,10 @@ class TestPlansHttpContract(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 payload = response.json()
                 self.assertEqual(set(plan["code"] for plan in payload["plans"]), expected_codes)
-                self.assertEqual(payload["trial"]["price_rub"], 0)
+                self.assertFalse(payload["trial"]["available"])
+                self.assertEqual(payload["trial"]["price_rub"], 10)
+                self.assertEqual(payload["trial"]["days"], 7)
+                self.assertEqual(payload["trial"]["devices"], 2)
                 for plan, months in zip(payload["plans"], (1, 3, 6, 12)):
                     expected_price, expected_days = get_price_for_months(months, devices)
                     self.assertEqual(plan["devices"], devices)

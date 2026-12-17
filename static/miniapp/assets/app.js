@@ -389,20 +389,21 @@
     }
     const plans = planOrder(catalog.plans);
     const cards = plans.map(plan => planCard(plan)).join("");
-    const canTrial = !!(sub.trial_available || catalog.trial);
+    const trial = catalog.trial || {};
+    const trialLabel = trial.name || "7 дней за 10 ₽";
     const primary = state.selectedPlan
       ? '<button class="tm-button tm-button-white" data-action="plan-continue">Оплатить ' +
         money(state.selectedPlan.price_rub, "RUB") + "</button>"
-      : canTrial
-        ? '<button class="tm-button tm-button-white" data-action="trial">Активировать пробный период</button>'
-        : '<button class="tm-button tm-button-white" data-action="plan-continue" disabled>Выбери период</button>';
+      : '<button class="tm-button tm-button-white" data-action="plan-continue" disabled>Выбери период</button>';
     return shell(
       '<section class="tm-page tm-plans-page">' + headline + lead +
       '<div class="tm-app-mark"><img src="' + ASSETS + "/bymevpn-logo.png" + '" alt=""></div>' +
       '<div class="tm-plan-list">' + cards + "</div>" +
       '<div class="tm-chip center">✓ Можно отменить в любое время</div>' +
       primary +
-      '<p class="tm-plan-note">Оплата за весь период. Цены загружаются из действующего каталога ByMeVPN.</p>' +
+      '<button class="tm-button tm-button-glass tm-section-gap" data-action="paid-trial-bot">' +
+      esc("Пробный тариф · " + trialLabel) + "</button>" +
+      '<p class="tm-plan-note">Пробный тариф для новых аккаунтов оформляется в Telegram-боте через ЮKassa. Оплата подписки — за весь период; цены загружаются из действующего каталога ByMeVPN.</p>' +
       "</section>"
     );
   }
@@ -659,7 +660,7 @@
       '<div class="tm-platform-list">' + rows + "</div>" +
       '<div class="tm-dashed"></div>' +
       linkField(url) +
-      '<p class="tm-center-note">Или нажми на поле, чтобы скопировать ключ</p>' +
+      '<p class="tm-center-note">Или нажми на поле, чтобы скопировать ссылку подписки</p>' +
       '<p class="tm-center-note">Другое устройство — <a href="' + SUPPORT + '" target="_blank" rel="noopener" style="color:var(--cyan)">напиши в поддержку →</a></p>'
     );
   }
@@ -783,7 +784,7 @@
       '<button class="tm-button tm-button-glass tm-section-gap" data-action="confirm-connected">Готово, всё работает</button>' +
       '<div class="tm-dashed"></div>' +
       linkField(url) +
-      '<p class="tm-center-note">Или нажми на поле, чтобы скопировать ключ</p>' +
+      '<p class="tm-center-note">Или нажми на поле, чтобы скопировать ссылку подписки</p>' +
       '<a class="tm-help-link" href="' + SUPPORT + '" target="_blank" rel="noopener">Нужна помощь?</a>'
     );
   }
@@ -1067,8 +1068,8 @@
     openSheet(
       '<div class="tm-grabber"></div>' +
       '<div class="tm-success-icon" style="margin:0 auto 16px">🔗</div>' +
-      "<h2>Ключ скопирован<br>в буфер обмена</h2>" +
-      "<p>Вставь этот ключ в VPN-приложение для подключения</p>" +
+      "<h2>Ссылка подписки скопирована<br>в буфер обмена</h2>" +
+      "<p>Вставь ссылку подписки в VPN-приложение для подключения</p>" +
       '<p class="tm-legal">Каждое VPN-приложение занимает одно устройство из лимита подписки.</p>'
     );
   }
@@ -1153,7 +1154,7 @@
     const el = event.currentTarget;
     const action = el.dataset.action;
     if (!action) return;
-    if (state.busy && ["trial", "cancel-renewal", "enable-renewal", "remove-device-confirm",
+    if (state.busy && ["cancel-renewal", "enable-renewal", "remove-device-confirm",
       "block-device", "join-giveaway", "logout", "gift-redeem-submit", "card-link"].includes(action)) return;
     try {
       switch (action) {
@@ -1213,13 +1214,9 @@
           }
           break;
         }
-        case "trial":
-          state.busy = true;
-          await api("/subscription/trial", { method: "POST", body: JSON.stringify({}) });
-          state.busy = false;
-          await refreshData();
-          go("activated");
-          toast("Пробный период активирован");
+        case "paid-trial-bot":
+          if (tg && tg.openTelegramLink) tg.openTelegramLink(BOT);
+          else window.location.href = BOT;
           break;
         case "change-plan":
           go("change-plan");

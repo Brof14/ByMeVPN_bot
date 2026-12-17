@@ -19,13 +19,14 @@ import database
 
 class TestGiveawayAutomation(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
+        await database.close_db()
         for suffix in ("", "-wal", "-shm"):
             try:
                 os.remove(TEST_DB_PATH + suffix)
             except FileNotFoundError:
                 pass
         database.DB_FILE = TEST_DB_PATH
-        database._db = None
+        database._db_pool = None
         await database.init_db()
 
     async def asyncTearDown(self):

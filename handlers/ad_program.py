@@ -176,7 +176,7 @@ async def cb_ad_program(callback: CallbackQuery, bot: Bot, state: FSMContext):
 
     text = (
         "<b>VPN за рекламу</b>\n"
-        "Перешлите официальный пост о ByMeVPN в свой Telegram-канал и получите бесплатные дни VPN.\n\n"
+        "Перешлите официальный пост о ByMeVPN в свой Telegram-канал и получите бонусные дни VPN.\n\n"
         "<b>Как получить бонус</b>\n"
         "1. Укажите свой канал и дождитесь проверки.\n"
         "2. Перешлите официальный пост @ByMeVPN без изменений.\n"

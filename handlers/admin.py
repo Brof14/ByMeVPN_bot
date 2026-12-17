@@ -4021,7 +4021,7 @@ async def receive_promo_code(message: Message, state: FSMContext):
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="Процент (%)", callback_data="promo_type_percent")],
             [InlineKeyboardButton(text="Фиксированная сумма (₽)", callback_data="promo_type_fixed")],
-            [InlineKeyboardButton(text="Бесплатные дни", callback_data="promo_type_days")],
+            [InlineKeyboardButton(text="Бонусные дни", callback_data="promo_type_days")],
             [InlineKeyboardButton(text="🔙 Отмена", callback_data="admin_menu")]
         ])
     )
@@ -4043,7 +4043,7 @@ async def cb_promo_type(callback: CallbackQuery, state: FSMContext):
     elif promo_type == "fixed":
         prompt = "Введите сумму скидки в рублях (например: 50):"
     else:  # days
-        prompt = "Введите количество бесплатных дней (например: 7):"
+        prompt = "Введите количество бонусных дней (например: 7):"
 
     await callback.message.edit_text(prompt, reply_markup=_back_kb())
 

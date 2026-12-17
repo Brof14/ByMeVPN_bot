@@ -1,0 +1,366 @@
+"""Regression coverage for paid white-list data packages and their ledger flow."""
+import os
+import secrets
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+
+os.environ.setdefault("DB_FILE", "/tmp/test_whitelist_packages_import.db")
+os.environ.setdefault("JWT_SECRET", secrets.token_urlsafe(48))
+
+import database
+import keyboards
+import whitelist_packages
+from constants import WHITELIST_PACKAGES
+
+
+def _button_callbacks(markup):
+    return {
+        button.callback_data
+        for row in markup.inline_keyboard
+        for button in row
+        if button.callback_data
+    }
+
+
+def _button_urls(markup):
+    return {
+        button.url
+        for row in markup.inline_keyboard
+        for button in row
+        if button.url
+    }
+
+
+def _whitelist_payment(payment_id="wl_pay_1", user_id=777, gb=10, amount=39, **overrides):
+    metadata = {
+        "purpose": "whitelist_package",
+        "user_id": str(user_id),
+        "package_gb": str(gb),
+        "amount_rub": str(amount),
+        "days": "0",
+        "devices": "2",
+        "months": "1",
+    }
+    metadata.update(overrides)
+    return {
+        "id": payment_id,
+        "status": "succeeded",
+        "amount": {"value": f"{amount}.00", "currency": "RUB"},
+        "metadata": metadata,
+    }
+
+
+class WhitelistCatalogAndGatingTests(unittest.TestCase):
+    def test_prices_and_keyboards_are_consistent(self):
+        self.assertEqual(
+            WHITELIST_PACKAGES,
+            {10: 39, 20: 69, 50: 139, 100: 249},
+        )
+        self.assertEqual(whitelist_packages.PACKAGE_PRICES_RUB, WHITELIST_PACKAGES)
+        markup = keyboards.whitelist_plans_kb()
+        labels = [button.text for row in markup.inline_keyboard for button in row]
+        self.assertEqual(
+            labels[:4],
+            ["10 ГБ · 39 ₽", "20 ГБ · 69 ₽", "50 ГБ · 139 ₽", "100 ГБ · 249 ₽"],
+        )
+        self.assertEqual(
+            [button.callback_data for row in markup.inline_keyboard[:4] for button in row],
+            ["whitelist_buy:10", "whitelist_buy:20", "whitelist_buy:50", "whitelist_buy:100"],
+        )
+
+    def test_whitelist_is_only_exposed_from_tariffs_not_main_menus(self):
+        main_menus = [
+            keyboards.main_menu_new_user(),
+            keyboards.main_menu_with_keys(),
+            keyboards.main_menu_expired(key_ids=[]),
+            keyboards.authorized_user_menu(),
+        ]
+        for markup in main_menus:
+            self.assertNotIn("whitelist_shop", _button_callbacks(markup))
+        self.assertIn("whitelist_shop", _button_callbacks(keyboards.tariff_selection_kb()))
+
+
+class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        await database.close_db()
+        self.old_db_file = database.DB_FILE
+        database.DB_FILE = str(Path(self.tmp.name) / "whitelist_handlers.db")
+        database._db_pool = None
+        await database.init_db()
+
+    async def asyncTearDown(self):
+        await database.close_db()
+        database.DB_FILE = self.old_db_file
+
+    async def test_view_is_gated_by_active_subscription(self):
+        from handlers.buy import cb_whitelist_view
+
+        callback = SimpleNamespace(from_user=SimpleNamespace(id=777), data="whitelist_shop")
+        with (
+            patch("handlers.buy.safe_answer", new=AsyncMock()),
+            patch("database.has_active_subscription", new=AsyncMock(return_value=False)),
+            patch("handlers.buy.send_with_photo", new=AsyncMock()) as send,
+        ):
+            await cb_whitelist_view(callback, object())
+        self.assertIn("Пакеты доступны при активной подписке ByMeVPN", send.await_args.args[2])
+        self.assertNotIn("whitelist_buy:10", _button_callbacks(send.await_args.args[3]))
+
+        with (
+            patch("handlers.buy.safe_answer", new=AsyncMock()),
+            patch("database.has_active_subscription", new=AsyncMock(return_value=True)),
+            patch("handlers.buy.send_with_photo", new=AsyncMock()) as send,
+        ):
+            await cb_whitelist_view(callback, object())
+        text = send.await_args.args[2]
+        self.assertIn("10 ГБ", text)
+        self.assertIn("39 ₽", text)
+        self.assertIn("100 ГБ", text)
+        self.assertIn("249 ₽", text)
+        self.assertIn("whitelist_buy:100", _button_callbacks(send.await_args.args[3]))
+
+    async def test_buy_requires_active_subscription_and_never_starts_invoice(self):
+        from handlers.buy import cb_whitelist_buy
+
+        callback = SimpleNamespace(from_user=SimpleNamespace(id=777), data="whitelist_buy:10")
+        with (
+            patch("handlers.buy.safe_answer", new=AsyncMock()),
+            patch("database.has_active_subscription", new=AsyncMock(return_value=False)),
+            patch("handlers.buy.create_yookassa_payment", new=AsyncMock()) as create,
+            patch("handlers.buy.send_with_photo", new=AsyncMock()) as send,
+        ):
+            await cb_whitelist_buy(callback, object())
+        create.assert_not_awaited()
+        self.assertIn("Пакеты доступны при активной подписке", send.await_args.args[2])
+
+    async def test_buy_persists_order_before_exposing_payment_url(self):
+        from handlers.buy import cb_whitelist_buy
+
+        callback = SimpleNamespace(from_user=SimpleNamespace(id=777), data="whitelist_buy:10")
+        events = []
+
+        async def provider(*args, **kwargs):
+            events.append("provider")
+            return {"payment_id": "wl_pay_ordered", "payment_url": "https://pay.example/ordered"}
+
+        async def ledger(*args, **kwargs):
+            events.append("ledger")
+            return True
+
+        async def sender(*args, **kwargs):
+            events.append("send")
+
+        with (
+            patch("handlers.buy.safe_answer", new=AsyncMock()),
+            patch("handlers.buy._block_unresolved_access_payment", new=AsyncMock(return_value=False)),
+            patch("database.has_active_subscription", new=AsyncMock(return_value=True)),
+            patch("database.is_account_tombstoned", new=AsyncMock(return_value=False)),
+            patch("database.claim_yookassa_checkout_attempt", new=AsyncMock(return_value={"token": "lease", "idempotency_key": "idem"})),
+            patch("database.release_yookassa_checkout_attempt", new=AsyncMock()) as release,
+            patch("handlers.buy.create_yookassa_payment", new=AsyncMock(side_effect=provider)) as create,
+            patch("whitelist_packages.create_order", new=AsyncMock(side_effect=ledger)) as create_order,
+            patch("handlers.buy.send_with_photo", new=AsyncMock(side_effect=sender)) as send,
+        ):
+            await cb_whitelist_buy(callback, object())
+
+        self.assertEqual(events, ["provider", "ledger", "send"])
+        create_order.assert_awaited_once_with("wl_pay_ordered", 777, 10, 39)
+        release.assert_awaited_once_with(777, "lease")
+        provider_kwargs = create.await_args.kwargs
+        self.assertEqual(provider_kwargs["days"], 0)
+        self.assertFalse(provider_kwargs["save_payment_method"])
+        self.assertEqual(provider_kwargs["extra_metadata"], {"purpose": "whitelist_package", "package_gb": "10"})
+        text = send.await_args.args[2]
+        markup = send.await_args.args[3]
+        self.assertIn("К оплате: <b>39 ₽</b>", text)
+        self.assertIn("https://pay.example/ordered", _button_urls(markup))
+        self.assertIn("whitelist_status", _button_callbacks(markup))
+
+    async def test_buy_cancels_unbound_invoice_if_ledger_fails(self):
+        from handlers.buy import cb_whitelist_buy
+
+        callback = SimpleNamespace(from_user=SimpleNamespace(id=777), data="whitelist_buy:20")
+        with (
+            patch("handlers.buy.safe_answer", new=AsyncMock()),
+            patch("handlers.buy._block_unresolved_access_payment", new=AsyncMock(return_value=False)),
+            patch("database.has_active_subscription", new=AsyncMock(return_value=True)),
+            patch("database.is_account_tombstoned", new=AsyncMock(return_value=False)),
+            patch("database.claim_yookassa_checkout_attempt", new=AsyncMock(return_value={"token": "lease", "idempotency_key": "idem"})),
+            patch("database.release_yookassa_checkout_attempt", new=AsyncMock()),
+            patch("database.delete_yookassa_pending", new=AsyncMock()) as delete_pending,
+            patch("handlers.buy.create_yookassa_payment", new=AsyncMock(return_value={
+                "payment_id": "wl_pay_unbound",
+                "payment_url": "https://pay.example/unbound",
+            })),
+            patch("whitelist_packages.create_order", new=AsyncMock(return_value=False)),
+            patch("handlers.buy.send_with_photo", new=AsyncMock()) as send,
+        ):
+            await cb_whitelist_buy(callback, object())
+
+        delete_pending.assert_awaited_once_with("wl_pay_unbound")
+        text = send.await_args.args[2]
+        markup = send.await_args.args[3]
+        self.assertIn("Не удалось подготовить оплату", text)
+        self.assertNotIn("https://pay.example/unbound", _button_urls(markup))
+        self.assertIn("whitelist_buy:20", _button_callbacks(markup))
+
+    async def test_status_screen_offers_profile_and_no_duplicate_purchase(self):
+        from handlers.buy import cb_whitelist_status
+
+        callback = SimpleNamespace(from_user=SimpleNamespace(id=777), data="whitelist_status")
+        order = {
+            "payment_id": "wl_pay_1", "user_id": 777, "package_gb": 50,
+            "amount_rub": 139, "status": "fulfilled",
+            "panel_email": "wl_777_abc",
+            "subscription_url": "https://sub.example/sub/wl_777_abc",
+            "created_at": int(time.time()), "fulfilled_at": int(time.time()),
+        }
+        with (
+            patch("handlers.buy.safe_answer", new=AsyncMock()),
+            patch("whitelist_packages.get_latest_order_for_user", new=AsyncMock(return_value=order)),
+            patch("handlers.buy.send_with_photo", new=AsyncMock()) as send,
+        ):
+            await cb_whitelist_status(callback, object())
+        self.assertIn("активированы", send.await_args.args[2])
+        markup = send.await_args.args[3]
+        self.assertIn("https://sub.example/sub/wl_777_abc", _button_urls(markup))
+        self.assertNotIn("whitelist_buy:50", _button_callbacks(markup))
+
+
+class WhitelistLedgerAndFulfillmentTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        await database.close_db()
+        self.old_db_file = database.DB_FILE
+        database.DB_FILE = str(Path(self.tmp.name) / "whitelist_ledger.db")
+        database._db_pool = None
+        await database.init_db()
+        self.bot = SimpleNamespace(send_message=AsyncMock())
+
+    async def asyncTearDown(self):
+        await database.close_db()
+        database.DB_FILE = self.old_db_file
+
+    async def test_order_validation_and_idempotent_identity(self):
+        self.assertFalse(await whitelist_packages.create_order("", 777, 10, 39))
+        self.assertFalse(await whitelist_packages.create_order("pay1", 777, 15, 39))
+        self.assertFalse(await whitelist_packages.create_order("pay1", 777, 10, 40))
+        self.assertTrue(await whitelist_packages.create_order("pay1", 777, 10, 39))
+        self.assertTrue(await whitelist_packages.create_order("pay1", 777, 10, 39))
+        self.assertFalse(await whitelist_packages.create_order("pay1", 778, 10, 39))
+        order = await whitelist_packages.get_order("pay1")
+        self.assertEqual((order["user_id"], order["package_gb"], order["amount_rub"]), (777, 10, 39))
+        self.assertEqual(order["status"], "pending")
+
+    async def test_successful_payment_fulfills_once_and_never_leaks_vless_key(self):
+        payment_id = "wl_pay_success"
+        await whitelist_packages.create_order(payment_id, 777, 10, 39)
+        await database.add_yookassa_pending(payment_id, 777, 0, 2, 39)
+        package = {
+            "email": "wl_777_abc",
+            "inbound_id": 117,
+            "data_limit_gb": 10,
+            "subscription_url": "https://sub.example/sub/wl_777_abc",
+        }
+        payment = _whitelist_payment(payment_id=payment_id)
+
+        with (
+            patch("config.ADMIN_IDS", [4242]),
+            patch("xui_client.create_xui_data_package", new=AsyncMock(return_value=package)) as create_package,
+        ):
+            ok = await whitelist_packages.process_whitelist_payment(self.bot, payment_id, payment)
+            self.assertTrue(ok)
+            self.assertTrue(await whitelist_packages.process_whitelist_payment(self.bot, payment_id, payment))
+
+        create_package.assert_awaited_once_with(777, payment_id, 10)
+        order = await whitelist_packages.get_order(payment_id)
+        self.assertEqual(order["status"], "fulfilled")
+        self.assertEqual(order["panel_email"], "wl_777_abc")
+        self.assertEqual(order["subscription_url"], "https://sub.example/sub/wl_777_abc")
+        payments = await database.get_user_payments(777)
+        self.assertEqual(len(payments), 1)
+        self.assertEqual(payments[0]["status"], "success")
+        self.assertEqual(payments[0]["method"], "whitelist_package")
+        self.assertEqual(payments[0]["days"], 0)
+        self.assertIsNone(await database.get_yookassa_pending(payment_id))
+        self.assertTrue(await database.is_yookassa_processed(payment_id))
+
+        self.bot.send_message.assert_awaited_once()
+        args, kwargs = self.bot.send_message.await_args
+        self.assertEqual(args[0], 777)
+        self.assertIn("10 ГБ активированы", args[1])
+        self.assertEqual(args[1].count("Белые списки · 10 ГБ активированы"), 1)
+        self.assertNotIn("vless://", args[1])
+        self.assertIn("https://sub.example/sub/wl_777_abc", _button_urls(kwargs["reply_markup"]))
+
+    async def test_provider_mismatch_is_quarantined_without_panel_call(self):
+        payment_id = "wl_pay_mismatch"
+        await whitelist_packages.create_order(payment_id, 777, 10, 39)
+        await database.add_yookassa_pending(payment_id, 777, 0, 2, 39)
+        payment = _whitelist_payment(payment_id=payment_id, package_gb="20", amount=69)
+
+        with (
+            patch("config.ADMIN_IDS", [4242]),
+            patch("xui_client.create_xui_data_package", new=AsyncMock()) as create_package,
+        ):
+            ok = await whitelist_packages.process_whitelist_payment(self.bot, payment_id, payment)
+
+        self.assertFalse(ok)
+        create_package.assert_not_awaited()
+        order = await whitelist_packages.get_order(payment_id)
+        self.assertEqual(order["status"], "reconciliation_required")
+        self.assertIsNone(order["subscription_url"])
+        self.assertEqual(await database.get_user_payments(777), [])
+        admin_call = self.bot.send_message.await_args_list[0]
+        self.assertEqual(admin_call.args[0], 4242)
+        self.assertIn("не совпал с заказом", admin_call.args[1])
+
+    async def test_panel_failure_requires_manual_reconciliation_and_releases_lease(self):
+        payment_id = "wl_pay_failure"
+        await whitelist_packages.create_order(payment_id, 777, 20, 69)
+        await database.add_yookassa_pending(payment_id, 777, 0, 2, 69)
+        payment = _whitelist_payment(payment_id=payment_id, gb=20, amount=69)
+
+        with (
+            patch("config.ADMIN_IDS", [4242]),
+            patch("xui_client.create_xui_data_package", new=AsyncMock(return_value=None)),
+        ):
+            ok = await whitelist_packages.process_whitelist_payment(self.bot, payment_id, payment)
+
+        self.assertFalse(ok)
+        order = await whitelist_packages.get_order(payment_id)
+        self.assertEqual(order["status"], "reconciliation_required")
+        self.assertIsNone(order["subscription_url"])
+        payments = await database.get_user_payments(777)
+        self.assertEqual(len(payments), 1)
+        self.assertEqual(payments[0]["status"], "recovery_required")
+        self.assertIsNotNone(await database.get_yookassa_pending(payment_id))
+        self.assertEqual(self.bot.send_message.await_count, 2)
+        self.assertIn("сверить панель", self.bot.send_message.await_args_list[0].args[1])
+        self.assertIn("Проверяем активацию", self.bot.send_message.await_args_list[1].args[1])
+        db = await database.get_db()
+        row = await (await db.execute("SELECT COUNT(*) FROM delivery_leases WHERE user_id=777")).fetchone()
+        self.assertEqual(row[0], 0)
+
+    async def test_webhook_routes_whitelist_purpose_before_subscription_flow(self):
+        import webhook
+
+        payment_id = "wl_pay_routed"
+        payment = _whitelist_payment(payment_id=payment_id)
+        with (
+            patch("whitelist_packages.process_whitelist_payment", new=AsyncMock(return_value=True)) as process,
+            patch.object(webhook, "deliver_key", new=AsyncMock()) as deliver,
+        ):
+            await webhook._process_payment(self.bot, payment_id, verified_payment=payment)
+        process.assert_awaited_once_with(self.bot, payment_id, payment)
+        deliver.assert_not_awaited()
+
+
+if __name__ == "__main__":
+    unittest.main()

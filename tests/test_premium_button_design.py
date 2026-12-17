@@ -42,7 +42,8 @@ class PremiumButtonDesignTests(unittest.IsolatedAsyncioTestCase):
             new_menu = main_menu_new_user()
         trial = buttons(new_menu)[0]
         free_days = next(b for b in buttons(new_menu) if b.callback_data == "free_vpn")
-        self.assertEqual(trial.callback_data, "trial_free")
+        self.assertEqual(trial.callback_data, "paid_trial")
+        self.assertIn("10 ₽", trial.text)
         self.assertEqual(trial.style, "success")
         self.assertNotEqual(trial.icon_custom_emoji_id, free_days.icon_custom_emoji_id)
         delete = themed_button(text="Удалить", callback_data="key_device_delete:5:10")

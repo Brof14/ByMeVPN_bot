@@ -31,6 +31,7 @@ from constants import (
 class TestBillingProvisioning(unittest.IsolatedAsyncioTestCase):
 
     async def asyncSetUp(self):
+        await database.close_db()
         # Clean up old test db
         if os.path.exists(TEST_DB_PATH):
             os.remove(TEST_DB_PATH)
@@ -39,7 +40,7 @@ class TestBillingProvisioning(unittest.IsolatedAsyncioTestCase):
                 os.remove(TEST_DB_PATH + ext)
 
         database.DB_FILE = TEST_DB_PATH
-        database._db = None
+        database._db_pool = None
         await database.init_db()
 
     async def asyncTearDown(self):
@@ -328,37 +329,36 @@ class TestBillingProvisioning(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(validate_device_limit(10), 10)
         self.assertEqual(validate_device_limit(99), 2)  # invalid maps to default 2
 
-        # Expected table:
         # monthly_prices:
         #             1 мес   3 мес   6 мес   12 мес
-        # 2 devices      89      79      69       59
-        # 5 devices     109      99      89       79
-        # 10 devices    129     119     109       99
+        # 2 devices     119     110     100       90
+        # 5 devices     149     140     128      115
+        # 10 devices    249     233     216      192
         #
-        # total_prices (including bonus months):
+        # total_prices:
         #             1 мес   3 мес   6 мес   12 мес
-        # 2 devices      89     237     414      708
-        # 5 devices     109     297     534      948
-        # 10 devices    129     387     654     1188
+        # 2 devices     119     329     599     1079
+        # 5 devices     149     419     769     1379
+        # 10 devices    249     699    1299     2299
 
         expected_matrix = {
             2: {
-                1:  {"monthly": 89,  "total": 89,   "days": 30},
-                3:  {"monthly": 79,  "total": 237,  "days": 90},
-                6:  {"monthly": 69,  "total": 414,  "days": 180},
-                12: {"monthly": 59,  "total": 708,  "days": 360},
+                1:  {"monthly": 119, "total": 119,  "days": 30},
+                3:  {"monthly": 110, "total": 329,  "days": 90},
+                6:  {"monthly": 100, "total": 599,  "days": 180},
+                12: {"monthly": 90,  "total": 1079, "days": 360},
             },
             5: {
-                1:  {"monthly": 109, "total": 109,  "days": 30},
-                3:  {"monthly": 99,  "total": 297,  "days": 90},
-                6:  {"monthly": 89,  "total": 534,  "days": 180},
-                12: {"monthly": 79,  "total": 948,  "days": 360},
+                1:  {"monthly": 149, "total": 149,  "days": 30},
+                3:  {"monthly": 140, "total": 419,  "days": 90},
+                6:  {"monthly": 128, "total": 769,  "days": 180},
+                12: {"monthly": 115, "total": 1379, "days": 360},
             },
             10: {
-                1:  {"monthly": 129, "total": 129,  "days": 30},
-                3:  {"monthly": 119, "total": 357,  "days": 90},
-                6:  {"monthly": 109, "total": 654,  "days": 180},
-                12: {"monthly": 99,  "total": 1188, "days": 360},
+                1:  {"monthly": 249, "total": 249,  "days": 30},
+                3:  {"monthly": 233, "total": 699,  "days": 90},
+                6:  {"monthly": 216, "total": 1299, "days": 180},
+                12: {"monthly": 192, "total": 2299, "days": 360},
             },
         }
 
@@ -881,12 +881,13 @@ class TestAuditDatabaseHelpers(unittest.IsolatedAsyncioTestCase):
     TEST_DB_PATH = "/tmp/test_audit_database_helpers.db"
 
     async def asyncSetUp(self):
+        await database.close_db()
         for suffix in ("", "-wal", "-shm"):
             path = self.TEST_DB_PATH + suffix
             if os.path.exists(path):
                 os.remove(path)
         database.DB_FILE = self.TEST_DB_PATH
-        database._db = None
+        database._db_pool = None
         await database.init_db()
 
     async def asyncTearDown(self):

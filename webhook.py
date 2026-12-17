@@ -1060,6 +1060,10 @@ async def _process_payment(bot: Bot, payment_id: str, verified_payment: Optional
         # a saved-card check only replaces the stored payment method. Both are
         # routed before the ordinary subscription fulfilment.
         purpose = str(metadata_for_purpose.get("purpose") or "") if isinstance(metadata_for_purpose, dict) else ""
+        if purpose == "whitelist_package":
+            from whitelist_packages import process_whitelist_payment
+            await process_whitelist_payment(bot, str(payment_id), payment)
+            return
         if purpose == "gift":
             await _process_miniapp_gift_payment(bot, str(payment_id), payment)
             return

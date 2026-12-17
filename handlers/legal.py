@@ -13,7 +13,11 @@ from bot_assets import LEGAL
 logger = logging.getLogger(__name__)
 router = Router()
 
-_LEGAL_TEXT = "<b>Документы</b>"
+_LEGAL_TEXT = (
+    "<b>Документы ByMeVPN</b>\n\n"
+    "Здесь собраны оферта, политика конфиденциальности и условия автопродления. "
+    "Нажмите на нужный документ, чтобы открыть его."
+)
 
 @router.message(F.text.startswith("/legal"))
 async def cmd_legal(message: Message, bot: Bot):

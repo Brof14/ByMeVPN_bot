@@ -37,10 +37,14 @@ class TestMobilePaymentContract(unittest.IsolatedAsyncioTestCase):
                 ), user_id=123)
         self.assertEqual(error.exception.status_code, 503)
 
-    async def test_plans_use_server_catalog_and_free_trial(self):
+    async def test_plans_use_server_catalog_and_paid_trial(self):
         result = await api_router.get_plans()
-        self.assertEqual(result["trial"]["price_rub"], 0)
-        self.assertEqual(result["trial"]["days"], 3)
+        self.assertFalse(result["trial"]["available"])
+        self.assertEqual(result["trial"]["name"], "7 дней за 10 ₽")
+        self.assertEqual(result["trial"]["price_rub"], 10)
+        self.assertEqual(result["trial"]["days"], 7)
+        self.assertEqual(result["trial"]["devices"], 2)
+        self.assertEqual(result["trial"]["checkout"], "telegram")
         for code, months in (("1m", 1), ("3m", 3), ("6m", 6), ("12m", 12)):
             item = next(plan for plan in result["plans"] if plan["code"] == code)
             amount, days = get_price_for_months(months, 2)

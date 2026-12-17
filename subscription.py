@@ -70,9 +70,8 @@ def _activation_reason(
             return f"Оплата: через {provider}."
         return "Оплата подтверждена."
     if method in {"trial", "admin_trial", "admin_mass_trial_5d"}:
-        source = "администратором" if method in {"admin_trial", "admin_mass_trial_5d"} else ""
-        prefix = f"пробный период выдан {source}" if source else "бесплатный пробный период"
-        return "Бесплатный пробный период."
+        source = " администратором" if method in {"admin_trial", "admin_mass_trial_5d"} else ""
+        return f"Пробный тариф{source}."
     if method == "promo":
         return "Доступ начислен по промокоду."
     if method == "ref_signup_bonus":

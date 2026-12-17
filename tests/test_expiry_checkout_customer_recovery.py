@@ -34,7 +34,7 @@ class ExpiryReminderRegression(unittest.IsolatedAsyncioTestCase):
             await cb_select_tariff(callback, object(), state)
         validate.assert_not_awaited()
         order = checkout.await_args.args[3]
-        self.assertEqual(order["price_rub"], 89)
+        self.assertEqual(order["price_rub"], 119)
         self.assertTrue(order["promo_mismatch"])
         self.assertEqual(state.update_data.await_args.kwargs["promo_code"], "")
 
@@ -66,7 +66,7 @@ class ExpiryReminderRegression(unittest.IsolatedAsyncioTestCase):
             patch("database.log_analytics_event", new=AsyncMock()),
         ):
             await cb_select_tariff(callback, object(), state)
-        self.assertEqual(checkout.await_args.args[3]["price_rub"], 229)
+        self.assertEqual(checkout.await_args.args[3]["price_rub"], 230)
         self.assertEqual(state.update_data.await_args.kwargs["promo_code"], "BOUND")
 
     async def test_zero_price_promo_is_delivered_without_an_invoice(self):
@@ -97,7 +97,7 @@ class ExpiryReminderRegression(unittest.IsolatedAsyncioTestCase):
         from handlers.buy import _get_checkout_params
         promo = {"code": "BOUND", "promo_type": "percent", "discount_value": 30, "tariff_binding": 3}
         state = SimpleNamespace(get_data=AsyncMock(return_value={
-            "months": 3, "devices": 2, "price_rub": 229, "days": 90,
+            "months": 3, "devices": 2, "price_rub": 230, "days": 90,
             "promo_code": "BOUND", "promo_info": promo,
         }), update_data=AsyncMock())
         with (
@@ -105,14 +105,14 @@ class ExpiryReminderRegression(unittest.IsolatedAsyncioTestCase):
             patch("handlers.buy.has_user_used_promo", new=AsyncMock(return_value=False)),
         ):
             result = await _get_checkout_params(state, 123)
-        self.assertEqual((result["price_rub"], result["days"], result["promo_code"]), (229, 90, "BOUND"))
+        self.assertEqual((result["price_rub"], result["days"], result["promo_code"]), (230, 90, "BOUND"))
         state.update_data.assert_not_awaited()
 
     async def test_changed_promo_requires_new_order_confirmation(self):
         from handlers.buy import _get_checkout_params
         promo = {"code": "BOUND", "promo_type": "percent", "discount_value": 30, "tariff_binding": 3}
         state = SimpleNamespace(get_data=AsyncMock(return_value={
-            "months": 3, "devices": 2, "price_rub": 229, "days": 90,
+            "months": 3, "devices": 2, "price_rub": 230, "days": 90,
             "promo_code": "BOUND", "promo_info": promo,
         }), update_data=AsyncMock())
         with (
@@ -219,7 +219,7 @@ class ExpiryDatabaseRegression(unittest.IsolatedAsyncioTestCase):
     async def test_legacy_fixed_and_free_day_promotions_apply_to_order(self):
         from handlers.buy import cb_select_tariff
         for code, legacy_type, canonical_type, expected in (
-            ("FIXED10", "fixed", "fixed_rub", "Итого к оплате: <b>79 ₽</b>"),
+            ("FIXED10", "fixed", "fixed_rub", "Итого к оплате: <b>109 ₽</b>"),
             ("DAYS5", "days", "free_days", "35 дней"),
         ):
             await self.db.create_promo_code(code, promo_type=legacy_type, discount_value=10 if legacy_type == "fixed" else 5)
@@ -237,7 +237,7 @@ class ExpiryDatabaseRegression(unittest.IsolatedAsyncioTestCase):
                 await cb_select_tariff(callback, object(), state)
             order = checkout.await_args.args[3]
             if legacy_type == "fixed":
-                self.assertEqual(order["price_rub"], 79)
+                self.assertEqual(order["price_rub"], 109)
             else:
                 self.assertEqual(order["days"], 35)
         listed = {p["code"]: p["promo_type"] for p in await self.db.get_all_promo_codes()}
@@ -297,13 +297,13 @@ class ExpiryDatabaseRegression(unittest.IsolatedAsyncioTestCase):
         key2 = await self.db.add_key(9801, "https://sub.test/2", "two", "uuid-two", 30, 2)
         await self.db.save_auto_renew_subscription(
             user_id=9801, key_id=key2, payment_method_id="pm-two", payment_method_title="Card",
-            payment_method_type="bank_card", months=1, days=30, devices=2, amount_rub=89,
+            payment_method_type="bank_card", months=1, days=30, devices=2, amount_rub=119,
         )
         self.assertIsNone(await _get_active_autorenew(9801, key1))
         self.assertEqual((await _get_active_autorenew(9801, key2))["key_id"], key2)
         await self.db.save_auto_renew_subscription(
             user_id=9801, key_id=None, payment_method_id="pm-legacy", payment_method_title="Card",
-            payment_method_type="bank_card", months=1, days=30, devices=2, amount_rub=89,
+            payment_method_type="bank_card", months=1, days=30, devices=2, amount_rub=119,
         )
         self.assertIsNone(await _get_active_autorenew(9801, key1))
 
@@ -312,12 +312,12 @@ class ExpiryDatabaseRegression(unittest.IsolatedAsyncioTestCase):
         key_id = await self.db.add_key(9801, "https://sub.test/legacy", "legacy", "uuid-legacy", 30, 2)
         await self.db.save_auto_renew_subscription(
             user_id=9801, key_id=key_id, payment_method_id="inactive", payment_method_title="Old",
-            payment_method_type="bank_card", months=1, days=30, devices=2, amount_rub=89,
+            payment_method_type="bank_card", months=1, days=30, devices=2, amount_rub=119,
         )
         await self.db.set_auto_renew_status_by_key(9801, key_id, "cancelled")
         await self.db.save_auto_renew_subscription(
             user_id=9801, key_id=None, payment_method_id="legacy-active", payment_method_title="Card",
-            payment_method_type="bank_card", months=1, days=30, devices=2, amount_rub=89,
+            payment_method_type="bank_card", months=1, days=30, devices=2, amount_rub=119,
         )
         sub, title, _ = await _load_autorenew_context(9801, key_id)
         self.assertEqual((sub["key_id"], title), (None, "Card"))
@@ -445,7 +445,7 @@ class ExpiryDatabaseRegression(unittest.IsolatedAsyncioTestCase):
         await self.db.add_key(9801, "https://sub.test/b", "b", "uuid-b", 30, 2, expiry=now + 86400)
         await self.db.save_auto_renew_subscription(
             user_id=9801, key_id=None, payment_method_id="legacy-active", payment_method_title="Card",
-            payment_method_type="bank_card", months=1, days=30, devices=2, amount_rub=89,
+            payment_method_type="bank_card", months=1, days=30, devices=2, amount_rub=119,
         )
         self.assertFalse(await self.db.get_expiring_auto_renew_subscriptions(now=now))
         sub, title, expiry = await _load_autorenew_context(9801, expired)
@@ -459,7 +459,7 @@ class ExpiryDatabaseRegression(unittest.IsolatedAsyncioTestCase):
         )
         await self.db.save_auto_renew_subscription(
             user_id=9801, key_id=key_id, payment_method_id="  ",
-            payment_method_title="Card", months=1, days=30, devices=2, amount_rub=89,
+            payment_method_title="Card", months=1, days=30, devices=2, amount_rub=119,
         )
         self.assertEqual(await self.db.get_expiring_auto_renew_subscriptions(now=now), [])
 
@@ -469,7 +469,7 @@ class ExpiryDatabaseRegression(unittest.IsolatedAsyncioTestCase):
         key_id = await self.db.add_key(9801, "https://sub.test/one", "one", "uuid-one", 30, 2, expiry=now - 60)
         sub_id = await self.db.save_auto_renew_subscription(
             user_id=9801, key_id=None, payment_method_id="legacy-active", payment_method_title="Card",
-            payment_method_type="bank_card", months=1, days=30, devices=2, amount_rub=89,
+            payment_method_type="bank_card", months=1, days=30, devices=2, amount_rub=119,
         )
         self.assertEqual([item["sub_id"] for item in await self.db.get_expiring_auto_renew_subscriptions(now=now)], [sub_id])
         self.assertIsNone((await _get_active_autorenew(9801, key_id))["key_id"])
@@ -562,7 +562,7 @@ class PaymentProviderFailures(unittest.IsolatedAsyncioTestCase):
 
     def state(self):
         return SimpleNamespace(get_data=AsyncMock(return_value={
-            "months": 6, "devices": 2, "price_rub": 414, "days": 180, "promo_code": "",
+            "months": 6, "devices": 2, "price_rub": 599, "days": 180, "promo_code": "",
         }))
 
     async def test_yookassa_error_does_not_crash_or_leave_checkout_lock(self):

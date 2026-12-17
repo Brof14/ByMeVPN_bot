@@ -15,9 +15,9 @@ from handlers.device_upgrades import (
 
 class DeviceUpgradePricingTests(unittest.TestCase):
     def test_surcharge_is_only_for_remaining_paid_time(self):
-        self.assertEqual(upgrade_price_stars(2, 5, 30 * 86400), 20)
-        self.assertEqual(upgrade_price_stars(2, 10, 30 * 86400), 40)
-        self.assertEqual(upgrade_price_stars(5, 10, 15 * 86400), 10)
+        self.assertEqual(upgrade_price_stars(2, 5, 30 * 86400), 30)
+        self.assertEqual(upgrade_price_stars(2, 10, 30 * 86400), 130)
+        self.assertEqual(upgrade_price_stars(5, 10, 15 * 86400), 50)
         self.assertEqual(upgrade_price_stars(2, 5, 1), 1)
         with self.assertRaises(ValueError):
             upgrade_price_stars(5, 2, 86400)
@@ -47,7 +47,7 @@ class DeviceUpgradeStorageTests(unittest.IsolatedAsyncioTestCase):
 
     async def create_order(self, **kwargs):
         return await database.create_device_upgrade_order(
-            101, self.key_id, 2, 5, self.expires, 20, **kwargs,
+            101, self.key_id, 2, 5, self.expires, 30, **kwargs,
         )
 
     async def test_invoices_are_exclusive_until_expired(self):
@@ -67,11 +67,11 @@ class DeviceUpgradeStorageTests(unittest.IsolatedAsyncioTestCase):
         pre = SimpleNamespace(
             invoice_payload=f"devup_{order_id}",
             from_user=SimpleNamespace(id=101),
-            currency="XTR", total_amount=20,
+            currency="XTR", total_amount=30,
         )
         self.assertIsNone(await device_upgrade_checkout_error(pre))
         self.assertIsNotNone(await device_upgrade_checkout_error(
-            SimpleNamespace(**{**vars(pre), "total_amount": 21})
+            SimpleNamespace(**{**vars(pre), "total_amount": 31})
         ))
         self.assertIsNotNone(await device_upgrade_checkout_error(
             SimpleNamespace(**{**vars(pre), "from_user": SimpleNamespace(id=102)})
@@ -83,7 +83,7 @@ class DeviceUpgradeStorageTests(unittest.IsolatedAsyncioTestCase):
         order_id = await self.create_order()
         payment = SimpleNamespace(
             invoice_payload=f"devup_{order_id}",
-            total_amount=20, currency="XTR",
+            total_amount=30, currency="XTR",
         )
         message = SimpleNamespace(from_user=SimpleNamespace(id=101))
         bot = SimpleNamespace(send_message=AsyncMock())
@@ -114,18 +114,18 @@ class DeviceUpgradeStorageTests(unittest.IsolatedAsyncioTestCase):
         await db.execute(
             "INSERT INTO auto_renew_subscriptions "
             "(id,user_id,key_id,payment_method_id,months,days,devices,amount_rub,status) "
-            "VALUES(1,101,?,'saved-method',1,30,2,89,'active')",
+            "VALUES(1,101,?,'saved-method',1,30,2,119,'active')",
             (self.key_id,),
         )
         await db.commit()
         order_id = await self.create_order(
-            auto_renew_id=1, prior_auto_renew_amount=89,
-            next_auto_renew_amount=109,
+            auto_renew_id=1, prior_auto_renew_amount=119,
+            next_auto_renew_amount=149,
         )
         first = await database.get_auto_renew_subscription(101, self.key_id)
-        self.assertEqual(first["amount_rub"], 89)
+        self.assertEqual(first["amount_rub"], 119)
         order = await database.get_device_upgrade_order(order_id)
         self.assertTrue(await database.finalize_device_upgrade_order(order, "charge-103"))
         latest = await database.get_auto_renew_subscription(101, self.key_id)
-        self.assertEqual((latest["amount_rub"], latest["devices"]), (109, 5))
+        self.assertEqual((latest["amount_rub"], latest["devices"]), (149, 5))
         self.assertEqual((await database.get_key_by_id(self.key_id))["expiry"], self.expires)

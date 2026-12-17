@@ -65,7 +65,7 @@ async def _send_autorenew_upcoming(bot: Bot, item: dict, sub: dict) -> None:
     """Pre-charge notice: auto-renew is ON — nothing to do, no promo spam.
 
     This also serves as the trial-ending warning: trial keys have an
-    auto-renew row with the real recurring price (89 ₽ / 30 days).
+    auto-renew row with the real recurring price (119 ₽ / 30 days).
     """
     date_str = datetime.fromtimestamp(item["expiry"], timezone(timedelta(hours=3))).strftime("%d.%m.%Y в %H:%M МСК")
     days_left = max(1, int((item["expiry"] - int(time.time()) + 86399) / 86400))
@@ -120,7 +120,7 @@ async def _send_urgent_notification(bot: Bot, item: dict) -> bool:
     date_str = datetime.fromtimestamp(item["expiry"], timezone(timedelta(hours=3))).strftime("%d.%m.%Y в %H:%M МСК")
     if item.get("is_trial"):
         text = (
-            "<b>Пробный период скоро закончится</b>\n\n"
+            "<b>Пробный тариф скоро закончится</b>\n\n"
             f"VPN будет работать до <b>{date_str}</b>. "
             "Оформите подписку, чтобы продолжить пользоваться VPN без перерыва.\n\n"
             "Настройки сохранятся."
@@ -135,7 +135,7 @@ async def _send_urgent_notification(bot: Bot, item: dict) -> bool:
         action = "Продлить подписку"
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=action, callback_data=_renewal_callback(item), style="primary")],
-        [InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn")],
+        [InlineKeyboardButton(text="Бонусные дни", callback_data="free_vpn")],
     ])
     await bot.send_message(item["user_id"], text, parse_mode="HTML", reply_markup=kb)
     return True
@@ -153,12 +153,12 @@ async def _send_warning_notification(bot: Bot, item: dict) -> bool:
     text = (
         f"<b>Подписка действует до {date_str}</b>\n\n"
         f"Осталось {days_left} {get_day_word(days_left)}. "
-        "При продлении ключ и настройки останутся прежними.\n\n"
+        "При продлении подписка и настройки останутся прежними.\n\n"
         "Выберите срок продления."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Продлить подписку", callback_data=_renewal_callback(item), style="primary")],
-        [InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn")],
+        [InlineKeyboardButton(text="Бонусные дни", callback_data="free_vpn")],
     ])
     await bot.send_message(item["user_id"], text, parse_mode="HTML", reply_markup=kb)
     return True
@@ -198,7 +198,7 @@ async def _send_winback_notification(bot: Bot, item: dict) -> bool:
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Продлить подписку", callback_data=_renewal_callback(item), style="primary")],
-        [InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn")],
+        [InlineKeyboardButton(text="Бонусные дни", callback_data="free_vpn")],
         [InlineKeyboardButton(text="Сообщить причину ухода", callback_data="winback_feedback")],
         [InlineKeyboardButton(text="Не присылать предложения", callback_data="marketing_optout")],
     ])
@@ -427,7 +427,7 @@ async def _referral_nudge_pass(bot: Bot) -> None:
                 reply_markup=InlineKeyboardMarkup(inline_keyboard=[
                     [share_button],
                     [InlineKeyboardButton(text="Мои приглашения", callback_data="partner"),
-                     InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn")],
+                     InlineKeyboardButton(text="Бонусные дни", callback_data="free_vpn")],
                     [InlineKeyboardButton(text="Отключить предложения", callback_data="marketing_optout")],
                 ]),
             )

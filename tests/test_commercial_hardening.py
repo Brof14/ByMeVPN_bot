@@ -58,8 +58,8 @@ class CommercialNavigationTests(unittest.TestCase):
         menu = tariff_selection_kb(devices=2)
         labels = {b.callback_data: b.text for row in menu.inline_keyboard for b in row}
         for months, label, total in (
-            (1, "1 месяц", 89), (3, "3 месяца", 237),
-            (6, "6 месяцев", 414), (12, "12 месяцев", 708)
+            (1, "1 месяц", 119), (3, "3 месяца", 329),
+            (6, "6 месяцев", 599), (12, "12 месяцев", 1079)
         ):
             text = labels[f"tariff_{months}_2"]
             self.assertIn(label, text)

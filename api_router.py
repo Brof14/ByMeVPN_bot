@@ -2491,407 +2491,6 @@ async def activate_trial(
         status_code=410,
         detail="Бесплатный пробный доступ больше не предоставляется. Оформите пробный тариф за 10 ₽ через Telegram-бота.",
     )
-    from constants import DEFAULT_DEVICE_LIMIT, TRIAL_DAYS
-
-    correlation_id = _request_correlation_id(request)
-    if response is not None:
-        response.headers["X-Correlation-ID"] = correlation_id
-    trial_days = TRIAL_DAYS
-    trial_device_limit = DEFAULT_DEVICE_LIMIT
-    headers = _subscription_headers_from_request(request)
-    try:
-        wants_entitlement = _entitlement_requested(headers)
-    except HTTPException as exc:
-        logger.warning(
-            "Trial failure stage=client_contract code=unsupported_entitlement_version correlation_id=%s",
-            correlation_id,
-        )
-        raise _correlated_http_error(
-            exc.status_code, "Версия проверки подписки не поддерживается", correlation_id,
-        ) from None
-    if wants_entitlement:
-        try:
-            load_private_key()
-        except EntitlementSigningError as exc:
-            logger.error(
-                "Trial failure stage=signer code=%s correlation_id=%s",
-                type(exc).__name__, correlation_id,
-            )
-            raise _correlated_http_error(
-                503, "Не удалось подтвердить состояние подписки", correlation_id,
-            ) from None
-        # Validate identity and the client/server binding, but do not require
-        # panel registration yet: 3x-ui learns an installation HWID only after
-        # its first VPN connection. A fixed ten-minute bootstrap below enables
-        # that first connection; it is never treated as panel confirmation.
-        hwid = str(headers.get("X-HWID") or "").strip()
-        try:
-            device_binding(user_id, hwid)
-        except EntitlementSigningError:
-            logger.warning(
-                "Trial failure stage=device_binding code=invalid_device_identifier correlation_id=%s",
-                correlation_id,
-            )
-            raise _correlated_http_error(
-                422, "Не удалось подтвердить это устройство", correlation_id,
-            ) from None
-        if req.install_id and not hmac.compare_digest(req.install_id.strip(), hwid):
-            logger.warning(
-                "Trial failure stage=device_binding code=install_identifier_mismatch correlation_id=%s",
-                correlation_id,
-            )
-            raise _correlated_http_error(
-                422, "Данные устройства не совпадают", correlation_id,
-            )
-    try:
-        if await database.has_trial_used(user_id):
-            logger.info(
-                "Trial failure stage=eligibility code=trial_already_used correlation_id=%s",
-                correlation_id,
-            )
-            raise _correlated_http_error(
-                409, "Пробный период уже использован", correlation_id,
-            )
-        current_keys = await database.get_user_keys(user_id)
-    except HTTPException:
-        raise
-    except Exception as exc:
-        logger.warning(
-            "Trial failure stage=user_eligibility code=%s correlation_id=%s",
-            type(exc).__name__, correlation_id,
-        )
-        raise _correlated_http_error(
-            503, "Не удалось проверить доступность пробного периода", correlation_id,
-        ) from None
-    now = int(time.time())
-    try:
-        has_active_subscription = any(
-            int(key.get("expiry") or 0) > now for key in current_keys
-        )
-    except (TypeError, ValueError):
-        logger.warning(
-            "Trial failure stage=subscription_expiry_parse code=invalid_database_expiry correlation_id=%s",
-            correlation_id,
-        )
-        raise _correlated_http_error(
-            503, "Не удалось проверить доступность пробного периода", correlation_id,
-        ) from None
-    if has_active_subscription:
-        logger.info(
-            "Trial failure stage=eligibility code=active_subscription_exists correlation_id=%s",
-            correlation_id,
-        )
-        raise _correlated_http_error(
-            409, "У вас уже есть действующая подписка", correlation_id,
-        )
-    try:
-        pending_claim = await database.get_trial_claim_reservation(user_id)
-    except Exception as exc:
-        logger.warning(
-            "Trial failure stage=trial_reservation_lookup code=%s correlation_id=%s",
-            type(exc).__name__, correlation_id,
-        )
-        raise _correlated_http_error(
-            503, "Не удалось проверить доступность пробного периода", correlation_id,
-        ) from None
-    if pending_claim and now - int(pending_claim.get("created_at") or now) < TRIAL_CLAIM_RECONCILE_AFTER_SECONDS:
-        logger.info(
-            "Trial failure stage=trial_reservation code=activation_in_progress correlation_id=%s",
-            correlation_id,
-        )
-        raise _correlated_http_error(
-            409, "Активация пробного периода уже выполняется", correlation_id,
-        )
-    try:
-        from xui_client import get_xui_client_details
-        panel_client = await get_xui_client_details(user_id, strict=True)
-    except HTTPException:
-        raise
-    except Exception as exc:
-        logger.warning(
-            "Trial failure stage=eligibility_panel_lookup code=%s correlation_id=%s",
-            type(exc).__name__, correlation_id,
-        )
-        raise _correlated_http_error(
-            503, "Не удалось проверить доступность пробного периода", correlation_id,
-        ) from None
-    recovered_result = None
-    if pending_claim:
-        # A stale reservation is reconciled only with an authoritative panel
-        # read. Active, correctly limited access completes the shared claim;
-        # a confirmed missing/expired client releases it for a safe retry.
-        try:
-            pending_expiry = int((panel_client or {}).get("expiry_time") or 0) // 1000
-            if panel_client and pending_expiry > now and panel_client.get("enable") is not False:
-                # Only recover the client created for this reservation. Never
-                # extend its expiry or adopt an unrelated active subscription.
-                expected_expiry = int(pending_claim["created_at"]) + trial_days * 86400
-                if abs(pending_expiry - expected_expiry) > 120:
-                    raise RuntimeError("Pending trial expiry does not match reservation")
-                from xui_client import get_xui_devices, set_xui_client_limits
-                pending_devices = await get_xui_devices(user_id)
-                if (not isinstance(pending_devices, dict)
-                        or int(pending_devices.get("limit_ip") or 0) != 0
-                        or not isinstance(pending_devices.get("devices"), list)):
-                    raise RuntimeError("Pending trial panel state is not confirmed")
-                if int(pending_devices.get("limit_hwid") or 0) != trial_device_limit:
-                    if not await set_xui_client_limits(user_id, limit_ip=0, limit_hwid=trial_device_limit):
-                        raise RuntimeError("Pending trial device limit could not be repaired")
-                if not panel_client.get("subscription_url") or not panel_client.get("uuid"):
-                    raise RuntimeError("Pending trial client details are incomplete")
-                recovered_result = panel_client
-            else:
-                await database.release_trial_claim(user_id, pending_claim["claim_id"])
-                panel_client = None
-                pending_claim = None
-        except HTTPException:
-            raise
-        except Exception as exc:
-            logger.warning(
-                "Trial failure stage=trial_reconciliation code=%s correlation_id=%s",
-                type(exc).__name__, correlation_id,
-            )
-            raise _correlated_http_error(
-                503, "Не удалось подтвердить предыдущую попытку. Попробуйте позже", correlation_id,
-            ) from None
-    try:
-        panel_expiry = int((panel_client or {}).get("expiry_time") or 0) // 1000
-    except (TypeError, ValueError):
-        logger.warning(
-            "Trial failure stage=eligibility_expiry_parse code=invalid_panel_expiry correlation_id=%s",
-            correlation_id,
-        )
-        raise _correlated_http_error(
-            503, "Не удалось проверить доступность пробного периода", correlation_id,
-        ) from None
-    if not recovered_result and panel_client and (panel_expiry <= 0 or panel_expiry > now):
-        logger.info(
-            "Trial failure stage=eligibility code=panel_subscription_exists correlation_id=%s",
-            correlation_id,
-        )
-        raise _correlated_http_error(
-            409, "Для этого аккаунта уже создана подписка", correlation_id,
-        )
-
-    if recovered_result:
-        claim_id = pending_claim["claim_id"]
-    else:
-        try:
-            claim_id = await database.reserve_trial_claim(user_id)
-        except Exception as exc:
-            logger.error(
-                "Trial failure stage=trial_reservation code=%s correlation_id=%s",
-                type(exc).__name__, correlation_id,
-            )
-            raise _correlated_http_error(
-                503, "Не удалось активировать пробный период", correlation_id,
-            ) from None
-        if not claim_id:
-            logger.info(
-                "Trial failure stage=trial_reservation code=already_claimed_or_pending correlation_id=%s",
-                correlation_id,
-            )
-            raise _correlated_http_error(
-                409, "Пробный период уже использован", correlation_id,
-            )
-
-    async def reconcile_trial_reservation_after_failure() -> None:
-        """Commit or release only after a definitive read of the panel state."""
-        try:
-            from xui_client import get_xui_client_details, get_xui_devices
-            panel_client = await get_xui_client_details(user_id, strict=True)
-            panel_expiry = int((panel_client or {}).get("expiry_time") or 0) // 1000
-        except Exception as exc:
-            logger.warning(
-                "Trial failure stage=reservation_readback code=%s correlation_id=%s",
-                type(exc).__name__, correlation_id,
-            )
-            return
-        if not panel_client or panel_expiry <= int(time.time()) or panel_client.get("enable") is False:
-            try:
-                await database.release_trial_claim(user_id, claim_id)
-            except Exception as exc:
-                logger.warning(
-                    "Trial failure stage=reservation_release code=%s correlation_id=%s",
-                    type(exc).__name__, correlation_id,
-                )
-            return
-        try:
-            state = await get_xui_devices(user_id)
-            if (isinstance(state, dict) and int(state.get("limit_hwid") or 0) == trial_device_limit
-                    and int(state.get("limit_ip") or 0) == 0
-                    and isinstance(state.get("devices"), list)):
-                await database.complete_trial_claim(user_id, claim_id)
-        except Exception as exc:
-            logger.warning(
-                "Trial failure stage=reservation_confirmation code=%s correlation_id=%s",
-                type(exc).__name__, correlation_id,
-            )
-
-    provision_started_at = int(pending_claim["created_at"]) if recovered_result else time.time()
-    if recovered_result:
-        res = recovered_result
-    else:
-        try:
-            from xui_client import create_xui_user
-            res = await create_xui_user(
-                user_id=user_id,
-                days=trial_days,
-                limit_ip=0,
-                limit_hwid=trial_device_limit,
-            )
-        except Exception as exc:
-            logger.error(
-                "Trial failure stage=panel_provision code=%s correlation_id=%s",
-                type(exc).__name__, correlation_id,
-            )
-            await reconcile_trial_reservation_after_failure()
-            raise _correlated_http_error(
-                503, "Не удалось подключить пробный период. Напишите в поддержку", correlation_id,
-            ) from None
-        if not res or not res.get("subscription_url"):
-            await reconcile_trial_reservation_after_failure()
-            raise _correlated_http_error(
-                503, "Не удалось подключить пробный период. Напишите в поддержку", correlation_id,
-            )
-
-    # Do not persist or report a trial until the panel confirms the actual
-    # HWID/IP limits. The legacy DB column is named `limit_ip`, but the bot
-    # stores the device allowance there; the panel itself must keep IPs open.
-    try:
-        from xui_client import get_xui_client_details, get_xui_devices
-        panel_client = await get_xui_client_details(user_id, strict=True)
-        panel_devices = await get_xui_devices(user_id)
-        confirmed_expiry = int((panel_client or {}).get("expiry_time") or 0) // 1000
-        expected_expiry = int(provision_started_at) + trial_days * 86400
-        if (
-            not isinstance(panel_client, dict)
-            or panel_client.get("enable") is False
-            or confirmed_expiry <= int(time.time())
-            or abs(confirmed_expiry - expected_expiry) > (120 if recovered_result else 5)
-            or not isinstance(panel_devices, dict)
-            or int(panel_devices.get("limit_hwid") or 0) != trial_device_limit
-            or int(panel_devices.get("limit_ip") or 0) != 0
-            or not isinstance(panel_devices.get("devices"), list)
-        ):
-            raise RuntimeError("Panel trial limits did not match the server catalog")
-    except Exception as exc:
-        # The panel may already have created a client. Keep the atomic claim
-        # reserved on an uncertain readback; retrying must not extend access.
-        logger.warning(
-            "Trial failure stage=panel_readback code=%s correlation_id=%s",
-            type(exc).__name__, correlation_id,
-        )
-        raise _correlated_http_error(
-            503, "Не удалось подтвердить параметры пробного периода", correlation_id,
-        ) from None
-
-    try:
-        if not await database.complete_trial_claim(user_id, claim_id):
-            raise RuntimeError("Trial reservation is no longer owned by this request")
-    except Exception as exc:
-        logger.error(
-            "Trial failure stage=trial_commit code=%s correlation_id=%s",
-            type(exc).__name__, correlation_id,
-        )
-        raise _correlated_http_error(
-            503, "Панель подтвердила пробный период, но не удалось сохранить право. Напишите в поддержку",
-            correlation_id,
-        ) from None
-
-    sub_url = res["subscription_url"]
-    expiry_ts = confirmed_expiry
-    try:
-        await database.add_key(
-            user_id=user_id,
-            key=sub_url,
-            remark="Пробный период — 3 дня",
-            uuid=str(res.get("uuid") or ""),
-            days=trial_days,
-            limit_ip=trial_device_limit,
-            expiry=expiry_ts,
-        )
-    except Exception as exc:
-        logger.error(
-            "Trial failure stage=database_save code=%s correlation_id=%s",
-            type(exc).__name__, correlation_id,
-        )
-        raise _correlated_http_error(
-            503, "Пробный период создан, но его статус не сохранился. Напишите в поддержку", correlation_id,
-        ) from None
-
-    if wants_entitlement:
-        hwid = str(headers.get("X-HWID") or "").strip()
-        if _panel_state_contains_hwid(user_id, hwid, panel_devices):
-            await database.delete_mobile_trial_bootstrap(user_id)
-        else:
-            # The trial claim is already atomically reserved and the panel has
-            # confirmed the 2-HWID / unlimited-IP client. Bind a fixed window
-            # to this account + installation digest. It cannot be renewed by
-            # retrying the trial request or by changing the request header.
-            bootstrap_expiry = int(time.time()) + MOBILE_TRIAL_BOOTSTRAP_TTL_SECONDS
-            try:
-                reserved = await database.create_mobile_trial_bootstrap(
-                    user_id, device_binding(user_id, hwid), bootstrap_expiry,
-                )
-            except Exception as exc:
-                logger.error(
-                    "Trial failure stage=bootstrap_persist code=%s correlation_id=%s",
-                    type(exc).__name__, correlation_id,
-                )
-                raise _correlated_http_error(
-                    503, "Не удалось подтвердить первое подключение", correlation_id,
-                ) from None
-            if not reserved:
-                raise _correlated_http_error(
-                    409, "Пробный период уже использован", correlation_id,
-                )
-
-    try:
-        servers = await fetch_and_parse_real_nodes(
-            sub_url, request_headers=_subscription_headers_from_request(request)
-        )
-    except Exception as exc:
-        logger.error(
-            "Trial failure stage=subscription_fetch code=%s correlation_id=%s",
-            type(exc).__name__, correlation_id,
-        )
-        raise _correlated_http_error(
-            503, "Пробный период создан, но список серверов пока недоступен", correlation_id,
-        ) from None
-
-    if not servers:
-        servers = await _panel_share_links_as_nodes(
-            user_id, str(res.get("uuid") or ""),
-        )
-
-    trial_status = {
-        "status": "trial",
-        "plan_name": "Пробный период (3 дня)",
-        "expires_at": time.strftime("%Y-%m-%d %H:%M", time.localtime(expiry_ts)),
-        "seconds_remaining": max(0, expiry_ts - int(time.time())),
-        "subscription_url": sub_url,
-        "max_devices": trial_device_limit,
-        "active_devices": len(panel_devices["devices"]),
-        "servers": servers,
-    }
-    try:
-        result = await _attach_signed_entitlement(
-            user_id, _subscription_headers_from_request(request), trial_status
-        )
-    except EntitlementSigningError as exc:
-        logger.error(
-            "Trial failure stage=entitlement_sign code=%s correlation_id=%s",
-            type(exc).__name__, correlation_id,
-        )
-        raise _correlated_http_error(
-            503, "Не удалось подтвердить состояние подписки", correlation_id,
-        ) from None
-    logger.info(
-        "Trial activation stage=complete code=activated correlation_id=%s",
-        correlation_id,
-    )
-    return result
 
 
 @billing_api.get("/plans")
@@ -2903,9 +2502,9 @@ async def get_plans(devices: int = 2):
 
     plan_catalog = [
         ("1m", "month", 1, "1 месяц", False),
-        ("3m", "quarter", 3, "4 месяца (3+1)", True),
-        ("6m", "half_year", 6, "8 месяцев (6+2)", False),
-        ("12m", "year", 12, "15 месяцев (12+3)", False),
+        ("3m", "quarter", 3, "3 месяца", True),
+        ("6m", "half_year", 6, "6 месяцев", False),
+        ("12m", "year", 12, "12 месяцев", False),
     ]
     plans = []
     base_month_price = get_price_for_months(1, devices)[0]
@@ -3266,13 +2865,14 @@ async def get_mobile_v2_plans(devices: int = 2):
         raise HTTPException(status_code=400, detail="Выберите 2, 5 или 10 устройств")
     payment_enabled = os.getenv("MOBILE_V2_WEBHOOK_GUARD_ENABLED") == "1"
     catalog = [
-        ("1m", "month", 1, "1 месяц", 0, False),
-        ("3m", "quarter", 3, "4 месяца (3+1)", 11, True),
-        ("6m", "half_year", 6, "8 месяцев (6+2)", 22, False),
-        ("12m", "year", 12, "15 месяцев (12+3)", 34, False),
+        ("1m", "month", 1, "1 месяц", False),
+        ("3m", "quarter", 3, "3 месяца", True),
+        ("6m", "half_year", 6, "6 месяцев", False),
+        ("12m", "year", 12, "12 месяцев", False),
     ]
+    base_month_price = get_price_for_months(1, devices)[0]
     plans = []
-    for period_code, desktop_code, months, label, discount, popular in catalog:
+    for period_code, desktop_code, months, label, popular in catalog:
         options = []
         for device_count in VALID_DEVICE_LIMITS:
             amount, days = get_price_for_months(months, device_count)
@@ -3283,6 +2883,7 @@ async def get_mobile_v2_plans(devices: int = 2):
                 "days": days,
             })
         selected = next(option for option in options if option["devices"] == devices)
+        discount = round(100 * (1 - selected["price_rub"] / (base_month_price * months)))
         plans.append({
             "code": selected["plan_code"],
             "desktop_code": desktop_code,
@@ -3298,8 +2899,15 @@ async def get_mobile_v2_plans(devices: int = 2):
         })
     return {
         "trial": {
-            "code": "trial", "name": "3 дня бесплатно", "price": "0 ₽",
-            "price_rub": 0, "days": 3, "devices": 2,
+            "available": False,
+            "code": "paid_trial",
+            "name": "7 дней за 10 ₽",
+            "price": "10 ₽",
+            "price_rub": 10,
+            "days": 7,
+            "devices": 2,
+            "renewal": "119 ₽ за 30 дней через ЮKassa",
+            "checkout": "telegram",
         },
         "payment_enabled": payment_enabled,
         "purchase_enabled": payment_enabled,

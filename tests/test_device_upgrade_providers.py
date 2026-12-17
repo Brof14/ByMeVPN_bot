@@ -32,7 +32,7 @@ class ProviderDeviceUpgradeTests(unittest.IsolatedAsyncioTestCase):
 
     async def create_bound_order(self, provider):
         order_id = await database.create_device_upgrade_order(
-            8101, self.key_id, 2, 5, self.expiry, 20, provider=provider,
+            8101, self.key_id, 2, 5, self.expiry, 30, provider=provider,
         )
         self.assertIsInstance(order_id, str)
         invoice_id = f"invoice-{provider}"
@@ -60,24 +60,24 @@ class ProviderDeviceUpgradeTests(unittest.IsolatedAsyncioTestCase):
             order_id, 8101, "cryptobot", invoice_id,
         ))
         self.assertIsNone(await database.create_device_upgrade_order(
-            8101, self.key_id, 2, 10, self.expiry, 40, provider="stars",
+            8101, self.key_id, 2, 10, self.expiry, 130, provider="stars",
         ))
         order = await database.get_device_upgrade_order(order_id)
         self.assertEqual(order["provider"], "yookassa")
         self.assertEqual(order["provider_payment_id"], invoice_id)
 
-    def _yookassa_verified(self, order_id, invoice_id, amount="20.00"):
+    def _yookassa_verified(self, order_id, invoice_id, amount="30.00"):
         return {
             "id": invoice_id, "status": "succeeded",
             "amount": {"value": amount, "currency": "RUB"},
             "metadata": {
                 "purpose": "device_upgrade", "device_upgrade_order_id": order_id,
                 "user_id": "8101", "days": "0", "devices": "5",
-                "key_id": str(self.key_id), "old_devices": "2", "amount_rub": "20",
+                "key_id": str(self.key_id), "old_devices": "2", "amount_rub": "30",
             },
         }
 
-    def _cryptobot_verified(self, order_id, invoice_id, amount="20"):
+    def _cryptobot_verified(self, order_id, invoice_id, amount="30"):
         return {
             "invoice_id": invoice_id, "status": "paid",
             "currency_type": "fiat", "fiat": "RUB", "amount": amount,
@@ -122,7 +122,7 @@ class ProviderDeviceUpgradeTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_yookassa_payment_verified_and_fulfilled_only_once(self):
         order_id, invoice_id = await self.create_bound_order("yookassa")
-        await database.add_yookassa_pending(invoice_id, 8101, 0, 5, 20)
+        await database.add_yookassa_pending(invoice_id, 8101, 0, 5, 30)
         await self._mock_confirmed_panel(
             order_id, invoice_id, "yookassa",
             self._yookassa_verified(order_id, invoice_id),
@@ -132,7 +132,7 @@ class ProviderDeviceUpgradeTests(unittest.IsolatedAsyncioTestCase):
     async def test_cryptobot_payment_verified_and_fulfilled_only_once(self):
         order_id, invoice_id = await self.create_bound_order("cryptobot")
         await database.add_crypto_pending(
-            invoice_id, 8101, 0, 5, 20, payload=f"devup_{order_id}",
+            invoice_id, 8101, 0, 5, 30, payload=f"devup_{order_id}",
         )
         await self._mock_confirmed_panel(
             order_id, invoice_id, "cryptobot",
@@ -142,9 +142,9 @@ class ProviderDeviceUpgradeTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_success_ledger_with_unfulfilled_upgrade_is_quarantined(self):
         order_id, invoice_id = await self.create_bound_order("yookassa")
-        await database.add_yookassa_pending(invoice_id, 8101, 0, 5, 20)
+        await database.add_yookassa_pending(invoice_id, 8101, 0, 5, 30)
         await database.record_payment_idempotent(
-            user_id=8101, amount=20, currency="RUB",
+            user_id=8101, amount=30, currency="RUB",
             method="device_upgrade", days=0, payload=invoice_id,
             status="success", tariff="Увеличение лимита устройств", devices=5,
             provider="yookassa", provider_payment_id=invoice_id,
@@ -166,7 +166,7 @@ class ProviderDeviceUpgradeTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_changed_invoice_amount_never_mutates_panel(self):
         order_id, invoice_id = await self.create_bound_order("yookassa")
-        await database.add_yookassa_pending(invoice_id, 8101, 0, 5, 20)
+        await database.add_yookassa_pending(invoice_id, 8101, 0, 5, 30)
         with patch("xui_client.update_xui_user", new=AsyncMock()) as update:
             self.assertFalse(await process_provider_device_upgrade(
                 self.bot, "yookassa", invoice_id,
@@ -177,7 +177,7 @@ class ProviderDeviceUpgradeTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_bad_cryptobot_payload_never_mutates_panel(self):
         order_id, invoice_id = await self.create_bound_order("cryptobot")
-        await database.add_crypto_pending(invoice_id, 8101, 0, 5, 20, payload=f"devup_{order_id}")
+        await database.add_crypto_pending(invoice_id, 8101, 0, 5, 30, payload=f"devup_{order_id}")
         invoice = self._cryptobot_verified(order_id, invoice_id)
         invoice["payload"] = "8101:0:5"
         with patch("xui_client.update_xui_user", new=AsyncMock()) as update:
@@ -199,10 +199,10 @@ class ProviderDeviceUpgradeTests(unittest.IsolatedAsyncioTestCase):
         }
 
         async def create_provider_invoice(amount, description, user_id, days, **kwargs):
-            self.assertEqual((amount, user_id, days), (20, 8101, 0))
+            self.assertEqual((amount, user_id, days), (30, 8101, 0))
             self.assertEqual(kwargs["extra_metadata"]["purpose"], "device_upgrade")
             self.assertFalse(kwargs["save_payment_method"])
-            await database.add_yookassa_pending("yoo-created", 8101, 0, 5, 20)
+            await database.add_yookassa_pending("yoo-created", 8101, 0, 5, 30)
             return {
                 "payment_url": "https://pay.example.invalid/yoo-created",
                 "payment_id": "yoo-created", "status": "pending",
@@ -231,7 +231,7 @@ class ProviderDeviceUpgradeTests(unittest.IsolatedAsyncioTestCase):
         from handlers.device_upgrades import cb_device_upgrade_provider
         await database.save_auto_renew_subscription(
             user_id=8101, key_id=self.key_id, payment_method_id="saved-card",
-            months=1, days=30, devices=2, amount_rub=89,
+            months=1, days=30, devices=2, amount_rub=119,
         )
         recurring = await database.get_auto_renew_subscription(8101, self.key_id)
         event = SimpleNamespace(
@@ -244,7 +244,7 @@ class ProviderDeviceUpgradeTests(unittest.IsolatedAsyncioTestCase):
         }
 
         async def checkout(amount, description, user_id, days, **kwargs):
-            await database.add_yookassa_pending("recurring-invoice", 8101, 0, 5, 20)
+            await database.add_yookassa_pending("recurring-invoice", 8101, 0, 5, 30)
             return {
                 "payment_url": "https://pay.example.invalid/recurring-invoice",
                 "payment_id": "recurring-invoice",
@@ -259,14 +259,14 @@ class ProviderDeviceUpgradeTests(unittest.IsolatedAsyncioTestCase):
         ):
             await cb_device_upgrade_provider(event, self.bot)
         text = sent.await_args.args[2]
-        self.assertIn("109 ₽", text)
+        self.assertIn("149 ₽", text)
         self.assertIn("30 дней", text)
         self.assertIn("Отключить", text)
         old = await database.get_auto_renew_subscription(8101, self.key_id)
-        self.assertEqual(old["amount_rub"], 89)
+        self.assertEqual(old["amount_rub"], 119)
         order = await database.get_latest_device_upgrade_for_user(8101)
-        self.assertEqual(order["prior_auto_renew_amount"], 89)
-        self.assertEqual(order["next_auto_renew_amount"], 109)
+        self.assertEqual(order["prior_auto_renew_amount"], 119)
+        self.assertEqual(order["next_auto_renew_amount"], 149)
 
     async def test_crypto_checkout_persists_invoice_before_exposing_url(self):
         from handlers.device_upgrades import cb_device_upgrade_provider
@@ -316,7 +316,7 @@ class ProviderDeviceUpgradeTests(unittest.IsolatedAsyncioTestCase):
             (await database.get_device_upgrade_order(order_id))["status"], "pending"
         )
         self.assertIsNone(await database.create_device_upgrade_order(
-            8101, self.key_id, 2, 10, self.expiry, 40, provider="stars",
+            8101, self.key_id, 2, 10, self.expiry, 130, provider="stars",
         ))
 
     async def test_terminal_provider_status_releases_invoice_reservation(self):
@@ -334,7 +334,7 @@ class ProviderDeviceUpgradeTests(unittest.IsolatedAsyncioTestCase):
             (await database.get_device_upgrade_order(order_id))["status"], "expired"
         )
         self.assertIsNotNone(await database.create_device_upgrade_order(
-            8101, self.key_id, 2, 10, self.expiry, 40, provider="stars",
+            8101, self.key_id, 2, 10, self.expiry, 130, provider="stars",
         ))
 
     async def test_unknown_provider_status_never_releases_pending_invoice(self):
@@ -361,7 +361,7 @@ class ProviderDeviceUpgradeTests(unittest.IsolatedAsyncioTestCase):
         )
         await db.commit()
         self.assertIsNone(await database.create_device_upgrade_order(
-            8101, self.key_id, 2, 10, self.expiry, 40, provider="stars",
+            8101, self.key_id, 2, 10, self.expiry, 130, provider="stars",
         ))
         self.assertEqual(
             (await database.get_device_upgrade_order(order_id))["status"], "pending"
@@ -371,13 +371,13 @@ class ProviderDeviceUpgradeTests(unittest.IsolatedAsyncioTestCase):
         with patch("xui_client.update_xui_user", new=AsyncMock()) as update:
             self.assertFalse(await process_provider_device_upgrade(
                 self.bot, "cryptobot", "unknown-paid-invoice",
-                {"status": "paid", "amount": "20", "payload": "devup_unknown"},
+                {"status": "paid", "amount": "30", "payload": "devup_unknown"},
             ))
         update.assert_not_awaited()
 
     async def test_failed_panel_update_quarantines_paid_upgrade_without_extending_days(self):
         order_id, invoice_id = await self.create_bound_order("yookassa")
-        await database.add_yookassa_pending(invoice_id, 8101, 0, 5, 20)
+        await database.add_yookassa_pending(invoice_id, 8101, 0, 5, 30)
         with (
             patch("xui_client.get_xui_client_details", new=AsyncMock(return_value={
                 "enable": True, "expiry_time": self.expiry * 1000, "limit_hwid": 2,

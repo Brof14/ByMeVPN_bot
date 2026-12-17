@@ -59,8 +59,8 @@ async def _handle_app_login(message: Message, user_id: int, user_name: str) -> N
 
     if state == "existing":
         await message.answer(
-            "Для аккаунта уже создан клиент ByMeVPN. Пробный период доступен только аккаунтам без клиента. "
-            "Выберите подписку, чтобы получить доступ.",
+            "Для этого аккаунта уже создан доступ ByMeVPN. "
+            "Пробный тариф доступен только новым пользователям — выберите подходящую подписку.",
             reply_markup=main_menu_existing(trial_used=True),
         )
         return
@@ -275,28 +275,31 @@ async def _send_main_menu(
     if state == "new":
         if is_new_referral:
             text = (
-                "<b>ByMeVPN</b>\n\n"
-                "Вы пришли по приглашению.\n\n"
-                "<b>7 дней за 10 ₽</b>\n"
+                "<b>Добро пожаловать в ByMeVPN</b>\n\n"
+                "Вы пришли по приглашению друга.\n\n"
+                "<b>Пробный тариф: 7 дней за 10 ₽</b>\n"
                 "Для новых аккаунтов. Затем — 119 ₽ за 30 дней при автопродлении через ЮKassa.\n\n"
-                "Нажмите «7 дней · 10 ₽». После оплаты бот отправит ссылку для подключения."
+                "Выберите «7 дней · 10 ₽» — после оплаты бот пришлёт ссылку для подключения."
             )
         else:
             text = (
-                "<b>ByMeVPN</b>\n\n"
-                "VPN для телефона и компьютера.\n\n"
-                "<b>7 дней за 10 ₽</b>\n"
+                "<b>Добро пожаловать в ByMeVPN</b>\n\n"
+                "Быстрый VPN для телефона и компьютера.\n\n"
+                "<b>Пробный тариф: 7 дней за 10 ₽</b>\n"
                 "Для новых аккаунтов. Затем — 119 ₽ за 30 дней при автопродлении через ЮKassa.\n\n"
-                "Нажмите «7 дней · 10 ₽». После оплаты бот отправит ссылку для подключения."
+                "Выберите «7 дней · 10 ₽» — после оплаты бот пришлёт ссылку для подключения."
             )
         kb = main_menu_new_user()
     elif state == "existing":
-        text = "<b>ByMeVPN</b>\n\nВыберите подходящий тариф."
+        text = (
+            "<b>С возвращением в ByMeVPN</b>\n\n"
+            "Для аккаунта уже создан доступ. Выберите подходящий тариф, чтобы продолжить."
+        )
         kb = main_menu_existing(trial_used=True)
     elif state == "expired":
         text = (
-            "<b>Подписка закончилась</b>\n\n"
-            "Выберите тариф, чтобы снова пользоваться VPN."
+            "<b>Подписка завершилась</b>\n\n"
+            "Продлите доступ или выберите новый тариф — настройки и устройства сохранятся."
         )
         # Keep existing subscribers on their subscription details; renewal is
         # available there and is not a separate action in the main menu.
@@ -697,9 +700,10 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
         "Быстрый VPN для телефона и компьютера.\n\n"
         "<blockquote>Безлимитный трафик\n"
         "Подписка и управление доступом — в Telegram</blockquote>\n"
-        "<b>7 дней за 10 ₽</b> для новых аккаунтов. Без банковской карты.\n\n"
+        "<b>Пробный тариф: 7 дней за 10 ₽</b> для новых аккаунтов.\n"
+        "Далее — 119 ₽ за 30 дней при автопродлении через ЮKassa; отключить можно в любой момент.\n\n"
         "Приложения доступны для Android и Windows. Для iPhone, iPad, Mac и Linux "
-        "есть инструкции по подключению."
+        "есть понятные инструкции по подключению."
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -847,13 +851,13 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
         channel_state = "Не подключён"
 
     text = (
-        "<b>Бесплатные дни</b>\n"
+        "<b>Бонусные дни</b>\n"
         "Получайте дополнительные дни VPN за участие в программах ByMeVPN.\n\n"
         "<b>Подписка на канал · +15 дней</b>\n"
         f"{channel_title}\n"
         f"Статус: {channel_state}\n\n"
         f"<b>Приглашения · +{REFERRAL_SIGNUP_BONUS_DAYS} дней за друга</b>\n"
-        f"Друг сможет оформить пробный тариф за 10 ₽, а вам начислим +{REFERRAL_SIGNUP_BONUS_DAYS} дней после его первого запуска бота по вашей ссылке.\n"
+        f"Друг сможет начать с пробного тарифа за 10 ₽, а вам начислим +{REFERRAL_SIGNUP_BONUS_DAYS} дней после его первого запуска бота по вашей ссылке.\n"
         "50% с первой оплаты друга — на ваш баланс. Учитывается первая успешная оплата подписки в рублях.\n\n"
         "<b>Реклама · до 1 года VPN</b>\n"
         "Перешлите официальный пост ByMeVPN в свой Telegram-канал. Размер бонуса зависит от числа подписчиков канала."
@@ -880,7 +884,7 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
 
 @router.callback_query(F.data.startswith("giveaway_info:"))
 async def cb_giveaway_info(callback: CallbackQuery, bot: Bot):
-    """Open the monthly referral contest from the «Бесплатные дни» hub."""
+    """Open the monthly referral contest from the «Бонусные дни» hub."""
     await safe_answer(callback)
     try:
         gw_id = int(callback.data.split(":", 1)[1])

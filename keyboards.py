@@ -4,7 +4,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 from bot_style import ICON_IDS, themed_button as InlineKeyboardButton
 
 from constants import (
-    VALID_DEVICE_LIMITS, DEFAULT_DEVICE_LIMIT,
+    VALID_DEVICE_LIMITS, DEFAULT_DEVICE_LIMIT, WHITELIST_PACKAGES,
     get_monthly_display, get_price_for_months, validate_device_limit,
 )
 from config import APP_PUBLIC_URL
@@ -35,7 +35,6 @@ def _customer_menu(*, has_subscription: bool, trial_used: bool) -> InlineKeyboar
         kb.row(InlineKeyboardButton(text="Тарифы и цены", callback_data="buy_vpn"))
     else:
         kb.row(InlineKeyboardButton(text="Выбрать подписку", callback_data="buy_vpn", style="primary"))
-    kb.row(InlineKeyboardButton(text="Белые списки", callback_data="whitelist_shop"))
     kb.row(InlineKeyboardButton(text="Бонусные дни", callback_data="free_vpn", style="primary"))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
@@ -77,7 +76,6 @@ def main_menu_active(
         )
     kb.row(connect_button)
     kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys", style="primary"))
-    kb.row(InlineKeyboardButton(text="Белые списки", callback_data="whitelist_shop"))
     kb.row(InlineKeyboardButton(text="Бонусные дни", callback_data="free_vpn", style="primary", icon_custom_emoji_id=ICON_IDS["free"]))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
@@ -103,8 +101,7 @@ def main_menu_panel_active(
         kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys"))
     else:
         kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys", style="primary"))
-    kb.row(InlineKeyboardButton(text="Белые списки", callback_data="whitelist_shop"))
-    kb.row(InlineKeyboardButton(text="Бонусные дни", callback_data="free_vpn", style="primary"))
+    kb.row(InlineKeyboardButton(text="Бонусные дни", callback_data="free_vpn", style="primary", icon_custom_emoji_id=ICON_IDS["free"]))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
         InlineKeyboardButton(text="Поддержка", url=support_url()),
@@ -123,9 +120,8 @@ def main_menu_expired(*, key_ids: list[int]) -> InlineKeyboardMarkup:
         kb.row(InlineKeyboardButton(text="Продлить подписку", callback_data="my_keys", style="primary"))
     else:
         kb.row(InlineKeyboardButton(text="Выбрать подписку", callback_data="buy_vpn", style="primary"))
-    kb.row(InlineKeyboardButton(text="Белые списки", callback_data="whitelist_shop"))
     kb.row(
-        InlineKeyboardButton(text="Бонусные дни", callback_data="free_vpn", style="primary"),
+        InlineKeyboardButton(text="Бонусные дни", callback_data="free_vpn", style="primary", icon_custom_emoji_id=ICON_IDS["free"]),
         InlineKeyboardButton(text="Поддержка", url=support_url()),
     )
     return kb.as_markup()
@@ -158,7 +154,7 @@ def authorized_user_menu() -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys", style="primary"))
     kb.row(InlineKeyboardButton(text="Тарифы и цены", callback_data="buy_vpn"))
-    kb.row(InlineKeyboardButton(text="Бесплатные дни", callback_data="free_vpn", style="primary"))
+    kb.row(InlineKeyboardButton(text="Бонусные дни", callback_data="free_vpn", style="primary", icon_custom_emoji_id=ICON_IDS["free"]))
     kb.row(
         InlineKeyboardButton(text="О сервисе", callback_data="about"),
         InlineKeyboardButton(text="Поддержка", url=support_url()),
@@ -193,6 +189,11 @@ def tariff_selection_kb(
             text=label, callback_data=f"tariff_{months}_{devices}",
             icon_custom_emoji_id="5983399041197675256",
         ))
+    kb.row(InlineKeyboardButton(
+        text="Белые списки · дополнительный трафик",
+        callback_data="whitelist_shop",
+        icon_custom_emoji_id=ICON_IDS["site"],
+    ))
     kb.row(InlineKeyboardButton(text="← Назад", callback_data="back_to_menu"))
     return kb.as_markup()
 
@@ -201,10 +202,11 @@ def tariff_selection_kb(
 def whitelist_plans_kb() -> InlineKeyboardMarkup:
     """Show white-list traffic plans. Purchase is gated by active subscription."""
     kb = InlineKeyboardBuilder()
-    for gb, price in ((10, 39), (20, 69), (50, 139), (100, 249)):
+    for gb, price in WHITELIST_PACKAGES.items():
         kb.row(InlineKeyboardButton(
             text=f"{gb} ГБ · {price} ₽",
             callback_data=f"whitelist_buy:{gb}",
+            icon_custom_emoji_id=ICON_IDS["connect"],
         ))
     kb.row(InlineKeyboardButton(text="← К тарифам", callback_data="buy_vpn"))
     return kb.as_markup()
@@ -320,7 +322,7 @@ def my_keys_kb(keys: list) -> InlineKeyboardMarkup:
     now = int(time.time())
     for k in keys:
         kid = k["id"]
-        remark = k.get("remark") or f"Ключ #{kid}"
+        remark = k.get("remark") or f"Подписка #{kid}"
         status = "✅" if k.get("expiry", 0) > now else "⌛"
         kb.row(InlineKeyboardButton(
             text=f"{status} {remark}"[:64],

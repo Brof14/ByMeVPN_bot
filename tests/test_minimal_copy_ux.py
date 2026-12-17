@@ -32,7 +32,8 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             )
             self.assertFalse(any(callback.startswith("devtier_") for callback in actions(kb)))
             self.assertNotIn("promo_enter", actions(kb))
-            self.assertEqual(len(kb.inline_keyboard), 5)
+            self.assertEqual(len(kb.inline_keyboard), 6)
+            self.assertIn("whitelist_shop", actions(kb))
             self.assertFalse(any(
                 button.web_app is not None
                 for row in kb.inline_keyboard for button in row
@@ -41,13 +42,13 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             ten_device_labels[:4],
             [
-                "1 месяц · 129 ₽",
-                "3 месяца · 119 ₽/мес · 357 ₽",
-                "6 месяцев · 109 ₽/мес · 654 ₽",
-                "12 месяцев · 99 ₽/мес · 1 188 ₽",
+                "1 месяц · 249 ₽",
+                "3 месяца · 233 ₽/мес · 699 ₽",
+                "6 месяцев · 216 ₽/мес · 1 299 ₽",
+                "12 месяцев · 192 ₽/мес · 2 299 ₽",
             ],
         )
-        checkout = checkout_device_kb(3, devices=5, price_rub=297)
+        checkout = checkout_device_kb(3, devices=5, price_rub=419)
         self.assertEqual(
             [callback for callback in actions(checkout) if callback.startswith("tariff_")],
             ["tariff_3_2", "tariff_3_5", "tariff_3_10"],
@@ -63,7 +64,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("checkout_payment", actions(checkout))
 
     def test_payment_screen_uses_lazy_provider_callbacks_and_device_selector(self):
-        kb = payment_provider_kb(129, months=3, devices=5)
+        kb = payment_provider_kb(419, months=3, devices=5)
         buttons = [button for row in kb.inline_keyboard for button in row]
         self.assertEqual(
             [button.callback_data for button in buttons if button.callback_data and button.callback_data.startswith("tariff_")],
@@ -73,9 +74,9 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             [button.callback_data for button in buttons if button.callback_data in {"pay_yookassa", "pay_stars", "pay_crypto"}],
             ["pay_yookassa", "pay_stars", "pay_crypto"],
         )
-        self.assertIn("ЮKassa · 129 ₽", [button.text for button in buttons])
-        self.assertIn("CryptoBot · 129 ₽", [button.text for button in buttons])
-        self.assertIn("Stars · 129", [button.text for button in buttons])
+        self.assertIn("ЮKassa · 419 ₽", [button.text for button in buttons])
+        self.assertIn("CryptoBot · 419 ₽", [button.text for button in buttons])
+        self.assertIn("Stars · 419", [button.text for button in buttons])
         self.assertFalse(any("⭐" in button.text for button in buttons))
         self.assertEqual(
             [button.text for button in buttons if button.callback_data and button.callback_data.startswith("tariff_")],
@@ -113,34 +114,34 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
 
     def test_payment_provider_screen_shows_compact_order_and_exact_fees(self):
         message = _payment_method_text({
-            "months": 3, "devices": 5, "price_rub": 297, "days": 90,
+            "months": 3, "devices": 5, "price_rub": 419, "days": 90,
         })
         self.assertIn("Срок: 90 дней", message)
         self.assertIn("Устройств: до 5", message)
         self.assertIn("Трафик: без лимита", message)
-        self.assertIn("<b>К оплате: 297 ₽</b>", message)
+        self.assertIn("<b>К оплате: 419 ₽</b>", message)
         self.assertNotIn("комиссия", message.lower())
         self.assertNotIn("<blockquote>", message)
         self.assertIn("<b>Подписка на 3 месяца</b>\n\nСрок: 90 дней", message)
-        self.assertIn("Автопродление подключится при оплате через ЮKassa: 297 ₽ каждые 90 дней", message)
+        self.assertIn("Автопродление подключится при оплате через ЮKassa: 419 ₽ каждые 90 дней", message)
         self.assertIn("Отключить можно в любой момент", message)
 
     def test_promo_discount_does_not_change_future_billing_disclosure(self):
         message = _checkout_confirmation_text({
-            "months": 3, "devices": 2, "price_rub": 166, "days": 95,
-            "original_price": 237,
+            "months": 3, "devices": 2, "price_rub": 230, "days": 90,
+            "original_price": 329,
         })
-        self.assertIn("<b>К оплате: 166 ₽</b>", message)
-        self.assertIn("Промокод: −71 ₽", message)
-        self.assertIn("237 ₽ каждые 90 дней", message)
+        self.assertIn("<b>К оплате: 230 ₽</b>", message)
+        self.assertIn("Промокод: −99 ₽", message)
+        self.assertIn("329 ₽ каждые 90 дней", message)
 
     def test_provider_link_cache_key_changes_with_order(self):
         from handlers.buy import _provider_link_cache_key
         base = {
-            "price_rub": 297, "days": 90, "months": 3, "devices": 5,
+            "price_rub": 419, "days": 90, "months": 3, "devices": 5,
             "promo_code": "", "renew_key_id": None, "autorenew_enabled": True,
         }
-        changed = {**base, "months": 6, "days": 180, "price_rub": 534}
+        changed = {**base, "months": 6, "days": 180, "price_rub": 769}
         self.assertNotEqual(_provider_link_cache_key(base), _provider_link_cache_key(changed))
         self.assertNotEqual(
             _provider_link_cache_key(base),
@@ -175,7 +176,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         from bot_assets import PAYMENT
 
         callback = SimpleNamespace(from_user=SimpleNamespace(id=123))
-        data = {"months": 1, "devices": 2, "price_rub": 79, "days": 30}
+        data = {"months": 1, "devices": 2, "price_rub": 119, "days": 30}
         state = SimpleNamespace(
             get_data=AsyncMock(return_value=data),
             update_data=AsyncMock(),
@@ -187,7 +188,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<b>Подписка на 1 месяц</b>", send.await_args.args[2])
         self.assertIn("Устройств: до 2", send.await_args.args[2])
         self.assertIn("Трафик: без лимита", send.await_args.args[2])
-        self.assertIn("К оплате: 79 ₽", send.await_args.args[2])
+        self.assertIn("К оплате: 119 ₽", send.await_args.args[2])
         self.assertIn("pay_yookassa", actions(send.await_args.args[3]))
         self.assertIn("pay_crypto", actions(send.await_args.args[3]))
         self.assertIn("pay_stars", actions(send.await_args.args[3]))
@@ -287,7 +288,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             result = await send_or_edit(
                 bot, callback,
                 "<b>Подписка на 3 месяца</b>\\n<blockquote>Срок: 90 дней</blockquote>\\n"
-                "<b>К оплате: 297 ₽</b>", markup,
+                "<b>К оплате: 419 ₽</b>", markup,
             )
         self.assertIs(result, edited)
         send.assert_not_awaited()

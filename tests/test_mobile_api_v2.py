@@ -44,7 +44,7 @@ class TestMobileApiV2(unittest.TestCase):
             "status": "active",
             "payment_method_id": "pm_super_secret_from_provider",
             "payment_method_title": "**** 9999",
-            "amount_rub": 89,
+            "amount_rub": 119,
             "next_retry_at": 1234,
         }
         with patch.object(api_router.database, "get_auto_renew_subscription", new=AsyncMock(return_value=record)) as fetch:
@@ -130,9 +130,9 @@ class TestMobileApiV2(unittest.TestCase):
 
     def test_catalog_uses_tier_bound_plan_codes_and_android_response_fields(self):
         expected_prices = {
-            2: (89, 237, 414, 708),
-            5: (109, 297, 534, 948),
-            10: (129, 357, 654, 1188),
+            2: (119, 329, 599, 1079),
+            5: (149, 419, 769, 1379),
+            10: (249, 699, 1299, 2299),
         }
         expected_days = (30, 90, 180, 360)
         for devices in (2, 5, 10):
@@ -169,7 +169,7 @@ class TestMobileApiV2(unittest.TestCase):
         body = response.json()
         self.assertFalse(body["payment_enabled"])
         self.assertFalse(body["purchase_enabled"])
-        self.assertEqual(body["plans"][0]["price_rub"], 109)
+        self.assertEqual(body["plans"][0]["price_rub"], 149)
         self.assertFalse(any(plan["purchase_enabled"] for plan in body["plans"]))
 
     def test_mobile_checkout_route_is_closed_when_guard_is_not_enabled(self):
@@ -264,7 +264,7 @@ class TestMobileApiV2(unittest.TestCase):
         args = create_payment.await_args.kwargs
         self.assertEqual(
             (args["amount_rub"], args["days"], args["devices"], args["months"]),
-            (109, 30, 5, 1),
+            (149, 30, 5, 1),
         )
         self.assertTrue(args["idempotency_key"])
         self.assertEqual(args["extra_metadata"]["mobile_api_checkout"], "1")
@@ -324,7 +324,7 @@ class TestMobileApiV2(unittest.TestCase):
         args = create_payment.await_args.kwargs
         self.assertEqual(
             (args["amount_rub"], args["days"], args["devices"]),
-            (654, 180, 10),
+            (1299, 180, 10),
         )
         self.assertEqual(response.json()["invoice_id"], "crypto-test-invoice")
 

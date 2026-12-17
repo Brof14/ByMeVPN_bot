@@ -90,25 +90,32 @@ async def _db():
 
 def _catalog_response(devices: int = 2) -> dict[str, Any]:
     payment_enabled = os.getenv("MOBILE_V2_WEBHOOK_GUARD_ENABLED") == "1"
-    labels = {"1m": ("month", "1 месяц", 0, False),
-              "3m": ("quarter", "4 месяца (3+1)", 11, True),
-              "6m": ("half_year", "8 месяцев (6+2)", 22, False),
-              "12m": ("year", "15 месяцев (12+3)", 34, False)}
+    labels = {"1m": ("month", "1 месяц", False),
+              "3m": ("quarter", "3 месяца", True),
+              "6m": ("half_year", "6 месяцев", False),
+              "12m": ("year", "12 месяцев", False)}
+    base_month_price = CATALOG["1m_d2"]["price_rub"] if devices == 2 else CATALOG[f"1m_d{devices}"]["price_rub"]
     plans = []
-    for period, (desktop_code, name, discount, popular) in labels.items():
+    for period, (desktop_code, name, popular) in labels.items():
         options = [{"plan_code": f"{period}_d{d}", "devices": d,
                     "price_rub": CATALOG[f"{period}_d{d}"]["price_rub"],
                     "days": CATALOG[f"{period}_d{d}"]["days"]} for d in (2, 5, 10)]
         selected = next(option for option in options if option["devices"] == devices)
+        months = CATALOG[selected["plan_code"]]["months"]
+        discount = round(100 * (1 - selected["price_rub"] / (base_month_price * months)))
         plans.append({"code": selected["plan_code"], "desktop_code": desktop_code,
                       "name": name, "price": f"{selected['price_rub']} ₽",
                       "price_rub": selected["price_rub"], "days": selected["days"],
                       "devices": devices, "device_options": options,
                       "discount_percent": discount, "is_popular": popular,
                       "purchase_enabled": payment_enabled})
-    return {"trial": {"code": "trial", "name": "3 дня бесплатно", "price": "0 ₽",
-                       "price_rub": 0, "days": 3, "devices": 2}, "plans": plans,
-            "payment_enabled": payment_enabled, "purchase_enabled": payment_enabled}
+    return {"trial": {"available": False, "code": "paid_trial",
+                       "name": "7 дней за 10 ₽", "price": "10 ₽",
+                       "price_rub": 10, "days": 7, "devices": 2,
+                       "renewal": "119 ₽ за 30 дней через ЮKassa",
+                       "checkout": "telegram"},
+            "plans": plans, "payment_enabled": payment_enabled,
+            "purchase_enabled": payment_enabled}
 
 
 def create_router() -> APIRouter:
