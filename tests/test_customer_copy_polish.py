@@ -72,7 +72,8 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
         text = send.await_args.args[2]
         keyboard = send.await_args.args[3]
         self.assertIn("<b>Подписка на 3 месяца</b>", text)
-        self.assertNotIn("<blockquote>", text)
+        self.assertIn("<blockquote>", text)
+        self.assertIn("В обычной VPN-подписке нет ограничений по объёму трафика.", text)
         self.assertIn("Срок: 90 дней", text)
         self.assertIn("Автопродление подключится при оплате через ЮKassa", text)
         urls = {button.text: button.url for button in buttons(keyboard)}

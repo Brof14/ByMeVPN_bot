@@ -8,6 +8,7 @@ the app immediately and keeps a manual button as a fallback.
 from __future__ import annotations
 
 import html
+import re
 from functools import lru_cache
 from pathlib import Path
 import base64

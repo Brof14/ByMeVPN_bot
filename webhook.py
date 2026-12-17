@@ -430,14 +430,16 @@ async def connection_choice_page(request: Request, ticket: str = "", u: int = 0,
                     # panel-side verification of a late subscription renewal.
                     from xui_client import get_xui_client_details
                     panel = await get_xui_client_details(u, strict=True)
-                    if (
-                        panel and panel.get("enable") is not False
-                        and _same_subscription_url(
+                    if panel and str(panel.get("subscription_url") or ""):
+                        if not _same_subscription_url(
                             str(panel.get("subscription_url") or ""), subscription_url
-                        )
-                        and int(panel.get("expiry_time") or 0) // 1000 > now
-                    ):
-                        expires = int(panel["expiry_time"]) // 1000
+                        ):
+                            raise ValueError("revoked")
+                        if (
+                            panel.get("enable") is not False
+                            and int(panel.get("expiry_time") or 0) // 1000 > now
+                        ):
+                            expires = int(panel["expiry_time"]) // 1000
             else:
                 from xui_client import get_xui_client_details
                 panel = await get_xui_client_details(u, strict=True)
@@ -539,7 +541,7 @@ async def connection_choice_page(request: Request, ticket: str = "", u: int = 0,
             gift_links=gift_links,
         )
     except ValueError as exc:
-        error_code = str(exc) if str(exc) in {"expired", "duplicate_active"} else "invalid_link"
+        error_code = str(exc) if str(exc) in {"expired", "duplicate_active", "revoked"} else "invalid_link"
     except Exception:
         logger.exception("Unable to resolve the VPN connection page")
         error_code = "unavailable"
@@ -561,6 +563,10 @@ async def connection_choice_page(request: Request, ticket: str = "", u: int = 0,
         "expired": (
             "Подписка закончилась",
             "Продлите подписку в боте, чтобы снова подключить VPN.",
+        ),
+        "revoked": (
+            "Подписка закончилась",
+            "Ссылка на это подключение больше не действует. Откройте актуальную подписку в боте.",
         ),
         "choose_subscription": (
             "Выберите подписку",
