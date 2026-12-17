@@ -190,7 +190,7 @@ async def _send_winback_notification(bot: Bot, item: dict) -> bool:
     if sub:
         return False
     text = (
-        "<b>Продолжить пользоваться ByMeVPN?</b>\n\n"
+        "<b>Вернуться к ByMeVPN?</b>\n\n"
         "Срок подписки закончился. Продлите её — повторно настраивать устройства не придётся.\n\n"
         "От предложений можно отказаться кнопкой ниже."
     )
