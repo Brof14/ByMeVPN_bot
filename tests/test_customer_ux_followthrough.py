@@ -124,7 +124,7 @@ class CustomerUxFollowthroughTests(unittest.IsolatedAsyncioTestCase):
             await _render_free_vpn(self.callback(), object())
         text = sent.await_args.args[2]
         buttons = [button for row in sent.await_args.args[3].inline_keyboard for button in row]
-        self.assertIn("Бонус начислен.", text)
+        self.assertIn("Подписка на канал · бонус получен", text)
         self.assertFalse(any(button.text == "Подписаться на канал" for button in buttons))
         self.assertNotIn("channel_bonus_check", button_actions(sent.await_args.args[3]))
 

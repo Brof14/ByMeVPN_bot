@@ -316,14 +316,12 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         text = send.call_args.args[2]
         markup = send.call_args.args[3]
         buttons = [button for row in markup.inline_keyboard for button in row]
-        self.assertIn("+5 дней за друга", text)
-        self.assertNotIn("+30 за первую оплату", text)
-        self.assertIn("в рублях", text)
-        self.assertNotIn("друг получает +5 дней", text.casefold())
-        self.assertIn("начислим 15 дней VPN", text)
-        self.assertIn("до 1 года VPN", text)
-        self.assertIn("Размер бонуса зависит от числа подписчиков канала.", text)
-        self.assertIn("розыгрыши", text)
+        self.assertIn("<b>Бонусные дни</b>", text)
+        self.assertIn("Бесплатные дни за друзей, публикации в Telegram, подписку на канал и розыгрыши.", text)
+        self.assertIn("Подписка на канал · +15 дней", text)
+        self.assertNotIn("+5 дней за друга", text)
+        self.assertNotIn("до 1 года VPN", text)
+        self.assertNotIn("Размер бонуса зависит от числа подписчиков канала.", text)
         self.assertNotIn("Пробник", text)
         self.assertNotIn("Telegram Stars", text)
         self.assertEqual(len(buttons), 4)

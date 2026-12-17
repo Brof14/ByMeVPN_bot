@@ -330,9 +330,36 @@ def _connection_page_template() -> str:
     return (Path(__file__).resolve().parent / "templates" / "connect.html").read_text(encoding="utf-8")
 
 
-def render_connection_choice_page(subscription_url: str, user_name: str = "") -> str:
-    """Render a responsive branded OS/app chooser with verified import fallbacks."""
+def render_connection_choice_page(
+    subscription_url: str,
+    user_name: str = "",
+    *,
+    expires_at: int | None = None,
+) -> str:
+    """Render the branded connection guide with entitlement details and a second-device QR."""
     sub = _js_string(subscription_url)
+    expiry = max(0, int(expires_at or 0))
+    qr_markup = '<div class="qr-placeholder">QR-код временно недоступен</div>'
+    try:
+        import io
+        import qrcode
+        from qrcode.image.svg import SvgPathImage
+
+        qr = qrcode.QRCode(
+            version=None,
+            error_correction=qrcode.constants.ERROR_CORRECT_Q,
+            box_size=7,
+            border=2,
+        )
+        qr.add_data("happ://add/" + subscription_url)
+        qr.make(fit=True)
+        buffer = io.BytesIO()
+        qr.make_image(image_factory=SvgPathImage).save(buffer)
+        qr_svg = buffer.getvalue().decode("utf-8")
+        qr_markup = qr_svg[qr_svg.find("<svg"):]
+    except Exception:
+        # Manual import and the existing app selector remain available.
+        pass
     encoded_sub = quote(subscription_url, safe="")
     tun = {"name": "v2rayTun", "icon": "v2raytun", "deep": "v2raytun://import/" + subscription_url, "download": "https://v2raytun.com/"}
     hiddify = {"name": "Hiddify", "icon": "hiddify", "deep": "hiddify://install-sub?url=" + encoded_sub + "#ByMeVPN", "download": "https://github.com/hiddify/hiddify-app/releases/latest"}
@@ -384,4 +411,6 @@ def render_connection_choice_page(subscription_url: str, user_name: str = "") ->
         .replace("__APPS__", apps_json, 1)
         .replace("__SUB_HTML__", escape(subscription_url, quote=True), 1)
         .replace("__SUB__", sub, 1)
+        .replace("__EXPIRES_AT__", str(expiry), 1)
+        .replace("__QR_SVG__", qr_markup, 1)
     )
