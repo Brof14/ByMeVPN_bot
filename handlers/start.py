@@ -696,17 +696,17 @@ async def cb_back_to_menu(callback: CallbackQuery, bot: Bot, state: FSMContext):
 async def cb_about(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
-        "<b>ByMeVPN — VPN-подписка в Telegram</b>\n"
-        "Быстрый VPN для телефона и компьютера — подписка, которая полностью живёт в Telegram.\n"
-        "Оформление, оплата и управление доступом — прямо в боте.\n\n"
-        "<blockquote>Безлимитный трафик\n"
-        "До 2 устройств в одной подписке — лимит можно увеличить\n"
-        "Без отдельного логина и пароля</blockquote>\n"
-        "<b>Скорость. Анонимность. Честность.</b>\n\n"
-        "Подключайтесь через приложение ByMeVPN на Android и Windows или через Happ и INCY "
-        "на других устройствах.\n\n"
-        "Пробный тариф: 7 дней за 10 ₽ для новых аккаунтов. При оплате через ЮKassa можно подключить "
-        "автопродление — 119 ₽ за следующие 30 дней. Его можно отключить в любой момент."
+        "ℹ️ <b>О сервисе</b>\n"
+        "<blockquote>ByMeVPN — VPN-подписка, которая целиком живёт в Telegram: оформление, оплата и управление подключением — прямо в этом боте.</blockquote>\n"
+        "🟢 <b>Без автосписаний при оплате Stars и CryptoBot.</b> Для ЮKassa автопродление можно отключить.\n"
+        "👤 <b>Без отдельной регистрации.</b> Аккаунт — ваш Telegram.\n"
+        "∞ <b>Безлимитный трафик.</b>\n"
+        "📱 <b>До 2 устройств</b> в базовом тарифе — лимит можно увеличить.\n"
+        "💳 <b>Оплата картой, Telegram Stars или CryptoBot.</b>\n"
+        "🔒 <b>Без отдельного логина и пароля.</b>\n\n"
+        "Подключение — через ByMeVPN для Android и Windows или Happ и INCY на других устройствах.\n"
+        "Поддержка: @ByMeVPNSupportBot\n\n"
+        "<b>Для новых пользователей: 7 дней за 10 ₽.</b>"
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -806,8 +806,6 @@ async def cb_free_vpn(callback: CallbackQuery, bot: Bot):
 
 async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
     """Render a concise rewards hub; current giveaways are announced via notifications."""
-    from constants import REFERRAL_SIGNUP_BONUS_DAYS
-
     user_id = callback.from_user.id
     try:
         from database import log_analytics_event
@@ -824,27 +822,13 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
 
     if channel_status == "awarded":
         reward_rows = []
-        channel_title = "Бонус начислен."
-        channel_state = "Начислен"
-        try:
-            current_keys = await get_user_keys(user_id)
-            latest = max(
-                current_keys,
-                key=lambda key: int(key.get("expiry") or 0),
-            ) if current_keys else None
-            if latest and int(latest.get("expiry") or 0) > int(time.time()):
-                from constants import format_timestamp
-                channel_state += f" · действует до {format_timestamp(int(latest['expiry']))[:10]}"
-        except Exception:
-            logger.debug("Could not read the latest key expiry for user %d", user_id)
+        channel_line = "Подписка на канал · бонус получен"
     elif channel_status == "revoked":
         reward_rows = []
-        channel_title = "Бонус уже использован и сейчас не действует."
-        channel_state = "Не активен"
+        channel_line = "Подписка на канал · бонус не действует"
     elif channel_status == "reserved":
         reward_rows = []
-        channel_title = "Подписка подтверждена, начисление проверяется. 15 дней появятся автоматически."
-        channel_state = "Начисляем"
+        channel_line = "Подписка на канал · начисление проверяется"
     else:
         reward_rows = [[
             InlineKeyboardButton(
@@ -853,22 +837,12 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
                 style="primary",
             ),
         ]]
-        channel_title = "Подпишитесь на канал ByMeVPN — начислим 15 дней VPN. Пока вы подписаны, бонус действует."
-        channel_state = "Не подключён"
+        channel_line = "Подписка на канал · +15 дней"
 
     text = (
         "<b>Бонусные дни</b>\n"
-        "Получайте бесплатные дни за друзей, публикации в Telegram, подписку на канал и розыгрыши.\n\n"
-        "<b>Подписка на канал · +15 дней</b>\n"
-        f"{channel_title}\n"
-        f"Статус: {channel_state}\n\n"
-        f"<b>Приглашения · +{REFERRAL_SIGNUP_BONUS_DAYS} дней за друга</b>\n"
-        "Получайте дни за каждого друга, который впервые запустит бота по вашей ссылке. "
-        "50% от его первой оплаты подписки в рублях — в партнёрской программе.\n\n"
-        "<b>Реклама · до 1 года VPN</b>\n"
-        "Разместите официальный пост ByMeVPN в своём Telegram-канале. "
-        "Размер бонуса зависит от числа подписчиков канала.\n\n"
-        "О новых розыгрышах сообщаем в уведомлениях."
+        "<blockquote>Бесплатные дни за друзей, публикации в Telegram, подписку на канал и розыгрыши.</blockquote>\n"
+        f"{channel_line}"
     )
     rows = [
         *reward_rows,
