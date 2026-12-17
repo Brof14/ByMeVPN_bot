@@ -551,7 +551,7 @@
     const method = state.paymentMethodData || {};
     const renewal = state.renewal || {};
     const cardLabel = method.payment_method_title
-      ? method.payment_method_title.replace(/^(\\S+)\\s+(\\d{4})\\s*(\\d{2})\\s*(\\d{2})?$/, "•••• $2")
+      ? method.payment_method_title.replace(/^(\S+)\s+(\d{4})\s*(\d{2})\s*(\d{2})?$/, "•••• $2")
       : "Карта не привязана";
     const connectionUrl = state.connection && state.connection.subscription_url;
     const planTitle = sub.status === "trial"
@@ -715,7 +715,9 @@
       : '<div class="tm-connect-qr-placeholder">QR-код появится после загрузки ссылки</div>';
     const connectAction = deepLink
       ? '<button class="tm-button tm-button-white tm-connect-open" data-action="open-client">Открыть ' + client.name + "</button>"
-      : '<button class="tm-button tm-button-white tm-connect-open" data-action="reconnect">Подготовить подключение</button>';
+      : (!state.connectionLoaded
+        ? '<div class="tm-connect-loading"><span class="tm-spinner"></span><small>Подготавливаем подключение…</small></div>'
+        : '<button class="tm-button tm-button-white tm-connect-open" data-action="connection-reload">Повторить подготовку</button>');
     return page("Подключение",
       status +
       '<section class="tm-connect-section"><div class="tm-connect-heading"><h2>Устройство</h2><small>Выберите платформу</small></div>' +
@@ -1359,6 +1361,9 @@
         case "connect":
           go("connect");
           if (!state.connection) loadConnection();
+          break;
+        case "connection-reload":
+          await loadConnection();
           break;
         case "connection-platform":
           state.selectedPlatform = el.dataset.platform;

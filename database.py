@@ -4713,7 +4713,9 @@ async def begin_trial_claim_checkout(user_id: int, claim_id: str, provider: str)
                 await db.commit()
                 keys = ("claim_id", "user_id", "provider", "status", "payment_url",
                         "provider_payment_id", "auto_renew", "created_at")
-                return dict(zip(keys, row))
+                result = dict(zip(keys, row))
+                result["newly_created"] = False
+                return result
             await db.execute(
                 "INSERT INTO trial_claim_checkouts "
                 "(claim_id,user_id,provider,status,created_at) VALUES(?,?,?,'creating',?)",
@@ -4724,6 +4726,7 @@ async def begin_trial_claim_checkout(user_id: int, claim_id: str, provider: str)
                 "claim_id": claim_id, "user_id": user_id, "provider": provider,
                 "status": "creating", "payment_url": "", "provider_payment_id": "",
                 "auto_renew": 0, "created_at": int(time.time()),
+                "newly_created": True,
             }
         except Exception:
             await db.rollback()
