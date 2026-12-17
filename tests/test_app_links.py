@@ -208,11 +208,8 @@ class TestAppOpenPage(unittest.TestCase):
             "https://sub.example/abc",
             user_id=123,
             device_limit=5,
-            devices=[{"model":"Pixel 9","os":"Android","last_seen":1_900_000_000}],
-            partner_balance=250,
-            invited_count=8,
-            paid_referrals=3,
-            referral_url="https://t.me/ByMeVPNbot?start=123",
+            devices=[{"id": 7, "model":"Pixel 9","os":"Android","last_seen":1_900_000_000,
+                     "user_agent":"Happ/1.2 (Android)"}],
             whitelist_links=[{
                 "gb":10,"price":39,
                 "urls":[{"label":"ЮKassa","url":"https://connect.example/y"},
@@ -226,27 +223,75 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertIn('id="page-subscription"', page)
         self.assertIn('id="page-traffic"', page)
         self.assertIn('id="page-devices"', page)
-        self.assertIn('id="page-profile"', page)
+        self.assertNotIn('id="page-profile"', page)
         self.assertIn('class="tabs"', page)
-        self.assertIn("Новому году", page)
+        self.assertIn("До Нового года", page)
         self.assertIn("ВТОРОЕ УСТРОЙСТВО", page)
         self.assertIn('src="/app/assets/bymevpn-logo.png?v=20261217"', page)
         self.assertIn("QR-код", page)
         self.assertIn("Подключить VPN", page)
         self.assertIn("Белые списки", page)
         self.assertIn("CryptoBot", page)
+        self.assertIn("Поделиться с близкими", page)
         self.assertIn("Pixel 9", page)
-        self.assertIn("250 ₽", page)
-        self.assertIn("https://t.me/ByMeVPNbot?start=123", page)
+        self.assertIn("Happ", page)
+        self.assertIn("Удалить устройство", page)
+        self.assertNotIn("Добавьте подписку", page)
+        self.assertNotIn("t.me/ByMeVPNbot", page)
+        self.assertNotIn("Управлять устройствами", page)
         self.assertIn("navigator.share", page)
         self.assertIn('id="copy-subscription"', page)
-        self.assertIn('id="copy-referral"', page)
-        self.assertIn('id="share-referral"', page)
+        self.assertIn('id="share-subscription"', page)
+        self.assertIn('id="add-device"', page)
         self.assertIn('window.addEventListener("load",()=>window.setTimeout(()=>{const n=', page)
         self.assertIn('navigator.sendBeacon("/connect/metrics"', page)
         self.assertIn("prefers-reduced-motion", page)
         self.assertNotIn("Скопировать страницу", page)
         self.assertLess(page.index('id="download-action"'), page.index('id="connect-action"'))
+
+    def test_connection_page_lists_all_tariffs_and_white_list_packages(self):
+        page = render_connection_choice_page("https://sub.example/abc", user_id=123, device_limit=2)
+        encoded = re.search(r'const tariffs=JSON\.parse\(("(?:\\.|[^"\\])*")\)', page)
+        self.assertIsNotNone(encoded)
+        tariffs = json.loads(json.loads(encoded.group(1)))
+        self.assertEqual(len(tariffs), 12)
+        prices = {(t["devices"], t["months"]): t["price"] for t in tariffs}
+        self.assertEqual(prices[(2, 1)], 119)
+        self.assertEqual(prices[(2, 12)], 1079)
+        self.assertEqual(prices[(5, 1)], 149)
+        self.assertEqual(prices[(5, 6)], 769)
+        self.assertEqual(prices[(10, 1)], 249)
+        self.assertEqual(prices[(10, 12)], 2299)
+        self.assertTrue(all(t["url"].startswith("/connect/checkout?ticket=") for t in tariffs))
+        encoded = re.search(r'const whitelist=JSON\.parse\(("(?:\\.|[^"\\])*")\)', page)
+        packages = json.loads(json.loads(encoded.group(1)))
+        self.assertEqual([(p["gb"], p["price"]) for p in packages], [(10, 39), (20, 69), (50, 139), (100, 249)])
+        self.assertTrue(all(p["urls"] == [] for p in packages))
+        encoded = re.search(r'const devices=JSON\.parse\(("(?:\\.|[^"\\])*")\)', page)
+        devices = json.loads(json.loads(encoded.group(1)))
+        self.assertEqual(devices, [])
+
+    def test_connection_page_device_rows_carry_client_and_delete_ticket(self):
+        page = render_connection_choice_page(
+            "https://sub.example/abc", user_id=123, device_limit=5,
+            devices=[{"id": 7, "model": "Pixel 9", "os": "Android", "last_seen": 1_900_000_000,
+                     "user_agent": "Happ/1.2 (Android)"},
+                    {"id": 8, "model": "iPhone 15", "os": "iOS", "last_seen": 1_899_999_000,
+                     "user_agent": "INCY/2.0 iOS"}],
+        )
+        encoded = re.search(r'const devices=JSON\.parse\(("(?:\\.|[^"\\])*")\)', page)
+        devices = json.loads(json.loads(encoded.group(1)))
+        self.assertEqual([d["client"] for d in devices], ["Happ", "INCY"])
+        self.assertEqual([d["client_icon"] for d in devices], ["happ", "incy"])
+        self.assertTrue(all(d["delete_ticket"] for d in devices))
+        self.assertIn("/connect/device/delete", page)
+
+    def test_connection_page_without_owner_has_no_checkout_or_delete_actions(self):
+        page = render_connection_choice_page("https://sub.example/abc")
+        encoded = re.search(r'const tariffs=JSON\.parse\(("(?:\\.|[^"\\])*")\)', page)
+        tariffs = json.loads(json.loads(encoded.group(1)))
+        self.assertTrue(all(t["url"] == "" for t in tariffs))
+        self.assertNotIn("/connect/checkout?ticket=", page)
 
     def test_connection_page_escapes_script_endings_and_template_markers(self):
         page = render_connection_choice_page("https://sub.example/__APPS__?x=</script>")

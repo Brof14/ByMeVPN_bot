@@ -30,6 +30,7 @@ import traceback
 import time
 from decimal import Decimal, InvalidOperation
 from typing import Optional
+from urllib.parse import urlencode
 
 import httpx
 from yookassa_http import yookassa_client
@@ -366,13 +367,11 @@ async def connection_choice_page(request: Request, ticket: str = "", u: int = 0,
     resolved_user_id = 0
     page_devices = []
     device_limit = 0
-    partner_balance = 0
-    invited_count = 0
-    paid_referrals = 0
-    referral_url = ""
     whitelist_links = []
+    return_path = ""
     try:
         if u and s:
+            return_path = "/connect?" + urlencode({"u": u, "k": k, "s": s})
             # Fast reject malformed public requests without querying the
             # database or VPN panel. The full credential-bound HMAC below is
             # still the actual authorization check.
@@ -473,25 +472,9 @@ async def connection_choice_page(request: Request, ticket: str = "", u: int = 0,
             if chosen and int(chosen.get("limit_ip") or 0) > 0:
                 device_limit = int(chosen["limit_ip"])
 
-            try:
-                stats = await database.get_referral_stats_enhanced(resolved_user_id)
-                balance = await database.get_referral_balance(resolved_user_id)
-                partner_balance = int(balance.get("balance") if balance.get("balance") is not None else stats.get("balance_rub") or 0)
-                invited_count = max(0, int(stats.get("total_registrations") or 0))
-                paid_referrals = max(0, int(stats.get("paid_clients") or 0))
-                referral_url = f"https://t.me/ByMeVPNbot?start={resolved_user_id}"
-            except Exception:
-                logger.warning("Connection page could not read partner summary for user %s", resolved_user_id, exc_info=True)
-
-            try:
-                eligible_for_white_lists = (
-                    expires_at > now
-                    and await database.has_active_subscription(resolved_user_id)
-                    and await database.has_regular_paid_subscription(resolved_user_id)
-                )
-            except Exception:
-                logger.warning("Connection page could not verify white-list eligibility for user %s", resolved_user_id, exc_info=True)
-                eligible_for_white_lists = False
+            # White lists stay visible to everyone, but checkout is prepared
+            # only while the regular VPN subscription is active (trial counts).
+            eligible_for_white_lists = bool(resolved_user_id and expires_at > now)
             if eligible_for_white_lists:
                 try:
                     from constants import WHITELIST_PACKAGES
@@ -525,11 +508,8 @@ async def connection_choice_page(request: Request, ticket: str = "", u: int = 0,
             user_id=resolved_user_id,
             device_limit=device_limit,
             devices=page_devices,
-            partner_balance=partner_balance,
-            invited_count=invited_count,
-            paid_referrals=paid_referrals,
-            referral_url=referral_url,
             whitelist_links=whitelist_links,
+            return_path=return_path,
         )
     except ValueError as exc:
         error_code = str(exc) if str(exc) in {"expired", "duplicate_active", "revoked"} else "invalid_link"
@@ -587,6 +567,147 @@ async def connection_choice_page(request: Request, ticket: str = "", u: int = 0,
     })
 
 
+@app.get("/connect/checkout", include_in_schema=False)
+async def connect_plan_checkout(request: Request, ticket: str = "", provider: str = ""):
+    """Create one owner-bound regular-plan invoice and open its payment page."""
+    from fastapi import HTTPException
+    from fastapi.responses import HTMLResponse, RedirectResponse
+    from app_links import (
+        APP_LOGIN_CONTENT_SECURITY_POLICY, _connect_public_origin,
+        read_connect_checkout_ticket,
+    )
+
+    headers = {
+        "Cache-Control": "no-store, max-age=0",
+        "Referrer-Policy": "no-referrer",
+        "X-Robots-Tag": "noindex, nofollow",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": APP_LOGIN_CONTENT_SECURITY_POLICY,
+    }
+    back_path = "/connect"
+    try:
+        terms = read_connect_checkout_ticket(ticket)
+        method = str(provider or "").strip().lower()
+        if method not in {"yookassa", "stars", "crypto"}:
+            raise ValueError("invalid provider")
+        back_path = terms["return_path"] or "/connect"
+        import database
+        user_id = int(terms["user_id"])
+        if await database.is_account_tombstoned(user_id):
+            raise ValueError("account_closed")
+        months, devices = int(terms["months"]), int(terms["devices"])
+        from constants import get_price_for_months
+        price, days = get_price_for_months(months, devices)
+        if method in {"yookassa", "crypto"}:
+            import api_router as core
+            suffix = "yk" if method == "yookassa" else "cb"
+            request_id = f"{terms['order_ref'][:48]}_{suffix}"
+            return_url = ""
+            if terms["return_path"]:
+                try:
+                    return_url = _connect_public_origin() + terms["return_path"]
+                except RuntimeError:
+                    return_url = ""
+            created = await core.api_create_payment(
+                core.PaymentCreateRequest(
+                    plan_code=f"{months}m_d{devices}",
+                    request_id=request_id,
+                    provider=method,
+                ),
+                user_id,
+                return_url=return_url or None,
+            )
+            url = str((created or {}).get("payment_url") or "")
+        else:
+            bot = getattr(app.state, "bot", None)
+            if bot is None:
+                from aiogram import Bot as _Bot
+                from config import BOT_TOKEN as _BOT_TOKEN
+                if not _BOT_TOKEN:
+                    raise RuntimeError("delivery bot is not configured")
+                bot = _Bot(_BOT_TOKEN)
+                app.state.bot = bot
+                app.state.api_owned_bot = True
+            from aiogram.types import LabeledPrice
+            payload = f"stars_{user_id}_{days}_{devices}_{months}__{int(time.time())}"
+            url = str(await bot.create_invoice_link(
+                title=f"ByMeVPN — {days} дней",
+                description=f"Подписка на {days} дней, до {devices} устройств",
+                payload=payload,
+                provider_token="",
+                currency="XTR",
+                prices=[LabeledPrice(label=f"VPN на {days} дней", amount=int(price))],
+            ) or "")
+        if not url.startswith("https://"):
+            raise RuntimeError("payment provider did not return an invoice URL")
+        return RedirectResponse(url, status_code=303, headers=headers)
+    except HTTPException as exc:
+        message = str(exc.detail) if isinstance(exc.detail, str) and exc.detail else (
+            "Не удалось открыть оплату. Вернитесь на страницу подключения и попробуйте ещё раз."
+        )
+    except ValueError as exc:
+        message = (
+            "Оплата недоступна для этого аккаунта." if str(exc) == "account_closed"
+            else "Ссылка на оплату устарела. Вернитесь на страницу подключения и выберите тариф ещё раз."
+        )
+    except Exception:
+        logger.exception("Connection page could not prepare a plan checkout")
+        message = "Не удалось открыть оплату. Вернитесь на страницу подключения и попробуйте ещё раз."
+    from html import escape as html_escape
+    page = (
+        "<!doctype html><html lang='ru'><meta charset='utf-8'>"
+        "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+        "<meta name='robots' content='noindex,nofollow'>"
+        "<title>Оплата · ByMeVPN</title>"
+        "<body style='margin:0;padding:32px;background:#040a12;color:#eef7ff;font:16px/1.5 system-ui'>"
+        "<main style='max-width:440px;margin:auto'>"
+        "<img src='/app/assets/bymevpn-logo.png' width='44' height='44' alt='ByMeVPN'>"
+        f"<h1 style='font-size:22px'>Оплата не открылась</h1><p style='color:#91a7ba'>{html_escape(message)}</p>"
+        f"<p><a style='color:#42b9f5' href='{html_escape(back_path, quote=True)}'>← Вернуться на страницу подключения</a></p>"
+        "</main></body></html>"
+    )
+    return HTMLResponse(page, status_code=400, headers=headers)
+
+
+@app.post("/connect/device/delete", include_in_schema=False)
+async def connect_device_delete(request: Request):
+    """Remove one owner-bound HWID device from the signed connection page."""
+    from fastapi.responses import JSONResponse
+    from app_links import read_connect_device_delete_ticket
+
+    headers = {
+        "Cache-Control": "no-store, max-age=0",
+        "Referrer-Policy": "no-referrer",
+        "X-Robots-Tag": "noindex, nofollow",
+        "X-Content-Type-Options": "nosniff",
+    }
+    try:
+        if int(request.headers.get("content-length", "0") or 0) > 4096:
+            return JSONResponse({"ok": False, "error": "Запрос слишком большой"}, status_code=413, headers=headers)
+        payload = await request.json()
+        ticket = str((payload or {}).get("ticket") or "") if isinstance(payload, dict) else ""
+        terms = read_connect_device_delete_ticket(ticket)
+        import database
+        if await database.is_account_tombstoned(terms["user_id"]):
+            raise ValueError("account_closed")
+        from xui_client import delete_xui_hwid_device
+        deleted = await delete_xui_hwid_device(terms["user_id"], terms["device_id"])
+        if not deleted:
+            raise RuntimeError("panel did not confirm device removal")
+        return JSONResponse({"ok": True}, headers=headers)
+    except ValueError:
+        return JSONResponse(
+            {"ok": False, "error": "Ссылка устарела. Обновите страницу и попробуйте ещё раз."},
+            status_code=400, headers=headers,
+        )
+    except Exception:
+        logger.warning("Connection page could not remove an HWID device", exc_info=True)
+        return JSONResponse(
+            {"ok": False, "error": "Не удалось удалить устройство. Попробуйте ещё раз."},
+            status_code=502, headers=headers,
+        )
+
+
 @app.get("/whitelist/checkout", include_in_schema=False)
 async def website_whitelist_checkout(request: Request, ticket: str = ""):
     """Verify a signed package ticket, create/reuse its invoice, then redirect to payment."""
@@ -606,18 +727,15 @@ async def website_whitelist_checkout(request: Request, ticket: str = ""):
         import database
         if await database.is_account_tombstoned(user_id):
             raise ValueError("account_closed")
-        if not (
-            await database.has_active_subscription(user_id)
-            and await database.has_regular_paid_subscription(user_id)
-        ):
+        if not await database.has_active_subscription(user_id):
             page = (
                 "<!doctype html><html lang='ru'><meta charset='utf-8'>"
                 "<meta name='viewport' content='width=device-width,initial-scale=1'>"
                 "<title>Белые списки · ByMeVPN</title>"
                 "<body style='margin:0;padding:32px;background:#081522;color:#f4f8fc;font:16px/1.5 system-ui'>"
                 "<main style='max-width:440px;margin:auto'><h1>Нужна активная подписка</h1>"
-                "<p>Пакеты «Белые списки» доступны при действующей платной VPN-подписке ByMeVPN.</p>"
-                "<a style='color:#75c8ef' href='https://t.me/ByMeVPNbot?start=web_renew'>Выбрать тариф</a></main></body></html>"
+                "<p>Пакеты «Белые списки» доступны при активной VPN-подписке ByMeVPN. Вернитесь на страницу подключения и выберите тариф.</p>"
+                "</main></body></html>"
             )
             return HTMLResponse(page, status_code=403, headers=headers)
         checkout_bot = getattr(app.state, "bot", None)
@@ -689,7 +807,10 @@ async def app_brand_asset(asset_name: str):
     path = (root / asset_name).resolve()
     if asset_name not in allowed or path.parent != root or not path.is_file():
         raise HTTPException(status_code=404, detail="Файл не найден")
-    media_type = "image/webp" if asset_name.endswith(".webp") else "image/png"
+    media_type = (
+        "image/svg+xml" if asset_name.endswith(".svg")
+        else "image/webp" if asset_name.endswith(".webp") else "image/png"
+    )
     return FileResponse(path, media_type=media_type, headers={
         "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff",
     })
@@ -1960,6 +2081,8 @@ async def start_connection_tls_server() -> None:
     secure_app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     secure_app.add_api_route("/connect", connection_choice_page, methods=["GET"])
     secure_app.add_api_route("/connect/metrics", collect_connection_page_metrics, methods=["POST"], include_in_schema=False)
+    secure_app.add_api_route("/connect/checkout", connect_plan_checkout, methods=["GET"], include_in_schema=False)
+    secure_app.add_api_route("/connect/device/delete", connect_device_delete, methods=["POST"], include_in_schema=False)
     secure_app.add_api_route("/whitelist/checkout", website_whitelist_checkout, methods=["GET"], include_in_schema=False)
     secure_app.add_api_route("/app/login", app_login_redirect, methods=["GET"])
 
@@ -1967,8 +2090,8 @@ async def start_connection_tls_server() -> None:
     asset_root = Path(__file__).resolve().parent / "static" / "app" / "assets"
     icon_assets = frozenset({
         "android.png", "apple.png", "bymevpn-logo.png", "happ.png", "incy.png", "koala.png", "linux.png",
-        "v2raytun.png", "v2rayng.png", "hiddify.png", "singbox.png",
-        "v2rayn.png", "windows.png",
+        "v2raytun.png", "v2rayng.png", "v2rayn.png", "windows.png",
+        "hiddify.svg", "singbox.svg",
     })
 
     @secure_app.get("/app/logo", include_in_schema=False)
@@ -1989,9 +2112,13 @@ async def start_connection_tls_server() -> None:
         path = (root / asset_name).resolve()
         if path.parent != root or not path.is_file():
             raise HTTPException(status_code=404, detail="Файл не найден")
+        media_type = (
+            "image/svg+xml" if asset_name.endswith(".svg")
+            else "image/webp" if asset_name.endswith(".webp") else "image/png"
+        )
         return FileResponse(
             path,
-            media_type="image/webp" if asset_name.endswith(".webp") else "image/png",
+            media_type=media_type,
             headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff"},
         )
 

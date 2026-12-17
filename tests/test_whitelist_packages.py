@@ -98,27 +98,13 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         await database.close_db()
         database.DB_FILE = self.old_db_file
 
-    async def test_view_is_gated_by_active_subscription(self):
+    async def test_view_is_available_to_everyone_and_purchase_is_gated_by_active_subscription(self):
         from handlers.buy import cb_whitelist_view
 
         callback = SimpleNamespace(from_user=SimpleNamespace(id=777), data="whitelist_shop")
         with (
             patch("handlers.buy.safe_answer", new=AsyncMock()),
             patch("database.has_active_subscription", new=AsyncMock(return_value=False)),
-            patch("database.has_regular_paid_subscription", new=AsyncMock(return_value=False)),
-            patch("handlers.buy.send_with_photo", new=AsyncMock()) as send,
-        ):
-            await cb_whitelist_view(callback, object())
-        self.assertIn("Покупка доступна при действующей платной VPN-подписке ByMeVPN.", send.await_args.args[2])
-        self.assertNotIn("whitelist_buy:10", _button_callbacks(send.await_args.args[3]))
-
-        with (
-            patch("handlers.buy.safe_answer", new=AsyncMock()),
-            patch("database.has_active_subscription", new=AsyncMock(return_value=True)),
-            patch("database.has_regular_paid_subscription", new=AsyncMock(return_value=True)),
-            patch("database.has_regular_paid_subscription", new=AsyncMock(return_value=True)),
-            patch("database.has_regular_paid_subscription", new=AsyncMock(return_value=True)),
-            patch("database.has_regular_paid_subscription", new=AsyncMock(return_value=True)),
             patch("handlers.buy.send_with_photo", new=AsyncMock()) as send,
         ):
             await cb_whitelist_view(callback, object())
@@ -127,6 +113,7 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("39 ₽", text)
         self.assertIn("100 ГБ", text)
         self.assertIn("249 ₽", text)
+        self.assertIn("Покупка доступна при активной подписке ByMeVPN.", text)
         self.assertIn("whitelist_buy:100", _button_callbacks(send.await_args.args[3]))
 
     async def test_buy_requires_active_subscription_and_never_starts_invoice(self):
@@ -142,7 +129,7 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         ):
             await cb_whitelist_buy(callback, object())
         create.assert_not_awaited()
-        self.assertIn("Покупка доступна при действующей платной VPN-подписке", send.await_args.args[2])
+        self.assertIn("Покупка доступна при активной подписке ByMeVPN", send.await_args.args[2])
 
     async def test_package_selection_offers_three_payment_providers_without_creating_invoice(self):
         from handlers.buy import cb_whitelist_buy

@@ -115,7 +115,7 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
         "<b>Выберите срок подписки</b>\n"
         f"{device_label} · Чем дольше срок, тем выгоднее каждый месяц.\n\n"
         "<blockquote>Белые списки — дополнительные пакеты трафика для доступа к мобильному интернету во время ограничений и глушения сети.\n"
-        "Покупка доступна при действующей платной VPN-подписке ByMeVPN.</blockquote>\n\n"
+        "Цены и пакеты видны всем, а покупка доступна при активной подписке ByMeVPN.</blockquote>\n\n"
         "Оплачивая заказ, вы принимаете "
         "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a>, "
         "<a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a> "
@@ -2292,7 +2292,7 @@ async def _show_whitelist_gate(bot: Bot, callback: CallbackQuery) -> None:
         bot, callback,
         "<b>Белые списки</b>\n"
         "<blockquote>Дополнительные пакеты трафика для мобильного интернета во время ограничений и глушения сети.</blockquote>\n"
-        "Покупка доступна при действующей платной VPN-подписке ByMeVPN.",
+        "Покупка доступна при активной подписке ByMeVPN. Тарифы и цены — в разделе «Тарифы и цены».",
         InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(
                 text="Тарифы и цены", callback_data="buy_vpn",
@@ -2366,19 +2366,6 @@ async def _show_whitelist_invoice(
 @router.callback_query(F.data.in_({"whitelist_shop", "whitelist_view"}))
 async def cb_whitelist_view(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
-    from database import has_active_subscription, has_regular_paid_subscription
-    try:
-        active = (
-            await has_active_subscription(int(callback.from_user.id))
-            and await has_regular_paid_subscription(int(callback.from_user.id))
-        )
-    except Exception:
-        logger.exception("Could not verify paid subscription for white-list view")
-        active = False
-    if not active:
-        await _show_whitelist_gate(bot, callback)
-        return
-
     packages = "\n".join(
         f"• <b>{gb} ГБ</b> — {price} ₽"
         for gb, price in WHITELIST_PACKAGES.items()
@@ -2387,7 +2374,8 @@ async def cb_whitelist_view(callback: CallbackQuery, bot: Bot):
         "<b>Белые списки</b>\n"
         "<blockquote>Дополнительный трафик для мобильного интернета при ограничениях и глушении сети.\n"
         "Неиспользованный остаток переносится на следующие месяцы и не сгорает до полного расходования.</blockquote>\n"
-        f"{packages}"
+        f"{packages}\n\n"
+        "Покупка доступна при активной подписке ByMeVPN."
     )
     await send_with_photo(bot, callback, text, whitelist_plans_kb(), photo=PLANS)
 
@@ -2412,15 +2400,12 @@ async def cb_whitelist_buy(callback: CallbackQuery, bot: Bot):
         )
         return
 
-    from database import has_active_subscription, has_regular_paid_subscription
+    from database import has_active_subscription
     user_id = int(callback.from_user.id)
     try:
-        eligible = (
-            await has_active_subscription(user_id)
-            and await has_regular_paid_subscription(user_id)
-        )
+        eligible = await has_active_subscription(user_id)
     except Exception:
-        logger.exception("Could not verify paid subscription for white-list purchase")
+        logger.exception("Could not verify active subscription for white-list purchase")
         eligible = False
     if not eligible:
         await _show_whitelist_gate(bot, callback)
@@ -2492,7 +2477,6 @@ async def cb_whitelist_pay(callback: CallbackQuery, bot: Bot):
         claim_yookassa_checkout_attempt,
         release_yookassa_checkout_attempt,
         has_active_subscription,
-        has_regular_paid_subscription,
         is_account_tombstoned,
     )
     from whitelist_packages import (
@@ -2505,10 +2489,7 @@ async def cb_whitelist_pay(callback: CallbackQuery, bot: Bot):
     )
 
     try:
-        if not (
-            await has_active_subscription(user_id)
-            and await has_regular_paid_subscription(user_id)
-        ):
+        if not await has_active_subscription(user_id):
             await _show_whitelist_gate(bot, callback)
             return
         if await is_account_tombstoned(user_id):

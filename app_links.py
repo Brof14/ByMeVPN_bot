@@ -256,6 +256,11 @@ def read_connect_ticket(ticket: str, *, now: int | None = None) -> dict[str, str
 WHITELIST_CHECKOUT_TTL_SECONDS = 20 * 60
 _VALID_WHITELIST_PACKAGES = frozenset({10, 20, 50, 100})
 _VALID_CHECKOUT_PROVIDERS = frozenset({"yookassa", "stars", "cryptobot"})
+CONNECT_CHECKOUT_TTL_SECONDS = 30 * 60
+CONNECT_DEVICE_DELETE_TTL_SECONDS = 15 * 60
+_VALID_PLAN_MONTHS = frozenset({1, 3, 6, 12})
+_VALID_PLAN_DEVICES = frozenset({2, 5, 10})
+_VALID_PLAN_PROVIDERS = frozenset({"yookassa", "stars", "crypto"})
 
 
 def _connect_public_origin() -> str:
@@ -345,6 +350,130 @@ def read_whitelist_checkout_ticket(ticket: str, *, now: int | None = None) -> di
     ):
         raise ValueError("invalid checkout ticket")
     return {"user_id": uid, "package_gb": gb, "provider": provider, "order_ref": reference}
+
+
+def _safe_return_path(value: str) -> str:
+    path = str(value or "")
+    if not path:
+        return ""
+    if (
+        len(path) > 512 or not path.startswith("/connect")
+        or "//" in path or "\\" in path
+        or any(ord(ch) < 32 for ch in path)
+    ):
+        raise ValueError("invalid return path")
+    return path
+
+
+def build_connect_checkout_ticket(
+    user_id: int,
+    months: int,
+    devices: int,
+    *,
+    return_path: str = "",
+    now: int | None = None,
+) -> str:
+    """Sign a short-lived regular-plan checkout for the connection page."""
+    uid, term, limit = int(user_id), int(months), int(devices)
+    if uid <= 0 or term not in _VALID_PLAN_MONTHS or limit not in _VALID_PLAN_DEVICES:
+        raise ValueError("invalid plan checkout terms")
+    path = _safe_return_path(return_path)
+    issued = int(now if now is not None else time.time())
+    payload = {
+        "uid": uid, "months": term, "devices": limit,
+        "ref": secrets.token_urlsafe(18), "rp": path,
+        "iat": issued, "exp": issued + CONNECT_CHECKOUT_TTL_SECONDS,
+    }
+    return _build_signed_checkout_ticket(payload, aad=b"bymevpn-connect-checkout-v1")
+
+
+def read_connect_checkout_ticket(ticket: str, *, now: int | None = None) -> dict:
+    """Verify plan, owner and expiry for a connection-page checkout."""
+    value = _read_signed_checkout_payload(
+        ticket, aad=b"bymevpn-connect-checkout-v1",
+        ttl_seconds=CONNECT_CHECKOUT_TTL_SECONDS, now=now,
+    )
+    try:
+        uid, term, limit = int(value["uid"]), int(value["months"]), int(value["devices"])
+        reference = str(value["ref"])
+        path = _safe_return_path(str(value.get("rp") or ""))
+    except (KeyError, TypeError, ValueError):
+        raise ValueError("invalid checkout ticket") from None
+    if (
+        uid <= 0 or term not in _VALID_PLAN_MONTHS or limit not in _VALID_PLAN_DEVICES
+        or not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", reference)
+    ):
+        raise ValueError("invalid checkout ticket")
+    return {
+        "user_id": uid, "months": term, "devices": limit,
+        "order_ref": reference, "return_path": path,
+    }
+
+
+def build_connect_device_delete_ticket(
+    user_id: int, device_id: int, *, now: int | None = None,
+) -> str:
+    """Sign one owner-bound device removal for the connection page."""
+    uid, did = int(user_id), int(device_id)
+    if uid <= 0 or did <= 0:
+        raise ValueError("invalid device removal terms")
+    issued = int(now if now is not None else time.time())
+    payload = {
+        "uid": uid, "did": did,
+        "iat": issued, "exp": issued + CONNECT_DEVICE_DELETE_TTL_SECONDS,
+    }
+    return _build_signed_checkout_ticket(payload, aad=b"bymevpn-connect-device-delete-v1")
+
+
+def read_connect_device_delete_ticket(ticket: str, *, now: int | None = None) -> dict:
+    value = _read_signed_checkout_payload(
+        ticket, aad=b"bymevpn-connect-device-delete-v1",
+        ttl_seconds=CONNECT_DEVICE_DELETE_TTL_SECONDS, now=now,
+    )
+    try:
+        uid, did = int(value["uid"]), int(value["did"])
+    except (KeyError, TypeError, ValueError):
+        raise ValueError("invalid device ticket") from None
+    if uid <= 0 or did <= 0:
+        raise ValueError("invalid device ticket")
+    return {"user_id": uid, "device_id": did}
+
+
+_VPN_CLIENT_HINTS = (
+    ("v2rayng", "v2rayNG", ("v2rayng",)),
+    ("v2rayn", "v2rayN", ("v2rayn",)),
+    ("v2raytun", "v2rayTun", ("v2raytun", "v2ray tun")),
+    ("hiddify", "Hiddify", ("hiddify",)),
+    ("singbox", "sing-box", ("sing-box", "singbox")),
+    ("koala", "Koala Clash", ("koala",)),
+    ("bymevpn", "ByMeVPN", ("bymevpn", "byme vpn")),
+    ("incy", "INCY", ("incy",)),
+    ("happ", "Happ", ("happ",)),
+)
+
+
+def _device_client_from_user_agent(user_agent: str) -> tuple[str, str]:
+    """Best-effort VPN client label and icon from the panel user agent."""
+    value = str(user_agent or "").lower()
+    for icon, label, hints in _VPN_CLIENT_HINTS:
+        if any(hint in value for hint in hints):
+            return label, icon
+    return "", ""
+
+
+def _device_os_from_user_agent(user_agent: str) -> str:
+    value = str(user_agent or "").lower()
+    if "android" in value:
+        return "Android"
+    if any(hint in value for hint in ("iphone", "ipad", "ios")):
+        return "iOS"
+    if "windows" in value:
+        return "Windows"
+    if any(hint in value for hint in ("macintosh", "mac os", "macos", "darwin")):
+        return "macOS"
+    if "linux" in value:
+        return "Linux"
+    return ""
 
 
 def _permanent_connect_signature(
@@ -439,14 +568,19 @@ def render_connection_choice_page(
     paid_referrals: int = 0,
     referral_url: str = "",
     whitelist_links: list[dict] | None = None,
+    return_path: str = "",
 ) -> str:
-    """Render the compact, owner-specific ByMeVPN winter cabinet and connection screen."""
+    """Render the lightweight, owner-specific ByMeVPN winter connection screen."""
     from html import escape
 
     sub = _js_string(subscription_url)
     expiry = max(0, int(expires_at or 0))
     now = int(time.time())
-    is_active = expiry > now
+    owner_id = max(0, int(user_id or 0))
+    try:
+        safe_return_path = _safe_return_path(return_path)
+    except ValueError:
+        safe_return_path = ""
     qr_markup = '<div class="qr-placeholder">QR-код временно недоступен</div>'
     try:
         import io
@@ -529,39 +663,106 @@ def render_connection_choice_page(
         ],
     }
     safe_devices = []
-    for item in (devices or [])[:10]:
+    for item in (devices or [])[:20]:
         if not isinstance(item, dict):
             continue
+        try:
+            device_id = int(item.get("id") or 0)
+        except (TypeError, ValueError):
+            device_id = 0
+        user_agent = str(item.get("user_agent") or "")[:200]
+        client_name, client_icon = _device_client_from_user_agent(user_agent)
+        os_name = str(item.get("os") or "").strip()[:40] or _device_os_from_user_agent(user_agent)
+        delete_ticket = ""
+        if owner_id and device_id > 0:
+            try:
+                delete_ticket = build_connect_device_delete_ticket(owner_id, device_id)
+            except (RuntimeError, ValueError):
+                delete_ticket = ""
+        try:
+            last_seen = max(0, int(item.get("last_seen") or 0))
+        except (TypeError, ValueError):
+            last_seen = 0
         safe_devices.append({
+            "id": device_id,
             "name": str(item.get("model") or item.get("os") or "Устройство")[:80],
-            "os": str(item.get("os") or "")[:40],
+            "os": os_name,
             "os_version": str(item.get("os_version") or "")[:40],
-            "last_seen": max(0, int(item.get("last_seen") or 0)),
+            "last_seen": last_seen,
+            "client": client_name,
+            "client_icon": client_icon,
+            "delete_ticket": delete_ticket,
         })
+
+    from constants import (
+        TARIFF_DAYS, VALID_DEVICE_LIMITS, WHITELIST_PACKAGES,
+        get_monthly_display, get_price_for_months,
+    )
+    period_labels = {1: "1 месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}
+    tariffs = []
+    for limit in sorted(VALID_DEVICE_LIMITS):
+        for months in (1, 3, 6, 12):
+            price, days = get_price_for_months(months, limit)
+            checkout_url = ""
+            if owner_id:
+                try:
+                    ticket = build_connect_checkout_ticket(
+                        owner_id, months, limit, return_path=safe_return_path,
+                    )
+                    checkout_url = "/connect/checkout?ticket=" + quote(ticket, safe="")
+                except (RuntimeError, ValueError):
+                    checkout_url = ""
+            tariffs.append({
+                "months": months,
+                "devices": limit,
+                "label": period_labels[months],
+                "days": days or TARIFF_DAYS[months],
+                "price": int(price),
+                "per_month": int(get_monthly_display(months, limit)),
+                "url": checkout_url,
+            })
+
+    links_by_gb: dict[int, list[dict]] = {}
+    for item in whitelist_links or []:
+        if not isinstance(item, dict):
+            continue
+        try:
+            gb = int(item.get("gb"))
+        except (TypeError, ValueError):
+            continue
+        if gb not in WHITELIST_PACKAGES:
+            continue
+        urls = []
+        for entry in item.get("urls") or []:
+            if not isinstance(entry, dict):
+                continue
+            url = str(entry.get("url") or "")
+            label = str(entry.get("label") or "")[:24]
+            if url.startswith("https://") and label:
+                urls.append({"label": label, "url": url})
+        if urls:
+            links_by_gb[gb] = urls
+    whitelist_packages = [
+        {"gb": int(gb), "price": int(price), "urls": links_by_gb.get(int(gb), [])}
+        for gb, price in WHITELIST_PACKAGES.items()
+    ]
 
     apps_json = _js_string(json.dumps(apps, ensure_ascii=False))
     devices_json = _js_string(json.dumps(safe_devices, ensure_ascii=False))
-    whitelist_json = _js_string(json.dumps(whitelist_links or [], ensure_ascii=False))
-    referral_json = _js_string(str(referral_url or ""))
+    whitelist_json = _js_string(json.dumps(whitelist_packages, ensure_ascii=False))
+    tariffs_json = _js_string(json.dumps(tariffs, ensure_ascii=False))
     user_label = escape(str(user_name or "").strip()[:80], quote=True)
     return (
         _connection_page_template()
         .replace("__APPS__", apps_json, 1)
         .replace("__DEVICES__", devices_json, 1)
         .replace("__WHITELIST__", whitelist_json, 1)
-        .replace("__REFERRAL_URL__", referral_json, 1)
+        .replace("__TARIFFS__", tariffs_json, 1)
         .replace("__USER_NAME__", user_label, 1)
         .replace("__EXPIRES_AT__", str(expiry), 1)
         .replace("__DEVICE_LIMIT__", str(max(0, int(device_limit or 0))), 1)
         .replace("__DEVICE_COUNT__", str(len(safe_devices)), 1)
-        .replace("__PARTNER_BALANCE_LABEL__", (f"{int(partner_balance or 0):,} ₽").replace(",", " "), 1)
-        .replace("__INVITED_COUNT_LABEL__", str(max(0, int(invited_count or 0))), 1)
-        .replace("__PAID_REFERRALS_LABEL__", f"Приглашено · {max(0, int(paid_referrals or 0))} оплатили", 1)
-        .replace("__PARTNER_BALANCE__", str(int(partner_balance or 0)), 1)
-        .replace("__INVITED_COUNT__", str(max(0, int(invited_count or 0))), 1)
-        .replace("__PAID_REFERRALS__", str(max(0, int(paid_referrals or 0))), 1)
-        .replace("__USER_ID__", str(max(0, int(user_id or 0))), 1)
-        .replace("__SUB_HTML__", escape(subscription_url, quote=True), 1)
+        .replace("__USER_ID__", str(owner_id), 1)
         .replace("__SUB__", sub, 1)
         .replace("__QR_SVG__", qr_markup, 1)
     )

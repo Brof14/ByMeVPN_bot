@@ -94,7 +94,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("10 устройств · Чем дольше срок, тем выгоднее каждый месяц.", intro)
         self.assertIn("<blockquote>", intro)
         self.assertIn("Белые списки — дополнительные пакеты трафика", intro)
-        self.assertIn("действующей платной VPN-подписке", intro)
+        self.assertIn("покупка доступна при активной подписке ByMeVPN", intro)
         self.assertIn(">оферту</a>", intro)
         self.assertIn(">политику конфиденциальности</a>", intro)
         self.assertIn(">условия автопродления</a>", intro)
