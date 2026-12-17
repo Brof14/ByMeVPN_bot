@@ -78,6 +78,7 @@ h1,h2,h3,p{margin:0}h1{font-size:25px;line-height:1.16;letter-spacing:-.045em;fo
       <h2 id="qr-title">Подключите ещё одно устройство</h2>
       <p>Откройте камеру второго устройства и отсканируйте QR-код. Подписка добавится в Happ.</p>
       <small>Каждое устройство занимает одно место в вашем тарифе.</small>
+      <button class="secondary" id="copy-subscription" type="button" style="margin-top:9px;min-height:35px;width:100%">Скопировать ссылку</button>
     </div>
   </section>
   <div id="apps"><section class="section panel apps" id="recommendation-panel" hidden>
@@ -107,7 +108,7 @@ h1,h2,h3,p{margin:0}h1{font-size:25px;line-height:1.16;letter-spacing:-.045em;fo
     <details class="details">
       <summary>Подключить вручную</summary>
       <div class="details-body">Скопируйте ссылку подписки и добавьте её в совместимое VPN-приложение.</div>
-      <div class="ref-link"><code id="subscription-link">Ссылка загружается…</code><button id="copy-subscription" type="button">Копировать</button></div>
+      <div class="ref-link"><code id="subscription-link">Ссылка загружается…</code><button id="copy-subscription-manual" type="button">Копировать</button></div>
     </details>
   </section></div>
 </section>
@@ -290,6 +291,7 @@ function copy(value){if(!value)return;const fallback=()=>{const t=document.creat
 $("subscription-link").textContent=subscriptionUrl||"Ссылка недоступна";
 $("download-action").addEventListener("click",()=>{if(platform==="android"){$("external-download").href=$("download-action").href;downloadHelp.hidden=false}});
 $("copy-subscription").addEventListener("click",()=>copy(subscriptionUrl));
+$("copy-subscription-manual").addEventListener("click",()=>copy(subscriptionUrl));
 $("copy-referral").addEventListener("click",()=>copy(referralUrl));
 $("share-referral").addEventListener("click",async()=>{
   if(!referralUrl)return;
