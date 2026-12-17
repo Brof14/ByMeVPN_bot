@@ -468,7 +468,18 @@ def render_connection_choice_page(
             back_color="#F3FBFF",
         ).save(buffer)
         qr_svg = buffer.getvalue().decode("utf-8")
-        qr_markup = qr_svg[qr_svg.find("<svg"):]
+        qr_svg = qr_svg[qr_svg.find("<svg"):]
+        qr_svg = qr_svg.replace('fill="#000000"', 'fill="url(#qrInk)"', 1)
+        gradient = (
+            '<defs><linearGradient id="qrInk" x1="0" y1="0" x2="1" y2="1">'
+            '<stop offset="0" stop-color="#1d7ff0"/>'
+            '<stop offset=".55" stop-color="#22b8e6"/>'
+            '<stop offset="1" stop-color="#25d9a4"/>'
+            '</linearGradient></defs>'
+        )
+        marker = qr_svg.find(">") + 1
+        qr_svg = qr_svg[:marker] + gradient + qr_svg[marker:]
+        qr_markup = qr_svg
     except Exception:
         # Keep the existing manual import route available if the QR renderer is unavailable.
         pass
