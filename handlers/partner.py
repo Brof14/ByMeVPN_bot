@@ -36,7 +36,6 @@ def referral_share_url(link: str) -> str:
 def partner_main_kb(link: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Пригласить друга", url=referral_share_url(link), style="primary")],
-        [InlineKeyboardButton(text="Скопировать ссылку", copy_text={"text": link})],
         [InlineKeyboardButton(text="Баланс и выплаты", callback_data="partner_withdraw")],
         [InlineKeyboardButton(text="← Назад", callback_data="free_vpn")],
     ])
@@ -64,10 +63,10 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
     notes_block = ("\n\n" + "\n".join(notes)) if notes else ""
     text = (
         "<b>Партнёрская программа</b>\n"
-        "Приглашайте друзей — получайте дни VPN и деньги на баланс.\n\n"
+        "Приглашайте друзей и получайте вознаграждение.\n\n"
         "<blockquote>"
-        f"+{REFERRAL_SIGNUP_BONUS_DAYS} дней VPN за каждого друга — после первого запуска бота по вашей ссылке.\n"
-        "50% от его первой успешной оплаты подписки в рублях — на ваш баланс."
+        f"+{REFERRAL_SIGNUP_BONUS_DAYS} дней за первый запуск друга.\n"
+        "50% от его первой оплаты подписки в рублях."
         "</blockquote>\n"
         "<b>Ваша ссылка</b>\n"
         f"<code>{link}</code>\n\n"
@@ -76,8 +75,7 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
         f"Приглашено: {registrations}\n"
         f"Оплатили: {paid_referrals}\n"
         f"Баланс: {balance_rub} ₽"
-        "</blockquote>\n"
-        "О новых розыгрышах бесплатных дней сообщаем в уведомлениях."
+        "</blockquote>"
         f"{notes_block}"
     )
     await send_with_photo(bot, callback, text, partner_main_kb(link), photo=REFERRALS)

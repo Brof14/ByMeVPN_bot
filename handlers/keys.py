@@ -345,7 +345,6 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
             text += (
                 "\n\n<b>Ссылка для VPN-клиента</b>\n"
                 f"<blockquote><code>{escape(subscription_url)}</code></blockquote>"
-                "Скопируйте её и вставьте в Happ, INCY или другой VPN-клиент."
             )
     else:
         text = (

@@ -109,17 +109,16 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         ):
             await _render_free_vpn(callback, object())
         text = send.await_args.args[2]
-        for heading in ("<b>Подписка на канал · +15 дней</b>", "<b>Приглашения · +5 дней за друга</b>", "<b>Реклама · до 1 года VPN</b>"):
-            self.assertIn(heading, text)
-        self.assertNotIn("<blockquote>", text)
+        self.assertIn("<b>Бонусные дни</b>", text)
+        self.assertIn("<blockquote>Бесплатные дни за друзей, публикации в Telegram, подписку на канал и розыгрыши.</blockquote>", text)
+        self.assertIn("Подписка на канал · +15 дней", text)
+        self.assertNotIn("Приглашения ·", text)
+        self.assertNotIn("Реклама ·", text)
+        self.assertNotIn("Размер бонуса зависит", text)
         self.assertNotIn("Пробник", text)
-        self.assertIn("в рублях", text)
-        self.assertIn("Размер бонуса зависит от числа подписчиков канала.", text)
-        self.assertNotIn("От 1 месяца", text)
-        self.assertIn("до 1 года", text)
-        self.assertLessEqual(len(text), 1024)
+        self.assertLessEqual(len(text), 400)
 
-    async def test_about_uses_benefits_without_provider_list_or_device_range(self):
+    async def test_about_uses_largo_structure_and_truthful_product_benefits(self):
         from handlers.start import cb_about
 
         callback = SimpleNamespace(from_user=SimpleNamespace(id=123))
@@ -129,12 +128,15 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         ):
             await cb_about(callback, object())
         text = send.await_args.args[2]
-        self.assertIn("Быстрый VPN для телефона и компьютера", text)
-        self.assertIn("Пробный тариф: 7 дней за 10 ₽", text)
+        self.assertIn("О сервисе", text)
+        self.assertIn("<blockquote>ByMeVPN — VPN-подписка, которая целиком живёт в Telegram", text)
+        self.assertIn("Безлимитный трафик", text)
+        self.assertIn("Telegram Stars", text)
+        self.assertIn("CryptoBot", text)
+        self.assertIn("Без отдельной регистрации", text)
+        self.assertIn("7 дней за 10 ₽", text)
+        self.assertIn("@ByMeVPNSupportBot", text)
         self.assertNotIn("3 дня бесплатно", text)
-        self.assertNotIn("Telegram Stars", text)
-        self.assertNotIn("CryptoBot", text)
-        self.assertNotIn("От 2 до 10 устройств", text)
 
     async def test_balance_screen_hides_payout_history_until_first_payout(self):
         from handlers.partner import cb_partner_withdraw

@@ -124,6 +124,27 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertIn("play.google.com/store/apps/details?id=llc.itdev.incy", page)
         self.assertIn("github.com/Happ-proxy/happ-android/releases/latest", page)
 
+    def test_connection_page_shows_subscription_expiry_and_second_device_qr(self):
+        page = render_connection_choice_page(
+            "https://sub.example/private-profile",
+            expires_at=1_900_000_000,
+        )
+        self.assertIn("Другое устройство", page)
+        self.assertIn("Отсканируйте QR-код камерой второго устройства", page)
+        self.assertIn('class="qr-image"', page)
+        self.assertIn("<svg", page)
+        self.assertNotIn("<?xml", page)
+        self.assertIn("const subscriptionExpiresAt=1900000000", page)
+        self.assertIn('id="expiry-remaining"', page)
+        self.assertIn('id="expiry-date"', page)
+        self.assertIn("happ://add/https://sub.example/private-profile", page)
+
+    def test_legacy_connection_ticket_keeps_unknown_expiry_without_broken_template_tokens(self):
+        page = render_connection_choice_page("https://sub.example/abc")
+        self.assertIn("const subscriptionExpiresAt=0", page)
+        self.assertNotIn("__QR_SVG__", page)
+        self.assertNotIn("__EXPIRES_AT__", page)
+
     def test_download_and_platform_mapping_preserves_existing_clients(self):
         page = render_connection_choice_page("https://sub.example/abc")
         encoded = re.search(r'const apps=JSON.parse\(("(?:\\.|[^"\\])*")\)', page)
