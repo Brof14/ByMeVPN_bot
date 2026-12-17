@@ -271,7 +271,7 @@ class TestSubscriptionExpiryRecovery(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(servers, [{"node_code": "verified-node"}])
         self.assertEqual(status["status"], "active")
         self.assertEqual(status["expires_at_unix"], expiry)
-        self.assertEqual(status["seconds_remaining"], expiry - int(api_router.time.time()))
+        self.assertEqual(status["seconds_remaining"], expiry - fixed_now)
         self.assertIsNone(status["plan_code"])
         self.assertEqual(status["plan_name"], "Подписка ByMeVPN")
         read_userinfo.assert_awaited_once()
