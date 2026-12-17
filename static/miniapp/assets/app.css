@@ -1272,3 +1272,26 @@ button { font-family: inherit; color: inherit; }
   .tm-connect-qr-card { grid-template-columns: 1fr; }
   .tm-connect-qr-wrap, .tm-connect-qr-placeholder { min-height: 150px; }
 }
+
+
+.tm-connect-loading {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+.tm-connect-loading .tm-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(255,255,255,.18);
+  border-top-color: var(--cyan);
+  border-radius: 50%;
+  animation: tm-connect-spin .8s linear infinite;
+}
+@keyframes tm-connect-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .tm-connect-loading .tm-spinner { animation: none; }
+}

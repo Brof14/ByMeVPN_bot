@@ -322,12 +322,14 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("друг получает +5 дней", text.casefold())
         self.assertIn("начислим 15 дней VPN", text)
         self.assertIn("до 1 года VPN", text)
+        self.assertIn("Размер бонуса зависит от числа подписчиков канала.", text)
+        self.assertIn("розыгрыши", text)
         self.assertNotIn("Пробник", text)
         self.assertNotIn("Telegram Stars", text)
-        self.assertIn("Размер бонуса зависит от числа подписчиков канала.", text)
         self.assertEqual(len(buttons), 4)
         self.assertTrue(buttons[0].url.startswith("https://t.me/"))
         self.assertEqual(callbacks(markup), ["partner", "ad_program", "back_to_menu"])
+        self.assertFalse(any("giveaway" in (button.callback_data or "") for button in buttons))
         self.assertNotIn("channel_bonus_check", callbacks(markup))
 
     async def test_opening_free_days_checks_membership_without_a_check_button(self):
@@ -468,6 +470,10 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         buttons = [b for row in send.call_args.args[3].inline_keyboard for b in row]
         copied = next(b for b in buttons if b.text == "Скопировать ссылку")
         self.assertEqual(copied.copy_text.text, "https://t.me/ByMeVPNbot?start=123")
+        self.assertEqual(
+            next(index for index, row in enumerate(send.call_args.args[3].inline_keyboard) if copied in row),
+            1,
+        )
         self.assertIn("<b>Ваша ссылка</b>\n<code>https://t.me/ByMeVPNbot?start=123</code>", text)
         self.assertFalse(any(b.callback_data == "partner_referrals_list" for b in buttons))
         self.assertFalse(any(b.text == "Скопировать текст для канала" for b in buttons))

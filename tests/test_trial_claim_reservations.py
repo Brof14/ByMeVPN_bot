@@ -50,6 +50,57 @@ class TrialClaimReservationTests(unittest.TestCase):
 
         asyncio.run(run())
 
+
+    def test_paid_trial_checkout_is_single_provider_and_resumes_existing_invoice(self):
+        async def run():
+            with tempfile.TemporaryDirectory() as temp:
+                db_path = Path(temp) / "trial-checkout.sqlite3"
+                db = await aiosqlite.connect(db_path)
+                db_file_patch = patch.object(database, "DB_FILE", str(db_path))
+                db_file_patch.start()
+                try:
+                    await db.execute(
+                        "CREATE TABLE users(user_id INTEGER PRIMARY KEY, trial_used INTEGER NOT NULL DEFAULT 0)"
+                    )
+                    await db.commit()
+                    await database.ensure_trial_claim_reservation_schema(db)
+                    with patch.object(database, "get_db", new=AsyncMock(return_value=db)):
+                        claim_id = await database.reserve_trial_claim(88)
+                        self.assertIsNotNone(claim_id)
+
+                        first = await database.begin_trial_claim_checkout(88, claim_id, "stars")
+                        self.assertTrue(first["newly_created"])
+                        self.assertEqual(first["provider"], "stars")
+                        self.assertEqual(first["status"], "creating")
+
+                        # A stale message offering another provider must reuse
+                        # the original provider reservation instead of
+                        # creating another invoice.
+                        second = await database.begin_trial_claim_checkout(88, claim_id, "cryptobot")
+                        self.assertFalse(second["newly_created"])
+                        self.assertEqual(second["provider"], "stars")
+
+                        self.assertTrue(await database.finish_trial_claim_checkout(
+                            88, claim_id, "stars", "https://t.me/$invoice",
+                            provider_payment_id="trialstars:88:claim:123",
+                        ))
+                        resumed = await database.begin_trial_claim_checkout(88, claim_id, "cryptobot")
+                        self.assertFalse(resumed["newly_created"])
+                        self.assertEqual(resumed["provider"], "stars")
+                        self.assertEqual(resumed["status"], "ready")
+                        self.assertEqual(resumed["payment_url"], "https://t.me/$invoice")
+
+                        checkout = await database.get_trial_claim_checkout(88, claim_id)
+                        self.assertEqual(checkout["provider"], "stars")
+                        self.assertEqual(checkout["provider_payment_id"], "trialstars:88:claim:123")
+                        self.assertTrue(await database.complete_trial_claim(88, claim_id))
+                        self.assertIsNone(await database.get_trial_claim_checkout(88, claim_id))
+                finally:
+                    await db.close()
+                    db_file_patch.stop()
+
+        asyncio.run(run())
+
     def test_only_explicit_release_makes_an_unspent_reservation_retryable(self):
         async def run():
             with tempfile.TemporaryDirectory() as temp:

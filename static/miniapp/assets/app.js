@@ -1378,7 +1378,8 @@
           if (state.selectedPlatform === "windows") go("manual-link");
           else if (state.selectedPlatform === "tv") go("install-guide");
           else if (state.selectedPlatform === "android" && state.selectedClient === "happ") go("guide-android");
-          else go("guide-ios");
+          else if (state.selectedPlatform === "ios" && state.selectedClient === "incy") go("guide-ios");
+          else go("connection");
           break;
         case "platform":
           state.selectedPlatform = el.dataset.platform;
