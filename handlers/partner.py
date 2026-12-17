@@ -60,9 +60,9 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
         notes.append(f"Начисление бонуса за {pending_rewards} приглашённого проверяется.")
     notes_block = ("\n\n" + "\n".join(notes)) if notes else ""
     text = (
-        "<b>Приглашайте друзей в ByMeVPN</b>\n"
-        f"+{REFERRAL_SIGNUP_BONUS_DAYS} дней — когда друг впервые запустит бота по вашей ссылке.\n"
-        "Ещё 50% от его первой оплаты в рублях поступит на партнёрский баланс.\n\n"
+        "<b>Партнёрская программа</b>\n"
+        f"+{REFERRAL_SIGNUP_BONUS_DAYS} дней за первый запуск друга по вашей ссылке.\n"
+        "50% от его первой оплаты подписки в рублях — на партнёрский баланс.\n\n"
         "<b>Ваша ссылка</b>\n"
         f"<code>{link}</code>\n\n"
         "<b>Результат</b>\n"
