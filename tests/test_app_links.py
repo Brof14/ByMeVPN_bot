@@ -159,6 +159,10 @@ class TestFamilyConnectionLinks(unittest.TestCase):
         self.assertNotIn("__FAMILY_MODE__", page)
         self.assertNotIn("__INVITER_NAME__", page)
         self.assertNotIn("__FAMILY_URL__", page)
+        self.assertIn('const devices=JSON.parse("[]")', page)
+        self.assertIn('const tariffs=JSON.parse("[]")', page)
+        self.assertIn("const userId=0", page)
+        self.assertNotIn("/connect/checkout?ticket=", page)
 
 
 class TestAppOpenPage(unittest.TestCase):
