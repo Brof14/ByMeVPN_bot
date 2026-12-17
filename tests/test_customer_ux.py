@@ -35,7 +35,8 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
                 with self.subTest(devices=devices, renewal=renewal):
                     text = _tariff_intro(devices, renewal=renewal)
                     self.assertIn("<b>Выберите срок подписки</b>", text)
-                    self.assertIn(f"До {devices} устройств. Безлимитный трафик.", text)
+                    self.assertIn("Чем дольше срок, тем ниже цена за месяц.", text)
+        self.assertIn(f"До {devices} устройств · безлимитный трафик.", text)
                     self.assertIn("<b>Белые списки</b>", text)
                     self.assertNotIn("условия автопродления", text.lower())
                     self.assertNotIn("Полная сумма указана", text)
@@ -135,7 +136,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("бот пришлёт ссылку", welcome.lower())
         trial_button = next(b for row in send.await_args.args[3].inline_keyboard for b in row if b.callback_data == "paid_trial")
         from bot_style import ICON_IDS
-        self.assertEqual(trial_button.icon_custom_emoji_id, ICON_IDS["free"])
+        self.assertEqual(trial_button.icon_custom_emoji_id, ICON_IDS["stars"])
 
     async def test_used_trial_menu_does_not_show_trial_button(self):
         from handlers.start import _send_main_menu
@@ -462,7 +463,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("+30 дней за первую оплату", text)
         self.assertNotIn("Пробник", text)
         self.assertIn("Приглашено: 1", text)
-        self.assertIn("Оплатили: 1", text)
+        self.assertIn("оплатили: 1", text)
         self.assertIn("Баланс: 0 ₽", text)
         self.assertIn("<b>Ваша ссылка</b>\n<code>https://t.me/ByMeVPNbot?start=123</code>", text)
         buttons = [b for row in send.call_args.args[3].inline_keyboard for b in row]
