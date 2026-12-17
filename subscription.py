@@ -108,7 +108,7 @@ def _activation_message(
         f"Срок подписки: <b>{_days_label(days)}</b>\n"
         f"Лимит устройств: <b>до {limit_ip}</b>\n"
         f"{expiry_line}\n"
-        "Нажмите «Подключить VPN», чтобы добавить подписку на устройство."
+        "Нажмите «Подключить VPN» — откроется инструкция для вашего устройства."
     )
 
 
@@ -542,6 +542,7 @@ async def _deliver_key_unlocked(
                 else "<b>Ваш приз ByMeVPN начислен</b>" if method == "giveaway_prize"
                 else "Бонус за рекламу активирован" if method == "ad_bonus"
                 else "<b>Подарок активирован</b>" if method == "gift"
+                else "<b>Пробный доступ активирован</b>" if is_paid and days == 7 and amount == 10
                 else "<b>Подписка активирована</b>"
             )
             bonus_note = (

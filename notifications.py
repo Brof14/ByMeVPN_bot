@@ -78,11 +78,11 @@ async def _send_autorenew_upcoming(bot: Bot, item: dict, sub: dict) -> None:
     }.get((sub.get("payment_method_type") or "").lower(), "сохранённый способ оплаты")
 
     text = (
-        "<b>Следующее продление подписки</b>\n\n"
-        f"Списание: <b>{date_str}</b>\n"
-        f"Сумма: <b>{charge_label}</b> за {sub.get('days') or 30} дней ({devices} устр.)\n"
+        "<b>Подписка продлится автоматически</b>\n\n"
+        f"Дата: <b>{date_str}</b>\n"
+        f"Сумма: <b>{charge_label}</b> за {sub.get('days') or 30} дней · до {devices} устройств\n"
         f"Способ оплаты: {pm_title}\n\n"
-        "Отключить можно кнопкой ниже. "
+        "Автопродление можно отключить в любой момент. "
         "Оплаченный доступ сохранится до конца периода."
     )
     key_id = int(sub.get("key_id") or item.get("key_id") or 0)
@@ -120,16 +120,15 @@ async def _send_urgent_notification(bot: Bot, item: dict) -> bool:
     date_str = datetime.fromtimestamp(item["expiry"], timezone(timedelta(hours=3))).strftime("%d.%m.%Y в %H:%M МСК")
     if item.get("is_trial"):
         text = (
-            "<b>Пробный тариф скоро закончится</b>\n\n"
+            "<b>Пробный доступ заканчивается</b>\n\n"
             f"VPN будет работать до <b>{date_str}</b>. "
-            "Оформите подписку, чтобы продолжить пользоваться VPN без перерыва.\n\n"
-            "Настройки сохранятся."
+            "Выберите подписку, чтобы продолжить пользоваться сервисом. Настройки сохранятся."
         )
         action = "Выбрать подписку"
     else:
         text = (
             f"<b>Подписка закончится через {days_left} {get_day_word(days_left)}</b>\n\n"
-            f"VPN будет работать до <b>{date_str}</b>. При продлении новый срок добавится к текущему, "
+            f"Доступ действует до <b>{date_str}</b>. Продлите заранее — новый срок добавится к текущему, "
             "а настройки сохранятся."
         )
         action = "Продлить подписку"
@@ -153,8 +152,7 @@ async def _send_warning_notification(bot: Bot, item: dict) -> bool:
     text = (
         f"<b>Подписка действует до {date_str}</b>\n\n"
         f"Осталось {days_left} {get_day_word(days_left)}. "
-        "При продлении подписка и настройки останутся прежними.\n\n"
-        "Выберите срок продления."
+        "Продлите сейчас — новый срок добавится к текущему, а настройки останутся прежними."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Продлить подписку", callback_data=_renewal_callback(item), style="primary")],
@@ -192,8 +190,8 @@ async def _send_winback_notification(bot: Bot, item: dict) -> bool:
     if sub:
         return False
     text = (
-        "<b>Вернуться в ByMeVPN?</b>\n\n"
-        "Срок подписки закончился. Продлите доступ без повторной настройки.\n\n"
+        "<b>Вернуться к ByMeVPN?</b>\n\n"
+        "Срок подписки закончился. Продлите её — повторно настраивать устройства не придётся.\n\n"
         "От предложений можно отказаться кнопкой ниже."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -420,9 +418,9 @@ async def _referral_nudge_pass(bot: Bot) -> None:
             from constants import REFERRAL_SIGNUP_BONUS_DAYS
             await bot.send_message(
                 user_id,
-                "<b>Бонусные дни за друзей</b>\n\n"
-                f"+{REFERRAL_SIGNUP_BONUS_DAYS} дней VPN за каждого друга, который впервые запустит бота по вашей ссылке.\n"
-                "50% от первой успешной оплаты подписки друга в рублях — на ваш баланс.",
+                "<b>Приглашайте близких</b>\n\n"
+                f"+{REFERRAL_SIGNUP_BONUS_DAYS} дней — за первый запуск бота другом по вашей ссылке.\n"
+                "За его первую оплату подписки в рублях вы получите ещё 50% на партнёрский баланс.",
                 parse_mode="HTML",
                 reply_markup=InlineKeyboardMarkup(inline_keyboard=[
                     [share_button],

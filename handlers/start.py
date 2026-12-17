@@ -276,18 +276,15 @@ async def _send_main_menu(
         if is_new_referral:
             text = (
                 "<b>Добро пожаловать в ByMeVPN</b>\n\n"
-                "Вы пришли по приглашению друга.\n\n"
-                "<b>Пробный тариф: 7 дней за 10 ₽</b>\n"
-                "Для новых аккаунтов. Затем — 119 ₽ за 30 дней при автопродлении через ЮKassa.\n\n"
-                "Выберите «7 дней · 10 ₽» — после оплаты бот пришлёт ссылку для подключения."
+                "Вас пригласил друг.\n"
+                "VPN для телефона и компьютера. Подпиской удобно управлять в Telegram.\n\n"
+                "<b>Попробуйте 7 дней за 10 ₽.</b>"
             )
         else:
             text = (
                 "<b>Добро пожаловать в ByMeVPN</b>\n\n"
-                "Быстрый VPN для телефона и компьютера.\n\n"
-                "<b>Пробный тариф: 7 дней за 10 ₽</b>\n"
-                "Для новых аккаунтов. Затем — 119 ₽ за 30 дней при автопродлении через ЮKassa.\n\n"
-                "Выберите «7 дней · 10 ₽» — после оплаты бот пришлёт ссылку для подключения."
+                "VPN для телефона и компьютера. Подпиской удобно управлять в Telegram.\n\n"
+                "<b>Попробуйте 7 дней за 10 ₽.</b>"
             )
         kb = main_menu_new_user()
     elif state == "existing":
@@ -723,9 +720,16 @@ async def cmd_start(
                                         from constants import REFERRAL_SIGNUP_BONUS_DAYS
                                         await bot.send_message(
                                             ref_id,
-                                            "🎉 <b>По вашей ссылке зарегистрировался новый пользователь!</b>\n\n"
-                                            f"Бонус <b>+{REFERRAL_SIGNUP_BONUS_DAYS} дней VPN</b> уже начислен автоматически.",
+                                            "👥 <b>По вашей ссылке пришёл друг!</b>\n\n"
+                                            f"+{REFERRAL_SIGNUP_BONUS_DAYS} дней добавлено к вашей подписке.\n"
+                                            "За его первую оплату в рублях вы получите 50% на партнёрский баланс.",
                                             parse_mode="HTML",
+                                            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+                                                InlineKeyboardButton(
+                                                    text="Пригласить ещё", callback_data="partner",
+                                                    style="primary", icon_custom_emoji_id=ICON_IDS["referrals"],
+                                                )
+                                            ]]),
                                         )
                                     except Exception:
                                         logger.info("Could not send signup referral confirmation to %s", ref_id)
@@ -789,15 +793,13 @@ async def cb_back_to_menu(callback: CallbackQuery, bot: Bot, state: FSMContext):
 async def cb_about(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
-        "<b>О сервисе ByMeVPN</b>\n"
-        "<blockquote>VPN для телефона, компьютера и других устройств. Подпиской удобно управлять в Telegram, а подключение занимает несколько шагов.</blockquote>\n"
-        "👤 <b>Без отдельной регистрации.</b> Ваш аккаунт — Telegram.\n"
-        "📱 <b>До 10 устройств.</b> Количество зависит от выбранного тарифа.\n"
-        "🔄 <b>Трафик основной VPN-подписки не ограничен.</b>\n"
-        "💳 <b>Оплата картой, Telegram Stars или CryptoBot.</b>\n\n"
-        "Приложения ByMeVPN доступны для Android и Windows. На других платформах можно использовать Happ и INCY.\n"
-        "🎁 Приглашайте друзей, получайте бонусные дни, участвуйте в розыгрышах и получайте награды за публикации в Telegram.\n\n"
-        "<b>Новым пользователям — 7 дней доступа за 10 ₽.</b>"
+        "<b>ByMeVPN — VPN для телефона и компьютера.</b>\n"
+        "Подпиской и устройствами можно управлять прямо в Telegram.\n\n"
+        "<blockquote>Безлимитный трафик\nДо 10 устройств — в зависимости от тарифа\nОплата картой, Telegram Stars или CryptoBot</blockquote>\n"
+        "<b>Приложения</b>\n"
+        "ByMeVPN — Android и Windows. Happ — iPhone, Android, Windows, macOS и Linux; INCY — Android, iPhone и macOS.\n\n"
+        "Приглашайте друзей и получайте бонусы.\n"
+        "<b>Новый аккаунт: 7 дней за 10 ₽.</b>"
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[

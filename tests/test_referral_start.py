@@ -16,7 +16,7 @@ class TestReferralStart(unittest.IsolatedAsyncioTestCase):
             text=f"/start {inviter_id}",
             answer=AsyncMock(),
         )
-        bot = SimpleNamespace()
+        bot = SimpleNamespace(send_message=AsyncMock())
         state = SimpleNamespace(update_data=AsyncMock())
         with (
             patch("database.is_account_tombstoned", new=AsyncMock(return_value=False)),
@@ -36,6 +36,18 @@ class TestReferralStart(unittest.IsolatedAsyncioTestCase):
 
         award.assert_awaited_once_with(bot, inviter_id, new_user_id)
         self.assertTrue(menu.await_args.kwargs["is_new_referral"])
+        bot.send_message.assert_awaited_once()
+        alert = bot.send_message.await_args
+        self.assertIn("По вашей ссылке пришёл друг", alert.args[1])
+        self.assertIn("+5 дней", alert.args[1])
+        self.assertIn("50%", alert.args[1])
+        self.assertEqual(alert.kwargs["reply_markup"].inline_keyboard[0][0].callback_data, "partner")
+        bot.send_message.assert_awaited_once()
+        alert = bot.send_message.await_args
+        self.assertIn("По вашей ссылке пришёл друг", alert.args[1])
+        self.assertIn("+5 дней", alert.args[1])
+        self.assertIn("50%", alert.args[1])
+        self.assertEqual(alert.kwargs["reply_markup"].inline_keyboard[0][0].callback_data, "partner")
 
     async def test_middleware_marked_first_start_awards_inviter_despite_created_row(self):
         """Production middleware registers the user before cmd_start runs.
@@ -52,7 +64,7 @@ class TestReferralStart(unittest.IsolatedAsyncioTestCase):
             text=f"/start {inviter_id}",
             answer=AsyncMock(),
         )
-        bot = SimpleNamespace()
+        bot = SimpleNamespace(send_message=AsyncMock())
         state = SimpleNamespace(update_data=AsyncMock())
         with (
             patch("database.is_account_tombstoned", new=AsyncMock(return_value=False)),

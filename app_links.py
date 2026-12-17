@@ -542,6 +542,87 @@ async def build_user_connect_page_url(
     )
 
 
+def _family_connect_signature(
+    user_id: int,
+    key_id: int,
+    subscription_url: str,
+    inviter_name: str,
+    *,
+    link_seed: str,
+) -> str:
+    """Bind a family-facing connection page to one account, key and link epoch."""
+    secret = os.getenv("APP_HANDOFF_SECRET") or os.getenv("JWT_SECRET") or BOT_TOKEN
+    uid, kid = int(user_id), int(key_id)
+    name = "".join(ch for ch in str(inviter_name or "") if ch.isprintable())[:MAX_USER_NAME_LENGTH]
+    parsed = urlsplit(str(subscription_url or ""))
+    if (
+        not secret or uid <= 0 or kid < 0 or parsed.scheme != "https"
+        or not parsed.hostname or parsed.username is not None or parsed.password is not None
+        or len(str(subscription_url)) > MAX_SUBSCRIPTION_URL_LENGTH
+    ):
+        raise ValueError("invalid family connection terms")
+    try:
+        if len(link_seed) != 64 or len(bytes.fromhex(link_seed)) != 32:
+            raise ValueError
+    except (TypeError, ValueError):
+        raise ValueError("invalid connection link epoch") from None
+    fingerprint = hashlib.sha256(str(subscription_url).encode("utf-8")).hexdigest()
+    name_fingerprint = hashlib.sha256(name.encode("utf-8")).hexdigest()
+    payload = f"connect-family-v1:{uid}:{kid}:{fingerprint}:{name_fingerprint}:{link_seed}"
+    return hmac.new(
+        hashlib.sha256(secret.encode("utf-8")).digest(),
+        payload.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def build_family_connect_page_url(
+    subscription_url: str,
+    inviter_name: str,
+    *,
+    user_id: int,
+    key_id: int | None = None,
+    link_seed: str,
+) -> str:
+    """Create a permanent, revocable link to the read-only family connection page."""
+    base = urlsplit(APP_CONNECT_PAGE_URL)
+    if (
+        base.scheme != "https" or not base.hostname or base.path or base.query
+        or base.fragment or base.username is not None or base.password is not None
+    ):
+        raise ValueError("APP_CONNECT_PAGE_URL must be an HTTPS origin")
+    uid, kid = int(user_id), int(key_id or 0)
+    name = "".join(ch for ch in str(inviter_name or "") if ch.isprintable())[:MAX_USER_NAME_LENGTH]
+    signature = _family_connect_signature(
+        uid, kid, subscription_url, name, link_seed=link_seed,
+    )
+    return (
+        f"{APP_CONNECT_PAGE_URL}/connect?f=1&u={uid}&k={kid}"
+        f"&n={quote(name, safe='')}&s={signature}"
+    )
+
+
+def verify_family_connect_token(
+    user_id: int,
+    key_id: int,
+    subscription_url: str,
+    inviter_name: str,
+    signature: str,
+    *,
+    link_seed: str,
+) -> bool:
+    """Verify a family link without exposing a subscription URL in its address."""
+    if len(str(signature or "")) != 64:
+        return False
+    try:
+        expected = _family_connect_signature(
+            user_id, key_id, subscription_url, inviter_name, link_seed=link_seed,
+        )
+    except (TypeError, ValueError):
+        return False
+    return hmac.compare_digest(expected, signature)
+
+
 def verify_permanent_connect_token(
     user_id: int, signature: str, subscription_url: str = "", *,
     key_id: int | None = None, link_seed: str = "",
@@ -575,14 +656,18 @@ def render_connection_choice_page(
     referral_url: str = "",
     whitelist_links: list[dict] | None = None,
     return_path: str = "",
+    family_mode: bool = False,
+    inviter_name: str = "",
+    family_url: str = "",
 ) -> str:
-    """Render the lightweight, owner-specific ByMeVPN winter connection screen."""
+    """Render the owner page or its restricted, shareable family view."""
     from html import escape
 
     sub = _js_string(subscription_url)
     expiry = max(0, int(expires_at or 0))
     now = int(time.time())
-    owner_id = max(0, int(user_id or 0))
+    # Family pages are read-only: do not embed owner checkout or device controls.
+    owner_id = 0 if family_mode else max(0, int(user_id or 0))
     try:
         safe_return_path = _safe_return_path(return_path)
     except ValueError:
@@ -669,7 +754,7 @@ def render_connection_choice_page(
         ],
     }
     safe_devices = []
-    for item in (devices or [])[:20]:
+    for item in ([] if family_mode else (devices or []))[:20]:
         if not isinstance(item, dict):
             continue
         try:
@@ -706,7 +791,7 @@ def render_connection_choice_page(
     )
     period_labels = {1: "1 месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}
     tariffs = []
-    for limit in sorted(VALID_DEVICE_LIMITS):
+    for limit in ([] if family_mode else sorted(VALID_DEVICE_LIMITS)):
         for months in (1, 3, 6, 12):
             price, days = get_price_for_months(months, limit)
             checkout_url = ""
@@ -729,7 +814,7 @@ def render_connection_choice_page(
             })
 
     links_by_gb: dict[int, list[dict]] = {}
-    for item in whitelist_links or []:
+    for item in ([] if family_mode else (whitelist_links or [])):
         if not isinstance(item, dict):
             continue
         try:
@@ -751,7 +836,7 @@ def render_connection_choice_page(
                 urls.append({"provider": provider, "label": label, "url": url})
         if urls:
             links_by_gb[gb] = urls
-    whitelist_packages = [
+    whitelist_packages = [] if family_mode else [
         {"gb": int(gb), "price": int(price), "urls": links_by_gb.get(int(gb), [])}
         for gb, price in WHITELIST_PACKAGES.items()
     ]
@@ -761,6 +846,17 @@ def render_connection_choice_page(
     whitelist_json = _js_string(json.dumps(whitelist_packages, ensure_ascii=False))
     tariffs_json = _js_string(json.dumps(tariffs, ensure_ascii=False))
     user_label = escape(str(user_name or "").strip()[:80], quote=True)
+    safe_inviter_name = "".join(
+        ch for ch in str(inviter_name or "") if ch.isprintable()
+    )[:MAX_USER_NAME_LENGTH]
+    safe_family_url = ""
+    if family_url:
+        try:
+            expected_prefix = _connect_public_origin() + "/connect?f=1&"
+            if str(family_url).startswith(expected_prefix) and len(str(family_url)) <= 2048:
+                safe_family_url = str(family_url)
+        except RuntimeError:
+            safe_family_url = ""
     return (
         _connection_page_template()
         .replace("__APPS__", apps_json, 1)
@@ -772,6 +868,9 @@ def render_connection_choice_page(
         .replace("__DEVICE_LIMIT__", str(max(0, int(device_limit or 0))), 1)
         .replace("__DEVICE_COUNT__", str(len(safe_devices)), 1)
         .replace("__USER_ID__", str(owner_id), 1)
+        .replace("__FAMILY_MODE__", "true" if family_mode else "false", 1)
+        .replace("__INVITER_NAME__", _js_string(safe_inviter_name), 1)
+        .replace("__FAMILY_URL__", _js_string(safe_family_url), 1)
         .replace("__SUB__", sub, 1)
         .replace("__QR_SVG__", qr_markup, 1)
     )

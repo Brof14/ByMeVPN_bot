@@ -62,12 +62,19 @@ def test_connection(browser, *, name, width, height, ua, selected):
         user_agent=ua, is_mobile=width <= 430, device_scale_factor=1,
     )
     page = context.new_page()
+    page_errors = []
+    page.on("pageerror", lambda error: page_errors.append(str(error)))
     page.route("http://bymevpn.local/**", dispatch)
     page.goto("http://bymevpn.local/connect", wait_until="load")
     page.wait_for_selector("#app:not([hidden])")
     assert page.locator("h1").inner_text() == "Подключение VPN"
     if selected:
-        assert page.locator(f'[data-platform="{selected}"]').get_attribute("aria-pressed") == "true"
+        platform_button = page.locator(f'[data-platform="{selected}"]')
+        assert platform_button.count() == 1, {
+            "platform": selected, "page_errors": page_errors,
+            "platform_html": page.locator("#platforms").inner_html(),
+        }
+        assert platform_button.get_attribute("aria-pressed") == "true"
         assert page.locator("#recommendation-panel").is_visible()
         assert page.locator("#copy-subscription").is_visible()
     else:
