@@ -245,6 +245,15 @@ class PaidTrialReservationRecoveryTests(unittest.IsolatedAsyncioTestCase):
                 "paid_trial_provider:yookassa",
                 "paid_trial_provider:stars",
                 "paid_trial_provider:cryptobot",
+                "back_to_menu",
+            ],
+        )
+        from bot_style import ICON_IDS
+        self.assertEqual(
+            [button.icon_custom_emoji_id for button in _buttons(markup)],
+            [
+                ICON_IDS["card"], ICON_IDS["stars"],
+                ICON_IDS["crypto"], ICON_IDS["back"],
             ],
         )
 
