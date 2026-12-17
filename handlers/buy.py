@@ -972,7 +972,7 @@ async def _edit_checkout_message(bot: Bot, callback: CallbackQuery, text: str, m
 # ---------------------------------------------------------------------------
 
 
-async def _show_paid_trial_checkout(bot: Bot, callback: CallbackQuery, checkout: dict) -> None:
+async async def _show_paid_trial_checkout(bot: Bot, callback: CallbackQuery, checkout: dict) -> None:
     provider = str(checkout.get("provider") or "")
     url = str(checkout.get("payment_url") or "")
     if not url.startswith("https://"):
@@ -1295,6 +1295,15 @@ async def cb_paid_trial_provider(callback: CallbackQuery, bot: Bot):
             if not payment_url:
                 raise RuntimeError("YooKassa checkout URL unavailable")
             auto_renew = bool(recurring)
+            if not await finish_trial_claim_checkout(
+                user_id,
+                claim_id,
+                provider,
+                payment_url,
+                provider_payment_id="",
+                auto_renew=auto_renew,
+            ):
+                raise RuntimeError("YooKassa trial checkout was not durably saved")
 
         elif provider == "cryptobot":
             from payments import create_crypto_payment, CryptoPayCreateError
