@@ -183,15 +183,27 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             get_data=AsyncMock(return_value=data),
             update_data=AsyncMock(),
         )
-        with patch("handlers.buy.send_with_photo", new=AsyncMock()) as send:
+        with (
+            patch("handlers.buy.send_with_photo", new=AsyncMock()) as send,
+            patch(
+                "handlers.buy._checkout_provider_urls",
+                new=AsyncMock(return_value={
+                    "yookassa": "https://pay.example/yk",
+                    "crypto": "https://pay.example/crypto",
+                    "stars": "https://t.me/$stars",
+                }),
+            ) as provider_links,
+        ):
             await _show_checkout(object(), callback, state, data)
+        provider_links.assert_awaited_once()
         self.assertIs(send.await_args.args[1], callback)
         self.assertEqual(send.await_args.kwargs["photo"], PAYMENT)
         self.assertIn("<b>Подписка на 1 месяц</b>", send.await_args.args[2])
         self.assertIn("Устройств: до 2", send.await_args.args[2])
         self.assertIn("В обычной VPN-подписке нет ограничений по объёму трафика.", send.await_args.args[2])
         self.assertIn("К оплате: 119 ₽", send.await_args.args[2])
-        provider_urls = {button.text: button.url for button in buttons(send.await_args.args[3])}
+        provider_buttons = [button for row in send.await_args.args[3].inline_keyboard for button in row]
+        provider_urls = {button.text: button.url for button in provider_buttons}
         self.assertEqual(provider_urls["ЮKassa · 119 ₽"], "https://pay.example/yk")
         self.assertEqual(provider_urls["CryptoBot · 119 ₽"], "https://pay.example/crypto")
         self.assertEqual(provider_urls["Stars · 119"], "https://t.me/$stars")

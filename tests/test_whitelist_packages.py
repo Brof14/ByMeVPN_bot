@@ -173,7 +173,9 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertTrue(all(button.url.startswith("https://connect.example/whitelist/checkout?ticket=") for button in buttons[:3]))
         self.assertTrue(all(button.callback_data is None for button in buttons[:3]))
-        self.assertTrue(all(button.icon_custom_emoji_id for button in buttons[:3]))
+        self.assertIsNone(buttons[0].icon_custom_emoji_id)
+        self.assertTrue(buttons[1].icon_custom_emoji_id)
+        self.assertIsNone(buttons[2].icon_custom_emoji_id)
 
     async def test_yookassa_whitelist_checkout_exposes_only_payment_and_back(self):
         from handlers.buy import cb_whitelist_pay

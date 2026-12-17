@@ -4622,7 +4622,7 @@ async def has_regular_paid_subscription(user_id: int) -> bool:
             "SELECT 1 FROM payments WHERE user_id=? AND status='success' "
             "AND amount>0 AND days>=30 "
             "AND COALESCE(tariff,'') NOT LIKE 'Подарок %' "
-            "AND method NOT IN ('trial','gift','giveaway','referral') LIMIT 1",
+            "AND COALESCE(method,'') NOT IN ('trial','gift','giveaway','referral') LIMIT 1",
             (int(user_id),),
         )
         return await cursor.fetchone() is not None

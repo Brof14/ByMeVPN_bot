@@ -2337,10 +2337,10 @@ async def _show_whitelist_invoice(
         provider_icon = ICON_IDS["stars"]
     elif provider == "cryptobot":
         button_label = f"Оплатить через CryptoBot · {amount} ₽"
-        provider_icon = ICON_IDS["crypto"]
+        provider_icon = None
     else:
         button_label = f"Оплатить · {amount} ₽"
-        provider_icon = ICON_IDS["card"]
+        provider_icon = None
 
     text = (
         f"<b>Белые списки · {int(order['package_gb'])} ГБ</b>\n"
@@ -2434,9 +2434,9 @@ async def cb_whitelist_buy(callback: CallbackQuery, bot: Bot):
     )
     from app_links import build_whitelist_checkout_url
     providers = (
-        ("yookassa", f"ЮKassa · {price} ₽", ICON_IDS["card"], "primary"),
+        ("yookassa", f"ЮKassa · {price} ₽", None, "primary"),
         ("stars", f"Telegram Stars · {price}", ICON_IDS["stars"], None),
-        ("cryptobot", f"CryptoBot · {price} ₽", ICON_IDS["crypto"], None),
+        ("cryptobot", f"CryptoBot · {price} ₽", None, None),
     )
     rows = []
     for provider, label, icon_id, style in providers:

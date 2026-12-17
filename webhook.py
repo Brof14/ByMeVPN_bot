@@ -477,7 +477,7 @@ async def connection_choice_page(request: Request, ticket: str = "", u: int = 0,
             try:
                 stats = await database.get_referral_stats_enhanced(resolved_user_id)
                 balance = await database.get_referral_balance(resolved_user_id)
-                partner_balance = max(0, int(balance.get("balance") or stats.get("balance_rub") or 0))
+                partner_balance = int(balance.get("balance") if balance.get("balance") is not None else stats.get("balance_rub") or 0)
                 invited_count = max(0, int(stats.get("total_registrations") or 0))
                 paid_referrals = max(0, int(stats.get("paid_clients") or 0))
                 referral_url = f"https://t.me/ByMeVPNbot?start={resolved_user_id}"
@@ -583,6 +583,7 @@ async def connection_choice_page(request: Request, ticket: str = "", u: int = 0,
         "invalid_link": ("Открыть подписку в боте", "https://t.me/ByMeVPNbot"),
         "expired": ("Продлить подписку в боте", "https://t.me/ByMeVPNbot"),
         "duplicate_active": ("Открыть поддержку", "https://t.me/ByMeVPNSupportBot?start=help_subscription"),
+        "revoked": ("Получить новую ссылку", "https://t.me/ByMeVPNbot"),
         "unavailable": ("Повторить проверку", ""),
     }[error_code]
     error_html = f"""<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>{html_escape(title)} — ByMeVPN</title><style>body{{margin:0;background:#07111d;color:#f3f7fb;font:16px/1.5 system-ui,sans-serif}}main{{max-width:480px;margin:12vh auto;padding:24px}}h1{{font-size:24px}}p{{color:#a9b9c8}}a{{display:inline-block;margin:12px 0;color:#80dfff}}</style></head><body><main><img src="/app/assets/bymevpn-logo.png" width="44" height="44" alt="ByMeVPN"><h1>{html_escape(title)}</h1><p>{html_escape(description)}</p><p><a href="{html_escape(primary_action[1], quote=True)}">{html_escape(primary_action[0])}</a></p><p><a href="https://t.me/ByMeVPNSupportBot?start=help_connection">Поддержка</a></p></main></body></html>"""
