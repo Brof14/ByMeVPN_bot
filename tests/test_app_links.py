@@ -147,8 +147,10 @@ class TestFamilyConnectionLinks(unittest.TestCase):
 
     def test_family_page_has_inviter_and_restricted_navigation_mode(self):
         page = render_connection_choice_page(
-            "https://sub.example/private-profile", family_mode=True,
-            inviter_name="Иван Петров",
+            "https://sub.example/private-profile",
+            devices=[{"id": 777, "model": "Private Owner Device", "os": "Android"}],
+            whitelist_links=[{"gb": 10, "urls": [{"provider": "yookassa", "label": "ЮKassa", "url": "https://pay.example/private-owner"}]}],
+            family_mode=True, inviter_name="Иван Петров",
         )
         self.assertIn("const familyMode=true", page)
         self.assertIn('id="family-note"', page)
@@ -160,6 +162,8 @@ class TestFamilyConnectionLinks(unittest.TestCase):
         self.assertNotIn("__INVITER_NAME__", page)
         self.assertNotIn("__FAMILY_URL__", page)
         self.assertIn('const devices=JSON.parse("[]")', page)
+        self.assertNotIn("Private Owner Device", page)
+        self.assertNotIn("777", page)
         self.assertIn('const tariffs=JSON.parse("[]")', page)
         self.assertIn('const whitelist=JSON.parse("[]")', page)
         self.assertIn("const userId=0", page)
