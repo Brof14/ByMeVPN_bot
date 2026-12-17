@@ -113,10 +113,11 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
     )
     text = (
         "<b>Выберите срок подписки</b>\n"
-        f"До {validate_device_limit(devices)} устройств. Безлимитный трафик.\n\n"
+        "Чем дольше срок, тем ниже цена за месяц.\n"
+        f"До {validate_device_limit(devices)} устройств · безлимитный трафик.\n\n"
         "<b>Белые списки</b>\n"
         "<blockquote>Дополнительные пакеты мобильного трафика для доступа к интернету во время ограничений. "
-        "Покупка доступна при активной подписке ByMeVPN.</blockquote>\n\n"
+        "Купить пакет можно при активной подписке ByMeVPN.</blockquote>\n\n"
         "Оплачивая заказ, вы принимаете "
         "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a> и "
         "<a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a>."
