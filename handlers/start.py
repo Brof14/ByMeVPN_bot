@@ -719,9 +719,16 @@ async def cmd_start(
                                         from constants import REFERRAL_SIGNUP_BONUS_DAYS
                                         await bot.send_message(
                                             ref_id,
-                                            "🎉 <b>По вашей ссылке зарегистрировался новый пользователь!</b>\n\n"
-                                            f"Бонус <b>+{REFERRAL_SIGNUP_BONUS_DAYS} дней VPN</b> уже начислен автоматически.",
+                                            "👥 <b>По вашей ссылке пришёл друг!</b>\n\n"
+                                            f"+{REFERRAL_SIGNUP_BONUS_DAYS} дней добавлено к вашей подписке.\n"
+                                            "За его первую оплату в рублях вы получите 50% на партнёрский баланс.",
                                             parse_mode="HTML",
+                                            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+                                                InlineKeyboardButton(
+                                                    text="Пригласить ещё", callback_data="partner",
+                                                    style="primary", icon_custom_emoji_id=ICON_IDS["referrals"],
+                                                )
+                                            ]]),
                                         )
                                     except Exception:
                                         logger.info("Could not send signup referral confirmation to %s", ref_id)
