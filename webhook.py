@@ -477,19 +477,24 @@ async def connection_choice_page(request: Request, ticket: str = "", u: int = 0,
 
         if resolved_user_id:
             import database
-            try:
-                from xui_client import get_xui_devices
-                device_info = await get_xui_devices(resolved_user_id)
-                page_devices = list(device_info.get("devices") or [])[:10]
-                device_limit = max(
-                    0,
-                    int(device_info.get("limit_hwid") or device_info.get("limit_ip") or 0),
-                )
-            except Exception:
-                logger.warning("Connection page could not read device list for user %s", resolved_user_id, exc_info=True)
-                device_info = {}
-            if chosen and int(chosen.get("limit_ip") or 0) > 0:
-                device_limit = int(chosen["limit_ip"])
+            if family_mode:
+                # The shared page only needs the subscription's device allowance.
+                # Never load or serialize the owner's registered devices.
+                device_limit = max(0, int((chosen or {}).get("limit_ip") or 0))
+            else:
+                try:
+                    from xui_client import get_xui_devices
+                    device_info = await get_xui_devices(resolved_user_id)
+                    page_devices = list(device_info.get("devices") or [])[:10]
+                    device_limit = max(
+                        0,
+                        int(device_info.get("limit_hwid") or device_info.get("limit_ip") or 0),
+                    )
+                except Exception:
+                    logger.warning("Connection page could not read device list for user %s", resolved_user_id, exc_info=True)
+                    device_info = {}
+                if chosen and int(chosen.get("limit_ip") or 0) > 0:
+                    device_limit = int(chosen["limit_ip"])
 
             family_url = ""
             if resolved_user_id and not family_mode and expires_at > now:
