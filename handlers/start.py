@@ -796,7 +796,7 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
         "Подпиской и устройствами можно управлять прямо в Telegram.\n\n"
         "<blockquote>Безлимитный трафик\nДо 10 устройств — в зависимости от тарифа\nОплата картой, Telegram Stars или CryptoBot</blockquote>\n"
         "<b>Приложения</b>\n"
-        "ByMeVPN — для Android и Windows. Для iPhone, macOS и Linux доступны Happ и INCY.\n\n"
+        "ByMeVPN — Android и Windows. Happ — iPhone, Android, Windows, macOS и Linux; INCY — Android, iPhone и macOS.\n\n"
         "Приглашайте друзей и получайте бонусы.\n"
         "<b>Новый аккаунт: 7 дней за 10 ₽.</b>"
     )
