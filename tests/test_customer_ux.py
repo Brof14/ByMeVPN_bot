@@ -424,10 +424,9 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             await _send_main_menu(SimpleNamespace(), SimpleNamespace(), 123, "Алексей", is_new_referral=True)
         welcome = send.call_args.args[2]
         self.assertIn("<b>Добро пожаловать в ByMeVPN</b>", welcome)
-        self.assertIn("Вы пришли по приглашению", welcome)
-        self.assertIn("Пробный тариф: 7 дней за 10 ₽", welcome)
-        self.assertIn("Выберите «7 дней · 10 ₽»", welcome)
-        self.assertIn("бот пришлёт ссылку для подключения", welcome)
+        self.assertIn("Вас пригласил друг", welcome)
+        self.assertIn("Попробуйте 7 дней за 10 ₽", welcome)
+        self.assertNotIn("автопродление", welcome.lower())
 
     def test_key_settings_hide_destructive_action(self):
         markup = key_settings_kb(9)
