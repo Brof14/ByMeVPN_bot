@@ -791,7 +791,7 @@ def render_connection_choice_page(
     )
     period_labels = {1: "1 месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}
     tariffs = []
-    for limit in sorted(VALID_DEVICE_LIMITS):
+    for limit in ([] if family_mode else sorted(VALID_DEVICE_LIMITS)):
         for months in (1, 3, 6, 12):
             price, days = get_price_for_months(months, limit)
             checkout_url = ""
@@ -836,7 +836,7 @@ def render_connection_choice_page(
                 urls.append({"provider": provider, "label": label, "url": url})
         if urls:
             links_by_gb[gb] = urls
-    whitelist_packages = [
+    whitelist_packages = [] if family_mode else [
         {"gb": int(gb), "price": int(price), "urls": links_by_gb.get(int(gb), [])}
         for gb, price in WHITELIST_PACKAGES.items()
     ]
