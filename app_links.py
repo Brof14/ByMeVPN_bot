@@ -814,7 +814,7 @@ def render_connection_choice_page(
             })
 
     links_by_gb: dict[int, list[dict]] = {}
-    for item in whitelist_links or []:
+    for item in ([] if family_mode else (whitelist_links or [])):
         if not isinstance(item, dict):
             continue
         try:
