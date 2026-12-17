@@ -370,6 +370,7 @@ async def connection_choice_page(request: Request, ticket: str = "", u: int = 0,
     device_limit = 0
     whitelist_links = []
     return_path = ""
+    family_url = ""
     family_mode = f == 1
     family_inviter_name = "".join(
         ch for ch in str(n or "") if ch.isprintable()
