@@ -128,14 +128,18 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         ):
             await cb_about(callback, object())
         text = send.await_args.args[2]
-        self.assertIn("О сервисе", text)
-        self.assertIn("<blockquote>ByMeVPN — VPN-подписка, которая целиком живёт в Telegram", text)
-        self.assertIn("Безлимитный трафик", text)
+        self.assertIn("О сервисе ByMeVPN", text)
+        self.assertIn("<blockquote>VPN для телефона, компьютера и других устройств", text)
+        self.assertIn("Трафик основной VPN-подписки не ограничен", text)
+        self.assertIn("До 10 устройств", text)
         self.assertIn("Telegram Stars", text)
         self.assertIn("CryptoBot", text)
         self.assertIn("Без отдельной регистрации", text)
-        self.assertIn("7 дней за 10 ₽", text)
-        self.assertIn("@ByMeVPNSupportBot", text)
+        self.assertIn("7 дней доступа за 10 ₽", text)
+        self.assertIn("бонусные дни", text)
+        self.assertNotIn("@ByMeVPNSupportBot", text)
+        self.assertNotIn("Без автосписаний", text)
+        self.assertNotIn("∞", text)
         self.assertNotIn("3 дня бесплатно", text)
 
     async def test_balance_screen_hides_payout_history_until_first_payout(self):

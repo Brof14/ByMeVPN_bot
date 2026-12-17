@@ -200,6 +200,249 @@ async def get_order(payment_id: str) -> dict | None:
     return _order_from_row(row)
 
 
+async def get_order_by_provider_payment_id(provider: str, provider_payment_id: str) -> dict | None:
+    """Resolve a durable package order from its provider-side invoice ID."""
+    provider = str(provider or "").strip().lower()
+    provider_payment_id = str(provider_payment_id or "").strip()
+    if provider not in _VALID_PROVIDERS or not provider_payment_id or len(provider_payment_id) > 128:
+        return None
+    db = await get_db()
+    async with _db_semaphore:
+        await _ensure_schema(db)
+        row = await (await db.execute(
+            "SELECT payment_id,user_id,package_gb,amount_rub,status,panel_email,"
+            "subscription_url,created_at,fulfilled_at,provider,provider_payment_id,"
+            "payment_url,currency FROM whitelist_package_orders "
+            "WHERE provider=? AND provider_payment_id=? ORDER BY created_at DESC LIMIT 1",
+            (provider, provider_payment_id),
+        )).fetchone()
+    return _order_from_row(row)
+
+
+async def create_checkout_invoice(
+    bot,
+    user_id: int,
+    package_gb: int,
+    provider: str,
+    order_ref: str,
+) -> dict:
+    """Create or recover one owner-bound payment invoice for a website checkout ticket.
+
+    A signed order reference is stable across browser retries. Provider-specific
+    idempotency/reconciliation plus the shared checkout lease prevents duplicate
+    provider invoices without inserting an intermediate Telegram message.
+    """
+    import hashlib
+
+    from database import (
+        add_crypto_pending,
+        claim_yookassa_checkout_attempt,
+        release_yookassa_checkout_attempt,
+    )
+
+    user_id = int(user_id)
+    package_gb = int(package_gb)
+    provider = str(provider or "").strip().lower()
+    order_ref = str(order_ref or "").strip()
+    amount_rub = PACKAGE_PRICES_RUB.get(package_gb)
+    if (
+        user_id <= 0 or not amount_rub or provider not in _VALID_PROVIDERS
+        or not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", order_ref)
+    ):
+        raise ValueError("invalid white-list checkout terms")
+
+    async def current_order() -> dict | None:
+        item = await get_order(order_ref)
+        if item and (
+            int(item["user_id"]) != user_id
+            or int(item["package_gb"]) != package_gb
+            or item["provider"] != provider
+            or int(item["amount_rub"]) != amount_rub
+        ):
+            raise ValueError("white-list order terms do not match")
+        return item
+
+    existing = await current_order()
+    if existing:
+        if existing["status"] == "fulfilled":
+            raise ValueError("white-list package is already fulfilled")
+        if existing["status"] == "pending" and str(existing.get("payment_url") or "").startswith("https://"):
+            return existing
+        if existing["status"] == "reconciliation_required":
+            raise RuntimeError("white-list order requires provider reconciliation")
+
+    fingerprint = hashlib.sha256(
+        f"bymevpn-white-list-checkout:{user_id}:{package_gb}:{provider}:{order_ref}".encode()
+    ).hexdigest()
+    lease = await claim_yookassa_checkout_attempt(user_id, fingerprint)
+    if not lease:
+        # A concurrent click is already creating this exact invoice. Return the
+        # persisted URL as soon as it appears; never create a second invoice.
+        for _ in range(20):
+            await __import__("asyncio").sleep(0.15)
+            existing = await current_order()
+            if existing and existing["status"] == "pending" and str(existing.get("payment_url") or "").startswith("https://"):
+                return existing
+            if existing and existing["status"] == "fulfilled":
+                raise ValueError("white-list package is already fulfilled")
+        raise RuntimeError("white-list invoice is currently being prepared")
+
+    try:
+        existing = await current_order()
+        if existing:
+            if existing["status"] == "fulfilled":
+                raise ValueError("white-list package is already fulfilled")
+            if existing["status"] == "pending" and str(existing.get("payment_url") or "").startswith("https://"):
+                return existing
+            if existing["status"] == "reconciliation_required":
+                raise RuntimeError("white-list order requires provider reconciliation")
+
+        if provider == "yookassa":
+            from payments import create_yookassa_payment
+
+            stable_key = hashlib.sha256(
+                f"bymevpn-white-list-yookassa:{order_ref}".encode()
+            ).hexdigest()
+            created = await create_yookassa_payment(
+                amount_rub,
+                f"ByMeVPN · Белые списки, {package_gb} ГБ",
+                user_id,
+                days=0,
+                devices=2,
+                months=1,
+                extra_metadata={
+                    "purpose": "whitelist_package",
+                    "package_gb": str(package_gb),
+                },
+                idempotency_key=stable_key,
+                return_payment_details=True,
+                save_payment_method=False,
+            )
+            if not isinstance(created, dict):
+                raise RuntimeError("YooKassa invoice was not returned")
+            invoice_id = str(created.get("payment_id") or "")
+            payment_url = str(created.get("payment_url") or "")
+            if not invoice_id or not payment_url.startswith("https://"):
+                raise RuntimeError("YooKassa returned an incomplete invoice")
+            saved = await create_order(
+                order_ref, user_id, package_gb, amount_rub,
+                provider="yookassa",
+                provider_payment_id=invoice_id,
+                payment_url=payment_url,
+                currency="RUB",
+            )
+            if not saved:
+                raise RuntimeError("YooKassa invoice could not be linked to its package order")
+            return await get_order(order_ref)
+
+        if provider == "cryptobot":
+            from payments import (
+                create_crypto_payment, CryptoPayCreateError,
+                find_crypto_invoice_by_payload,
+            )
+            payload = f"wl1:{order_ref}"
+            if not existing:
+                if not await create_order(
+                    order_ref, user_id, package_gb, amount_rub,
+                    provider="cryptobot", currency="RUB",
+                ):
+                    raise RuntimeError("CryptoBot package order could not be persisted")
+
+            # A previous network timeout may have happened after Crypto Pay
+            # created the invoice. Recover it by the immutable payload first.
+            found = None
+            if existing:
+                complete_scan, found = await find_crypto_invoice_by_payload(payload, max_pages=5)
+                if not found and not complete_scan:
+                    await mark_reconciliation_required(order_ref)
+                    raise RuntimeError("CryptoBot invoice creation outcome is still unknown")
+            else:
+                complete_scan = True
+            if not found:
+                try:
+                    result = await create_crypto_payment(
+                        amount_rub,
+                        f"ByMeVPN — Белые списки, {package_gb} ГБ",
+                        user_id,
+                        days=0,
+                        devices=2,
+                        external_payload=payload,
+                        raise_errors=True,
+                    )
+                except CryptoPayCreateError as exc:
+                    if not exc.outcome_unknown:
+                        await delete_unissued_order(order_ref)
+                        raise
+                    complete_scan, found = await find_crypto_invoice_by_payload(payload, max_pages=5)
+                    if found:
+                        result = (
+                            str(found.get("bot_invoice_url") or found.get("pay_url") or ""),
+                            str(found.get("invoice_id") or ""),
+                        )
+                    elif complete_scan:
+                        await delete_unissued_order(order_ref)
+                        raise RuntimeError("CryptoBot did not create an invoice after reconciliation")
+                    else:
+                        await mark_reconciliation_required(order_ref)
+                        raise RuntimeError("CryptoBot invoice creation outcome is still unknown")
+                if not result:
+                    await delete_unissued_order(order_ref)
+                    raise RuntimeError("CryptoBot did not return an invoice")
+                payment_url, invoice_id = map(str, result)
+            else:
+                payment_url = str(found.get("bot_invoice_url") or found.get("pay_url") or "")
+                invoice_id = str(found.get("invoice_id") or "")
+            if not payment_url.startswith("https://") or not invoice_id:
+                await mark_reconciliation_required(order_ref)
+                raise RuntimeError("CryptoBot returned an incomplete invoice")
+            await add_crypto_pending(
+                invoice_id, user_id, 0, 2, amount_rub, payload=payload,
+            )
+            if not await bind_provider_invoice(
+                order_ref, invoice_id, payment_url, currency="RUB",
+            ):
+                await mark_reconciliation_required(order_ref)
+                raise RuntimeError("CryptoBot invoice could not be bound to the order")
+            return await get_order(order_ref)
+
+        # Telegram Stars: 1 XTR per RUB is the existing ByMeVPN pricing
+        # contract; validation is repeated in pre-checkout and successful-payment.
+        if not existing:
+            if not await create_order(
+                order_ref, user_id, package_gb, amount_rub,
+                provider="stars", currency="XTR",
+            ):
+                raise RuntimeError("Telegram Stars package order could not be persisted")
+        payload = f"wlstars:{order_ref}"
+        payment_url = ""
+        if existing and str(existing.get("payment_url") or "").startswith("https://"):
+            payment_url = str(existing["payment_url"])
+        else:
+            payment_url = str(await bot.create_invoice_link(
+                title="ByMeVPN — Белые списки",
+                description=f"Пакет трафика · {package_gb} ГБ",
+                payload=payload,
+                provider_token="",
+                currency="XTR",
+                prices=[__import__("aiogram.types", fromlist=["LabeledPrice"]).LabeledPrice(
+                    label=f"Белые списки · {package_gb} ГБ",
+                    amount=amount_rub,
+                )],
+            ) or "")
+        if not payment_url.startswith("https://"):
+            raise RuntimeError("Telegram Stars did not return a payment link")
+        if not await bind_provider_invoice(
+            order_ref, payload, payment_url, currency="XTR",
+        ):
+            raise RuntimeError("Telegram Stars invoice could not be bound to the order")
+        return await get_order(order_ref)
+    finally:
+        try:
+            await release_yookassa_checkout_attempt(user_id, lease["token"])
+        except Exception:
+            logger.debug("Could not release white-list checkout lease", exc_info=True)
+
+
 async def get_latest_order_for_user(user_id: int) -> dict | None:
     db = await get_db()
     async with _db_semaphore:
@@ -460,7 +703,10 @@ async def process_whitelist_payment(bot, payment_id: str, payment: dict) -> bool
     from database import get_yookassa_pending
 
     payment_id = str(payment_id or "").strip()
-    order = await get_order(payment_id)
+    order = await get_order_by_provider_payment_id("yookassa", payment_id)
+    if not order:
+        # Legacy Telegram checkouts used the provider invoice ID as our order ID.
+        order = await get_order(payment_id)
     if not order:
         logger.error("Paid white-list invoice %s has no durable order", payment_id)
         await _notify_whitelist_admin(

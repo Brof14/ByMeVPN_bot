@@ -545,13 +545,30 @@ async def _create_web_gift(period: str, payload: dict, user_id: int) -> dict:
         design = "largo"
     message = str(payload.get("message") or "").strip()[:200]
 
-    from miniapp_gifts import attach_gift_invoice, create_gift_order, new_gift_code
+    from miniapp_gifts import (
+        attach_gift_invoice, create_gift_order, get_gift_by_code,
+        new_gift_code, normalize_gift_code,
+    )
     from payments import create_yookassa_payment
 
-    code = new_gift_code()
-    await create_gift_order(
-        user_id, period, months, days, 2, amount_rub, code, design, message,
-    )
+    requested_code = normalize_gift_code(payload.get("gift_code"))
+    code = requested_code or new_gift_code()
+    existing = await get_gift_by_code(code) if requested_code else None
+    if existing:
+        if (
+            int(existing.get("buyer_user_id") or 0) != int(user_id)
+            or str(existing.get("plan_code") or "") != period
+            or int(existing.get("days") or 0) != days
+            or int(existing.get("amount_rub") or 0) != amount_rub
+            or int(existing.get("devices") or 0) != 2
+        ):
+            raise HTTPException(status_code=409, detail="Подарочный заказ не совпадает с выбранным сроком")
+        if existing.get("status") != "pending":
+            raise HTTPException(status_code=409, detail="Этот подарочный заказ уже завершён")
+    else:
+        await create_gift_order(
+            user_id, period, months, days, 2, amount_rub, code, design, message,
+        )
     stable_key = hashlib.sha256(
         f"bymevpn-web-gift:{user_id}:{code}".encode()
     ).hexdigest()

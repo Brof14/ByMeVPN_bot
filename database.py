@@ -4614,6 +4614,20 @@ async def has_paid_subscription(user_id: int) -> bool:
         return row is not None
 
 
+async def has_regular_paid_subscription(user_id: int) -> bool:
+    """Require a completed, ordinary paid VPN plan (not a paid trial or gift purchase)."""
+    db = await get_db()
+    async with _db_semaphore:
+        cursor = await db.execute(
+            "SELECT 1 FROM payments WHERE user_id=? AND status='success' "
+            "AND amount>0 AND days>=30 "
+            "AND COALESCE(tariff,'') NOT LIKE 'Подарок %' "
+            "AND method NOT IN ('trial','gift','giveaway','referral') LIMIT 1",
+            (int(user_id),),
+        )
+        return await cursor.fetchone() is not None
+
+
 async def try_claim_trial(user_id: int) -> bool:
     """Atomically claim trial using single SQL statement to prevent race conditions."""
     async with _db_semaphore:
