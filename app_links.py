@@ -666,7 +666,8 @@ def render_connection_choice_page(
     sub = _js_string(subscription_url)
     expiry = max(0, int(expires_at or 0))
     now = int(time.time())
-    owner_id = max(0, int(user_id or 0))
+    # Family pages are read-only: do not embed owner checkout or device controls.
+    owner_id = 0 if family_mode else max(0, int(user_id or 0))
     try:
         safe_return_path = _safe_return_path(return_path)
     except ValueError:
