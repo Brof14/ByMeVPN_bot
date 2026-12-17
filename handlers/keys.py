@@ -823,7 +823,7 @@ def _get_payment_methods_text(
 
     if active:
         details = [
-            "Статус: <b>включено</b>",
+            "Статус: <b>Включено</b>",
             f"Способ оплаты: <b>{escape(card_title)}</b>",
             f"Следующее списание: <b>{amount} ₽</b>",
             f"Продление: {days} дней",
@@ -836,7 +836,7 @@ def _get_payment_methods_text(
         )
     else:
         details = [
-            "Статус: <b>выключено</b>",
+            "Статус: <b>Выключено</b>",
             f"Способ оплаты: <b>{escape(card_title)}</b>",
         ]
         if expiry_str:

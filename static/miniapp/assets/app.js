@@ -544,6 +544,21 @@
 
   // --------------------------------------------------------- subscription
 
+  function tiktokIphoneScreen() {
+    return page("TikTok на iPhone",
+      '<section class="tm-sub-section">' +
+      '<p class="tm-lead">Если TikTok недоступен или работает некорректно, выполните шаги по порядку.</p>' +
+      '<ol class="tm-tiktok-steps">' +
+      '<li><strong>Измените регион iPhone на США.</strong><span>Настройки → Основные → Язык и регион → Регион.</span></li>' +
+      '<li><strong>Удалите TikTok.</strong><span>Перед удалением сохраните нужные черновики: они могут исчезнуть вместе с приложением.</span></li>' +
+      '<li><strong>Включите ByMeVPN.</strong><span>Подключитесь к VPN до повторной установки.</span></li>' +
+      '<li><strong>Установите TikTok заново.</strong><span>Скачайте приложение и войдите в свой аккаунт.</span></li>' +
+      '</ol>' +
+      '<button class="tm-button tm-button-white" data-action="back-subscription">Вернуться к подписке</button>' +
+      '</section>'
+    );
+  }
+
   function subscriptionScreen() {
     const sub = state.subscription || {};
     const isActive = active(sub);
@@ -579,6 +594,8 @@
           '<button class="tm-button tm-button-white tm-section-gap" data-action="connect">Настроить подключение</button>' +
           "</section>"
         : '<section class="tm-sub-section"><button class="tm-button tm-button-white" data-action="plans">Выбрать подписку</button></section>') +
+      '<button class="tm-row tm-section-gap" data-action="tiktok-iphone"><span class="tm-row-icon">♪</span>' +
+      '<span class="tm-row-copy"><strong>TikTok на iPhone</strong><small>Краткая инструкция по настройке</small></span><span class="tm-arrow">›</span></button>' +
       '<div class="tm-dashed"></div>' +
       '<section class="tm-sub-section"><h2>Тариф</h2>' +
       '<button class="tm-row" data-action="plans"><span class="tm-row-icon">◉</span>' +
@@ -1058,6 +1075,7 @@
       case "payment-pending": return paymentPendingScreen();
       case "activated": return activatedScreen();
       case "subscription": return subscriptionScreen();
+      case "tiktok-iphone": return tiktokIphoneScreen();
       case "devices": return devicesScreen();
       case "device-detail": return deviceDetailScreen();
       case "connect": return connectScreen();
@@ -1100,6 +1118,7 @@
 
   function goBack() {
     const map = {
+      "tiktok-iphone": "subscription",
       "device-detail": "devices",
       "client-choice": "connect",
       "happ-installed": "connect",
@@ -1361,6 +1380,12 @@
         case "connect":
           go("connect");
           if (!state.connection) loadConnection();
+          break;
+        case "tiktok-iphone":
+          go("tiktok-iphone");
+          break;
+        case "back-subscription":
+          go("subscription");
           break;
         case "connection-reload":
           await loadConnection();

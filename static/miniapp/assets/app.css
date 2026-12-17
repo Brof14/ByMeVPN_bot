@@ -1295,3 +1295,45 @@ button { font-family: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .tm-connect-loading .tm-spinner { animation: none; }
 }
+
+
+.tm-tiktok-steps {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0 22px;
+  padding: 0;
+  list-style: none;
+  counter-reset: tiktok-step;
+}
+.tm-tiktok-steps li {
+  position: relative;
+  padding: 15px 15px 15px 48px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: rgba(255,255,255,.04);
+  counter-increment: tiktok-step;
+}
+.tm-tiktok-steps li::before {
+  content: counter(tiktok-step);
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  display: grid;
+  width: 23px;
+  height: 23px;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--cyan);
+  background: rgba(70,228,255,.10);
+  font-size: 12px;
+  font-weight: 800;
+}
+.tm-tiktok-steps strong,
+.tm-tiktok-steps span { display: block; }
+.tm-tiktok-steps strong { font-size: 14px; }
+.tm-tiktok-steps span {
+  margin-top: 5px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.45;
+}

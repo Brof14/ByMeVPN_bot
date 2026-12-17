@@ -58,6 +58,7 @@ class PaidTrialReservationRecoveryTests(unittest.IsolatedAsyncioTestCase):
         from handlers.buy import _resume_paid_trial_reservation
 
         with (
+            patch("database.get_trial_claim_checkout", new=AsyncMock(return_value=None)),
             patch("database.get_yookassa_pending_records_by_user", new=AsyncMock(return_value=records)),
             patch("payments.get_yookassa_payment", new=AsyncMock(return_value=provider_payment)) as provider,
             patch("database.delete_yookassa_pending", new=AsyncMock()) as delete_pending,
@@ -175,7 +176,7 @@ class PaidTrialReservationRecoveryTests(unittest.IsolatedAsyncioTestCase):
         release.assert_awaited_once_with(777, "old_claim")
         send.assert_not_awaited()
 
-    async def test_tapping_paid_trial_after_canceled_invoice_creates_new_checkout(self):
+    async def test_tapping_paid_trial_after_canceled_invoice_shows_provider_picker(self):
         from handlers.buy import cb_paid_trial
 
         pending = {"claim_id": "old_claim", "created_at": int(time.time()) - 120}
@@ -188,15 +189,13 @@ class PaidTrialReservationRecoveryTests(unittest.IsolatedAsyncioTestCase):
             patch("database.has_active_subscription", new=AsyncMock(return_value=False)),
             patch("xui_client.get_xui_client_details", new=AsyncMock(return_value=None)),
             patch("database.get_trial_claim_reservation", new=AsyncMock(return_value=pending)),
+            patch("database.get_trial_claim_checkout", new=AsyncMock(return_value=None)),
             patch("database.get_yookassa_pending_records_by_user", new=AsyncMock(return_value=[_trial_record()])),
             patch("payments.get_yookassa_payment", new=AsyncMock(return_value=_trial_payment("canceled"))),
             patch("database.delete_yookassa_pending", new=AsyncMock()) as delete_pending,
             patch("database.release_trial_claim", new=AsyncMock(return_value=True)) as release,
             patch("database.reserve_trial_claim", new=AsyncMock(return_value="new_claim")) as reserve,
-            patch(
-                "handlers.buy._create_yookassa_checkout_link",
-                new=AsyncMock(return_value=("https://pay.example/new", True)),
-            ) as create_link,
+            patch("handlers.buy._create_yookassa_checkout_link", new=AsyncMock()) as create_link,
             patch("handlers.buy.send_with_photo", new=AsyncMock()) as send,
         ):
             await cb_paid_trial(self.callback, object())
@@ -204,17 +203,14 @@ class PaidTrialReservationRecoveryTests(unittest.IsolatedAsyncioTestCase):
         delete_pending.assert_awaited_once_with("trial_pay")
         release.assert_awaited_once_with(777, "old_claim")
         reserve.assert_awaited_once_with(777)
-        params = create_link.await_args.args[1]
-        self.assertEqual(params["price_rub"], 10)
-        self.assertEqual(params["days"], 7)
-        self.assertEqual(params["months"], 1)
-        self.assertEqual(params["devices"], 2)
-        self.assertTrue(params["paid_trial"])
-        self.assertEqual(params["trial_claim_id"], "new_claim")
-        self.assertIn("https://pay.example/new", _urls(send.await_args.args[3]))
-        self.assertIn("Оплатить 10 ₽ через ЮKassa", [button.text for button in _buttons(send.await_args.args[3])])
+        create_link.assert_not_awaited()
+        markup = send.await_args.args[3]
+        callbacks = _callbacks(markup)
+        self.assertIn("paid_trial_provider:yookassa", callbacks)
+        self.assertIn("paid_trial_provider:stars", callbacks)
+        self.assertIn("paid_trial_provider:cryptobot", callbacks)
 
-    async def test_checkout_creation_failure_releases_claim_and_offers_retry(self):
+    async def test_paid_trial_provider_picker_keeps_claim_and_offers_all_methods(self):
         from handlers.buy import cb_paid_trial
 
         with (
@@ -226,23 +222,28 @@ class PaidTrialReservationRecoveryTests(unittest.IsolatedAsyncioTestCase):
             patch("database.has_active_subscription", new=AsyncMock(return_value=False)),
             patch("xui_client.get_xui_client_details", new=AsyncMock(return_value=None)),
             patch("database.get_trial_claim_reservation", new=AsyncMock(return_value=None)),
-            patch("database.reserve_trial_claim", new=AsyncMock(return_value="new_claim")),
-            patch("database.release_trial_claim", new=AsyncMock(return_value=True)) as release,
-            patch(
-                "handlers.buy._create_yookassa_checkout_link",
-                new=AsyncMock(return_value=("", False)),
-            ),
+            patch("database.reserve_trial_claim", new=AsyncMock(return_value="new_claim")) as reserve,
+            patch("database.release_trial_claim", new=AsyncMock()) as release,
+            patch("handlers.buy._create_yookassa_checkout_link", new=AsyncMock()) as create_link,
             patch("handlers.buy.send_with_photo", new=AsyncMock()) as send,
         ):
             await cb_paid_trial(self.callback, object())
 
-        release.assert_awaited_once_with(777, "new_claim")
+        reserve.assert_awaited_once_with(777)
+        release.assert_not_awaited()
+        create_link.assert_not_awaited()
         text = send.await_args.args[2]
+        self.assertIn("Пробный тариф · 7 дней за 10 ₽", text)
+        self.assertIn("Stars и CryptoBot", text)
         markup = send.await_args.args[3]
-        self.assertIn("Не удалось подготовить оплату", text)
-        self.assertIn("paid_trial", _callbacks(markup))
-        self.assertTrue(any("Повторить" in button.text for button in _buttons(markup)))
-        self.assertTrue(any("Поддержка" in button.text for button in _buttons(markup)))
+        self.assertEqual(
+            [button.callback_data for button in _buttons(markup)],
+            [
+                "paid_trial_provider:yookassa",
+                "paid_trial_provider:stars",
+                "paid_trial_provider:cryptobot",
+            ],
+        )
 
 
 if __name__ == "__main__":
