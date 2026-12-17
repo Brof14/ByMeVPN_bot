@@ -237,7 +237,8 @@ class TestSubscriptionExpiryRecovery(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(api_router.parse_subscription_expiry(None), 0)
 
     async def test_panel_feed_expiry_recovers_status_when_client_expiry_is_missing(self):
-        expiry = int(api_router.time.time()) + 86400
+        fixed_now = 1_800_000_000
+        expiry = fixed_now + 86400
         panel_client = {
             "uuid": "11111111-2222-3333-4444-555555555555",
             "subscription_url": "https://subscription.example.invalid:2096/yay/test-only",
@@ -246,6 +247,7 @@ class TestSubscriptionExpiryRecovery(unittest.IsolatedAsyncioTestCase):
             "enable": True,
         }
         with (
+            patch.object(api_router.time, "time", return_value=fixed_now),
             patch.object(api_router.database, "get_user_keys", new=AsyncMock(return_value=[])),
             patch.object(api_router.database, "get_trial_claim_reservation", new=AsyncMock(return_value=None)),
             patch("xui_client.get_xui_client_details", new=AsyncMock(return_value=panel_client)),
