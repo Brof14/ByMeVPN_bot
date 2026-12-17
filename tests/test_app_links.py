@@ -15,6 +15,8 @@ from app_links import (
     build_app_telegram_auth_url,
     build_app_redirect_url,
     build_connect_page_url,
+    build_family_connect_page_url,
+    verify_family_connect_token,
     build_connect_ticket,
     read_connect_ticket,
     CONNECT_TICKET_TTL_SECONDS,
@@ -107,6 +109,56 @@ class TestAppLinkBuilders(unittest.TestCase):
 
     def test_telegram_auth_handoff_contains_no_subscription_bearer_link(self):
         self.assertEqual(build_app_telegram_auth_url(), "bymevpn://login?auth=telegram")
+
+
+class TestFamilyConnectionLinks(unittest.TestCase):
+    def test_family_link_hides_subscription_url_and_is_bound_to_owner_key_name_and_epoch(self):
+        seed = "ab" * 32
+        subscription = "https://sub.example/private-profile"
+        with (
+            patch("app_links.APP_CONNECT_PAGE_URL", "https://connect.example"),
+            patch.dict(os.environ, {"APP_HANDOFF_SECRET": "isolated-family-secret"}),
+        ):
+            url = build_family_connect_page_url(
+                subscription, "Иван Петров", user_id=123, key_id=7, link_seed=seed,
+            )
+            query = parse_qs(urlsplit(url).query)
+            signature = query["s"][0]
+            self.assertEqual(query["u"], ["123"])
+            self.assertEqual(query["k"], ["7"])
+            self.assertEqual(query["n"], ["Иван Петров"])
+            self.assertEqual(query["f"], ["1"])
+            self.assertNotIn("private-profile", url)
+            self.assertTrue(verify_family_connect_token(
+                123, 7, subscription, "Иван Петров", signature, link_seed=seed,
+            ))
+            self.assertFalse(verify_family_connect_token(
+                123, 8, subscription, "Иван Петров", signature, link_seed=seed,
+            ))
+            self.assertFalse(verify_family_connect_token(
+                123, 7, subscription, "Другой человек", signature, link_seed=seed,
+            ))
+            self.assertFalse(verify_family_connect_token(
+                123, 7, subscription, "Иван Петров", signature, link_seed="cd" * 32,
+            ))
+            self.assertFalse(verify_family_connect_token(
+                124, 7, subscription, "Иван Петров", signature, link_seed=seed,
+            ))
+
+    def test_family_page_has_inviter_and_restricted_navigation_mode(self):
+        page = render_connection_choice_page(
+            "https://sub.example/private-profile", family_mode=True,
+            inviter_name="Иван Петров",
+        )
+        self.assertIn("const familyMode=true", page)
+        self.assertIn('id="family-note"', page)
+        self.assertIn('body.family-mode #page-traffic', page)
+        self.assertIn('body.family-mode #page-devices', page)
+        self.assertIn('body.family-mode #main-tabs', page)
+        self.assertIn('note.textContent="Вас пригласил "+inviterName', page)
+        self.assertNotIn("__FAMILY_MODE__", page)
+        self.assertNotIn("__INVITER_NAME__", page)
+        self.assertNotIn("__FAMILY_URL__", page)
 
 
 class TestAppOpenPage(unittest.TestCase):
@@ -226,10 +278,11 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertIn('id="page-devices"', page)
         self.assertNotIn('id="page-profile"', page)
         self.assertIn('class="tabs"', page)
-        self.assertIn('class="garland garland-side left"', page)
-        self.assertIn('class="garland garland-side right"', page)
-        self.assertIn('class="garland garland-drape"', page)
-        self.assertIn("requestAnimationFrame(tick)", page)
+        self.assertNotIn('class="garland garland-side left"', page)
+        self.assertNotIn('class="garland garland-side right"', page)
+        self.assertIn('class="garland garland-drape garland-top"', page)
+        self.assertNotIn("requestAnimationFrame(tick)", page)
+        self.assertNotIn("requestAnimationFrame(draw)", page)
         self.assertIn("Другое устройство", page)
         self.assertNotIn("ЗИМА", page)
         self.assertNotIn("snowbank", page)
@@ -253,7 +306,11 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertIn('window.addEventListener("load",()=>window.setTimeout(()=>{const n=', page)
         self.assertIn('navigator.sendBeacon("/connect/metrics"', page)
         self.assertIn("prefers-reduced-motion", page)
-        self.assertNotIn("Скопировать страницу", page)
+        self.assertIn("Скопировать страницу", page)
+        self.assertIn("pay-option--yookassa", page)
+        self.assertIn("pay-option--stars", page)
+        self.assertIn("pay-option--crypto", page)
+        self.assertIn("/app/assets/android.png", page)
         self.assertLess(page.index('id="download-action"'), page.index('id="connect-action"'))
 
     def test_connection_page_lists_all_tariffs_and_white_list_packages(self):
