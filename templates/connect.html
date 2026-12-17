@@ -126,8 +126,8 @@ h1,h2,h3,p{margin:0}h1{font-size:25px;line-height:1.16;letter-spacing:-.045em;fo
 <section class="page" id="page-profile" aria-labelledby="profile-title">
   <div class="section-head"><div><span class="eyebrow">ПРОГРАММА РОСТА BYMEVPN</span><h1 id="profile-title">Профиль</h1></div></div>
   <div class="profile-stat">
-    <div class="stat"><strong id="partner-balance">0 ₽</strong><small>Партнёрский баланс</small></div>
-    <div class="stat"><strong id="partner-referrals">0</strong><small>Приглашено друзей</small></div>
+    <div class="stat"><strong id="partner-balance">__PARTNER_BALANCE_LABEL__</strong><small>Партнёрский баланс</small></div>
+    <div class="stat"><strong id="partner-referrals">__INVITED_COUNT_LABEL__</strong><small>__PAID_REFERRALS_LABEL__</small></div>
   </div>
   <div class="section panel" style="padding:14px">
     <h2>Приглашайте друзей</h2>
@@ -253,7 +253,17 @@ function copy(value){if(!value)return;const fallback=()=>{const t=document.creat
 $("subscription-link").textContent=subscriptionUrl||"Ссылка недоступна";
 $("copy-subscription").addEventListener("click",()=>copy(subscriptionUrl));
 $("copy-referral").addEventListener("click",()=>copy(referralUrl));
-$("share-referral").addEventListener("click",()=>{const link="https://t.me/share/url?url="+encodeURIComponent(referralUrl||"https://t.me/ByMeVPNbot");if(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.openTelegramLink)Telegram.WebApp.openTelegramLink(link);else window.open(link,"_blank","noopener")});
+$("share-referral").addEventListener("click",async()=>{
+  if(!referralUrl)return;
+  const shareData={title:"ByMeVPN",text:"Подключайся к ByMeVPN по моей ссылке:",url:referralUrl};
+  if(navigator.share){
+    try{await navigator.share(shareData);return}
+    catch(error){if(error&&error.name==="AbortError")return}
+  }
+  const link="https://t.me/share/url?url="+encodeURIComponent(referralUrl)+"&text="+encodeURIComponent(shareData.text);
+  if(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.openTelegramLink)Telegram.WebApp.openTelegramLink(link);
+  else window.open(link,"_blank","noopener")
+});
 $("gift-open").addEventListener("click",()=>{$("gift-modal").classList.remove("hidden")});
 $("gift-close").addEventListener("click",()=>{$("gift-modal").classList.add("hidden")});
 $("gift-options").innerHTML=[1,3,6,12].map(m=>{const link=gifts[String(m)]||"";return '<a class="action" href="'+esc(link||"#")+'" '+(!link?'aria-disabled="true"':'')+'><span class="action-ico">✦</span><span class="action-copy"><strong>'+m+' '+(m===1?"месяц":m===3?"месяца":"месяцев")+'</strong><small>'+(link?"Подарить подписку":"Недоступно сейчас")+'</small></span><span class="arrow">›</span></a>'}).join("");
