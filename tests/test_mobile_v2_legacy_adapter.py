@@ -255,7 +255,7 @@ class LegacyMobileV2HttpTests(unittest.TestCase):
         self.assertTrue(check.json()["is_active"])
 
     def test_yookassa_early_webhook_binds_order_before_provider_response(self):
-        async def provider_create(config, plan, user_id, description, order_hash):
+        async def provider_create(config, plan, user_id, description, order_hash, *, return_url):
             payment = {"id": "yk-early", "status": "succeeded",
                        "amount": {"value": "119.00", "currency": "RUB"},
                        "metadata": {"mobile_v2": "1", "mobile_order": order_hash,
@@ -275,7 +275,7 @@ class LegacyMobileV2HttpTests(unittest.TestCase):
         self.assertTrue(check.json()["is_active"])
 
     def test_yookassa_webhook_during_pending_insert_cleans_stale_pending_row(self):
-        async def provider_create(config, plan, user_id, description, order_hash):
+        async def provider_create(config, plan, user_id, description, order_hash, *, return_url):
             payment = {"id": "yk-racing", "status": "succeeded",
                        "amount": {"value": "119.00", "currency": "RUB"},
                        "metadata": {"mobile_v2": "1", "mobile_order": order_hash,
