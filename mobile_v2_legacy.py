@@ -109,7 +109,7 @@ def _catalog_response(devices: int = 2) -> dict[str, Any]:
                       "devices": devices, "device_options": options,
                       "discount_percent": discount, "is_popular": popular,
                       "purchase_enabled": payment_enabled})
-    return {"trial": {"available": False, "code": "paid_trial",
+    return {"trial": {"available": payment_enabled, "code": "paid_trial",
                        "name": "7 дней за 10 ₽", "price": "10 ₽",
                        "price_rub": 10, "days": 7, "devices": 2,
                        "renewal": "119 ₽ за 30 дней через ЮKassa",
