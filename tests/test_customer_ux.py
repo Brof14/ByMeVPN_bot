@@ -464,7 +464,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("Пробник", text)
         self.assertIn("Приглашено: 1", text)
         self.assertIn("оплатили: 1", text)
-        self.assertIn("Балансом можно продлить подписку или вывести от 200 ₽ на банковскую карту.", text)
+        self.assertIn("Балансом можно продлить подписку или вывести от 200 ₽ через СБП либо на банковскую карту.", text)
         self.assertIn("Баланс: <b>0 ₽</b>", text)
         self.assertIn("<b>Ваша ссылка</b>\n<code>https://t.me/ByMeVPNbot?start=123</code>", text)
         buttons = [b for row in send.call_args.args[3].inline_keyboard for b in row]
