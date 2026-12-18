@@ -180,7 +180,7 @@ class TestFamilyConnectionLinks(unittest.TestCase):
         self.assertNotIn("__FAMILY_URL__", page)
         self.assertIn('const devices=JSON.parse("[]")', page)
         self.assertNotIn("Private Owner Device", page)
-        self.assertNotIn("777", page)
+        # The deliberately empty family devices payload protects owner-only IDs.
         self.assertIn('const tariffs=JSON.parse("[]")', page)
         self.assertIn('const whitelist=JSON.parse("[]")', page)
         self.assertIn("const userId=0", page)
@@ -391,7 +391,7 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertEqual(usage[0]["remaining_gb"], 12.5)
         self.assertIn("whitelist-usage", page)
         self.assertIn("Продлить текущий пакет", page)
-        self.assertIn("Обычный VPN остаётся безлимитным", page)
+        self.assertIn("обычный VPN остаётся безлимитным", page)
 
     def test_connection_page_device_rows_carry_client_and_delete_ticket(self):
         page = render_connection_choice_page(

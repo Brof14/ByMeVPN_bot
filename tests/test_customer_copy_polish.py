@@ -132,7 +132,7 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("VPN для телефона и компьютера", text)
         self.assertIn("Обычный VPN — безлимитный", text)
         self.assertIn("Белые списки доступны отдельно", text)
-        self.assertIn("до 10 устройств", text)
+        self.assertIn("До 10 устройств", text)
         self.assertIn("Telegram Stars", text)
         self.assertIn("CryptoBot", text)
         self.assertIn("Happ", text)

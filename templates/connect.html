@@ -381,7 +381,7 @@ body{background:var(--bg)}
   <h2 class="page-title" id="traffic-title">Подписка</h2>
   <section class="panel card" aria-labelledby="wl-title">
     <h2 id="wl-title">Белые списки</h2>
-    <p class="note" style="margin-top:4px">Отдельный профиль для доступа к разрешённым сервисам при ограничениях мобильного интернета. Лимит действует только здесь.</p>
+    <p class="note" style="margin-top:4px">Отдельный профиль для доступа к разрешённым сервисам при ограничениях мобильного интернета. Лимит действует только здесь — обычный VPN остаётся безлимитным.</p>
     <div id="whitelist-usage" class="whitelist-usage" hidden></div>
     <div id="whitelist-packages" class="packages"></div>
   </section>
@@ -654,17 +654,17 @@ function renderWhitelistUsage(){
   const exhausted=remaining<=0;
   const paused=!Boolean(item.enabled)&&!exhausted;
   const status=exhausted?"Лимит исчерпан":paused?"Профиль отключён":percent+"% осталось";
-  const package=whitelist.find(p=>Number(p.gb)===Number(item.renew_gb));
+  const renewalPackage=whitelist.find(p=>Number(p.gb)===Number(item.renew_gb));
   host.innerHTML=
     '<div class="usage-card">'+
       '<div class="usage-head"><strong>Текущий пакет</strong><span>'+status+'</span></div>'+
       '<div class="usage-numbers"><strong>'+remaining.toFixed(2)+' ГБ</strong><span>из '+total+' ГБ осталось</span></div>'+
       '<div class="limit-bar"><span style="width:'+percent+'%"></span></div>'+
       '<div class="usage-foot">Использовано '+used.toFixed(2)+' ГБ · '+(exhausted||paused?'обычный VPN продолжает работать':'отдельный лимит белых списков')+'</div>'+
-      '<button class="secondary wide" type="button" id="whitelist-renew" '+(package&&package.urls&&package.urls.length?'':'disabled')+'>Продлить текущий пакет</button>'+
+      '<button class="secondary wide" type="button" id="whitelist-renew" '+(renewalPackage&&renewalPackage.urls&&renewalPackage.urls.length?'':'disabled')+'>Продлить текущий пакет</button>'+
     '</div>';
   const renew=$("whitelist-renew");
-  if(renew&&package)renew.addEventListener("click",()=>openWhitelistModal(package));
+  if(renew&&renewalPackage)renew.addEventListener("click",()=>openWhitelistModal(renewalPackage));
 }
 let tariffDevices=(deviceLimit===5||deviceLimit===10)?deviceLimit:2;
 function renderTariffs(){

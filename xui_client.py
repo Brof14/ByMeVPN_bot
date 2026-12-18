@@ -24,6 +24,7 @@ from config import (
     XUI_PASSWORD,
     XUI_SUB_PATH,
     XUI_TLS_VERIFY,
+    XUI_WHITELIST_INBOUND_ID,
     XUI_URL,
     XUI_USERNAME,
 )
