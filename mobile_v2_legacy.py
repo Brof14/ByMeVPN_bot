@@ -42,6 +42,23 @@ class CreateOrder(BaseModel):
         extra = "forbid"
 
 
+class CreateWhitelistOrder(BaseModel):
+    package_gb: int
+    request_id: str
+    provider: str = "yookassa"
+
+    class Config:
+        extra = "forbid"
+
+class CreatePaidTrial(BaseModel):
+    request_id: str
+    provider: str = "yookassa"
+    auto_renew_consent: bool = False
+
+    class Config:
+        extra = "forbid"
+
+
 def _runtime():
     import database
     import config
@@ -181,7 +198,10 @@ def create_router() -> APIRouter:
         description = f"ByMeVPN — {plan['days']} дней, {plan['devices']} устройства"
         if req.provider == "yookassa":
             # Stable YooKassa idempotency key safely reconciles ambiguous retries.
-            result = await _create_yookassa(config, plan, user_id, description, order_hash)
+            result = await _create_yookassa(
+                config, plan, user_id, description, order_hash,
+                return_url=f"bymevpn://payment?plan={req.plan_code}&days={plan['days']}",
+            )
             if not result or not result.get("id") or not result.get("url"):
                 raise HTTPException(502, "Провайдер не подтвердил создание счёта")
             invoice_id, payment_url = str(result["id"]), str(result["url"])
@@ -246,6 +266,179 @@ def create_router() -> APIRouter:
         return {"payment_url": payment_url, "invoice_id": invoice_id,
                 "provider": req.provider, "request_id": req.request_id}
 
+    @router.post("/trial/payment/create")
+    async def create_paid_trial_payment(
+        req: CreatePaidTrial,
+        user_id: int = Depends(current_user_id),
+    ):
+        if os.getenv("MOBILE_V2_WEBHOOK_GUARD_ENABLED") != "1":
+            raise HTTPException(503, "Мобильная оплата временно недоступна")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{8,128}", req.request_id or ""):
+            raise HTTPException(400, "Создайте новый запрос на оплату")
+        if req.provider != "yookassa":
+            raise HTTPException(400, "В приложении доступна прямая оплата через ЮKassa")
+        if not req.auto_renew_consent:
+            raise HTTPException(400, "Подтвердите автопродление 119 ₽ за 30 дней")
+
+        database, _ = _runtime()
+        try:
+            if await database.is_account_tombstoned(user_id):
+                raise HTTPException(403, "Аккаунт закрыт")
+            reservation = await database.get_trial_claim_reservation(user_id)
+            if not reservation:
+                claim_id = await database.reserve_trial_claim(user_id)
+                if not claim_id:
+                    raise HTTPException(409, "Пробный тариф уже использован или оформляется")
+                reservation = await database.get_trial_claim_reservation(user_id)
+            claim_id = str((reservation or {}).get("claim_id") or "")
+            if not claim_id:
+                raise HTTPException(503, "Не удалось подтвердить оформление пробного тарифа")
+
+            checkout = await database.begin_trial_claim_checkout(user_id, claim_id, req.provider)
+            if not checkout:
+                raise HTTPException(409, "Не удалось начать оформление пробного тарифа")
+            if not checkout.get("newly_created"):
+                if str(checkout.get("provider") or "") != req.provider:
+                    raise HTTPException(409, "Пробный заказ уже привязан к другому способу оплаты")
+                if (
+                    checkout.get("status") == "ready"
+                    and str(checkout.get("payment_url") or "").startswith("https://")
+                    and str(checkout.get("provider_payment_id") or "").strip()
+                ):
+                    return {
+                        "payment_url": str(checkout["payment_url"]),
+                        "invoice_id": str(checkout["provider_payment_id"]),
+                        "provider": req.provider,
+                        "claim_id": claim_id,
+                        "status": "pending",
+                        "auto_renew": bool(checkout.get("auto_renew")),
+                    }
+                raise HTTPException(
+                    409,
+                    "Счёт уже создаётся или требует сверки. Не оплачивайте повторно; обратитесь в поддержку.",
+                )
+
+            from handlers.buy import _create_yookassa_checkout_link
+            params = {
+                "price_rub": 10,
+                "days": 7,
+                "months": 1,
+                "devices": 2,
+                "promo_code": "",
+                "renew_key_id": None,
+                "autorenew_enabled": True,
+                "paid_trial": True,
+                "trial_claim_id": claim_id,
+                "return_url": "bymevpn://payment?plan=paid_trial&days=7",
+            }
+            payment_url, recurring, invoice_id = await _create_yookassa_checkout_link(user_id, params)
+            if not payment_url or not str(payment_url).startswith("https://") or not invoice_id:
+                raise HTTPException(503, "Не удалось создать счёт. Не оплачивайте повторно; попробуйте позже")
+            if not await database.finish_trial_claim_checkout(
+                user_id,
+                claim_id,
+                req.provider,
+                payment_url,
+                provider_payment_id=invoice_id,
+                auto_renew=bool(recurring),
+            ):
+                raise HTTPException(503, "Не удалось сохранить платёж. Обратитесь в поддержку")
+            return {
+                "payment_url": payment_url,
+                "invoice_id": invoice_id,
+                "provider": req.provider,
+                "claim_id": claim_id,
+                "status": "pending",
+                "auto_renew": bool(recurring),
+            }
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(503, "Не удалось создать счёт. Не оплачивайте повторно; попробуйте позже") from None
+
+    @router.get("/whitelist/packages")
+    async def whitelist_packages_catalog():
+        from whitelist_packages import PACKAGE_PRICES_RUB
+        return {
+            "purchase_enabled": True,
+            "packages": [
+                {"package_gb": gb, "price_rub": price}
+                for gb, price in sorted(PACKAGE_PRICES_RUB.items())
+            ],
+        }
+
+    @router.post("/whitelist/payment/create")
+    async def create_whitelist_payment(
+        req: CreateWhitelistOrder,
+        user_id: int = Depends(current_user_id),
+    ):
+        import database
+
+        if req.package_gb not in (10, 20, 50, 100):
+            raise HTTPException(400, "Неизвестный пакет трафика")
+        if req.provider != "yookassa":
+            raise HTTPException(400, "В приложении доступна прямая оплата через ЮKassa")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{8,128}", req.request_id or ""):
+            raise HTTPException(422, "Некорректный request_id")
+
+        try:
+            if await database.is_account_tombstoned(user_id):
+                raise HTTPException(403, "Аккаунт закрыт")
+            if not await database.has_active_subscription(user_id):
+                raise HTTPException(403, "Для покупки пакета нужна активная основная подписка")
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(503, "Не удалось проверить подписку. Попробуйте позже") from None
+
+        order_ref = hashlib.sha256(
+            f"bymevpn-mobile-whitelist:{user_id}:{req.package_gb}:{req.provider}:{req.request_id}".encode()
+        ).hexdigest()[:32]
+        try:
+            from whitelist_packages import create_checkout_invoice
+            order = await create_checkout_invoice(
+                None,
+                user_id,
+                req.package_gb,
+                req.provider,
+                order_ref,
+                return_url=f"bymevpn://whitelist-payment?order_id={order_ref}",
+            )
+        except ValueError as exc:
+            raise HTTPException(409, "Этот заказ уже нельзя оплатить. Создайте новый запрос") from exc
+        except Exception as exc:
+            raise HTTPException(503, "Не удалось создать счёт. Повторите попытку позже") from None
+
+        if not order or not str(order.get("payment_url") or "").startswith("https://"):
+            raise HTTPException(503, "Провайдер не вернул ссылку на оплату")
+        return {
+            "order_id": order_ref,
+            "invoice_id": str(order.get("provider_payment_id") or ""),
+            "payment_url": str(order["payment_url"]),
+            "provider": req.provider,
+            "package_gb": req.package_gb,
+            "price_rub": int(order.get("amount_rub") or 0),
+            "status": str(order.get("status") or "pending"),
+        }
+
+    @router.get("/whitelist/payment/check")
+    async def check_whitelist_payment(
+        order_id: str,
+        user_id: int = Depends(current_user_id),
+    ):
+        if not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", order_id or ""):
+            raise HTTPException(400, "Некорректный номер заказа")
+        from whitelist_packages import get_order
+        order = await get_order(order_id)
+        if not order or int(order.get("user_id") or 0) != user_id:
+            raise HTTPException(404, "Заказ не найден")
+        return {
+            "status": str(order.get("status") or "pending"),
+            "package_gb": int(order.get("package_gb") or 0),
+            "price_rub": int(order.get("amount_rub") or 0),
+            "subscription_url": order.get("subscription_url") if order.get("status") == "fulfilled" else None,
+        }
+
     @router.get("/payment/check")
     async def check_payment(request: Request, invoice_id: str, provider: str,
                             user_id: int = Depends(current_user_id)):
@@ -267,7 +460,15 @@ def create_router() -> APIRouter:
     return router
 
 
-async def _create_yookassa(config, plan: dict, user_id: int, description: str, order_hash: str):
+async def _create_yookassa(
+    config,
+    plan: dict,
+    user_id: int,
+    description: str,
+    order_hash: str,
+    *,
+    return_url: str,
+):
     """Use YooKassa's stable idempotency key without changing Telegram callers."""
     import httpx
     shop_id = getattr(config, "YOOKASSA_SHOP_ID", "")
@@ -276,7 +477,7 @@ async def _create_yookassa(config, plan: dict, user_id: int, description: str, o
         return None
     auth = base64.b64encode(f"{shop_id}:{secret}".encode()).decode()
     body = {"amount": {"value": f"{plan['price_rub']}.00", "currency": "RUB"},
-            "confirmation": {"type": "redirect", "return_url": "https://t.me/ByMeVPNbot"},
+            "confirmation": {"type": "redirect", "return_url": return_url},
             "capture": True, "description": description,
             "metadata": {"user_id": str(user_id), "days": str(plan["days"]),
                          "devices": str(plan["devices"]), "months": str(plan["months"]),

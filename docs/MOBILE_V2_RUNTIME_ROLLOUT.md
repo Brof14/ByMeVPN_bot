@@ -13,15 +13,21 @@ Do not copy only the route declarations into the old runtime: that would leave
 the old client-priced checkout handler and incomplete invoice persistence in
 the call path. The focused runtime change set is:
 
-1. Add the `/mobile/v2/plans`, `/mobile/v2/payment/create`, and
-   `/mobile/v2/payment/check` router to the mounted API router.
-2. Add the `mobile_payment_requests` schema/bootstrap and owner-scoped request
-   helpers from `database.py`.
+1. Add the `/mobile/v2/plans`, `/mobile/v2/payment/create`,
+   `/mobile/v2/payment/check`, `/mobile/v2/trial/payment/create` routes plus
+   `/mobile/v2/whitelist/packages`,
+   `/mobile/v2/whitelist/payment/create`, and
+   `/mobile/v2/whitelist/payment/check` to the mounted API router. Mobile
+   YooKassa orders must return to the app through `bymevpn://` deep links;
+   the global Telegram bot return URL must remain unchanged for bot checkouts.
+2. Add the `mobile_payment_requests` schema/bootstrap, paid-trial claim
+   reservation/check-out helpers, and owner-scoped request helpers from
+   `database.py`.
 3. Add the idempotent YooKassa request and Crypto Pay payload reconciliation
    support from `payments.py`, without changing the legacy function signatures
    used by Telegram handlers.
-4. Add the mobile-order verification guards from `webhook.py` before either
-   provider's fulfillment path can call subscription provisioning. Every new
+4. Add the mobile-order and paid-trial claim verification guards from
+   `webhook.py` before either provider's fulfillment path can call subscription provisioning. Every new
    invoice created through the JWT-authenticated `/payment/create` API is
    marked and checked, including pre-V2 mobile clients; invoices created
    before this marker and Telegram bot invoices keep their existing path.
@@ -87,10 +93,12 @@ recorded DDL changes; `user_version` remained 0. The exact older runtime's DB
 initializer was also run against another copy of the migrated snapshot and
 kept the additive objects intact, confirming DB-level rollback compatibility.
 
-HTTP route, migration, request replay, owner, pending-payment, webhook-order,
-subscription-delivery, and mocked HWID/IP-limit checks passed locally on the
-isolated copy (18 focused tests). The full backend suite passed in GitHub
-Actions. Provider and 3x-ui tests are mocks only. No real payment or live
+The earlier isolated-runtime checks cover the legacy plan routes,
+migration, request replay, ownership, pending-payment, webhook-order,
+subscription-delivery and mocked HWID/IP-limit behavior. PR #172 adds
+automated regression coverage for native trial checkout, allowlist checkout,
+and app return deep links; its full backend test workflow passed in GitHub
+Actions. Provider and 3x-ui behavior remain mocked. No real payment or live
 panel check was performed.
 
 The host key was verified strictly against the fingerprint confirmed by the

@@ -133,6 +133,10 @@ class LegacyMobileV2HttpTests(unittest.TestCase):
         self.assertEqual(fake_create.await_args.args[1]["price_rub"], 149)
         self.assertEqual(fake_create.await_args.args[1]["days"], 30)
         self.assertEqual(fake_create.await_args.args[1]["devices"], 5)
+        self.assertEqual(
+            fake_create.await_args.kwargs["return_url"],
+            "bymevpn://payment?plan=1m_d5&days=30",
+        )
         conflicting_reuse = self.client.post("/api/v1/mobile/v2/payment/create", json={
             "plan_code": "3m_d5", "request_id": "req_12345678", "provider": "yookassa"})
         self.assertEqual(conflicting_reuse.status_code, 409)
@@ -142,6 +146,79 @@ class LegacyMobileV2HttpTests(unittest.TestCase):
         tampered = self.client.post("/api/v1/mobile/v2/payment/create", json={
             **body, "request_id": "req_tamper123", "amount_rub": 1, "days": 1, "devices": 10})
         self.assertEqual(tampered.status_code, 422)
+
+    def test_paid_trial_checkout_returns_invoice_id_and_deep_link(self):
+        with (
+            patch.object(self.db, "is_account_tombstoned", new=AsyncMock(return_value=False), create=True),
+            patch.object(self.db, "get_trial_claim_reservation", new=AsyncMock(return_value={"claim_id": "trial-claim-1"}), create=True),
+            patch.object(self.db, "begin_trial_claim_checkout", new=AsyncMock(return_value={"newly_created": True}), create=True),
+            patch.object(self.db, "finish_trial_claim_checkout", new=AsyncMock(return_value=True), create=True) as finish,
+            patch(
+                "handlers.buy._create_yookassa_checkout_link",
+                new=AsyncMock(return_value=("https://pay.invalid/trial", True, "trial-invoice-1")),
+            ) as create,
+        ):
+            response = self.client.post(
+                "/api/v1/mobile/v2/trial/payment/create",
+                json={"request_id": "paid_trial_req_123", "provider": "yookassa", "auto_renew_consent": True},
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["invoice_id"], "trial-invoice-1")
+        self.assertTrue(response.json()["auto_renew"])
+        params = create.await_args.args[1]
+        self.assertEqual(params["return_url"], "bymevpn://payment?plan=paid_trial&days=7")
+        self.assertEqual((params["price_rub"], params["days"], params["devices"]), (10, 7, 2))
+        finish.assert_awaited_once()
+        self.assertEqual(finish.await_args.kwargs["provider_payment_id"], "trial-invoice-1")
+
+    def test_paid_trial_checkout_requires_explicit_auto_renew_consent(self):
+        response = self.client.post(
+            "/api/v1/mobile/v2/trial/payment/create",
+            json={"request_id": "paid_trial_req_123", "provider": "yookassa", "auto_renew_consent": False},
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("автопродление", response.text.lower())
+
+    def test_whitelist_catalog_and_checkout_are_independent_of_main_payment_guard(self):
+        order = {
+            "payment_url": "https://pay.invalid/whitelist",
+            "provider_payment_id": "wl-invoice-1",
+            "status": "pending",
+            "amount_rub": 69,
+        }
+        with (
+            patch.dict(os.environ, {"MOBILE_V2_WEBHOOK_GUARD_ENABLED": "0"}),
+            patch("database.is_account_tombstoned", new=AsyncMock(return_value=False)),
+            patch("database.has_active_subscription", new=AsyncMock(return_value=True)),
+            patch("whitelist_packages.create_checkout_invoice", new=AsyncMock(return_value=order)) as create,
+        ):
+            catalog = self.client.get("/api/v1/mobile/v2/whitelist/packages")
+            response = self.client.post(
+                "/api/v1/mobile/v2/whitelist/payment/create",
+                json={"package_gb": 20, "request_id": "legacy_wl_req_123", "provider": "yookassa"},
+            )
+        self.assertEqual(catalog.status_code, 200)
+        self.assertTrue(catalog.json()["purchase_enabled"])
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["invoice_id"], "wl-invoice-1")
+        self.assertEqual(response.json()["price_rub"], 69)
+        self.assertEqual(
+            create.await_args.kwargs["return_url"],
+            f"bymevpn://whitelist-payment?order_id={response.json()['order_id']}",
+        )
+
+    def test_whitelist_checkout_requires_an_active_subscription(self):
+        with (
+            patch("database.is_account_tombstoned", new=AsyncMock(return_value=False)),
+            patch("database.has_active_subscription", new=AsyncMock(return_value=False)),
+            patch("whitelist_packages.create_checkout_invoice", new=AsyncMock()) as create,
+        ):
+            response = self.client.post(
+                "/api/v1/mobile/v2/whitelist/payment/create",
+                json={"package_gb": 10, "request_id": "legacy_wl_req_123", "provider": "yookassa"},
+            )
+        self.assertEqual(response.status_code, 403)
+        create.assert_not_awaited()
 
     def test_invoice_check_is_owner_scoped(self):
         fake_create = AsyncMock(return_value={"id": "yk-owner-1", "url": "https://pay.invalid/owner"})
@@ -178,7 +255,7 @@ class LegacyMobileV2HttpTests(unittest.TestCase):
         self.assertTrue(check.json()["is_active"])
 
     def test_yookassa_early_webhook_binds_order_before_provider_response(self):
-        async def provider_create(config, plan, user_id, description, order_hash):
+        async def provider_create(config, plan, user_id, description, order_hash, *, return_url):
             payment = {"id": "yk-early", "status": "succeeded",
                        "amount": {"value": "119.00", "currency": "RUB"},
                        "metadata": {"mobile_v2": "1", "mobile_order": order_hash,
@@ -198,7 +275,7 @@ class LegacyMobileV2HttpTests(unittest.TestCase):
         self.assertTrue(check.json()["is_active"])
 
     def test_yookassa_webhook_during_pending_insert_cleans_stale_pending_row(self):
-        async def provider_create(config, plan, user_id, description, order_hash):
+        async def provider_create(config, plan, user_id, description, order_hash, *, return_url):
             payment = {"id": "yk-racing", "status": "succeeded",
                        "amount": {"value": "119.00", "currency": "RUB"},
                        "metadata": {"mobile_v2": "1", "mobile_order": order_hash,
