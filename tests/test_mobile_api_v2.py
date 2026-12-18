@@ -297,7 +297,7 @@ class TestMobileApiV2(unittest.TestCase):
 
     def test_crypto_create_uses_same_server_catalog_terms(self):
         reservation = {
-            "plan_code": "6m", "provider": "crypto", "devices": 10,
+            "plan_code": "6m", "provider": "yookassa", "devices": 10,
             "payment_id": None, "confirmation_url": None, "generation": 0,
             "creation_state": "ready",
         }
@@ -435,7 +435,7 @@ class TestMobileApiV2(unittest.TestCase):
             )
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["payment_url"], order["payment_url"])
-        self.assertEqual(response.json()["provider"], "cryptobot")
+        self.assertEqual(response.json()["provider"], "yookassa")
         self.assertEqual(response.json()["price_rub"], 69)
         self.assertEqual(create_order.await_args.args[:4], (None, 987654321, 20, "cryptobot"))
 
