@@ -37,7 +37,8 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
                     self.assertIn("<b>Выберите срок подписки</b>", text)
                     self.assertIn("Дольше срок — ниже цена за месяц.", text)
                     self.assertIn(f"До {devices} устройств · безлимитный трафик.", text)
-                    self.assertIn("Пакеты «Белые списки»", text)
+                    self.assertIn("Белые списки доступны отдельно, со своим лимитом.", text)
+                    self.assertIn("Обычный VPN остаётся безлимитным.", text)
                     self.assertNotIn("условия автопродления", text.lower())
                     self.assertNotIn("Полная сумма указана", text)
 

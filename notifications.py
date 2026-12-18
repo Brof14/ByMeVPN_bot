@@ -547,6 +547,105 @@ async def _connection_reminder_scheduler(bot: Bot) -> None:
         await asyncio.sleep(300)
 
 
+async def _whitelist_traffic_pass(bot: Bot) -> int:
+    """Send 30/15/5/0% alerts and disable only the dedicated profile at zero."""
+    from whitelist_packages import (
+        get_fulfilled_orders_for_monitor,
+        claim_traffic_notification,
+        finish_traffic_notification,
+    )
+    from xui_client import get_xui_client_traffic_by_email, update_xui_client_settings
+
+    delivered = 0
+    for order in await get_fulfilled_orders_for_monitor(limit=500):
+        email = str(order.get("panel_email") or "")
+        user_id = int(order.get("user_id") or 0)
+        renewal_gb = int(order.get("package_gb") or 0)
+        if not email or user_id <= 0 or renewal_gb not in {10, 20, 50, 100}:
+            continue
+        try:
+            traffic = await get_xui_client_traffic_by_email(email)
+            if not traffic:
+                continue
+            quota_gb = max(0, int(traffic.get("limit_gb") or 0))
+            if quota_gb <= 0:
+                continue
+            total_bytes = quota_gb * (1024 ** 3)
+            used_bytes = max(0, int(traffic.get("used_bytes") or 0))
+            remaining_bytes = max(0, total_bytes - used_bytes)
+            remaining_percent = (remaining_bytes / total_bytes) * 100
+            remaining_gb = remaining_bytes / (1024 ** 3)
+
+            # Do not collapse crossed thresholds into one warning: a user
+            # who is first seen at 4% must still receive 30%, 15%, and 5%.
+            for threshold in (30, 15, 5, 0):
+                reached = remaining_bytes <= 0 if threshold == 0 else remaining_percent <= threshold
+                if not reached:
+                    continue
+                if not await claim_traffic_notification(email, quota_gb, threshold):
+                    continue
+
+                if threshold == 0:
+                    # The data cap is already enforced by the dedicated
+                    # profile. Explicitly disable that profile too; never
+                    # touch the regular unlimited VPN account.
+                    disabled = await update_xui_client_settings(email, enable=False)
+                    if not disabled:
+                        await finish_traffic_notification(email, quota_gb, threshold, "failed")
+                        logger.error("Could not disable exhausted white-list profile %s", email)
+                        continue
+                    verified = await get_xui_client_traffic_by_email(email)
+                    if not verified or bool(verified.get("enable")):
+                        await finish_traffic_notification(email, quota_gb, threshold, "failed")
+                        logger.error("White-list profile disable readback failed for %s", email)
+                        continue
+                    message = (
+                        "<b>Пакет белых списков исчерпан</b>\n"
+                        "<blockquote>Белые списки отключены. Обычный VPN продолжает работать без ограничений.</blockquote>"
+                    )
+                else:
+                    message = (
+                        f"<b>Белые списки · осталось {threshold}%</b>\n"
+                        f"<blockquote>{remaining_gb:.2f} ГБ из {quota_gb} ГБ</blockquote>\n"
+                        "Обычный VPN остаётся безлимитным."
+                    )
+
+                markup = InlineKeyboardMarkup(inline_keyboard=[[
+                    InlineKeyboardButton(
+                        text=f"Продлить пакет · +{renewal_gb} ГБ",
+                        callback_data=f"whitelist_buy:{renewal_gb}",
+                        style="primary",
+                    )
+                ]])
+                try:
+                    await bot.send_message(user_id, message, parse_mode="HTML", reply_markup=markup)
+                except Exception:
+                    logger.warning(
+                        "White-list traffic notification failed for profile %s at %s%%",
+                        email, threshold, exc_info=True,
+                    )
+                    await finish_traffic_notification(email, quota_gb, threshold, "failed")
+                    continue
+                await finish_traffic_notification(email, quota_gb, threshold, "sent")
+                delivered += 1
+        except Exception:
+            logger.warning("White-list traffic monitoring failed for profile %s", email, exc_info=True)
+    return delivered
+
+async def _whitelist_traffic_scheduler(bot: Bot) -> None:
+    """Recheck dedicated white-list profiles every five minutes."""
+    while True:
+        try:
+            delivered = await _whitelist_traffic_pass(bot)
+            if delivered:
+                logger.info("White-list quota notifications delivered: %s", delivered)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("White-list traffic notification pass failed")
+        await asyncio.sleep(300)
+
+
 async def _expiry_notification_scheduler(bot: Bot) -> None:
     """Anchor every delivery to 10:00 MSK without accumulation of runtime drift.
 
@@ -601,6 +700,12 @@ async def start_notification_scheduler(bot: Bot) -> None:
     spawn_supervised(
         "connection_reminder_scheduler",
         lambda: _connection_reminder_scheduler(bot),
+        bot,
+    )
+
+    spawn_supervised(
+        "whitelist_traffic_scheduler",
+        lambda: _whitelist_traffic_scheduler(bot),
         bot,
     )
 

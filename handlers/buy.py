@@ -112,7 +112,7 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
         "<b>Выберите срок подписки</b>\n"
         "Дольше срок — ниже цена за месяц.\n"
         f"До {validate_device_limit(devices)} устройств · безлимитный трафик.\n"
-        "Пакеты «Белые списки» — дополнительный трафик для мобильного интернета. Остаток переносится.\n\n"
+        "Белые списки доступны отдельно, со своим лимитом. Обычный VPN остаётся безлимитным.\n\n"
         "Оплачивая заказ, вы принимаете "
         "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a> и "
         "<a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a>."
@@ -2309,8 +2309,9 @@ async def _show_whitelist_gate(bot: Bot, callback: CallbackQuery) -> None:
     await send_with_photo(
         bot, callback,
         "<b>Белые списки</b>\n"
-        "Пакеты трафика для мобильного интернета при ограничениях.\n"
-        "Покупка — при активной подписке ByMeVPN.",
+        "Отдельный профиль для доступа к разрешённым сервисам при ограничениях мобильного интернета.\n"
+        "<blockquote>Лимит действует только на белые списки. Обычный VPN остаётся безлимитным.</blockquote>\n"
+        "Для покупки нужна активная подписка ByMeVPN.",
         InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(
                 text="Тарифы и цены", callback_data="buy_vpn",
@@ -2361,10 +2362,10 @@ async def _show_whitelist_invoice(
         provider_icon = None
 
     text = (
-        f"<b>Белые списки · {int(order['package_gb'])} ГБ</b>\n"
+        f"<b>Белые списки · +{int(order['package_gb'])} ГБ</b>\n"
         f"<blockquote>К оплате: {amount_label}\n"
-        "Отдельный профиль · остаток переносится до полного расходования</blockquote>\n"
-        "После оплаты профиль активируется автоматически."
+        "Пакет добавится к текущему профилю. Обычный VPN остаётся безлимитным.</blockquote>\n"
+        "После оплаты профиль обновится автоматически."
     )
     await send_with_photo(
         bot, callback, text,
@@ -2390,10 +2391,10 @@ async def cb_whitelist_view(callback: CallbackQuery, bot: Bot):
     )
     text = (
         "<b>Белые списки</b>\n"
-        "Пакеты трафика для мобильного интернета при ограничениях.\n"
-        "<blockquote>Остаток не сгорает и переносится на следующие месяцы.</blockquote>\n"
+        "Доступ к разрешённым сервисам при ограничениях мобильного интернета.\n"
+        "<blockquote>Отдельный лимит. Обычный VPN остаётся безлимитным.</blockquote>\n"
         f"{packages}\n\n"
-        "Покупка — при активной подписке ByMeVPN."
+        "Покупка доступна при активной подписке ByMeVPN."
     )
     await send_with_photo(bot, callback, text, whitelist_plans_kb(), photo=PLANS)
 
@@ -2430,10 +2431,9 @@ async def cb_whitelist_buy(callback: CallbackQuery, bot: Bot):
         return
 
     text = (
-        f"<b>Белые списки · {gb} ГБ</b>\n"
-        f"<blockquote>{price} ₽ · отдельный профиль\n"
-        "Пакетный трафик переносится и не сгорает до полного расходования.</blockquote>\n"
-        "Выберите способ оплаты — счёт откроется сразу."
+        f"<b>Белые списки · +{gb} ГБ</b>\n"
+        f"<blockquote>{price} ₽ · к текущему лимиту. Обычный VPN не затрагивается.</blockquote>\n"
+        "Выберите способ оплаты."
     )
     from app_links import build_whitelist_checkout_url
     providers = (
@@ -2760,8 +2760,8 @@ async def cb_whitelist_status(callback: CallbackQuery, bot: Bot):
     elif order["status"] == "fulfilled":
         gb = int(order["package_gb"])
         text = (
-            f"<b>Белые списки · {gb} ГБ активированы</b>\n"
-            "<blockquote>Пакет доступен отдельным профилем. Остаток переносится до полного расходования.</blockquote>"
+            f"<b>Белые списки · +{gb} ГБ добавлены</b>\n"
+            "<blockquote>Лимит обновлён. Обычный VPN остаётся безлимитным.</blockquote>"
         )
         rows = []
         url = str(order.get("subscription_url") or "")
@@ -2775,8 +2775,8 @@ async def cb_whitelist_status(callback: CallbackQuery, bot: Bot):
     else:
         gb = int(order["package_gb"])
         text = (
-            f"<b>Белые списки · {gb} ГБ</b>\n"
-            "<blockquote>После подтверждения оплаты профиль активируется автоматически. Повторно оплачивать не нужно.</blockquote>"
+            f"<b>Белые списки · +{gb} ГБ</b>\n"
+            "<blockquote>После подтверждения оплаты лимит добавится к текущему профилю.</blockquote>"
         )
         rows = []
         url = str(order.get("payment_url") or "")

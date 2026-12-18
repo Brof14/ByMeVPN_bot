@@ -503,3 +503,109 @@ class TestDeleteXuiUser(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestXuiTrafficQuotaUnits(unittest.IsolatedAsyncioTestCase):
+    async def test_client_update_translates_whole_gb_to_panel_bytes(self):
+        import uuid
+
+        email = "wl_123_profile"
+        client_uuid = str(uuid.uuid4())
+        stored = {
+            "email": email,
+            "id": 42,
+            "uuid": client_uuid,
+            "subId": "profile-sub-id",
+            "totalGB": 10 * (1024 ** 3),
+            "allowedIPs": [],
+            "enable": True,
+        }
+        calls = []
+
+        class Response:
+            def raise_for_status(self):
+                return None
+            def json(self):
+                return {"success": True, "obj": {"client": dict(stored)}}
+
+        class ClientApi:
+            def _url(self, path):
+                return "https://panel.invalid/" + path
+            async def _get(self, url, headers):
+                calls.append(("GET", url))
+                return Response()
+            async def _post(self, url, headers, payload):
+                calls.append(("POST", url, dict(payload)))
+                stored.update(payload)
+                return Response()
+
+        api = SimpleNamespace(client=ClientApi())
+
+        async def passthrough(func, *args, **kwargs):
+            return await func(*args, **kwargs)
+
+        with (
+            patch("xui_client._get_api", new=AsyncMock(return_value=api)),
+            patch("xui_client._api_call_with_retry", new=passthrough),
+        ):
+            self.assertTrue(
+                await xui_client.update_xui_client_settings(email, total_gb=20, enable=True)
+            )
+
+        update = next(item[2] for item in calls if item[0] == "POST")
+        self.assertEqual(update["totalGB"], 20 * (1024 ** 3))
+        self.assertEqual(stored["totalGB"], 20 * (1024 ** 3))
+
+    async def test_new_white_list_profile_is_created_with_byte_quota(self):
+        import uuid
+        import hashlib
+
+        user_id, payment_id, package_gb = 123, "white-list-payment-123", 10
+        email = "wl_123_" + hashlib.sha256(payment_id.encode()).hexdigest()[:16]
+        client_uuid = str(uuid.uuid5(uuid.NAMESPACE_URL, f"bymevpn:whitelist:{payment_id}"))
+        sub_id = hashlib.sha256(f"bymevpn-sub:{payment_id}".encode()).hexdigest()[:16]
+        added = []
+        reads = [
+            ValueError("record not found"),
+            SimpleNamespace(
+                uuid=client_uuid, sub_id=sub_id, total_gb=package_gb * (1024 ** 3),
+                enable=True,
+            ),
+        ]
+
+        class ClientModel:
+            def __init__(self, **kwargs):
+                self.__dict__.update(kwargs)
+
+        class ClientApi:
+            async def get_by_email(self, requested_email):
+                value = reads.pop(0)
+                if isinstance(value, Exception):
+                    raise value
+                return value
+            async def add(self, inbound_id, clients):
+                added.append((inbound_id, clients))
+
+        inbound = SimpleNamespace(client_stats=[])
+        api = SimpleNamespace(
+            inbound=SimpleNamespace(get_by_id=AsyncMock(return_value=inbound)),
+            client=ClientApi(),
+        )
+
+        async def passthrough(func, *args, **kwargs):
+            return await func(*args, **kwargs)
+
+        with (
+            patch("xui_client._get_api", new=AsyncMock(return_value=api)),
+            patch("xui_client._api_call_with_retry", new=passthrough),
+            patch("xui_client.Client", ClientModel),
+            patch("xui_client.XUI_WHITELIST_INBOUND_ID", 117),
+            patch("xui_client.build_public_sub_url", return_value="https://sub.example/sub/profile"),
+            patch("whitelist_packages.get_latest_fulfilled_order_for_user", new=AsyncMock(return_value=None)),
+        ):
+            package = await xui_client.create_xui_data_package(user_id, payment_id, package_gb)
+
+        self.assertIsNotNone(package)
+        client = added[0][1][0]
+        self.assertEqual(client.total_gb, package_gb * (1024 ** 3))
+        self.assertEqual(package["data_limit_gb"], package_gb)

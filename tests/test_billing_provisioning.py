@@ -438,7 +438,7 @@ class TestBillingProvisioning(unittest.IsolatedAsyncioTestCase):
         page = render_connection_choice_page(subscription)
         for platform in ("android", "ios", "windows", "linux", "macos"):
             self.assertIn(platform, page)
-        self.assertIn("v2rayNG", page)
+        self.assertIn("v2rayTun", page)
         self.assertIn("Happ", page)
 
     # ------------------------------------------------------------------------

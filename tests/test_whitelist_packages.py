@@ -98,6 +98,93 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         await database.close_db()
         database.DB_FILE = self.old_db_file
 
+    async def test_current_profile_quota_accumulates_paid_topups(self):
+        email = "wl_777_current_profile"
+        subscription = "https://sub.example/sub/current-profile"
+        self.assertTrue(await whitelist_packages.create_order("wl_topup_1", 777, 10, 39))
+        self.assertTrue(await whitelist_packages.mark_fulfilled("wl_topup_1", email, subscription))
+        self.assertTrue(await whitelist_packages.create_order("wl_topup_2", 777, 20, 69))
+        self.assertTrue(await whitelist_packages.mark_fulfilled("wl_topup_2", email, subscription))
+
+        self.assertEqual(await whitelist_packages.get_fulfilled_package_quota_for_profile(email), 30)
+        latest = await whitelist_packages.get_latest_fulfilled_order_for_user(777)
+        self.assertEqual(latest["payment_id"], "wl_topup_2")
+        monitored = await whitelist_packages.get_fulfilled_orders_for_monitor()
+        self.assertEqual(len(monitored), 1)
+        self.assertEqual(monitored[0]["panel_email"], email)
+        self.assertEqual(monitored[0]["package_gb"], 20)
+
+    async def test_traffic_notification_threshold_is_persisted_once_per_quota(self):
+        email = "wl_777_current_profile"
+        self.assertTrue(await whitelist_packages.claim_traffic_notification(email, 20, 30))
+        await whitelist_packages.finish_traffic_notification(email, 20, 30, "sent")
+        self.assertFalse(await whitelist_packages.claim_traffic_notification(email, 20, 30))
+        self.assertTrue(await whitelist_packages.claim_traffic_notification(email, 30, 30))
+
+    async def test_quota_monitor_sends_a_renewal_action_once_for_the_current_package(self):
+        import notifications
+
+        email = "wl_777_monitor_profile"
+        subscription = "https://sub.example/sub/monitor-profile"
+        await whitelist_packages.create_order("wl_monitor_order", 777, 10, 39)
+        await whitelist_packages.mark_fulfilled("wl_monitor_order", email, subscription)
+        bot = SimpleNamespace(send_message=AsyncMock())
+        traffic = {
+            "limit_gb": 10,
+            "used_bytes": 8 * (1024 ** 3),
+            "enable": True,
+        }
+        with patch("xui_client.get_xui_client_traffic_by_email", new=AsyncMock(return_value=traffic)):
+            self.assertEqual(await notifications._whitelist_traffic_pass(bot), 1)
+            self.assertEqual(await notifications._whitelist_traffic_pass(bot), 0)
+
+        self.assertEqual(bot.send_message.await_count, 1)
+        self.assertIn("30%", bot.send_message.await_args.args[1])
+        markup = bot.send_message.await_args.kwargs["reply_markup"]
+        self.assertIn("whitelist_buy:10", _button_callbacks(markup))
+
+    async def test_crossed_thresholds_are_sent_and_only_allowlist_is_disabled_at_zero(self):
+        import notifications
+
+        email = "wl_777_exhausted_profile"
+        subscription = "https://sub.example/sub/exhausted-profile"
+        await whitelist_packages.create_order("wl_exhausted_order", 777, 10, 39)
+        await whitelist_packages.mark_fulfilled("wl_exhausted_order", email, subscription)
+        bot = SimpleNamespace(send_message=AsyncMock())
+        traffic = {
+            "limit_gb": 10,
+            "used_bytes": 10 * (1024 ** 3),
+            "enable": True,
+        }
+
+        async def panel_read(_email):
+            return {**traffic}
+
+        async def panel_update(_email, *, enable=None):
+            traffic["enable"] = bool(enable)
+            return True
+
+        with (
+            patch("xui_client.get_xui_client_traffic_by_email", new=AsyncMock(side_effect=panel_read)),
+            patch("xui_client.update_xui_client_settings", new=AsyncMock(side_effect=panel_update)) as disable,
+        ):
+            self.assertEqual(await notifications._whitelist_traffic_pass(bot), 4)
+            self.assertEqual(await notifications._whitelist_traffic_pass(bot), 0)
+
+        self.assertEqual(bot.send_message.await_count, 4)
+        self.assertEqual(disable.await_count, 1)
+        disable.assert_awaited_once_with(email, enable=False)
+        self.assertFalse(traffic["enable"])
+        self.assertEqual(
+            [bot.send_message.await_args_list[i].args[1].splitlines()[0] for i in range(4)],
+            [
+                "<b>Белые списки · осталось 30%</b>",
+                "<b>Белые списки · осталось 15%</b>",
+                "<b>Белые списки · осталось 5%</b>",
+                "<b>Пакет белых списков исчерпан</b>",
+            ],
+        )
+
     async def test_view_is_available_to_everyone_and_purchase_is_gated_by_active_subscription(self):
         from handlers.buy import cb_whitelist_view
 
@@ -113,7 +200,7 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("39 ₽", text)
         self.assertIn("100 ГБ", text)
         self.assertIn("249 ₽", text)
-        self.assertIn("Покупка — при активной подписке ByMeVPN.", text)
+        self.assertIn("Покупка доступна при активной подписке ByMeVPN.", text)
         self.assertIn("whitelist_buy:100", _button_callbacks(send.await_args.args[3]))
 
     async def test_buy_requires_active_subscription_and_never_starts_invoice(self):
@@ -129,7 +216,7 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         ):
             await cb_whitelist_buy(callback, object())
         create.assert_not_awaited()
-        self.assertIn("Покупка — при активной подписке ByMeVPN", send.await_args.args[2])
+        self.assertIn("Для покупки нужна активная подписка ByMeVPN.", send.await_args.args[2])
 
     async def test_package_selection_offers_three_payment_providers_without_creating_invoice(self):
         from handlers.buy import cb_whitelist_buy
@@ -150,8 +237,8 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         yookassa.assert_not_awaited()
         crypto.assert_not_awaited()
         text = send.await_args.args[2]
-        self.assertIn("Белые списки · 10 ГБ", text)
-        self.assertIn("счёт откроется сразу", text)
+        self.assertIn("Белые списки · +10 ГБ", text)
+        self.assertIn("Выберите способ оплаты.", text)
         markup = send.await_args.args[3]
         buttons = [button for row in markup.inline_keyboard for button in row]
         self.assertEqual(
@@ -327,7 +414,7 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
             patch("handlers.buy.send_with_photo", new=AsyncMock()) as send,
         ):
             await cb_whitelist_status(callback, object())
-        self.assertIn("активированы", send.await_args.args[2])
+        self.assertIn("+50 ГБ добавлены", send.await_args.args[2])
         markup = send.await_args.args[3]
         self.assertIn("https://sub.example/sub/wl_777_abc", _button_urls(markup))
         self.assertNotIn("whitelist_buy:50", _button_callbacks(markup))
@@ -395,8 +482,8 @@ class WhitelistLedgerAndFulfillmentTests(unittest.IsolatedAsyncioTestCase):
         self.bot.send_message.assert_awaited_once()
         args, kwargs = self.bot.send_message.await_args
         self.assertEqual(args[0], 777)
-        self.assertIn("10 ГБ активированы", args[1])
-        self.assertEqual(args[1].count("Белые списки · 10 ГБ активированы"), 1)
+        self.assertIn("+10 ГБ добавлены", args[1])
+        self.assertEqual(args[1].count("Белые списки · +10 ГБ добавлены"), 1)
         self.assertNotIn("vless://", args[1])
         self.assertIn("https://sub.example/sub/wl_777_abc", _button_urls(kwargs["reply_markup"]))
 

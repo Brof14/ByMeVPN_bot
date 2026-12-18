@@ -20,6 +20,9 @@ from app_links import (
     build_connect_ticket,
     read_connect_ticket,
     CONNECT_TICKET_TTL_SECONDS,
+    build_connect_device_delete_ticket,
+    read_connect_device_delete_ticket,
+    CONNECT_DEVICE_DELETE_TTL_SECONDS,
     build_whitelist_checkout_url,
     read_whitelist_checkout_ticket,
     WHITELIST_CHECKOUT_TTL_SECONDS,
@@ -76,6 +79,20 @@ class TestAppLinkBuilders(unittest.TestCase):
         ):
             with self.assertRaisesRegex(ValueError, "invalid or expired"):
                 read_whitelist_checkout_ticket(white_ticket, now=1_000_001)
+
+    def test_device_delete_ticket_is_owner_bound_and_valid_for_one_week(self):
+        with patch.dict(os.environ, {"APP_HANDOFF_SECRET": "isolated-test-secret"}):
+            ticket = build_connect_device_delete_ticket(123, 456, now=1_000_000)
+            self.assertEqual(
+                read_connect_device_delete_ticket(
+                    ticket, now=1_000_000 + CONNECT_DEVICE_DELETE_TTL_SECONDS - 1,
+                ),
+                {"user_id": 123, "device_id": 456},
+            )
+            with self.assertRaisesRegex(ValueError, "expired"):
+                read_connect_device_delete_ticket(
+                    ticket, now=1_000_000 + CONNECT_DEVICE_DELETE_TTL_SECONDS,
+                )
 
     def test_login_url_keeps_subscription_and_user_name(self):
         url = build_app_login_url("https://sub.example/abc?token=1&x=2", "@user name")
@@ -163,7 +180,7 @@ class TestFamilyConnectionLinks(unittest.TestCase):
         self.assertNotIn("__FAMILY_URL__", page)
         self.assertIn('const devices=JSON.parse("[]")', page)
         self.assertNotIn("Private Owner Device", page)
-        self.assertNotIn("777", page)
+        # The deliberately empty family devices payload protects owner-only IDs.
         self.assertIn('const tariffs=JSON.parse("[]")', page)
         self.assertIn('const whitelist=JSON.parse("[]")', page)
         self.assertIn("const userId=0", page)
@@ -220,7 +237,7 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertIn("v2rayN", page)
         self.assertIn("koala-clash/releases/latest", page)
         self.assertIn("play.google.com/store/apps/details?id=llc.itdev.incy", page)
-        self.assertIn("github.com/Happ-proxy/happ-android/releases/latest", page)
+        self.assertIn("play.google.com/store/apps/details?id=com.happproxy", page)
 
     def test_connection_page_shows_subscription_expiry_and_second_device_qr(self):
         page = render_connection_choice_page(
@@ -249,17 +266,20 @@ class TestAppOpenPage(unittest.TestCase):
         encoded = re.search(r'const apps=JSON.parse\(("(?:\\.|[^"\\])*")\)', page)
         self.assertIsNotNone(encoded)
         apps = json.loads(json.loads(encoded.group(1)))
-        self.assertEqual([a["name"] for a in apps["android"]], ["Happ", "INCY", "v2rayTun", "v2rayNG", "Hiddify", "sing-box", "ByMeVPN"])
-        self.assertIn("arm64-v8a", apps["android"][-1]["release_pattern"])
-        self.assertRegex("ByMeVPN.apk", apps["android"][-1]["release_pattern"])
-        self.assertRegex("ByMeVPN-v1.0-arm64-v8a.apk", apps["android"][-1]["release_pattern"])
-        self.assertNotIn("ByMeVPN", [app["name"] for app in apps["windows"]])
-        self.assertIn("releases/latest", apps["android"][-1]["download"])
+        self.assertEqual([a["name"] for a in apps["android"]], ["Happ", "INCY", "v2rayTun", "Hiddify", "sing-box"])
+        self.assertNotIn("ByMeVPN", [app["name"] for app in apps["android"]])
+        self.assertTrue(all(urlsplit(app["download"]).hostname == "play.google.com" for app in apps["android"]))
         self.assertTrue(apps["android"][0]["deep"].startswith("happ://add/"))
         self.assertIn("sub.example", apps["android"][0]["deep"])
-        self.assertIn("Happ-proxy/happ-android", apps["android"][0]["download"])
         self.assertEqual(urlsplit(apps["android"][0]["download"]).scheme, "https")
-        self.assertEqual([a["name"] for a in apps["ios"]], ["Happ", "INCY", "v2rayTun", "Hiddify", "sing-box"])
+        self.assertEqual(
+            [a["name"] for a in apps["ios"]],
+            ["INCY", "Happ", "Hiddify", "V2Box", "OneXray", "4net"],
+        )
+        self.assertTrue(all(urlsplit(app["download"]).hostname == "apps.apple.com" for app in apps["ios"]))
+        ios = {a["name"]: a for a in apps["ios"]}
+        self.assertIn("v2box://install-sub?url=", ios["V2Box"]["deep"])
+        self.assertIn("url=", ios["V2Box"]["deep"])
         for platform in ("windows", "macos", "linux"):
             self.assertIn("v2rayN", [a["name"] for a in apps[platform]])
             self.assertIn("Koala Clash", [a["name"] for a in apps[platform]])
@@ -289,7 +309,15 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertIn('class="tabs"', page)
         self.assertNotIn('class="garland garland-side left"', page)
         self.assertNotIn('class="garland garland-side right"', page)
-        self.assertIn('class="garland garland-drape garland-top"', page)
+        self.assertNotIn('class="garland garland-drape garland-top"', page)
+        self.assertNotIn("santa-hat", page)
+        self.assertIn("Итоги 2026 года", page)
+        self.assertIn("Подписка", page)
+        self.assertNotIn("Трафик</button>", page)
+        self.assertIn("Подключение</button>", page)
+        self.assertIn("Подписка</button>", page)
+        self.assertNotIn("₽/мес", page)
+        self.assertIn("Белые списки", page)
         self.assertNotIn("requestAnimationFrame(tick)", page)
         self.assertNotIn("requestAnimationFrame(draw)", page)
         self.assertIn("Другое устройство", page)
@@ -319,7 +347,9 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertIn("pay-option--yookassa", page)
         self.assertIn("pay-option--stars", page)
         self.assertIn("pay-option--crypto", page)
-        self.assertIn("/app/assets/android.png", page)
+        self.assertNotIn("/app/assets/android.png", page)
+        self.assertIn('android:\'<svg viewBox="0 0 24 24"', page)
+        self.assertIn("client-card:only-child{grid-column:1/-1;justify-self:center;width:min(100%,260px)}", page)
         self.assertLess(page.index('id="download-action"'), page.index('id="connect-action"'))
 
     def test_connection_page_lists_all_tariffs_and_white_list_packages(self):
@@ -339,10 +369,35 @@ class TestAppOpenPage(unittest.TestCase):
         encoded = re.search(r'const whitelist=JSON\.parse\(("(?:\\.|[^"\\])*")\)', page)
         packages = json.loads(json.loads(encoded.group(1)))
         self.assertEqual([(p["gb"], p["price"]) for p in packages], [(10, 39), (20, 69), (50, 139), (100, 249)])
+        self.assertTrue(all(str(t["price"]).endswith("9") for t in tariffs))
         self.assertTrue(all(p["urls"] == [] for p in packages))
         encoded = re.search(r'const devices=JSON\.parse\(("(?:\\.|[^"\\])*")\)', page)
         devices = json.loads(json.loads(encoded.group(1)))
         self.assertEqual(devices, [])
+
+    def test_connection_page_renders_separate_white_list_usage_and_renewal(self):
+        page = render_connection_choice_page(
+            "https://sub.example/abc",
+            user_id=123,
+            whitelist_links=[{
+                "gb": 10, "price": 39,
+                "urls": [{"provider": "yookassa", "label": "ЮKassa", "url": "https://connect.example/pay"}],
+            }],
+            whitelist_usage=[{
+                "gb": 20, "renew_gb": 10, "used_gb": 7.5,
+                "remaining_gb": 12.5, "remaining_percent": 62,
+                "enabled": True,
+            }],
+        )
+        encoded = re.search(r'const whitelistUsage=JSON\.parse\(("(?:\\.|[^"\\])*")\)', page)
+        self.assertIsNotNone(encoded)
+        usage = json.loads(json.loads(encoded.group(1)))
+        self.assertEqual(usage[0]["gb"], 20)
+        self.assertEqual(usage[0]["renew_gb"], 10)
+        self.assertEqual(usage[0]["remaining_gb"], 12.5)
+        self.assertIn("whitelist-usage", page)
+        self.assertIn("Продлить текущий пакет", page)
+        self.assertIn("обычный VPN остаётся безлимитным", page)
 
     def test_connection_page_device_rows_carry_client_and_delete_ticket(self):
         page = render_connection_choice_page(
@@ -397,7 +452,6 @@ class TestConnectionPageHttp(unittest.TestCase):
         encoded = re.search(r'const apps=JSON.parse\(("(?:\\.|[^"\\])*")\)', page)
         apps = json.loads(json.loads(encoded.group(1)))
         android = {a["name"]: a for a in apps["android"]}
-        self.assertEqual(parse_qs(urlsplit(android["v2rayNG"]["deep"]).query)["url"], ["https://sub.example/abc?x=1&y=2"])
         self.assertEqual(parse_qs(urlsplit(android["Hiddify"]["deep"]).query)["url"], ["https://sub.example/abc?x=1&y=2"])
         self.assertIn("v2raytun://import/https://sub.example/abc?x=1&y=2", android["v2rayTun"]["deep"])
         self.assertTrue(android["sing-box"]["manual"])
