@@ -40,7 +40,9 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         )
         intro = _tariff_intro(10, renewal=True)
         self.assertIn("<b>Выберите срок подписки</b>", intro)
-        self.assertIn("Дольше срок — ниже цена за месяц.", intro)
+        self.assertIn("Чем дольше срок, тем ниже цена за месяц.", intro)
+        self.assertIn("⚡ Обычный VPN — безлимитный трафик", intro)
+        self.assertIn("<blockquote>", intro)
         self.assertNotIn("3+1", intro)
         self.assertEqual(len(kb.inline_keyboard), 6)
 
@@ -52,11 +54,11 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
             "checkout_autorenew_disclosed": True, "autorenew_enabled": True,
         }
         text = _checkout_confirmation_text(base)
-        self.assertIn("90 дней · безлимитный трафик", text)
+        self.assertNotIn("90 дней · безлимитный трафик", text)
         self.assertIn("до 2 устройств", text)
-        self.assertIn("безлимитный трафик", text)
+        self.assertIn("⚡ Безлимитный трафик", text)
         self.assertIn("329 ₽", text)
-        self.assertIn("90 дней", text)
+        self.assertNotIn("90 дней", text)
         self.assertIn("ЮKassa: подписка будет продлеваться автоматически — 329 ₽ раз в 3 месяца", text)
         self.assertIn("Отключить автопродление можно в любой момент в разделе «Подписка»", text)
         self.assertNotIn("Telegram Stars и CryptoBot", text)
@@ -74,7 +76,8 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         })
         self.assertIn("<b>К оплате: 230 ₽</b>", text)
         self.assertIn("Промокод: −99 ₽", text)
-        self.assertIn("затем 329 ₽ каждые 90 дней", text)
+        self.assertIn("329 ₽ раз в 3 месяца", text)
+        self.assertNotIn("каждые 90 дней", text)
 
     def test_recurring_quote_is_validated_and_legacy_terms_preserved(self):
         from webhook import _recurring_terms_for_saved_method
