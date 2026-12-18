@@ -2009,6 +2009,8 @@ async def register(req: RegisterRequest, request: Request):
                 )
             else:
                 email_identity._mail_settings("verify")
+        except HTTPException:
+            raise
         except Exception as exc:
             raise _email_action_failure(exc) from None
 
