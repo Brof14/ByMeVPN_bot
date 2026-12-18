@@ -211,7 +211,7 @@ async def cb_ad_bonus_tiers(callback: CallbackQuery, bot: Bot):
         "<b>Условия</b>\n"
         "<blockquote>Перешлите официальный пост из @ByMeVPN без изменений.\n"
         "Публикация должна оставаться в канале 30 дней.\n"
-        "Бонус начисляется после проверки канала.</blockquote>"
+        "Начислим бонус сразу после проверки канала.</blockquote>"
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Проверить канал", callback_data="ad_check_channel")],
