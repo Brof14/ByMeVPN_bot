@@ -354,7 +354,7 @@ def _send_verification_code_email(address: str, code: str) -> None:
     message["To"] = address
     message["Subject"] = "Код подтверждения — ByMeVPN"
     message.set_content(
-        f"Ваш код подтверждения ByMeVPN: {code}\\n\\n"
+        f"Ваш код подтверждения ByMeVPN: {code}\n\n"
         "Код действует 10 минут. Никому не сообщайте его. "
         "Если вы не создавали аккаунт, просто проигнорируйте письмо."
     )
