@@ -2944,8 +2944,8 @@ async def create_mobile_v2_payment(
     match = re.fullmatch(r"(1m|3m|6m|12m)_d(2|5|10)", req.plan_code)
     if not match:
         raise HTTPException(status_code=400, detail="Неизвестный тариф")
-    if req.provider not in ("yookassa", "crypto"):
-        raise HTTPException(status_code=400, detail="Этот способ оплаты недоступен в приложении")
+    if req.provider != "yookassa":
+        raise HTTPException(status_code=400, detail="В приложении доступна прямая оплата через ЮKassa")
 
     # Device count is parsed from the server-issued plan code, never from a
     # client-supplied `devices`, price, or duration field.
