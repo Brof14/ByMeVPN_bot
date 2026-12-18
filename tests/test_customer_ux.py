@@ -35,10 +35,11 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
                 with self.subTest(devices=devices, renewal=renewal):
                     text = _tariff_intro(devices, renewal=renewal)
                     self.assertIn("<b>Выберите срок подписки</b>", text)
-                    self.assertIn("Дольше срок — ниже цена за месяц.", text)
-                    self.assertIn(f"До {devices} устройств · безлимитный трафик.", text)
-                    self.assertIn("Белые списки доступны отдельно, со своим лимитом.", text)
-                    self.assertIn("Обычный VPN остаётся безлимитным.", text)
+                    self.assertIn("Чем дольше срок, тем ниже цена за месяц.", text)
+                    self.assertIn(f"📱 До {devices} устройств", text)
+                    self.assertIn("📦 Белые списки — отдельный профиль со своим лимитом ГБ", text)
+                    self.assertIn("⚡ Обычный VPN — безлимитный трафик", text)
+                    self.assertIn("<blockquote>", text)
                     self.assertNotIn("условия автопродления", text.lower())
                     self.assertNotIn("Полная сумма указана", text)
 
