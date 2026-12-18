@@ -2955,7 +2955,7 @@ async def create_mobile_v2_payment(
         provider=req.provider,
     )
     from constants import get_price_for_months
-    devices = int(re.fullmatch(r"(?:1m|3m|6m|12m)_d(2|5|10)", req.plan_code).group(1))
+    devices = int(match.group(2))
     months = {"1m": 1, "3m": 3, "6m": 6, "12m": 12}[req.plan_code.split("_", 1)[0]]
     _, days = get_price_for_months(months, devices)
     return await api_create_payment(
