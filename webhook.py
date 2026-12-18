@@ -369,6 +369,7 @@ async def connection_choice_page(request: Request, ticket: str = "", u: int = 0,
     page_devices = []
     device_limit = 0
     whitelist_links = []
+    whitelist_usage = []
     return_path = ""
     family_url = ""
     family_mode = f == 1
@@ -560,6 +561,40 @@ async def connection_choice_page(request: Request, ticket: str = "", u: int = 0,
                         })
                 except Exception:
                     logger.warning("Connection page could not prepare white-list packages", exc_info=True)
+        if resolved_user_id and not family_mode:
+            try:
+                from whitelist_packages import get_latest_fulfilled_order_for_user
+                from xui_client import get_xui_client_traffic_by_email
+                latest_package = await get_latest_fulfilled_order_for_user(resolved_user_id)
+                panel_email = str((latest_package or {}).get("panel_email") or "")
+                if panel_email:
+                    traffic = await get_xui_client_traffic_by_email(panel_email)
+                    quota_gb = int((traffic or {}).get("limit_gb") or 0)
+                    renewal_gb = int((latest_package or {}).get("package_gb") or 0)
+                    if quota_gb > 0 and renewal_gb in {10, 20, 50, 100}:
+                        used_bytes = max(0, int(traffic.get("used_bytes") or 0))
+                        total_bytes = quota_gb * (1024 ** 3)
+                        remaining_bytes = max(0, total_bytes - used_bytes)
+                        renewal_links = next(
+                            (
+                                item.get("urls", [])
+                                for item in whitelist_links
+                                if int(item.get("gb") or 0) == renewal_gb
+                            ),
+                            [],
+                        )
+                        whitelist_usage.append({
+                            "gb": quota_gb,
+                            "renew_gb": renewal_gb,
+                            "used_gb": round(used_bytes / (1024 ** 3), 3),
+                            "remaining_gb": round(remaining_bytes / (1024 ** 3), 3),
+                            "remaining_percent": round(remaining_bytes / total_bytes * 100),
+                            "enabled": bool(traffic.get("enable")),
+                            "urls": renewal_links,
+                        })
+            except Exception:
+                logger.warning("Connection page could not read white-list package usage", exc_info=True)
+
         page = render_connection_choice_page(
             payload["subscription_url"],
             payload["user_name"],
@@ -568,6 +603,7 @@ async def connection_choice_page(request: Request, ticket: str = "", u: int = 0,
             device_limit=device_limit,
             devices=page_devices,
             whitelist_links=whitelist_links,
+            whitelist_usage=whitelist_usage,
             return_path=return_path,
             family_mode=family_mode,
             inviter_name=family_inviter_name if family_mode else "",

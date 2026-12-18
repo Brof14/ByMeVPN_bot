@@ -395,6 +395,7 @@ def key_detail_kb(
             InlineKeyboardButton(text="Продлить", callback_data=f"key_renew:{key_id}"),
             InlineKeyboardButton(text="Мои устройства", callback_data=f"key_devices:{key_id}"),
         )
+        kb.row(InlineKeyboardButton(text="Белые списки", callback_data="whitelist_shop"))
         kb.row(InlineKeyboardButton(
             text="TikTok на iPhone",
             callback_data=f"key_tiktok:{key_id}",

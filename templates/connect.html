@@ -25,14 +25,14 @@ h3{font-size:14px}
 .shell{position:relative;z-index:1;width:min(100%,540px);margin:0 auto;padding:calc(26px + env(safe-area-inset-top)) 16px 30px}
 
 /* Garland: wire + real-time twinkling bulbs */
-.garland{pointer-events:none}
-.garland .wire{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.garland .wire path{fill:none;stroke:#2a4256;stroke-width:1.3;stroke-linecap:round;vector-effect:non-scaling-stroke}
-.garland-side{position:absolute;top:12px;bottom:14px;width:24px;z-index:2}
-.garland-side.left{left:-12px}
-.garland-side.right{right:-12px;transform:scaleX(-1)}
-.garland-drape{position:absolute;top:-9px;left:14px;right:14px;height:28px;z-index:2}
-.xbulb{--lit:1;position:absolute;width:10px;height:14px;margin-left:-5px;border-radius:50% 50% 46% 46%;background:radial-gradient(circle at 36% 28%,#fffdf3 0,var(--a) 30%,var(--b) 68%,var(--c) 100%);box-shadow:0 1px 2px rgba(0,0,0,.45);filter:brightness(calc(.62 + .5 * var(--lit,1)))}
+
+
+
+
+
+
+
+
 .xbulb::before{content:"";position:absolute;left:50%;top:-4px;width:4px;height:5px;margin-left:-2px;border-radius:1.5px;background:#1c2c3b}
 .xbulb::after{content:"";position:absolute;left:50%;top:50%;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%;background:radial-gradient(circle,var(--g) 0,transparent 68%);opacity:calc(.2 + .8 * var(--lit,1));z-index:-1}
 .xbulb.warm{--a:#ffe6a8;--b:#ffc05c;--c:#e2861e;--g:rgba(255,190,90,.55)}
@@ -44,7 +44,7 @@ h3{font-size:14px}
 .brand img{width:38px;height:38px;flex:none;border-radius:11px;object-fit:contain;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 .brand-name{position:relative;display:inline-block;font-weight:820;letter-spacing:-.045em;font-size:20px;line-height:1.05}
 .brand-name span{color:var(--mint)}
-.santa-hat{position:absolute;top:-15px;right:-13px;width:37px;height:29px;transform:rotate(11deg);transform-origin:18% 82%;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4));pointer-events:none}
+
 .page-title{font-size:27px;line-height:1.1;letter-spacing:-.04em;font-weight:820;margin:0 0 12px}
 .section{margin-top:14px}
 .section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:9px}
@@ -195,22 +195,21 @@ h3{font-size:14px}
 .pay-option small{display:block;margin-top:2px;color:var(--muted);font-size:11px}
 @media(min-width:520px){.shell{padding-left:22px;padding-right:22px}.hero{padding:20px}.qr-panel{grid-template-columns:132px 1fr}.qr-image{width:132px}.packages{grid-template-columns:1fr 1fr}.sheet-backdrop{align-items:center;padding:16px}.sheet{border-bottom:1px solid var(--line-strong);border-radius:22px;padding-bottom:18px}}
 @media(max-width:430px){.download-row{grid-template-columns:1fr}}
-@media(max-width:350px){.qr-panel{grid-template-columns:98px minmax(0,1fr);gap:10px}.qr-image{width:98px}.remaining{font-size:33px}.hero-headline{font-size:14px}.client-card{padding:7px 8px;gap:7px}.brand-name{font-size:18px}.santa-hat{width:34px;height:26px;top:-13px;right:-11px}.platform{padding:6px 8px;min-width:38px}.platform[aria-pressed=true]{padding-left:9px;padding-right:10px}}
-@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}.xbulb{--lit:.85}}
+@media(max-width:350px){.qr-panel{grid-template-columns:98px minmax(0,1fr);gap:10px}.qr-image{width:98px}.remaining{font-size:33px}.hero-headline{font-size:14px}.client-card{padding:7px 8px;gap:7px}.brand-name{font-size:18px}.platform{padding:6px 8px;min-width:38px}.platform[aria-pressed=true]{padding-left:9px;padding-right:10px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
-/* Winter detail: one quiet garland, contained by the subscription card. */
+
 .hero{padding-top:34px;background:#0d1b29;border:1px solid #2a4355;box-shadow:0 12px 28px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.035)}
-.garland-side,.garland-drape:not(.garland-top){display:none}
-.garland-top{position:absolute;top:0;left:22px;right:22px;height:24px;z-index:2}
-.garland-top .wire path{stroke:#496073;stroke-width:1.15}
-.garland-top .xbulb{width:7px;height:9px;margin-left:-3.5px;border-radius:48% 48% 42% 42%;filter:none;animation:bulbPulse 3.2s ease-in-out infinite}
-.garland-top .xbulb::before{top:-3px;width:3px;height:4px;margin-left:-1.5px;background:#33495a}
-.garland-top .xbulb::after{width:18px;height:18px;margin:-9px 0 0 -9px;opacity:.34}
-.garland-top .xbulb:nth-of-type(3n){animation-delay:-1.1s}
-.garland-top .xbulb:nth-of-type(3n + 1){animation-delay:-2.1s}
-@keyframes bulbPulse{0%,100%{opacity:.82}50%{opacity:1}}
-.santa-hat{left:12px;right:auto;top:-22px;width:30px;height:22px;transform:rotate(-15deg);transform-origin:20% 85%}
-.platform img{width:20px;height:20px;flex:none;object-fit:contain}
+
+
+
+
+
+
+
+50%{opacity:1}}
+
+
 .client-card:only-child{grid-column:1/-1}
 .pay-option{background:#0d1b29;border-color:#26394b;transition:border-color .16s ease,background-color .16s ease,transform .12s ease}
 .pay-option:hover{transform:translateY(-1px)}
@@ -228,8 +227,52 @@ body.family-mode #page-devices,
 body.family-mode #main-tabs,
 body.family-mode .hero-foot{display:none!important}
 body.family-mode .shell{padding-bottom:24px}
-@media(max-width:350px){.santa-hat{left:10px;right:auto;top:-20px;width:27px;height:20px}}
-@media(prefers-reduced-motion:reduce){.garland-top .xbulb{animation:none}}
+@media(max-width:350px){}
+
+
+/* Refined visual system: restrained surfaces, explicit interaction states. */
+:root{--bg:#0b1118;--surface:#141f2b;--surface2:#1b2b3a;--line:rgba(193,210,226,.14);--line-strong:rgba(193,210,226,.25);--ink:#e5eaf0;--muted:#a9b5c2;--quiet:#7f8d9b;--mint:#55a7f2;--cyan:#287ccb}
+body{background:var(--bg)}
+.panel{background:var(--surface);box-shadow:none}
+.hero{background:var(--surface);border-color:var(--line-strong);box-shadow:none}
+.brand-name span{color:#62df92}
+.primary,.open-app{background:#287ccb;color:#fff;box-shadow:none}
+.primary:hover,.open-app:hover{background:#358bd4;filter:none}
+.platform-choice{justify-content:center;gap:4px}
+.platform{flex:1 1 0}
+.platform svg{width:20px;height:20px}
+.client-ico{background:transparent}
+.client-card:only-child{grid-column:1/-1;justify-self:center;width:min(100%,260px)}
+.client-card{min-width:0}
+.client-card:only-child .client-meta{min-width:0}
+.year-report{margin-top:14px;padding:13px 15px}
+.year-report-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.year-report-head span{font-size:11px;color:var(--quiet);font-weight:600}
+.year-report p{margin-top:6px;color:var(--muted);font-size:12px;line-height:1.45}
+.whitelist-usage{margin-top:12px}
+.usage-card{padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface2)}
+.usage-head,.usage-numbers{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.usage-head strong{font-size:13px}
+.usage-head span{font-size:11px;color:var(--muted)}
+.usage-numbers{margin-top:9px;justify-content:flex-start}
+.usage-numbers strong{font-size:25px;line-height:1;font-weight:650;letter-spacing:-.04em}
+.usage-numbers span{font-size:12px;color:var(--muted)}
+.usage-foot{margin-top:7px;color:var(--quiet);font-size:11px}
+.client-card,.package,.period,.device-row,.secondary,.icon-btn,.tabs button{transition:transform .18s cubic-bezier(.22,1,.36,1),border-color .18s ease,background-color .18s ease,color .18s ease}
+.client-card:hover,.package:hover,.period:hover{transform:translateY(-2px);border-color:var(--line-strong)}
+.client-card:active,.package:active,.period:active,.secondary:active{transform:scale(.98)}
+.primary,.open-app{transition:transform .18s cubic-bezier(.22,1,.36,1),background-color .18s ease}
+.primary:active,.open-app:active{transform:scale(.985)}
+.page.active{animation:pageEnter .4s cubic-bezier(.22,1,.36,1)}
+@keyframes pageEnter{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes heroEnter{0%{opacity:0;transform:translateY(18px) scale(.985)}100%{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes surfaceEnter{0%{opacity:0;transform:translateY(12px) scale(.99)}100%{opacity:1;transform:translateY(0) scale(1)}}
+.page.active .hero{animation:heroEnter .54s cubic-bezier(.22,1,.36,1) both}
+.page.active .year-report,.page.active #share-panel,.page.active .apps{animation:surfaceEnter .46s cubic-bezier(.22,1,.36,1) both}
+.page.active #share-panel{animation-delay:.06s}
+.page.active .apps{animation-delay:.12s}
+.sheet{animation:sheetIn .24s cubic-bezier(.22,1,.36,1)}
+@media(prefers-reduced-motion:reduce){.page.active,.sheet,.hero,.year-report,.share,.apps{animation:none!important}*,*::before,*::after{transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
@@ -239,15 +282,7 @@ body.family-mode .shell{padding-bottom:24px}
     <img src="/app/assets/bymevpn-logo.png?v=20261217" alt="ByMeVPN" width="38" height="38" fetchpriority="high">
     <div class="brand-name">
       ByMe<span>VPN</span>
-      <svg class="santa-hat" viewBox="0 0 64 48" aria-hidden="true">
-        <defs><linearGradient id="hatRed" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff6666"/><stop offset="1" stop-color="#bd1e2c"/></linearGradient><linearGradient id="hatFur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d7e9f7"/></linearGradient></defs>
-        <path d="M9 34 C13 17 27 6 45 6 C52 6 58 9 57 14 C53 12 49 13 46 17 C39 26 34 32 30 38 L10 38 Z" fill="url(#hatRed)"/>
-        <path d="M45 6 C52 6 58 9 57 14" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.4" stroke-linecap="round"/>
-        <path d="M19 30 C25 22 33 14 42 11" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="1.5" stroke-linecap="round"/>
-        <circle cx="57" cy="15" r="6.2" fill="url(#hatFur)"/>
-        <path d="M6 33 C17 29 43 29 57 33 C61 34 61 41 56 42 C41 45 20 45 9 42 C4 41 3 35 6 33 Z" fill="url(#hatFur)"/>
-        <path d="M11 36 C22 34 44 34 55 36 M14 40 C26 42 42 42 52 40" fill="none" stroke="#c7dcec" stroke-width="1" stroke-linecap="round" opacity=".7"/>
-      </svg>
+      
     </div>
   </div>
 </header>
@@ -257,16 +292,7 @@ body.family-mode .shell{padding-bottom:24px}
 <section class="page active" id="page-subscription" aria-labelledby="subscription-title">
   <div class="hero-wrap">
     <div class="hero">
-      <div class="garland garland-drape garland-top" aria-hidden="true">
-        <svg class="wire" viewBox="0 0 100 24" preserveAspectRatio="none"><path d="M0 2 Q12 22 25 7 Q37 22 50 7 Q62 22 75 7 Q87 22 100 2"/></svg>
-        <i class="xbulb warm" style="left:7%;top:3px"></i>
-        <i class="xbulb red" style="left:21%;top:10px"></i>
-        <i class="xbulb mint" style="left:35%;top:12px"></i>
-        <i class="xbulb blue" style="left:50%;top:11px"></i>
-        <i class="xbulb warm" style="left:65%;top:12px"></i>
-        <i class="xbulb red" style="left:79%;top:10px"></i>
-        <i class="xbulb mint" style="left:93%;top:3px"></i>
-      </div>
+      
       <div class="hero-top">
         <div class="hero-headline" id="status-headline">Подписка ByMeVPN</div>
         <span class="pill" id="status-pill"><i class="dot"></i><span id="status-label">Проверяем</span></span>
@@ -286,6 +312,11 @@ body.family-mode .shell{padding-bottom:24px}
       <div class="hero-foot"><span>Управление подпиской</span><button class="link-btn" id="renew-options" type="button" hidden>Другой срок →</button></div>
       </div>
     </div>
+
+  <section class="panel year-report" aria-label="Итоги ByMeVPN за 2026 год">
+    <div class="year-report-head"><h2>Итоги 2026 года</h2><span>2026 → 2027</span></div>
+    <p>Разделили две функции: обычный VPN — безлимитный, белые списки — отдельный профиль со своим лимитом. Добавили статистику расхода и продление пакета без смены профиля.</p>
+  </section>
 
   <section class="panel share" id="share-panel" aria-labelledby="share-title">
     <div>
@@ -347,14 +378,15 @@ body.family-mode .shell{padding-bottom:24px}
 </section>
 
 <section class="page" id="page-traffic" aria-labelledby="traffic-title">
-  <h2 class="page-title" id="traffic-title">Трафик</h2>
+  <h2 class="page-title" id="traffic-title">Подписка</h2>
   <section class="panel card" aria-labelledby="wl-title">
     <h2 id="wl-title">Белые списки</h2>
-    <p class="note" style="margin-top:4px">Отдельный профиль для мобильного интернета во время ограничений сети. Остаток переносится и не сгорает.</p>
+    <p class="note" style="margin-top:4px">Отдельный профиль для доступа к разрешённым сервисам при ограничениях мобильного интернета. Лимит действует только здесь.</p>
+    <div id="whitelist-usage" class="whitelist-usage" hidden></div>
     <div id="whitelist-packages" class="packages"></div>
   </section>
   <section class="section panel card" id="tariffs" aria-labelledby="tariffs-title">
-    <div class="section-head" style="margin-bottom:0"><h2 id="tariffs-title">Обычный VPN</h2><span class="quiet small">безлимитный трафик</span></div>
+    <div class="section-head" style="margin-bottom:0"><h2 id="tariffs-title">Обычный VPN</h2><span class="quiet small">безлимитный трафик · не зависит от белых списков</span></div>
     <div class="tier-choice" id="tariff-tiers" role="tablist" aria-label="Количество устройств"></div>
     <div class="periods" id="tariff-periods"></div>
   </section>
@@ -372,8 +404,8 @@ body.family-mode .shell{padding-bottom:24px}
 </section>
 </main>
 <nav class="tabs" id="main-tabs" aria-label="Навигация">
-  <button type="button" data-tab="subscription" aria-current="page"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v5c0 5 3.5 8.5 8 10 4.5-1.5 8-5 8-10V6z"/><path d="m9 12 2 2 4-4"/></svg>Подписка</button>
-  <button type="button" data-tab="traffic"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h17"/><rect x="7" y="12" width="3" height="4" rx=".5"/><rect x="13" y="8" width="3" height="8" rx=".5"/><rect x="19" y="4" width="2" height="12" rx=".5"/></svg>Трафик</button>
+  <button type="button" data-tab="subscription" aria-current="page"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v5c0 5 3.5 8.5 8 10 4.5-1.5 8-5 8-10V6z"/><path d="m9 12 2 2 4-4"/></svg>Подключение</button>
+  <button type="button" data-tab="traffic"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h17"/><rect x="7" y="12" width="3" height="4" rx=".5"/><rect x="13" y="8" width="3" height="8" rx=".5"/><rect x="19" y="4" width="2" height="12" rx=".5"/></svg>Подписка</button>
   <button type="button" data-tab="devices"><svg viewBox="0 0 24 24"><rect x="6" y="2.8" width="12" height="18.4" rx="2.1"/><path d="M10 18h4"/></svg>Устройства</button>
 </nav>
 <div class="sheet-backdrop" id="pay-modal" hidden>
@@ -395,6 +427,7 @@ const subscriptionUrl=__SUB__;
 const apps=JSON.parse(__APPS__);
 const devices=JSON.parse(__DEVICES__);
 const whitelist=JSON.parse(__WHITELIST__);
+const whitelistUsage=JSON.parse(__WHITELIST_USAGE__);
 const tariffs=JSON.parse(__TARIFFS__);
 const userName="__USER_NAME__";
 const expiresAt=__EXPIRES_AT__;
@@ -410,7 +443,7 @@ const platformShort={ios:"iOS",android:"Android",windows:"Windows",macos:"macOS"
 const platformIcons={ios:"apple",android:"android",windows:"windows",macos:"monitor",linux:"terminal"};
 const osSvg={
   apple:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.6 12.7c0-2.1 1.7-3.1 1.8-3.2-1-1.4-2.5-1.6-3-1.7-1.3-.1-2.5.8-3.2.8-.7 0-1.7-.8-2.8-.7-1.4 0-2.8.8-3.5 2.1-1.5 2.6-.4 6.5 1.1 8.6.7 1 1.5 2.2 2.6 2.2 1 0 1.4-.7 2.7-.7s1.6.7 2.7.7c1.1 0 1.9-1 2.6-2.1.8-1.2 1.1-2.4 1.2-2.4-.1-.1-2.2-.9-2.2-3.6zM12.6 6.2c.8-.1 1.6-.5 2.1-1.1.6-.7 1-1.7.9-2.6-.9 0-1.9.6-2.5 1.3-.5.6-1 1.6-.9 2.6.1 0 .3-.2.4-.2z"/></svg>',
-  android:'<img src="/app/assets/android.png" alt="" width="20" height="20" loading="lazy" decoding="async">',
+  android:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 9.5h9a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-1v2a1 1 0 0 1-2 0v-2h-4v2a1 1 0 0 1-2 0v-2h-1a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m8 7 1.5-2M16 7l-1.5-2M8 12v2M16 12v2M5.5 12v4M18.5 12v4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
   windows:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 6.2 11 5.3v6H4zM12 5.1l8-1.1v7.3h-8zM4 12.6h7v6.1l-7-.9zM12 12.6h8v7.3l-8-1.1z"/></svg>',
   monitor:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="11.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9 20h6M12 16v4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
   terminal:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m8 9.5 3 2.5-3 2.5M13 15h3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -495,7 +528,7 @@ function openWhitelistModal(pkg){
   if(!pkg)return;
   const options=whitelistOptions(pkg);
   const title="Белые списки · "+Number(pkg.gb)+" ГБ";
-  const summary=Number(pkg.price)+" ₽ · дополнительный трафик";
+  const summary=Number(pkg.price)+" ₽ · +"+Number(pkg.gb)+" ГБ к текущему лимиту";
   if(!options.length){
     openPayModal(title,summary,[],"Оформление доступно при активной подписке ByMeVPN. Сначала выберите обычный тариф.",true);
     return;
@@ -605,9 +638,33 @@ function renderWhitelist(){
   if(!whitelist.length){host.innerHTML='<div class="empty">Пакеты временно недоступны.</div>';return}
   host.innerHTML=whitelist.map((p,i)=>{
     const locked=!(Array.isArray(p.urls)&&p.urls.length);
-    return '<button class="package" type="button" data-index="'+i+'"><span class="pkg-meta"><strong>'+Number(p.gb)+' ГБ</strong><small>'+(locked?"Доступно при активной подписке":"Дополнительный трафик · остаток переносится")+'</small></span><b>'+Number(p.price)+' ₽</b><span class="chev" aria-hidden="true">›</span></button>';
+    return '<button class="package" type="button" data-index="'+i+'"><span class="pkg-meta"><strong>+'+Number(p.gb)+' ГБ</strong><small>'+(locked?"Доступно при активной подписке":"Добавить к текущему пакету")+'</small></span><b>'+Number(p.price)+' ₽</b><span class="chev" aria-hidden="true">›</span></button>';
   }).join("");
   host.querySelectorAll(".package").forEach(b=>b.addEventListener("click",()=>openWhitelistModal(whitelist[Number(b.dataset.index)])));
+}
+function renderWhitelistUsage(){
+  const host=$("whitelist-usage");
+  const item=whitelistUsage[0];
+  if(!host||!item){if(host)host.hidden=true;return}
+  host.hidden=false;
+  const total=Math.max(0,Number(item.gb)||0);
+  const used=Math.max(0,Number(item.used_gb)||0);
+  const remaining=Math.max(0,Number(item.remaining_gb)||0);
+  const percent=Math.max(0,Math.min(100,Number(item.remaining_percent)||0));
+  const exhausted=remaining<=0;
+  const paused=!Boolean(item.enabled)&&!exhausted;
+  const status=exhausted?"Лимит исчерпан":paused?"Профиль отключён":percent+"% осталось";
+  const package=whitelist.find(p=>Number(p.gb)===Number(item.renew_gb));
+  host.innerHTML=
+    '<div class="usage-card">'+
+      '<div class="usage-head"><strong>Текущий пакет</strong><span>'+status+'</span></div>'+
+      '<div class="usage-numbers"><strong>'+remaining.toFixed(2)+' ГБ</strong><span>из '+total+' ГБ осталось</span></div>'+
+      '<div class="limit-bar"><span style="width:'+percent+'%"></span></div>'+
+      '<div class="usage-foot">Использовано '+used.toFixed(2)+' ГБ · '+(exhausted||paused?'обычный VPN продолжает работать':'отдельный лимит белых списков')+'</div>'+
+      '<button class="secondary wide" type="button" id="whitelist-renew" '+(package&&package.urls&&package.urls.length?'':'disabled')+'>Продлить текущий пакет</button>'+
+    '</div>';
+  const renew=$("whitelist-renew");
+  if(renew&&package)renew.addEventListener("click",()=>openWhitelistModal(package));
 }
 let tariffDevices=(deviceLimit===5||deviceLimit===10)?deviceLimit:2;
 function renderTariffs(){
@@ -615,11 +672,9 @@ function renderTariffs(){
   tiers.innerHTML=[2,5,10].map(n=>'<button type="button" data-tier="'+n+'" aria-pressed="'+(n===tariffDevices)+'">'+n+' '+plural(n,"устройство","устройства","устройств")+'</button>').join("");
   tiers.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{tariffDevices=Number(b.dataset.tier);renderTariffs()}));
   const rows=tariffs.filter(t=>t.devices===tariffDevices);
-  const base=rows.length?rows[0].per_month:0;
   const host=$("tariff-periods");
   host.innerHTML=rows.map(t=>{
-    const save=base?Math.max(0,Math.round(100*(1-t.per_month/base))):0;
-    return '<button class="period" type="button" data-months="'+t.months+'"><span class="period-main"><strong>'+esc(t.label)+'</strong><small>'+t.per_month+' ₽/мес</small></span><span class="period-side"><b>'+t.price+' ₽</b><small>'+(save>0?"выгода "+save+"%":t.days+" дней")+'</small></span><span class="chev" aria-hidden="true">›</span></button>';
+    return '<button class="period" type="button" data-months="'+t.months+'"><span class="period-main"><strong>'+esc(t.label)+'</strong><small>'+t.days+' '+plural(t.days,"день","дня","дней")+'</small></span><span class="period-side"><b>'+t.price+' ₽</b><small>за весь срок</small></span><span class="chev" aria-hidden="true">›</span></button>';
   }).join("");
   host.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{
     const plan=rows.find(t=>t.months===Number(b.dataset.months));
@@ -667,7 +722,8 @@ function renderClients(){
   const app=shown.find(a=>a.name.toLowerCase()===selectedClient)||shown[0];
   if(!app)return;
   const download=$("download-action"),external=$("external-download"),downloadHelp=$("download-help");
-  download.href=app.download||"#";download.textContent="Скачать "+app.name;
+  download.href=app.download||"#";
+  download.textContent=(platform==="android"?"Google Play · ":platform==="ios"?"App Store · ":"Скачать · ")+app.name;
   resolveReleaseDownload(app,download);
   external.href=download.href;
   downloadHelp.hidden=true;
@@ -678,7 +734,7 @@ function renderClients(){
   const others=list.filter(a=>!shown.some(s=>s.name===a.name));
   const host=$("other-apps"),wrap=$("alternatives");
   wrap.hidden=!others.length;
-  host.innerHTML=others.map(a=>'<div class="other other-app"><span class="other-app-icon">'+appIconMarkup(a)+'</span><span class="other-app-copy"><strong>'+esc(a.name)+'</strong>'+(a.note?'<small>'+esc(a.note)+'</small>':'')+'</span><span class="other-app-actions"><a href="'+esc(a.download||"#")+'" target="_blank" rel="noopener noreferrer">Скачать</a>'+(a.deep?'<a href="'+esc(a.deep)+'" rel="noopener">Добавить</a>':'')+'</span></div>').join("");
+  host.innerHTML=others.map(a=>'<div class="other other-app"><span class="other-app-icon">'+appIconMarkup(a)+'</span><span class="other-app-copy"><strong>'+esc(a.name)+'</strong>'+(a.note?'<small>'+esc(a.note)+'</small>':'')+'</span><span class="other-app-actions"><a href="'+esc(a.download||"#")+'" target="_blank" rel="noopener noreferrer">'+(platform==="android"||platform==="ios"?"Открыть магазин":"Скачать")+'</a>'+(a.deep?'<a href="'+esc(a.deep)+'" rel="noopener">Добавить</a>':'')+'</span></div>').join("");
 }
 
 /* ---------- Tabs & actions ---------- */
@@ -710,7 +766,7 @@ $("pay-modal").addEventListener("click",e=>{if(e.target===$("pay-modal"))closePa
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closePayModal()});
 
 
-renderExpiry();renderDevices();renderWhitelist();renderTariffs();renderPlatforms();renderClients();
+renderExpiry();renderDevices();renderWhitelist();renderWhitelistUsage();renderTariffs();renderPlatforms();renderClients();
 window.addEventListener("load",()=>window.setTimeout(()=>{const n=performance.getEntriesByType("navigation")[0];if(!n)return;try{navigator.sendBeacon("/connect/metrics",new Blob([JSON.stringify({type:"connect_page",ttfb:n.responseStart,dom:n.domContentLoadedEventEnd,load:n.loadEventEnd})],{type:"application/json"}))}catch(_){}},0));
 })();
 </script>

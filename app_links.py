@@ -257,7 +257,7 @@ WHITELIST_CHECKOUT_TTL_SECONDS = 20 * 60
 _VALID_WHITELIST_PACKAGES = frozenset({10, 20, 50, 100})
 _VALID_CHECKOUT_PROVIDERS = frozenset({"yookassa", "stars", "cryptobot"})
 CONNECT_CHECKOUT_TTL_SECONDS = 30 * 60
-CONNECT_DEVICE_DELETE_TTL_SECONDS = 15 * 60
+CONNECT_DEVICE_DELETE_TTL_SECONDS = 7 * 24 * 60 * 60
 _VALID_PLAN_MONTHS = frozenset({1, 3, 6, 12})
 _VALID_PLAN_DEVICES = frozenset({2, 5, 10})
 _VALID_PLAN_PROVIDERS = frozenset({"yookassa", "stars", "crypto"})
@@ -655,6 +655,7 @@ def render_connection_choice_page(
     paid_referrals: int = 0,
     referral_url: str = "",
     whitelist_links: list[dict] | None = None,
+    whitelist_usage: list[dict] | None = None,
     return_path: str = "",
     family_mode: bool = False,
     inviter_name: str = "",
@@ -712,26 +713,20 @@ def render_connection_choice_page(
     encoded_sub = quote(subscription_url, safe="")
     tun = {"name": "v2rayTun", "icon": "v2raytun", "deep": "v2raytun://import/" + subscription_url, "download": "https://v2raytun.com/"}
     hiddify = {"name": "Hiddify", "icon": "hiddify", "deep": "hiddify://install-sub?url=" + encoded_sub + "#ByMeVPN", "download": "https://github.com/hiddify/hiddify-app/releases/latest"}
-    singbox = {"name": "sing-box", "icon": "singbox", "manual": True, "note": "Требуется конфигурация sing-box в формате JSON; обычная ссылка подписки может не подойти.", "download": "https://sing-box.sagernet.org/clients/"}
-    bymevpn_android = {
-        "name": "ByMeVPN", "icon": "bymevpn", "manual": True,
-        "note": "Официальный APK ByMeVPN только для ARM64. Если устройство не поддерживает его, выберите Happ.",
-        "download": "https://github.com/Brof14/ByMeVPN-app/releases/latest",
-        "release_api": "https://api.github.com/repos/Brof14/ByMeVPN-app/releases/latest",
-        "release_pattern": r"^(?:ByMeVPN\.apk|ByMeVPN-v.+-arm64-v8a\.apk)$",
-    }
+    hiddify_android = {"name": "Hiddify", "icon": "hiddify", "deep": hiddify["deep"], "download": "https://play.google.com/store/apps/details?id=app.hiddify.com"}
+    hiddify_ios = {"name": "Hiddify", "icon": "hiddify", "deep": hiddify["deep"], "download": "https://apps.apple.com/us/app/hiddify-proxy-vpn/id6596777532"}
+    singbox = {"name": "sing-box", "icon": "singbox", "manual": True, "note": "Для sing-box нужна отдельная конфигурация JSON.", "download": "https://play.google.com/store/apps/details?id=io.nekohasekai.sfa"}
     apps = {
         "android": [
-            {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://github.com/Happ-proxy/happ-android/releases/latest"},
+            {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://play.google.com/store/apps/details?id=com.happproxy"},
             {"name": "INCY", "icon": "incy", "deep": "incy://import/" + subscription_url, "download": "https://play.google.com/store/apps/details?id=llc.itdev.incy"},
-            tun,
-            {"name": "v2rayNG", "icon": "v2rayng", "deep": "v2rayng://install-sub?url=" + encoded_sub + "#ByMeVPN", "download": "https://github.com/2dust/v2rayNG/releases/latest"},
-            hiddify, singbox, bymevpn_android,
+            {"name": "v2rayTun", "icon": "v2raytun", "deep": "v2raytun://import/" + subscription_url, "download": "https://play.google.com/store/apps/details?id=com.v2raytun.android"},
+            hiddify_android, singbox,
         ],
         "ios": [
-            {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://apps.apple.com/us/app/happ-proxy-utility/id6504287215"},
             {"name": "INCY", "icon": "incy", "deep": "incy://import/" + subscription_url, "download": "https://apps.apple.com/us/app/incy/id6756943388"},
-            tun, hiddify, singbox,
+            {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://apps.apple.com/us/app/happ-proxy-utility/id6504287215"},
+            hiddify_ios,
         ],
         "windows": [
             {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://github.com/Happ-proxy/happ-desktop/releases/latest/download/setup-Happ.x64.exe"},
@@ -840,10 +835,34 @@ def render_connection_choice_page(
         {"gb": int(gb), "price": int(price), "urls": links_by_gb.get(int(gb), [])}
         for gb, price in WHITELIST_PACKAGES.items()
     ]
+    safe_whitelist_usage = []
+    for item in ([] if family_mode else (whitelist_usage or []))[:5]:
+        if not isinstance(item, dict):
+            continue
+        try:
+            quota_gb = int(item.get("gb"))
+            renew_gb = int(item.get("renew_gb"))
+            used_gb = max(0.0, float(item.get("used_gb") or 0))
+            remaining_gb = max(0.0, float(item.get("remaining_gb") or 0))
+            remaining_percent = max(0, min(100, int(item.get("remaining_percent") or 0)))
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if quota_gb <= 0 or renew_gb not in WHITELIST_PACKAGES:
+            continue
+        safe_whitelist_usage.append({
+            "gb": quota_gb,
+            "renew_gb": renew_gb,
+            "used_gb": round(used_gb, 3),
+            "remaining_gb": round(remaining_gb, 3),
+            "remaining_percent": remaining_percent,
+            "enabled": bool(item.get("enabled")),
+            "urls": links_by_gb.get(renew_gb, []),
+        })
 
     apps_json = _js_string(json.dumps(apps, ensure_ascii=False))
     devices_json = _js_string(json.dumps(safe_devices, ensure_ascii=False))
     whitelist_json = _js_string(json.dumps(whitelist_packages, ensure_ascii=False))
+    whitelist_usage_json = _js_string(json.dumps(safe_whitelist_usage, ensure_ascii=False))
     tariffs_json = _js_string(json.dumps(tariffs, ensure_ascii=False))
     user_label = escape(str(user_name or "").strip()[:80], quote=True)
     safe_inviter_name = "".join(
@@ -862,6 +881,7 @@ def render_connection_choice_page(
         .replace("__APPS__", apps_json, 1)
         .replace("__DEVICES__", devices_json, 1)
         .replace("__WHITELIST__", whitelist_json, 1)
+        .replace("__WHITELIST_USAGE__", whitelist_usage_json, 1)
         .replace("__TARIFFS__", tariffs_json, 1)
         .replace("__USER_NAME__", user_label, 1)
         .replace("__EXPIRES_AT__", str(expiry), 1)

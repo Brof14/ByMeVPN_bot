@@ -158,3 +158,56 @@ class TestTelegramWebhookHardening(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestConnectionPageDeviceDeletion(unittest.TestCase):
+    def setUp(self):
+        from fastapi.testclient import TestClient
+        self.client = TestClient(webhook.app)
+
+    def test_signed_device_ticket_deletes_only_its_owner_bound_device(self):
+        with (
+            patch("app_links.read_connect_device_delete_ticket", return_value={
+                "user_id": 123, "device_id": 456,
+            }),
+            patch("database.is_account_tombstoned", new=AsyncMock(return_value=False)),
+            patch("xui_client.delete_xui_hwid_device", new=AsyncMock(return_value=True)) as remove,
+        ):
+            response = self.client.post(
+                "/connect/device/delete",
+                json={"ticket": "signed-ticket"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"ok": True})
+        remove.assert_awaited_once_with(123, 456)
+
+    def test_expired_or_invalid_ticket_never_reaches_panel(self):
+        with (
+            patch("app_links.read_connect_device_delete_ticket", side_effect=ValueError("expired")),
+            patch("xui_client.delete_xui_hwid_device", new=AsyncMock()) as remove,
+        ):
+            response = self.client.post(
+                "/connect/device/delete",
+                json={"ticket": "expired-ticket"},
+            )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(response.json()["ok"])
+        remove.assert_not_awaited()
+
+    def test_panel_failure_is_not_reported_as_success(self):
+        with (
+            patch("app_links.read_connect_device_delete_ticket", return_value={
+                "user_id": 123, "device_id": 456,
+            }),
+            patch("database.is_account_tombstoned", new=AsyncMock(return_value=False)),
+            patch("xui_client.delete_xui_hwid_device", new=AsyncMock(return_value=False)),
+        ):
+            response = self.client.post(
+                "/connect/device/delete",
+                json={"ticket": "signed-ticket"},
+            )
+
+        self.assertEqual(response.status_code, 502)
+        self.assertFalse(response.json()["ok"])

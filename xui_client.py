@@ -29,6 +29,8 @@ from config import (
 )
 
 logger = logging.getLogger(__name__)
+
+_GIB = 1024 ** 3
 device_lookup_correlation = ContextVar("device_lookup_correlation", default="")
 
 
@@ -229,14 +231,20 @@ async def update_xui_client_settings(
     limit_hwid: Optional[int] = None,
     expiry_ms: Optional[int] = None,
     enable: Optional[bool] = None,
+    total_gb: Optional[int] = None,
 ) -> bool:
     """Update selected 3x-ui fields while preserving the full panel client row."""
-    if limit_ip is None and limit_hwid is None and expiry_ms is None and enable is None:
+    if (
+        limit_ip is None and limit_hwid is None and expiry_ms is None
+        and enable is None and total_gb is None
+    ):
         return True
     if limit_ip is not None and int(limit_ip) < 0:
         raise ValueError("IP limit must be zero or greater")
     if limit_hwid is not None and int(limit_hwid) < 0:
         raise ValueError("HWID limit must be zero or greater")
+    if total_gb is not None and int(total_gb) < 0:
+        raise ValueError("Traffic limit must be zero or greater")
 
     api = await _get_api()
     client_api = api.client
@@ -287,6 +295,9 @@ async def update_xui_client_settings(
             payload["expiryTime"] = int(expiry_ms)
         if enable is not None:
             payload["enable"] = bool(enable)
+        if total_gb is not None:
+            # 3x-ui stores totalGB as bytes; expose total_gb here as whole GB.
+            payload["totalGB"] = int(total_gb) * _GIB
         await _api_call_with_retry(request_json, "POST", f"panel/api/clients/update/{email}", payload)
         verified = await _api_call_with_retry(request_json, "GET", f"panel/api/clients/get/{email}")
         verified_obj = verified.get("obj")
@@ -298,6 +309,10 @@ async def update_xui_client_settings(
             and (limit_hwid is None or int(verified_client.get("limitHwid") or 0) == int(limit_hwid))
             and (expiry_ms is None or int(verified_client.get("expiryTime") or 0) == int(expiry_ms))
             and (enable is None or bool(verified_client.get("enable")) == bool(enable))
+            and (
+                total_gb is None
+                or int(verified_client.get("totalGB") or 0) == int(total_gb) * _GIB
+            )
         )
     except Exception as exc:
         logger.error("3x-ui client-limit update failed (%s)", type(exc).__name__)
@@ -810,6 +825,77 @@ async def create_xui_data_package(
         inbound = await _api_call_with_retry(api.inbound.get_by_id, inbound_id)
         if inbound is None:
             raise RuntimeError("white-list inbound is unavailable")
+
+        try:
+            from whitelist_packages import (
+                get_fulfilled_package_quota_for_profile,
+                get_latest_fulfilled_order_for_user,
+            )
+            previous_order = await get_latest_fulfilled_order_for_user(user_id)
+        except Exception:
+            logger.exception("Could not resolve the current white-list package for user %s", user_id)
+            return None
+
+        previous_email = str((previous_order or {}).get("panel_email") or "")
+        if previous_email.startswith(f"wl_{user_id}_"):
+            # Never extend a similarly named client unless the dedicated
+            # white-list inbound itself confirms its ownership.
+            previous_panel_client = next(
+                (
+                    item for item in (getattr(inbound, "client_stats", None) or [])
+                    if str(getattr(item, "email", "")) == previous_email
+                ),
+                None,
+            )
+            if previous_panel_client is not None:
+                expected_current_gb = await get_fulfilled_package_quota_for_profile(previous_email)
+                current_stats = await get_xui_client_traffic_by_email(previous_email)
+                if current_stats is None:
+                    return None
+                actual_current_gb = int(current_stats.get("limit_gb") or 0)
+                actual_current_bytes = int(current_stats.get("limit_bytes") or 0)
+                target_total_gb = expected_current_gb + data_limit_gb
+                # Older package code sent the integer GB value directly to
+                # totalGB. 3x-ui stores bytes, so an old 10 GB package may be
+                # present as 10 bytes; repair that exact legacy value on the
+                # next paid top-up without resetting the traffic counters.
+                legacy_unconverted_limit = actual_current_bytes == expected_current_gb
+                if actual_current_gb == expected_current_gb or legacy_unconverted_limit:
+                    updated = await update_xui_client_settings(
+                        previous_email, total_gb=target_total_gb, enable=True,
+                    )
+                    if not updated:
+                        return None
+                elif actual_current_gb != target_total_gb:
+                    # An interrupted webhook may have applied the quota before
+                    # persisting the order. Reconcile only the exact old/new state.
+                    logger.error(
+                        "White-list quota reconciliation required for %s: panel=%sGB/%s bytes ledger=%sGB target=%sGB",
+                        previous_email, actual_current_gb, actual_current_bytes, expected_current_gb, target_total_gb,
+                    )
+                    return None
+
+                verified_stats = await get_xui_client_traffic_by_email(previous_email)
+                if (
+                    not verified_stats
+                    or int(verified_stats.get("limit_gb") or 0) != target_total_gb
+                    or not bool(verified_stats.get("enable"))
+                ):
+                    logger.error("White-list quota top-up readback failed for %s", previous_email)
+                    return None
+                return {
+                    "email": previous_email,
+                    "uuid": str(verified_stats.get("uuid") or ""),
+                    "sub_id": str(verified_stats.get("sub_id") or ""),
+                    "data_limit_gb": target_total_gb,
+                    "package_gb": data_limit_gb,
+                    "inbound_id": inbound_id,
+                    "subscription_url": str(
+                        (previous_order or {}).get("subscription_url")
+                        or build_public_sub_url(str(verified_stats.get("sub_id") or ""))
+                    ),
+                }
+
         existing = None
         try:
             existing = await _api_call_with_retry(api.client.get_by_email, email)
@@ -823,7 +909,7 @@ async def create_xui_data_package(
                 "enable": True,
                 "expiry_time": 0,
                 "limit_ip": 0,
-                "total_gb": data_limit_gb,
+                "total_gb": data_limit_gb * _GIB,
                 "sub_id": sub_id,
                 "remark": "ByMeVPN · Белые списки",
             }
@@ -832,11 +918,11 @@ async def create_xui_data_package(
 
         actual_uuid = str(getattr(existing, "uuid", "") or "")
         actual_sub_id = str(getattr(existing, "sub_id", "") or "")
-        actual_limit = int(getattr(existing, "total_gb", 0) or 0)
+        actual_limit_bytes = int(getattr(existing, "total_gb", 0) or 0)
         actual_enabled = getattr(existing, "enable", None)
         if (
             not existing or actual_uuid != client_uuid or actual_sub_id != sub_id
-            or actual_limit != data_limit_gb
+            or actual_limit_bytes != data_limit_gb * _GIB
             or actual_enabled is False
         ):
             logger.error("White-list package readback mismatch for payment %s", payment_id)
@@ -846,7 +932,7 @@ async def create_xui_data_package(
             "email": email,
             "uuid": actual_uuid,
             "sub_id": actual_sub_id,
-            "data_limit_gb": actual_limit,
+            "data_limit_gb": actual_limit_bytes // _GIB,
             "inbound_id": inbound_id,
             "subscription_url": build_public_sub_url(actual_sub_id),
         }
@@ -870,13 +956,15 @@ async def get_xui_client_traffic_by_email(email: str) -> Optional[Dict[str, Any]
             return None
         uploaded = max(0, int(getattr(client, "up", 0) or 0))
         downloaded = max(0, int(getattr(client, "down", 0) or 0))
-        total_gb = max(0, int(getattr(client, "total_gb", 0) or 0))
+        total_bytes = max(0, int(getattr(client, "total_gb", 0) or 0))
+        limit_gb = total_bytes // _GIB
         return {
             "email": email,
             "uuid": str(client.uuid),
             "sub_id": str(getattr(client, "sub_id", "") or client.uuid.replace("-", "")[:16]),
             "used_bytes": uploaded + downloaded,
-            "limit_gb": total_gb,
+            "limit_gb": limit_gb,
+            "limit_bytes": total_bytes,
             "expiry_time": int(getattr(client, "expiry_time", 0) or 0),
             "enable": bool(getattr(client, "enable", False)),
         }

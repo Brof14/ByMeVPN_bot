@@ -32,6 +32,16 @@ CREATE TABLE IF NOT EXISTS whitelist_package_orders (
 );
 CREATE INDEX IF NOT EXISTS idx_whitelist_orders_user
     ON whitelist_package_orders(user_id, created_at);
+
+CREATE TABLE IF NOT EXISTS whitelist_traffic_notifications (
+    panel_email TEXT NOT NULL,
+    quota_gb INTEGER NOT NULL CHECK(quota_gb > 0),
+    threshold INTEGER NOT NULL CHECK(threshold IN (30,15,5,0)),
+    status TEXT NOT NULL DEFAULT 'sending'
+        CHECK(status IN ('sending','sent','failed','blocked','uncertain')),
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY(panel_email, quota_gb, threshold)
+);
 """
 
 
@@ -75,6 +85,112 @@ def _order_from_row(row) -> dict | None:
     result["payment_url"] = result.get("payment_url") or ""
     result["currency"] = result.get("currency") or "RUB"
     return result
+
+
+async def get_latest_fulfilled_order_for_user(user_id: int) -> dict | None:
+    """Return the latest activated white-list package for one account."""
+    db = await get_db()
+    async with _db_semaphore:
+        await _ensure_schema(db)
+        row = await (await db.execute(
+            "SELECT payment_id,user_id,package_gb,amount_rub,status,panel_email,"
+            "subscription_url,created_at,fulfilled_at,provider,provider_payment_id,"
+            "payment_url,currency FROM whitelist_package_orders "
+            "WHERE user_id=? AND status='fulfilled' AND COALESCE(panel_email,'')<>'' "
+            "ORDER BY fulfilled_at DESC,created_at DESC,payment_id DESC LIMIT 1",
+            (int(user_id),),
+        )).fetchone()
+    return _order_from_row(row)
+
+
+async def get_fulfilled_package_quota_for_profile(panel_email: str) -> int:
+    """Sum paid GB already committed to a specific dedicated panel profile."""
+    email = str(panel_email or "").strip()
+    if not email or len(email) > 64:
+        raise ValueError("Invalid white-list panel email")
+    db = await get_db()
+    async with _db_semaphore:
+        await _ensure_schema(db)
+        row = await (await db.execute(
+            "SELECT COALESCE(SUM(package_gb),0) FROM whitelist_package_orders "
+            "WHERE panel_email=? AND status='fulfilled'",
+            (email,),
+        )).fetchone()
+    return max(0, int((row or [0])[0] or 0))
+
+
+async def get_fulfilled_orders_for_monitor(limit: int = 100) -> list[dict]:
+    """Return only each user's latest fulfilled white-list profile for monitoring."""
+    db = await get_db()
+    async with _db_semaphore:
+        await _ensure_schema(db)
+        cursor = await db.execute(
+            "SELECT o.payment_id,o.user_id,o.package_gb,o.amount_rub,o.status,"
+            "o.panel_email,o.subscription_url,o.created_at,o.fulfilled_at,"
+            "o.provider,o.provider_payment_id,o.payment_url,o.currency "
+            "FROM whitelist_package_orders o "
+            "WHERE o.status='fulfilled' AND COALESCE(o.panel_email,'')<>'' "
+            "AND o.payment_id=("
+            "SELECT latest.payment_id FROM whitelist_package_orders latest "
+            "WHERE latest.user_id=o.user_id AND latest.status='fulfilled' "
+            "ORDER BY latest.fulfilled_at DESC,latest.created_at DESC,"
+            "latest.payment_id DESC LIMIT 1) "
+            "ORDER BY o.fulfilled_at DESC LIMIT ?",
+            (max(1, min(int(limit), 500)),),
+        )
+        rows = await cursor.fetchall()
+    return [item for row in rows if (item := _order_from_row(row))]
+
+
+async def claim_traffic_notification(
+    panel_email: str, quota_gb: int, threshold: int, *, now: int | None = None,
+) -> bool:
+    """Persist an at-most-once alert claim for one profile/quota/threshold."""
+    email = str(panel_email or "").strip()
+    quota, mark = int(quota_gb), int(threshold)
+    if not email or len(email) > 64 or quota <= 0 or mark not in {30, 15, 5, 0}:
+        raise ValueError("Invalid white-list notification identity")
+    clock = int(time.time() if now is None else now)
+    db = await get_db()
+    async with _db_semaphore:
+        await _ensure_schema(db)
+        await db.execute("BEGIN IMMEDIATE")
+        cursor = await db.execute(
+            "INSERT OR IGNORE INTO whitelist_traffic_notifications "
+            "(panel_email,quota_gb,threshold,status,updated_at) "
+            "VALUES(?,?,?,'sending',?)",
+            (email, quota, mark, clock),
+        )
+        claimed = cursor.rowcount == 1
+        if not claimed:
+            cursor = await db.execute(
+                "UPDATE whitelist_traffic_notifications "
+                "SET status='sending',updated_at=? "
+                "WHERE panel_email=? AND quota_gb=? AND threshold=? "
+                "AND status='failed' AND updated_at<?",
+                (clock, email, quota, mark, clock - 900),
+            )
+            claimed = cursor.rowcount == 1
+        await db.commit()
+    return claimed
+
+
+async def finish_traffic_notification(
+    panel_email: str, quota_gb: int, threshold: int, status: str,
+) -> None:
+    """Finish an alert claim without making a completed notification repeatable."""
+    state = str(status or "").strip().lower()
+    if state not in {"sent", "failed", "blocked", "uncertain"}:
+        raise ValueError("Invalid white-list notification status")
+    db = await get_db()
+    async with _db_semaphore:
+        await _ensure_schema(db)
+        await db.execute(
+            "UPDATE whitelist_traffic_notifications SET status=?,updated_at=? "
+            "WHERE panel_email=? AND quota_gb=? AND threshold=? AND status='sending'",
+            (state, int(time.time()), str(panel_email).strip(), int(quota_gb), int(threshold)),
+        )
+        await db.commit()
 
 
 async def create_order(
@@ -656,9 +772,9 @@ async def _fulfill_paid_order(
         try:
             await bot.send_message(
                 user_id,
-                f"<b>Белые списки · {package_gb} ГБ активированы</b>\\n"
-                "<blockquote>Оплата получена. Остаток пакета переносится до полного расходования.</blockquote>\\n"
-                "Профиль доступен отдельно от основной подписки. Обновите список профилей в VPN-клиенте.",
+                f"<b>Белые списки · +{package_gb} ГБ добавлены</b>\n"
+                "<blockquote>Лимит обновлён в текущем профиле. Обычный VPN остаётся безлимитным.</blockquote>\n"
+                "Обновите список профилей в VPN-клиенте.",
                 reply_markup=InlineKeyboardMarkup(inline_keyboard=[
                     [InlineKeyboardButton(
                         text="Открыть профиль белых списков",
