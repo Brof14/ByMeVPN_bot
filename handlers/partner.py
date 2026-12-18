@@ -25,8 +25,8 @@ logger = logging.getLogger(__name__)
 def referral_share_url(link: str) -> str:
     """One consistent, editable friend-to-friend invitation everywhere."""
     text = (
-        "Попробуй ByMeVPN — VPN для телефона и компьютера.\n"
-        "Для новых пользователей есть пробный доступ на 7 дней за 10 ₽."
+        "Подключи ByMeVPN — VPN для телефона и компьютера.\n"
+        "Новым пользователям доступны 7 дней за 10 ₽."
     )
     return f"https://t.me/share/url?url={quote_plus(link)}&text={quote_plus(text)}"
 
@@ -61,12 +61,13 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
     notes_block = ("\n\n" + "\n".join(notes)) if notes else ""
     text = (
         "<b>Партнёрская программа</b>\n"
-        f"+{REFERRAL_SIGNUP_BONUS_DAYS} дней к подписке за первый запуск бота другом по вашей ссылке.\n"
-        "Ещё 50% от первой оплаты друга — на ваш партнёрский баланс.\n"
-        "Балансом можно продлить подписку или вывести от 200 ₽ через СБП либо на банковскую карту.\n\n"
+        "<blockquote>"
+        f"+{REFERRAL_SIGNUP_BONUS_DAYS} дней за первый запуск бота другом.\n"
+        "50% с первой оплаты подписки в рублях — на баланс.</blockquote>\n"
+        "Баланс можно потратить на продление или вывести от 200 ₽ через СБП или на карту.\n\n"
         "<b>Ваша ссылка</b>\n"
         f"<code>{link}</code>\n\n"
-        "<b>Результат</b>\n"
+        "<b>Статистика</b>\n"
         f"Приглашено: {registrations} · оплатили: {paid_referrals}\n"
         f"Баланс: <b>{balance_rub} ₽</b>"
         f"{notes_block}"

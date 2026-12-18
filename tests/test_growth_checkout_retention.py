@@ -24,7 +24,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
             ("tariff_3_10", "3 месяца · 233 ₽/мес · 699 ₽"),
             ("tariff_6_10", "6 месяцев · 216 ₽/мес · 1 299 ₽"),
             ("tariff_12_10", "12 месяцев · 192 ₽/мес · 2 299 ₽"),
-            ("whitelist_shop", "Белые списки · дополнительный трафик"),
+            ("whitelist_shop", "Белые списки · пакеты трафика"),
             ("back_to_menu", "← Назад"),
         ]
         actual = [
@@ -40,7 +40,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         )
         intro = _tariff_intro(10, renewal=True)
         self.assertIn("<b>Выберите срок подписки</b>", intro)
-        self.assertIn("Чем дольше срок, тем ниже цена за месяц.", intro)
+        self.assertIn("Дольше срок — ниже цена за месяц.", intro)
         self.assertNotIn("3+1", intro)
         self.assertEqual(len(kb.inline_keyboard), 6)
 
@@ -52,17 +52,17 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
             "checkout_autorenew_disclosed": True, "autorenew_enabled": True,
         }
         text = _checkout_confirmation_text(base)
-        self.assertIn("Срок: 90 дней", text)
-        self.assertIn("Устройств: до 2", text)
-        self.assertIn("В обычной VPN-подписке нет ограничений по объёму трафика.", text)
+        self.assertIn("90 дней · безлимитный трафик", text)
+        self.assertIn("до 2 устройств", text)
+        self.assertIn("безлимитный трафик", text)
         self.assertIn("329 ₽", text)
         self.assertIn("90 дней", text)
-        self.assertIn("При оплате через ЮKassa автопродление включится автоматически: 329 ₽ раз в 90 дней", text)
-        self.assertIn("Отключить автопродление можно в любой момент", text)
+        self.assertIn("ЮKassa: 329 ₽ сейчас, затем 329 ₽ каждые 90 дней", text)
+        self.assertIn("Автопродление можно отключить в разделе «Подписка»", text)
         self.assertNotIn("условия автоматического продления", text)
         self.assertNotIn("политику конфиденциальности", text)
         legacy_display = _checkout_confirmation_text({**base, "autorenew_enabled": False})
-        self.assertIn("Это разовая оплата — автопродление не подключится.", legacy_display)
+        self.assertIn("Разовая оплата. Автопродления не будет.", legacy_display)
 
     def test_promo_disclosure_shows_regular_future_billing_amount(self):
         from handlers.buy import _checkout_confirmation_text
@@ -73,7 +73,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         })
         self.assertIn("<b>К оплате: 230 ₽</b>", text)
         self.assertIn("Промокод: −99 ₽", text)
-        self.assertIn("329 ₽ раз в 90 дней", text)
+        self.assertIn("затем 329 ₽ каждые 90 дней", text)
 
     def test_recurring_quote_is_validated_and_legacy_terms_preserved(self):
         from webhook import _recurring_terms_for_saved_method

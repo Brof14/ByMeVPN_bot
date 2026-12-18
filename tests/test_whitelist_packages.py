@@ -113,7 +113,7 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("39 ₽", text)
         self.assertIn("100 ГБ", text)
         self.assertIn("249 ₽", text)
-        self.assertIn("Покупка доступна при активной подписке ByMeVPN.", text)
+        self.assertIn("Покупка — при активной подписке ByMeVPN.", text)
         self.assertIn("whitelist_buy:100", _button_callbacks(send.await_args.args[3]))
 
     async def test_buy_requires_active_subscription_and_never_starts_invoice(self):
@@ -129,7 +129,7 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         ):
             await cb_whitelist_buy(callback, object())
         create.assert_not_awaited()
-        self.assertIn("Покупка доступна при активной подписке ByMeVPN", send.await_args.args[2])
+        self.assertIn("Покупка — при активной подписке ByMeVPN", send.await_args.args[2])
 
     async def test_package_selection_offers_three_payment_providers_without_creating_invoice(self):
         from handlers.buy import cb_whitelist_buy

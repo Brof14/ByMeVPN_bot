@@ -338,7 +338,7 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
         text = (
             "<b>Подписка активна</b>\n"
             f"<blockquote>Осталось: {remaining_days} дн.\n"
-            f"Действует до: {expiry}\n"
+            f"До: {expiry}\n"
             f"{device_label}</blockquote>"
         )
         if subscription_url:
@@ -805,9 +805,9 @@ def _get_payment_methods_text(
     if not card_title:
         return (
             "<b>Автопродление</b>\n"
-            "<blockquote>Статус: <b>выключено</b></blockquote>"
-            "Автопродление доступно при оплате через ЮKassa, если платёжный способ поддерживает сохранение. "
-            "Telegram Stars и CryptoBot — разовые платежи без автопродления."
+            "<blockquote>Статус: <b>выключено</b></blockquote>\n"
+            "Доступно при оплате через ЮKassa с сохранением способа оплаты. "
+            "Telegram Stars и CryptoBot — разовые платежи."
         )
 
     active = bool(sub and sub.get("status") == "active")
@@ -830,8 +830,8 @@ def _get_payment_methods_text(
         if expiry_str:
             details.append(f"Дата списания: <b>{expiry_str}</b>")
         explanation = (
-            "Сумма будет списана автоматически с сохранённого способа оплаты после окончания текущего срока. "
-            "Отключить автопродление можно здесь до следующего платежа."
+            "Следующее списание произойдёт автоматически после окончания срока. "
+            "Отключить автопродление можно здесь до списания."
         )
     else:
         details = [
@@ -840,8 +840,8 @@ def _get_payment_methods_text(
         ]
         if expiry_str:
             details.append(f"Доступ действует до: <b>{expiry_str}</b>")
-        explanation = "Новых автоматических списаний не будет. Доступ сохранится до конца уже оплаченного срока."
-    return "<b>Автопродление</b>\n<blockquote>" + "\n".join(details) + "</blockquote>" + explanation
+        explanation = "Новых списаний не будет. Доступ сохранится до конца оплаченного срока."
+    return "<b>Автопродление</b>\n<blockquote>" + "\n".join(details) + "</blockquote>\n" + explanation
 
 
 

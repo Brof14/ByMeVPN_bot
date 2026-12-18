@@ -277,14 +277,14 @@ async def _send_main_menu(
             text = (
                 "<b>Добро пожаловать в ByMeVPN</b>\n\n"
                 "Вас пригласил друг.\n"
-                "VPN для телефона и компьютера. Подпиской удобно управлять в Telegram.\n\n"
-                "<b>Попробуйте 7 дней за 10 ₽.</b>"
+                "VPN для телефона и компьютера. Управление подпиской — в Telegram.\n\n"
+                "<blockquote>7 дней за 10 ₽ для новых пользователей.</blockquote>"
             )
         else:
             text = (
                 "<b>Добро пожаловать в ByMeVPN</b>\n\n"
-                "VPN для телефона и компьютера. Подпиской удобно управлять в Telegram.\n\n"
-                "<b>Попробуйте 7 дней за 10 ₽.</b>"
+                "VPN для телефона и компьютера. Управление подпиской — в Telegram.\n\n"
+                "<blockquote>7 дней за 10 ₽ для новых пользователей.</blockquote>"
             )
         kb = main_menu_new_user()
     elif state == "existing":
@@ -720,9 +720,9 @@ async def cmd_start(
                                         from constants import REFERRAL_SIGNUP_BONUS_DAYS
                                         await bot.send_message(
                                             ref_id,
-                                            "👥 <b>По вашей ссылке пришёл друг!</b>\n\n"
-                                            f"+{REFERRAL_SIGNUP_BONUS_DAYS} дней добавлено к вашей подписке.\n"
-                                            "За его первую оплату в рублях вы получите 50% на партнёрский баланс.",
+                                            "<b>Друг запустил бота по вашей ссылке</b>\n\n"
+                                            f"+{REFERRAL_SIGNUP_BONUS_DAYS} дней добавлено к подписке.\n"
+                                            "За первую оплату подписки в рублях вы получите 50% на баланс.",
                                             parse_mode="HTML",
                                             reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
                                                 InlineKeyboardButton(
@@ -794,17 +794,16 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "<b>О сервисе</b>\n"
-        "ByMeVPN — VPN для телефона и компьютера в Telegram. Подпиской и устройствами можно управлять в пару касаний прямо в боте.\n\n"
-        "Без почты и паролей — для входа используется ваш Telegram.\n"
-        "Безлимитный трафик.\n"
-        "До 10 устройств на одной подписке — в зависимости от выбранного тарифа.\n"
+        "ByMeVPN — VPN для телефона и компьютера. Управляйте подпиской и устройствами в Telegram.\n\n"
+        "Вход через Telegram — без почты и пароля.\n"
+        "Безлимитный трафик · до 10 устройств по тарифу.\n"
         "Оплата картой, Telegram Stars или CryptoBot.\n"
-        "Не ведём журналы истории посещений.\n\n"
+        "Историю посещений не сохраняем.\n\n"
         "<b>Приложения</b>\n"
         "ByMeVPN — Android и Windows.\n"
         "Happ — iPhone, Android, Windows, macOS и Linux.\n"
         "INCY — Android, iPhone и macOS.\n\n"
-        "Новым пользователям — <b>7 дней за 10 ₽</b>. Приглашайте друзей и получайте бонусы."
+        "<blockquote>7 дней за 10 ₽ для новых пользователей.</blockquote>"
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -939,7 +938,7 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
 
     text = (
         "<b>Бонусные дни</b>\n"
-        "<blockquote>Бесплатные дни за друзей, публикации в Telegram, подписку на канал и розыгрыши.</blockquote>\n"
+        "Бонусные дни — за приглашения, публикации, подписку на канал и розыгрыши.\n"
         f"{channel_line}"
     )
     rows = [
