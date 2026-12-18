@@ -204,7 +204,8 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIs(send.await_args.args[1], callback)
         self.assertEqual(send.await_args.kwargs["photo"], PAYMENT)
         self.assertIn("<b>1 месяц · до 2 устройств</b>", send.await_args.args[2])
-        self.assertIn("30 дней · безлимитный трафик", send.await_args.args[2])
+        self.assertIn("⚡ Безлимитный трафик", send.await_args.args[2])
+        self.assertNotIn("30 дней", send.await_args.args[2])
         self.assertNotIn("ограничений по объёму", send.await_args.args[2])
         self.assertIn("К оплате: 119 ₽", send.await_args.args[2])
         provider_buttons = [button for row in send.await_args.args[3].inline_keyboard for button in row]
