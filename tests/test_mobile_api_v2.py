@@ -380,8 +380,9 @@ class TestMobileApiV2(unittest.TestCase):
 
 
 
-    def test_mobile_whitelist_catalog_uses_server_package_prices(self):
-        response = self.client.get("/api/v1/mobile/v2/whitelist/packages")
+    def test_mobile_whitelist_catalog_uses_server_package_prices_without_subscription_guard(self):
+        with patch.dict(os.environ, {"MOBILE_V2_WEBHOOK_GUARD_ENABLED": "0"}):
+            response = self.client.get("/api/v1/mobile/v2/whitelist/packages")
         self.assertEqual(response.status_code, 200)
         payload = response.json()
         self.assertTrue(payload["purchase_enabled"])
@@ -398,6 +399,7 @@ class TestMobileApiV2(unittest.TestCase):
             "amount_rub": 69,
         }
         with (
+            patch.dict(os.environ, {"MOBILE_V2_WEBHOOK_GUARD_ENABLED": "0"}),
             patch.object(api_router.database, "is_account_tombstoned", new=AsyncMock(return_value=False)),
             patch.object(api_router.database, "has_active_subscription", new=AsyncMock(return_value=True)),
             patch(

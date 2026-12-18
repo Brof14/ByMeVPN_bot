@@ -2961,9 +2961,11 @@ async def create_mobile_v2_payment(
 async def get_mobile_whitelist_packages():
     from whitelist_packages import PACKAGE_PRICES_RUB
 
-    enabled = os.getenv("MOBILE_V2_WEBHOOK_GUARD_ENABLED") == "1"
+    # Allowlist orders use their own durable order ledger and strict YooKassa
+    # webhook validation in whitelist_packages.process_whitelist_payment.
+    # Do not gate this independent checkout on the main mobile-subscription guard.
     return {
-        "purchase_enabled": enabled,
+        "purchase_enabled": True,
         "packages": [
             {"package_gb": gb, "price_rub": price}
             for gb, price in sorted(PACKAGE_PRICES_RUB.items())
@@ -2976,8 +2978,6 @@ async def create_mobile_whitelist_payment(
     req: MobileWhitelistPaymentCreateRequest,
     user_id: int = Depends(get_current_user_id),
 ):
-    if os.getenv("MOBILE_V2_WEBHOOK_GUARD_ENABLED") != "1":
-        raise HTTPException(status_code=503, detail="Мобильная оплата временно недоступна")
     if req.package_gb not in (10, 20, 50, 100):
         raise HTTPException(status_code=400, detail="Неизвестный пакет трафика")
     if not re.fullmatch(r"[A-Za-z0-9_-]{8,128}", req.request_id or ""):
