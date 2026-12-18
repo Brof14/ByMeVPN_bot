@@ -149,7 +149,7 @@ class EmailPublicApiContractTests(unittest.IsolatedAsyncioTestCase):
     async def test_mobile_registration_retry_resends_code_for_existing_pending_account(self):
         fake = api_router.RegisterRequest(
             email="hello@example.test", password="strong-password-123",
-            name="Test", install_id="device-install-id",
+            name="Test", install_id="device-install-id", supports_email_code=True,
         )
         cursor = AsyncMock()
         cursor.fetchone = AsyncMock(return_value=(42,))
@@ -174,6 +174,28 @@ class EmailPublicApiContractTests(unittest.IsolatedAsyncioTestCase):
             "expires_in": 600,
         })
         send.assert_awaited_once_with("hello@example.test", "012345")
+        create.assert_not_awaited()
+
+    async def test_old_native_client_is_told_to_update_instead_of_receiving_otp_payload(self):
+        fake = api_router.RegisterRequest(
+            email="hello@example.test", password="strong-password-123",
+            name="Test", install_id="old-device-install-id",
+        )
+        with (
+            patch("api_router.email_identity.verification_enabled", return_value=True),
+            patch("api_router.require_auth_quota", new=AsyncMock()),
+            patch("api_router._ensure_auth_db", new=AsyncMock()),
+            patch("api_router.database.get_db", new=AsyncMock()) as db_get,
+            patch("api_router.database.create_email_account", new=AsyncMock()) as create,
+        ):
+            db = db_get.return_value
+            cursor = AsyncMock()
+            cursor.fetchone = AsyncMock(return_value=None)
+            db.execute.return_value = cursor
+            with self.assertRaises(api_router.HTTPException) as denied:
+                await api_router.register(fake, None)
+        self.assertEqual(denied.exception.status_code, 426)
+        self.assertIn("Обновите приложение", denied.exception.detail)
         create.assert_not_awaited()
 
     async def test_mobile_registration_requires_smtp_before_storage(self):
