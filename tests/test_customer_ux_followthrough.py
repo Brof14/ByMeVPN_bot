@@ -75,7 +75,7 @@ class CustomerUxFollowthroughTests(unittest.IsolatedAsyncioTestCase):
     def test_plan_intro_separates_devices_and_duration(self):
         copy = _tariff_intro(2)
         self.assertIn("<b>Выберите срок подписки</b>", copy)
-        self.assertIn("Чем дольше срок, тем ниже цена за месяц.", copy)
+        self.assertIn("Дольше срок — ниже цена за месяц.", copy)
         self.assertIn("До 2 устройств · безлимитный трафик.", copy)
         self.assertIn("<b>Белые списки</b>", copy)
         self.assertNotIn("автопродления", copy.lower())
