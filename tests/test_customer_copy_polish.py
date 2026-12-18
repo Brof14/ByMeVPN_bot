@@ -75,7 +75,7 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<blockquote>", text)
         self.assertIn("90 дней · безлимитный трафик", text)
         self.assertIn("90 дней · безлимитный трафик", text)
-        self.assertIn("ЮKassa: 357 ₽ сейчас, затем 357 ₽ каждые 90 дней", text)
+        self.assertIn("ЮKassa: 357 ₽ сейчас, затем 699 ₽ каждые 90 дней", text)
         urls = {button.text: button.url for button in buttons(keyboard)}
         self.assertEqual(urls["ЮKassa · 357 ₽"], "https://pay.example/yk")
         self.assertEqual(urls["CryptoBot · 357 ₽"], "https://pay.example/crypto")
@@ -111,7 +111,7 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
             await _render_free_vpn(callback, object())
         text = send.await_args.args[2]
         self.assertIn("<b>Бонусные дни</b>", text)
-        self.assertIn("<blockquote>Бесплатные дни за друзей, публикации в Telegram, подписку на канал и розыгрыши.</blockquote>", text)
+        self.assertIn("Бонусные дни — за приглашения, публикации, подписку на канал и розыгрыши.", text)
         self.assertIn("Подписка на канал · +15 дней", text)
         self.assertNotIn("Приглашения ·", text)
         self.assertNotIn("Реклама ·", text)
