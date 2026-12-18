@@ -1586,6 +1586,23 @@ class MobileV2PaymentCreateRequest(BaseModel):
     class Config:
         extra = "forbid"
 
+class MobileWhitelistPaymentCreateRequest(BaseModel):
+    package_gb: int
+    request_id: str
+    provider: str = "yookassa"
+
+    class Config:
+        extra = "forbid"
+
+
+class MobileTrialPaymentCreateRequest(BaseModel):
+    request_id: str
+    provider: str = "yookassa"
+    auto_renew_consent: bool = False
+
+    class Config:
+        extra = "forbid"
+
 
 class SessionRequest(BaseModel):
     node_code: str
@@ -2489,7 +2506,7 @@ async def activate_trial(
     """Legacy free-trial endpoint; trial activation now requires a paid YooKassa checkout."""
     raise HTTPException(
         status_code=410,
-        detail="Бесплатный пробный доступ больше не предоставляется. Оформите пробный тариф за 10 ₽ через Telegram-бота.",
+        detail="Бесплатный пробный доступ больше не предоставляется. Оформите пробный тариф за 10 ₽ в разделе «Пробный доступ» приложения или через Telegram-бота.",
     )
 
 
@@ -2525,14 +2542,15 @@ async def get_plans(devices: int = 2):
         })
     return {
         "trial": {
-            "available": False,
+            "available": os.getenv("MOBILE_V2_WEBHOOK_GUARD_ENABLED") == "1",
             "name": "7 дней за 10 ₽",
             "price": "10 ₽",
             "price_rub": 10,
             "days": 7,
             "devices": 2,
             "renewal": "119 ₽ за 30 дней через ЮKassa",
-            "checkout": "telegram",
+            "checkout": "native",
+            "providers": ["yookassa"],
         },
         "plans": plans,
     }
@@ -2899,7 +2917,7 @@ async def get_mobile_v2_plans(devices: int = 2):
         })
     return {
         "trial": {
-            "available": False,
+            "available": payment_enabled,
             "code": "paid_trial",
             "name": "7 дней за 10 ₽",
             "price": "10 ₽",
@@ -2907,7 +2925,8 @@ async def get_mobile_v2_plans(devices: int = 2):
             "days": 7,
             "devices": 2,
             "renewal": "119 ₽ за 30 дней через ЮKassa",
-            "checkout": "telegram",
+            "checkout": "native",
+            "providers": ["yookassa"],
         },
         "payment_enabled": payment_enabled,
         "purchase_enabled": payment_enabled,
@@ -2925,8 +2944,8 @@ async def create_mobile_v2_payment(
     match = re.fullmatch(r"(1m|3m|6m|12m)_d(2|5|10)", req.plan_code)
     if not match:
         raise HTTPException(status_code=400, detail="Неизвестный тариф")
-    if req.provider not in ("yookassa", "crypto"):
-        raise HTTPException(status_code=400, detail="Этот способ оплаты недоступен в приложении")
+    if req.provider != "yookassa":
+        raise HTTPException(status_code=400, detail="В приложении доступна прямая оплата через ЮKassa")
 
     # Device count is parsed from the server-issued plan code, never from a
     # client-supplied `devices`, price, or duration field.
@@ -2936,6 +2955,170 @@ async def create_mobile_v2_payment(
         provider=req.provider,
     )
     return await api_create_payment(legacy_request, user_id=user_id)
+
+
+@mobile_v2_router.get("/whitelist/packages")
+async def get_mobile_whitelist_packages():
+    from whitelist_packages import PACKAGE_PRICES_RUB
+
+    enabled = os.getenv("MOBILE_V2_WEBHOOK_GUARD_ENABLED") == "1"
+    return {
+        "purchase_enabled": enabled,
+        "packages": [
+            {"package_gb": gb, "price_rub": price}
+            for gb, price in sorted(PACKAGE_PRICES_RUB.items())
+        ],
+    }
+
+
+@mobile_v2_router.post("/whitelist/payment/create")
+async def create_mobile_whitelist_payment(
+    req: MobileWhitelistPaymentCreateRequest,
+    user_id: int = Depends(get_current_user_id),
+):
+    if os.getenv("MOBILE_V2_WEBHOOK_GUARD_ENABLED") != "1":
+        raise HTTPException(status_code=503, detail="Мобильная оплата временно недоступна")
+    if req.package_gb not in (10, 20, 50, 100):
+        raise HTTPException(status_code=400, detail="Неизвестный пакет трафика")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,128}", req.request_id or ""):
+        raise HTTPException(status_code=400, detail="Создайте новый запрос на оплату")
+    if req.provider != "yookassa":
+        raise HTTPException(status_code=400, detail="В приложении доступна прямая оплата через ЮKassa")
+    provider = "yookassa"
+    try:
+        if await database.is_account_tombstoned(user_id):
+            raise HTTPException(status_code=403, detail="Аккаунт закрыт")
+        if not await database.has_active_subscription(user_id):
+            raise HTTPException(status_code=403, detail="Для покупки пакета нужна активная основная подписка")
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("Mobile whitelist eligibility check failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Не удалось проверить подписку. Попробуйте позже") from None
+
+    order_ref = hashlib.sha256(
+        f"bymevpn-mobile-whitelist:{user_id}:{req.package_gb}:{provider}:{req.request_id}".encode()
+    ).hexdigest()[:32]
+    try:
+        from whitelist_packages import create_checkout_invoice
+        order = await create_checkout_invoice(
+            None, user_id, req.package_gb, provider, order_ref,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail="Этот заказ уже нельзя оплатить. Создайте новый запрос") from exc
+    except Exception as exc:
+        logger.error("Mobile whitelist checkout failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Не удалось создать счёт. Повторите попытку позже") from None
+
+    if not order or not str(order.get("payment_url") or "").startswith("https://"):
+        raise HTTPException(status_code=503, detail="Провайдер не вернул ссылку на оплату")
+    return {
+        "order_id": order_ref,
+        "invoice_id": str(order.get("provider_payment_id") or ""),
+        "payment_url": str(order["payment_url"]),
+        "provider": provider,
+        "package_gb": req.package_gb,
+        "price_rub": int(order.get("amount_rub") or 0),
+        "status": str(order.get("status") or "pending"),
+    }
+
+
+@mobile_v2_router.get("/whitelist/payment/check")
+async def check_mobile_whitelist_payment(
+    order_id: str,
+    user_id: int = Depends(get_current_user_id),
+):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", order_id or ""):
+        raise HTTPException(status_code=400, detail="Некорректный номер заказа")
+    from whitelist_packages import get_order
+    order = await get_order(order_id)
+    if not order or int(order.get("user_id") or 0) != user_id:
+        raise HTTPException(status_code=404, detail="Заказ не найден")
+    return {
+        "status": str(order.get("status") or "pending"),
+        "package_gb": int(order.get("package_gb") or 0),
+        "price_rub": int(order.get("amount_rub") or 0),
+        "subscription_url": order.get("subscription_url") if order.get("status") == "fulfilled" else None,
+    }
+
+
+@mobile_v2_router.post("/trial/payment/create")
+async def create_mobile_paid_trial_payment(
+    req: MobileTrialPaymentCreateRequest,
+    user_id: int = Depends(get_current_user_id),
+):
+    if os.getenv("MOBILE_V2_WEBHOOK_GUARD_ENABLED") != "1":
+        raise HTTPException(status_code=503, detail="Мобильная оплата временно недоступна")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,128}", req.request_id or ""):
+        raise HTTPException(status_code=400, detail="Создайте новый запрос на оплату")
+    if req.provider != "yookassa":
+        raise HTTPException(status_code=400, detail="В приложении доступна прямая оплата через ЮKassa")
+    if not req.auto_renew_consent:
+        raise HTTPException(status_code=400, detail="Подтвердите автопродление 119 ₽ за 30 дней")
+
+    try:
+        if await database.is_account_tombstoned(user_id):
+            raise HTTPException(status_code=403, detail="Аккаунт закрыт")
+        reservation = await database.get_trial_claim_reservation(user_id)
+        if not reservation:
+            claim_id = await database.reserve_trial_claim(user_id)
+            if not claim_id:
+                raise HTTPException(status_code=409, detail="Пробный тариф уже использован или оформляется")
+            reservation = await database.get_trial_claim_reservation(user_id)
+        claim_id = str((reservation or {}).get("claim_id") or "")
+        if not claim_id:
+            raise HTTPException(status_code=503, detail="Не удалось подтвердить оформление пробного тарифа")
+
+        provider = "yookassa"
+        checkout = await database.begin_trial_claim_checkout(user_id, claim_id, provider)
+        if not checkout:
+            raise HTTPException(status_code=409, detail="Не удалось начать оформление пробного тарифа")
+        if not checkout.get("newly_created"):
+            if checkout.get("status") == "ready" and str(checkout.get("payment_url") or "").startswith("https://"):
+                return {
+                    "payment_url": str(checkout["payment_url"]),
+                    "provider": provider,
+                    "claim_id": claim_id,
+                    "status": "pending",
+                    "auto_renew": bool(checkout.get("auto_renew")),
+                }
+            raise HTTPException(status_code=409, detail="Счёт уже создаётся или требует проверки")
+
+        payment_url = ""
+        invoice_id = ""
+        auto_renew = False
+        if provider == "yookassa":
+            from handlers.buy import _create_yookassa_checkout_link
+            params = {
+                "price_rub": 10, "days": 7, "months": 1, "devices": 2,
+                "promo_code": "", "renew_key_id": None,
+                "autorenew_enabled": True, "paid_trial": True,
+                "trial_claim_id": claim_id,
+            }
+            payment_url, recurring = await _create_yookassa_checkout_link(user_id, params)
+            if not payment_url or not str(payment_url).startswith("https://"):
+                raise RuntimeError("YooKassa checkout URL unavailable")
+            auto_renew = bool(recurring)
+
+
+        if not await database.finish_trial_claim_checkout(
+            user_id, claim_id, provider, payment_url,
+            provider_payment_id=invoice_id, auto_renew=auto_renew,
+        ):
+            raise RuntimeError("Trial checkout was not durably saved")
+        return {
+            "payment_url": payment_url,
+            "invoice_id": invoice_id,
+            "provider": provider,
+            "claim_id": claim_id,
+            "status": "pending",
+            "auto_renew": auto_renew,
+        }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("Mobile paid trial checkout failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Не удалось создать счёт. Не оплачивайте повторно; попробуйте позже") from None
 
 
 class MobileRenewalCancelRequest(BaseModel):

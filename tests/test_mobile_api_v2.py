@@ -295,23 +295,8 @@ class TestMobileApiV2(unittest.TestCase):
         self.assertEqual(response.json()["payment_url"], "https://pay.example.invalid/existing")
         create_payment.assert_not_awaited()
 
-    def test_crypto_create_uses_same_server_catalog_terms(self):
-        reservation = {
-            "plan_code": "6m", "provider": "crypto", "devices": 10,
-            "payment_id": None, "confirmation_url": None, "generation": 0,
-            "creation_state": "ready",
-        }
-        with patch.object(
-            api_router.database, "ensure_mobile_payment_request",
-            new=AsyncMock(return_value=reservation),
-        ), patch.object(
-            api_router.database, "claim_mobile_payment_creation", new=AsyncMock(return_value=True),
-        ), patch.object(
-            api_router.database, "save_mobile_crypto_checkout", new=AsyncMock(return_value=True),
-        ), patch(
-            "payments.create_crypto_payment",
-            new=AsyncMock(return_value=("https://pay.example.invalid/crypto", "crypto-test-invoice")),
-        ) as create_payment:
+    def test_mobile_plan_checkout_rejects_telegram_based_provider(self):
+        with patch.dict(os.environ, {"MOBILE_V2_WEBHOOK_GUARD_ENABLED": "1"}):
             response = self.client.post(
                 "/api/v1/mobile/v2/payment/create",
                 json={
@@ -320,13 +305,8 @@ class TestMobileApiV2(unittest.TestCase):
                     "provider": "crypto",
                 },
             )
-        self.assertEqual(response.status_code, 200, response.text)
-        args = create_payment.await_args.kwargs
-        self.assertEqual(
-            (args["amount_rub"], args["days"], args["devices"]),
-            (1299, 180, 10),
-        )
-        self.assertEqual(response.json()["invoice_id"], "crypto-test-invoice")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("ЮKassa", response.text)
 
     def test_legacy_mobile_checkout_is_also_tagged_for_order_bound_fulfillment(self):
         reservation = {
@@ -397,6 +377,172 @@ class TestMobileApiV2(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "processing")
         self.assertFalse(response.json()["is_active"])
+
+
+
+    def test_mobile_whitelist_catalog_uses_server_package_prices(self):
+        response = self.client.get("/api/v1/mobile/v2/whitelist/packages")
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertTrue(payload["purchase_enabled"])
+        self.assertEqual(
+            {item["package_gb"]: item["price_rub"] for item in payload["packages"]},
+            {10: 39, 20: 69, 50: 139, 100: 249},
+        )
+
+    def test_mobile_whitelist_checkout_reuses_durable_package_order(self):
+        order = {
+            "payment_url": "https://pay.example.invalid/whitelist",
+            "provider_payment_id": "whitelist-provider-invoice",
+            "status": "pending",
+            "amount_rub": 69,
+        }
+        with (
+            patch.object(api_router.database, "is_account_tombstoned", new=AsyncMock(return_value=False)),
+            patch.object(api_router.database, "has_active_subscription", new=AsyncMock(return_value=True)),
+            patch(
+                "whitelist_packages.create_checkout_invoice",
+                new=AsyncMock(return_value=order),
+            ) as create_order,
+        ):
+            response = self.client.post(
+                "/api/v1/mobile/v2/whitelist/payment/create",
+                json={
+                    "package_gb": 20,
+                    "request_id": "allowlist_request_123",
+                    "provider": "yookassa",
+                },
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["payment_url"], order["payment_url"])
+        self.assertEqual(response.json()["provider"], "yookassa")
+        self.assertEqual(response.json()["price_rub"], 69)
+        self.assertEqual(create_order.await_args.args[:4], (None, 987654321, 20, "yookassa"))
+
+    def test_mobile_whitelist_checkout_rejects_telegram_based_provider(self):
+        with patch.dict(os.environ, {"MOBILE_V2_WEBHOOK_GUARD_ENABLED": "1"}):
+            response = self.client.post(
+                "/api/v1/mobile/v2/whitelist/payment/create",
+                json={
+                    "package_gb": 10,
+                    "request_id": "allowlist_request_123",
+                    "provider": "crypto",
+                },
+            )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("ЮKassa", response.text)
+
+    def test_mobile_whitelist_checkout_requires_active_subscription(self):
+        with (
+            patch.object(api_router.database, "is_account_tombstoned", new=AsyncMock(return_value=False)),
+            patch.object(api_router.database, "has_active_subscription", new=AsyncMock(return_value=False)),
+            patch("whitelist_packages.create_checkout_invoice", new=AsyncMock()) as create_order,
+        ):
+            response = self.client.post(
+                "/api/v1/mobile/v2/whitelist/payment/create",
+                json={
+                    "package_gb": 10,
+                    "request_id": "allowlist_request_123",
+                    "provider": "yookassa",
+                },
+            )
+        self.assertEqual(response.status_code, 403)
+        create_order.assert_not_awaited()
+
+    def test_mobile_whitelist_order_status_is_owner_scoped(self):
+        with patch(
+            "whitelist_packages.get_order",
+            new=AsyncMock(return_value={
+                "user_id": 123, "status": "fulfilled",
+                "package_gb": 20, "amount_rub": 69,
+                "subscription_url": "https://sub.example.invalid/profile",
+            }),
+        ):
+            response = self.client.get(
+                "/api/v1/mobile/v2/whitelist/payment/check",
+                params={"order_id": "a" * 32},
+            )
+        self.assertEqual(response.status_code, 404)
+
+    def test_mobile_paid_trial_checkout_uses_existing_claim_and_provider_flow(self):
+        with (
+            patch.object(api_router.database, "is_account_tombstoned", new=AsyncMock(return_value=False)),
+            patch.object(
+                api_router.database, "get_trial_claim_reservation",
+                new=AsyncMock(return_value={"claim_id": "claim_mobile_trial_123"}),
+            ),
+            patch.object(
+                api_router.database, "begin_trial_claim_checkout",
+                new=AsyncMock(return_value={"newly_created": True, "status": "creating"}),
+            ),
+            patch(
+                "handlers.buy._create_yookassa_checkout_link",
+                new=AsyncMock(return_value=("https://pay.example.invalid/trial", False)),
+            ) as create_checkout,
+            patch.object(
+                api_router.database, "finish_trial_claim_checkout",
+                new=AsyncMock(return_value=True),
+            ) as finish_checkout,
+        ):
+            response = self.client.post(
+                "/api/v1/mobile/v2/trial/payment/create",
+                json={"request_id": "paid_trial_request_123", "provider": "yookassa", "auto_renew_consent": True},
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["payment_url"], "https://pay.example.invalid/trial")
+        params = create_checkout.await_args.args[1]
+        self.assertEqual(
+            (params["price_rub"], params["days"], params["months"], params["devices"]),
+            (10, 7, 1, 2),
+        )
+        self.assertTrue(params["paid_trial"])
+        self.assertTrue(params["autorenew_enabled"])
+        self.assertEqual(finish_checkout.await_args.args[2], "yookassa")
+
+    def test_mobile_paid_trial_rejects_telegram_based_provider(self):
+        with patch.dict(os.environ, {"MOBILE_V2_WEBHOOK_GUARD_ENABLED": "1"}):
+            response = self.client.post(
+                "/api/v1/mobile/v2/trial/payment/create",
+                json={
+                    "request_id": "paid_trial_request_123",
+                    "provider": "crypto",
+                },
+            )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("ЮKassa", response.text)
+
+    def test_mobile_paid_trial_yookassa_requires_explicit_auto_renew_consent(self):
+        with (
+            patch.dict(os.environ, {"MOBILE_V2_WEBHOOK_GUARD_ENABLED": "1"}),
+            patch.object(api_router.database, "is_account_tombstoned", new=AsyncMock(return_value=False)),
+        ):
+            response = self.client.post(
+                "/api/v1/mobile/v2/trial/payment/create",
+                json={"request_id": "paid_trial_request_123", "provider": "yookassa"},
+            )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("автопродление", response.text.lower())
+
+    def test_mobile_paid_trial_checkout_rejects_repeated_claim_without_second_invoice(self):
+        with (
+            patch.dict(os.environ, {"MOBILE_V2_WEBHOOK_GUARD_ENABLED": "1"}),
+            patch.object(api_router.database, "is_account_tombstoned", new=AsyncMock(return_value=False)),
+            patch.object(
+                api_router.database, "get_trial_claim_reservation",
+                new=AsyncMock(return_value={"claim_id": "claim_mobile_trial_123"}),
+            ),
+            patch.object(
+                api_router.database, "begin_trial_claim_checkout",
+                new=AsyncMock(return_value={"newly_created": False, "status": "creating"}),
+            ),
+            patch("handlers.buy._create_yookassa_checkout_link", new=AsyncMock()) as create_checkout,
+        ):
+            response = self.client.post(
+                "/api/v1/mobile/v2/trial/payment/create",
+                json={"request_id": "paid_trial_request_123", "provider": "yookassa", "auto_renew_consent": True},
+            )
+        self.assertEqual(response.status_code, 409)
+        create_checkout.assert_not_awaited()
 
 
 if __name__ == "__main__":
