@@ -24,7 +24,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
             ("tariff_3_10", "3 месяца · 233 ₽/мес · 699 ₽"),
             ("tariff_6_10", "6 месяцев · 216 ₽/мес · 1 299 ₽"),
             ("tariff_12_10", "12 месяцев · 192 ₽/мес · 2 299 ₽"),
-            ("whitelist_shop", "Белые списки · дополнительный трафик"),
+            ("whitelist_shop", "Белые списки · пакеты трафика"),
             ("back_to_menu", "← Назад"),
         ]
         actual = [
