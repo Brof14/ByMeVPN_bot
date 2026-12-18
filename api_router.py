@@ -3080,6 +3080,7 @@ async def create_mobile_paid_trial_payment(
                     "provider": provider,
                     "claim_id": claim_id,
                     "status": "pending",
+                    "auto_renew": bool(checkout.get("auto_renew")),
                 }
             raise HTTPException(status_code=409, detail="Счёт уже создаётся или требует проверки")
 
