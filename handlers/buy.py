@@ -166,7 +166,7 @@ def _payment_method_text(data: dict) -> str:
             "",
             f"<blockquote>ЮKassa: {price_label} ₽ сейчас, затем {recurring_label} ₽ каждые {recurring_days} дней.\n"
             "Автопродление можно отключить в разделе «Подписка».\n"
-            "Stars и CryptoBot: разовая оплата, без автопродления.</blockquote>",
+            "Telegram Stars и CryptoBot: разовая оплата, без автопродления.</blockquote>",
         ])
     else:
         lines.extend(["", "Разовая оплата. Автопродления не будет."])
@@ -977,12 +977,12 @@ async def _show_paid_trial_checkout(bot: Bot, callback: CallbackQuery, checkout:
     if provider == "stars":
         button, price_line, terms, icon = (
             "Оплатить · 10 ⭐", "К оплате: <b>10 Stars</b>.",
-            "Разовая оплата.", ICON_IDS["stars"],
+            "Разовая оплата. Дальнейших списаний не будет.", ICON_IDS["stars"],
         )
     elif provider == "cryptobot":
         button, price_line, terms, icon = (
             "Оплатить через CryptoBot · 10 ₽", "К оплате: <b>10 ₽</b>.",
-            "Разовая оплата.", ICON_IDS["crypto"],
+            "Разовая оплата. Дальнейших списаний не будет.", ICON_IDS["crypto"],
         )
     else:
         button, price_line, icon = (
