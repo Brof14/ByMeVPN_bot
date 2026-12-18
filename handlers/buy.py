@@ -992,17 +992,17 @@ async def _show_paid_trial_checkout(bot: Bot, callback: CallbackQuery, checkout:
             "Оплатить · 10 ₽", "К оплате: <b>10 ₽</b>.", ICON_IDS["card"],
         )
         terms = (
-            "Далее — <b>119 ₽ за 30 дней</b> при сохранении способа оплаты. "
+            "Затем <b>119 ₽ за 30 дней</b> при сохранении способа оплаты. "
             "Автопродление можно отключить в разделе «Подписка»."
             if bool(checkout.get("auto_renew")) else
             "После 7 дней доступ закончится. Следующего списания не будет."
         )
 
     text = (
-        "<b>Пробный доступ на 7 дней</b>\n"
-        "<blockquote>До 2 устройств · безлимитный трафик</blockquote>\n"
-        f"{price_line}\n\n{terms}\n\n"
-        "После оплаты подписка активируется автоматически."
+        "<b>7 дней · 10 ₽</b>\n"
+        "До 2 устройств · безлимитный трафик.\n\n"
+        f"{price_line}\n{terms}\n\n"
+        "Доступ включится автоматически после оплаты."
     )
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=button, url=url, style="primary", icon_custom_emoji_id=icon)],
