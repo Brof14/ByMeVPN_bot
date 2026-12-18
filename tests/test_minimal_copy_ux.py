@@ -113,7 +113,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 self.assertNotIn("комиссия", message.lower())
                 self.assertNotIn("К оплате через", message)
                 self.assertIn("При оплате через ЮKassa автопродление включится автоматически: ", message)
-                self.assertIn("при оплате через ЮKassa", message)
+                self.assertIn("При оплате через ЮKassa автопродление включится автоматически", message)
                 self.assertIn("Отключить автопродление можно в любой момент", message)
 
     def test_payment_provider_screen_shows_compact_order_and_exact_fees(self):
