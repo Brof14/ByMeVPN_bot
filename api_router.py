@@ -2954,7 +2954,15 @@ async def create_mobile_v2_payment(
         request_id=req.request_id,
         provider=req.provider,
     )
-    return await api_create_payment(legacy_request, user_id=user_id)
+    from constants import get_price_for_months
+    devices = int(re.fullmatch(r"(?:1m|3m|6m|12m)_d(2|5|10)", req.plan_code).group(1))
+    months = {"1m": 1, "3m": 3, "6m": 6, "12m": 12}[req.plan_code.split("_", 1)[0]]
+    _, days = get_price_for_months(months, devices)
+    return await api_create_payment(
+        legacy_request,
+        user_id=user_id,
+        return_url=f"bymevpn://payment?plan={req.plan_code}&days={days}",
+    )
 
 
 @mobile_v2_router.get("/whitelist/packages")
@@ -3003,6 +3011,7 @@ async def create_mobile_whitelist_payment(
         from whitelist_packages import create_checkout_invoice
         order = await create_checkout_invoice(
             None, user_id, req.package_gb, provider, order_ref,
+            return_url=f"bymevpn://whitelist-payment?order_id={order_ref}",
         )
     except ValueError as exc:
         raise HTTPException(status_code=409, detail="Этот заказ уже нельзя оплатить. Создайте новый запрос") from exc
@@ -3094,10 +3103,11 @@ async def create_mobile_paid_trial_payment(
                 "promo_code": "", "renew_key_id": None,
                 "autorenew_enabled": True, "paid_trial": True,
                 "trial_claim_id": claim_id,
+                "return_url": "bymevpn://payment?plan=paid_trial&days=7",
             }
-            payment_url, recurring = await _create_yookassa_checkout_link(user_id, params)
-            if not payment_url or not str(payment_url).startswith("https://"):
-                raise RuntimeError("YooKassa checkout URL unavailable")
+            payment_url, recurring, invoice_id = await _create_yookassa_checkout_link(user_id, params)
+            if not payment_url or not str(payment_url).startswith("https://") or not invoice_id:
+                raise RuntimeError("YooKassa checkout URL or invoice ID unavailable")
             auto_renew = bool(recurring)
 
 
