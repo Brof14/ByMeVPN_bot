@@ -439,6 +439,19 @@ class TestMobileApiV2(unittest.TestCase):
         self.assertEqual(response.json()["price_rub"], 69)
         self.assertEqual(create_order.await_args.args[:4], (None, 987654321, 20, "cryptobot"))
 
+    def test_mobile_whitelist_checkout_rejects_telegram_based_provider(self):
+        with patch.dict(os.environ, {"MOBILE_V2_WEBHOOK_GUARD_ENABLED": "1"}):
+            response = self.client.post(
+                "/api/v1/mobile/v2/whitelist/payment/create",
+                json={
+                    "package_gb": 10,
+                    "request_id": "allowlist_request_123",
+                    "provider": "crypto",
+                },
+            )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("ЮKassa", response.text)
+
     def test_mobile_whitelist_checkout_requires_active_subscription(self):
         with (
             patch.object(api_router.database, "is_account_tombstoned", new=AsyncMock(return_value=False)),
@@ -505,6 +518,18 @@ class TestMobileApiV2(unittest.TestCase):
         self.assertTrue(params["paid_trial"])
         self.assertTrue(params["autorenew_enabled"])
         self.assertEqual(finish_checkout.await_args.args[2], "yookassa")
+
+    def test_mobile_paid_trial_rejects_telegram_based_provider(self):
+        with patch.dict(os.environ, {"MOBILE_V2_WEBHOOK_GUARD_ENABLED": "1"}):
+            response = self.client.post(
+                "/api/v1/mobile/v2/trial/payment/create",
+                json={
+                    "request_id": "paid_trial_request_123",
+                    "provider": "crypto",
+                },
+            )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("ЮKassa", response.text)
 
     def test_mobile_paid_trial_yookassa_requires_explicit_auto_renew_consent(self):
         with (
