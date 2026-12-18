@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import os
+import re
 import secrets
 import smtplib
 import ssl
@@ -60,6 +62,13 @@ def _schema_sql() -> list[str]:
         )""",
         """CREATE TABLE IF NOT EXISTS email_auth_reset_epoch (
             user_id INTEGER PRIMARY KEY, revoked_before INTEGER NOT NULL
+        )""",
+        """CREATE TABLE IF NOT EXISTS email_verification_codes (
+            user_id INTEGER PRIMARY KEY,
+            code_hash TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            expires_at INTEGER NOT NULL,
+            attempts INTEGER NOT NULL DEFAULT 0
         )""",
     ]
 
@@ -230,6 +239,141 @@ async def minimum_new_session_iat(user_id: int) -> int:
             (int(user_id),),
         )).fetchone()
         return int(row[0]) + 1 if row else 0
+
+
+
+def _code_mail_settings() -> tuple[str, int, str, str, str]:
+    host = os.getenv("EMAIL_SMTP_HOST", "").strip()
+    sender = os.getenv("EMAIL_SMTP_FROM", "").strip()
+    username = os.getenv("EMAIL_SMTP_USERNAME", "").strip()
+    password = os.getenv("EMAIL_SMTP_PASSWORD", "")
+    if not all((host, sender, username, password)):
+        raise RuntimeError("Email delivery is not configured")
+    port = int(os.getenv("EMAIL_SMTP_PORT", "587"))
+    if port not in (465, 587):
+        raise RuntimeError("Email TLS port must be 465 or 587")
+    return host, port, sender, username, password
+
+
+def validate_code_delivery() -> None:
+    """Fail before creating a pending account when SMTP settings are incomplete."""
+    _code_mail_settings()
+
+
+def _verification_code_digest(user_id: int, code: str) -> str:
+    pepper = (os.getenv("EMAIL_CODE_PEPPER") or os.getenv("JWT_SECRET") or "").encode("utf-8")
+    if len(pepper) < 32:
+        raise RuntimeError("Email verification code pepper is not configured")
+    payload = f"bymevpn-email-verify:{int(user_id)}:{code}".encode("utf-8")
+    return hmac.new(pepper, payload, hashlib.sha256).hexdigest()
+
+
+async def issue_verification_code(user_id: int) -> str:
+    """Issue a six-digit, one-time email ownership code with a 10-minute TTL."""
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    digest = _verification_code_digest(user_id, code)
+    now = int(time.time())
+    async with aiosqlite.connect(DB_FILE, timeout=30) as db:
+        await _begin(db)
+        try:
+            await db.execute(
+                "DELETE FROM email_action_tokens WHERE user_id=? AND purpose='verify'",
+                (int(user_id),),
+            )
+            await db.execute(
+                """INSERT INTO email_verification_codes
+                   (user_id,code_hash,created_at,expires_at,attempts)
+                   VALUES(?,?,?,?,0)
+                   ON CONFLICT(user_id) DO UPDATE SET
+                     code_hash=excluded.code_hash,
+                     created_at=excluded.created_at,
+                     expires_at=excluded.expires_at,
+                     attempts=0""",
+                (int(user_id), digest, now, now + 600),
+            )
+            await db.commit()
+        except Exception:
+            await db.rollback()
+            raise
+    return code
+
+
+async def verify_verification_code(user_id: int, code: str) -> bool:
+    """Consume one valid code; wrong attempts are counted atomically and capped at five."""
+    if not isinstance(code, str) or not re.fullmatch(r"[0-9]{6}", code):
+        return False
+    expected = _verification_code_digest(user_id, code)
+    now = int(time.time())
+    async with aiosqlite.connect(DB_FILE, timeout=30) as db:
+        await _begin(db)
+        try:
+            pending = await (await db.execute(
+                "SELECT 1 FROM pending_email_verification WHERE user_id=?",
+                (int(user_id),),
+            )).fetchone()
+            row = await (await db.execute(
+                "SELECT code_hash,expires_at,attempts FROM email_verification_codes WHERE user_id=?",
+                (int(user_id),),
+            )).fetchone()
+            if not pending or not row:
+                await db.rollback()
+                return False
+            stored_hash, expires_at, attempts = str(row[0]), int(row[1]), int(row[2])
+            if expires_at <= now or attempts >= 5:
+                await db.execute("DELETE FROM email_verification_codes WHERE user_id=?", (int(user_id),))
+                await db.commit()
+                return False
+            if not hmac.compare_digest(stored_hash, expected):
+                next_attempt = attempts + 1
+                if next_attempt >= 5:
+                    await db.execute("DELETE FROM email_verification_codes WHERE user_id=?", (int(user_id),))
+                else:
+                    await db.execute(
+                        "UPDATE email_verification_codes SET attempts=? WHERE user_id=?",
+                        (next_attempt, int(user_id)),
+                    )
+                await db.commit()
+                return False
+            await db.execute("DELETE FROM email_verification_codes WHERE user_id=?", (int(user_id),))
+            await db.execute("DELETE FROM pending_email_verification WHERE user_id=?", (int(user_id),))
+            await db.execute(
+                "DELETE FROM email_action_tokens WHERE user_id=? AND purpose='verify'",
+                (int(user_id),),
+            )
+            await db.commit()
+            return True
+        except Exception:
+            await db.rollback()
+            raise
+
+
+def _send_verification_code_email(address: str, code: str) -> None:
+    host, port, sender, username, password = _code_mail_settings()
+    message = EmailMessage()
+    message["From"] = sender
+    message["To"] = address
+    message["Subject"] = "Код подтверждения — ByMeVPN"
+    message.set_content(
+        f"Ваш код подтверждения ByMeVPN: {code}\n\n"
+        "Код действует 10 минут. Никому не сообщайте его. "
+        "Если вы не создавали аккаунт, просто проигнорируйте письмо."
+    )
+    context = ssl.create_default_context()
+    if port == 465:
+        with smtplib.SMTP_SSL(host, port, timeout=15, context=context) as smtp:
+            smtp.login(username, password)
+            smtp.send_message(message)
+    else:
+        with smtplib.SMTP(host, port, timeout=15) as smtp:
+            smtp.ehlo()
+            smtp.starttls(context=context)
+            smtp.ehlo()
+            smtp.login(username, password)
+            smtp.send_message(message)
+
+
+async def send_verification_code(address: str, code: str) -> None:
+    await asyncio.to_thread(_send_verification_code_email, address, code)
 
 
 def _build_action_link(base: str, token: str) -> str:
