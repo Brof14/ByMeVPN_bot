@@ -80,6 +80,26 @@ class EmailOwnershipStorageTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(await email_identity.action_owner(old, "verify"))
         self.assertEqual(await email_identity.action_owner(new, "verify"), 42)
 
+    async def test_six_digit_code_is_one_time_and_clears_pending_registration(self):
+        await email_identity.mark_registration_pending(42)
+        with patch.dict(os.environ, {"EMAIL_CODE_PEPPER": "p" * 48}):
+            code = await email_identity.issue_verification_code(42)
+            self.assertRegex(code, r"^[0-9]{6}$")
+            wrong = "000000" if code != "000000" else "000001"
+            self.assertFalse(await email_identity.verify_verification_code(42, wrong))
+            self.assertTrue(await email_identity.verify_verification_code(42, code))
+            self.assertFalse(await email_identity.is_email_pending(42))
+            self.assertFalse(await email_identity.verify_verification_code(42, code))
+
+    async def test_five_wrong_code_attempts_consume_the_code(self):
+        await email_identity.mark_registration_pending(42)
+        with patch.dict(os.environ, {"EMAIL_CODE_PEPPER": "p" * 48}):
+            code = await email_identity.issue_verification_code(42)
+            wrong = "999999" if code != "999999" else "000001"
+            for _ in range(5):
+                self.assertFalse(await email_identity.verify_verification_code(42, wrong))
+            self.assertFalse(await email_identity.verify_verification_code(42, code))
+
     async def test_reset_changes_password_revokes_refresh_and_old_access(self):
         token = await email_identity.issue_action(42, "reset")
         before = int(time.time())
@@ -125,6 +145,21 @@ class EmailPublicApiContractTests(unittest.IsolatedAsyncioTestCase):
                 api_router.EmailActionRequest(email="unknown@example.test"), request,
             )
         self.assertEqual(result, {"status": "accepted"})
+
+    async def test_mobile_registration_requires_smtp_before_storage(self):
+        fake = api_router.RegisterRequest(
+            email="hello@example.test", password="strong-password-123",
+            name="Test", install_id="device-install-id",
+        )
+        with (patch("api_router.email_identity.verification_enabled", return_value=True),
+              patch("api_router.email_identity.validate_code_delivery", side_effect=RuntimeError("no SMTP")),
+              patch("api_router.require_auth_quota", new=AsyncMock()),
+              patch("api_router._ensure_auth_db", new=AsyncMock()),
+              patch("api_router.database.create_email_account", new=AsyncMock()) as create):
+            with self.assertRaises(api_router.HTTPException) as denied:
+                await api_router.register(fake, None)
+            self.assertEqual(denied.exception.status_code, 503)
+            create.assert_not_awaited()
 
     async def test_enabled_registration_requires_valid_smtp_before_storage(self):
         fake = api_router.RegisterRequest(
