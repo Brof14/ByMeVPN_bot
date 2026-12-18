@@ -116,7 +116,7 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
         "Чем дольше срок, тем ниже цена за месяц.\n"
         f"До {validate_device_limit(devices)} устройств · безлимитный трафик.\n\n"
         "<b>Белые списки</b>\n"
-        "<blockquote>Дополнительный трафик для мобильного интернета при ограничениях. Неиспользованный остаток не сгорает и переносится на следующие месяцы. Пакеты доступны при активной подписке ByMeVPN.</blockquote>\n\n"
+        "<blockquote>Дополнительные пакеты мобильного трафика для мобильного интернета при ограничениях. Неиспользованный остаток не сгорает и переносится на следующие месяцы. Купить пакет можно при активной подписке ByMeVPN.</blockquote>\n\n"
         "Оплачивая заказ, вы принимаете "
         "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a> и "
         "<a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a>."
@@ -178,7 +178,7 @@ def _payment_method_text(data: dict) -> str:
         lines.extend([
             "",
             f"При оплате через ЮKassa автопродление включится автоматически: {recurring_label} ₽ раз в {recurring_days} дней.\n"
-            "Отключить автопродление можно в разделе «Подписка».",
+            "Отключить автопродление можно в любой момент в разделе «Подписка».",
             "Telegram Stars и CryptoBot — разовая оплата без автопродления.",
         ])
     else:
