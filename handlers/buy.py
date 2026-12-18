@@ -1582,12 +1582,12 @@ async def cb_pay_yookassa(callback: CallbackQuery, bot: Bot, state: FSMContext):
     
     await _edit_checkout_message(
         bot, callback,
-        f"<b>Оплата через ЮKassa</b>\n"
-        f"<blockquote>{charge_rub} ₽ · {days} дней · до {devices} устройств</blockquote>"
-        + (f"Автопродление включено: {next_charge_rub} ₽ каждые {next_charge_days} дней. "
-           "Отключить можно в любой момент в разделе «Подписка»."
-           if recurring_checkout else "Разовая оплата без автопродления."),
-        kb,
+        f"<b>ЮKassa · {charge_rub} ₽</b>\n"
+        f"<blockquote>{days} дней · до {devices} устройств</blockquote>"
+        + (f"Далее — {next_charge_rub} ₽ каждые {next_charge_days} дней. "
+           "Автопродление можно отключить в «Подписка»."
+           if recurring_checkout else "Разовая оплата. Автопродления нет."),
+                kb,
     )
 
 
@@ -1691,10 +1691,10 @@ async def cb_pay_crypto(callback: CallbackQuery, bot: Bot, state: FSMContext):
     
     await _edit_checkout_message(
         bot, callback,
-        f"<b>Оплата через CryptoBot</b>\n"
-        f"<blockquote>{charge_rub} ₽ · {days} дней · до {devices} устройств</blockquote>"
-        "Подписка активируется сразу после подтверждения оплаты.",
-        kb,
+        f"<b>CryptoBot · {charge_rub} ₽</b>\n"
+        f"<blockquote>{days} дней · до {devices} устройств</blockquote>"
+        "Разовая оплата. Доступ откроется после подтверждения.",
+                kb,
     )
 
 
