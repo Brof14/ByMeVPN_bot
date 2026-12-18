@@ -1544,7 +1544,11 @@ async def _process_payment(bot: Bot, payment_id: str, verified_payment: Optional
             recurring_quote = _recurring_terms_for_saved_method(metadata, amount_rub, days, devices)
             invalid_renewal_terms = (
                 recurring_quote != get_price_for_months(1, 2)
-                if has_renewal_consent else recurring_quote is not None
+                if has_renewal_consent
+                else (
+                    metadata.get("auto_renew_recurring_price_rub") is not None
+                    or metadata.get("auto_renew_recurring_days") is not None
+                )
             )
             if (
                 amount_rub != 10 or days != 7 or devices != 2
