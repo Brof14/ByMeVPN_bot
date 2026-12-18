@@ -1990,6 +1990,9 @@ async def register(req: RegisterRequest, request: Request):
     await require_auth_quota(request, "register_ip", limit=12, window_seconds=3600)
     await _ensure_auth_db()
     email = req.email.strip().lower()
+    await require_auth_quota(
+        request, "register_account", limit=4, window_seconds=3600, subject=email,
+    )
     validate_registration_credentials(email, req.password)
     if email_identity.verification_enabled():
         try:
@@ -2004,7 +2007,28 @@ async def register(req: RegisterRequest, request: Request):
 
     db = await database.get_db()
     cur = await db.execute("SELECT user_id FROM app_users WHERE email = ?", (email,))
-    if await cur.fetchone():
+    existing = await cur.fetchone()
+    if existing:
+        existing_user_id = int(existing[0])
+        if (
+            email_identity.verification_enabled()
+            and req.install_id
+            and await email_identity.is_email_pending(existing_user_id)
+        ):
+            try:
+                # A previous delivery attempt may have failed after account creation.
+                # Let the same native registration screen recover by requesting a
+                # fresh code instead of trapping the user behind a duplicate-email error.
+                code = await email_identity.issue_verification_code(existing_user_id)
+                await email_identity.send_verification_code(email, code)
+                return {
+                    "verification_required": True,
+                    "verification_method": "code",
+                    "email": email,
+                    "expires_in": 600,
+                }
+            except Exception as exc:
+                raise _email_action_failure(exc) from None
         raise HTTPException(status_code=400, detail="Пользователь с таким email уже зарегистрирован")
 
     salt = secrets.token_hex(16)
