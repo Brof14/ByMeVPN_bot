@@ -420,6 +420,25 @@ class TestMobileApiV2(unittest.TestCase):
         self.assertEqual(response.json()["provider"], "yookassa")
         self.assertEqual(response.json()["price_rub"], 69)
         self.assertEqual(create_order.await_args.args[:4], (None, 987654321, 20, "yookassa"))
+        self.assertEqual(
+            create_order.await_args.kwargs["return_url"],
+            f"bymevpn://whitelist-payment?order_id={response.json()['order_id']}",
+        )
+
+    def test_mobile_plan_checkout_returns_to_app_deep_link(self):
+        with patch(
+            "api_router.api_create_payment",
+            new=AsyncMock(return_value={"payment_url": "https://pay.example.invalid/plan"}),
+        ) as create_payment:
+            response = self.client.post(
+                "/api/v1/mobile/v2/payment/create",
+                json={"plan_code": "3m_d5", "request_id": "return_plan_req_123", "provider": "yookassa"},
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(
+            create_payment.await_args.kwargs["return_url"],
+            "bymevpn://payment?plan=3m_d5&days=90",
+        )
 
     def test_mobile_whitelist_checkout_rejects_telegram_based_provider(self):
         with patch.dict(os.environ, {"MOBILE_V2_WEBHOOK_GUARD_ENABLED": "1"}):
@@ -479,7 +498,7 @@ class TestMobileApiV2(unittest.TestCase):
             ),
             patch(
                 "handlers.buy._create_yookassa_checkout_link",
-                new=AsyncMock(return_value=("https://pay.example.invalid/trial", False)),
+                new=AsyncMock(return_value=("https://pay.example.invalid/trial", False, "trial-invoice-123")),
             ) as create_checkout,
             patch.object(
                 api_router.database, "finish_trial_claim_checkout",
@@ -492,7 +511,10 @@ class TestMobileApiV2(unittest.TestCase):
             )
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["payment_url"], "https://pay.example.invalid/trial")
+        self.assertEqual(response.json()["invoice_id"], "trial-invoice-123")
+        self.assertEqual(finish_checkout.await_args.kwargs["provider_payment_id"], "trial-invoice-123")
         params = create_checkout.await_args.args[1]
+        self.assertEqual(params["return_url"], "bymevpn://payment?plan=paid_trial&days=7")
         self.assertEqual(
             (params["price_rub"], params["days"], params["months"], params["devices"]),
             (10, 7, 1, 2),
