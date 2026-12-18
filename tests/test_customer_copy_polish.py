@@ -75,7 +75,7 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<blockquote>", text)
         self.assertIn("В обычной VPN-подписке нет ограничений по объёму трафика.", text)
         self.assertIn("Срок: 90 дней", text)
-        self.assertIn("Автопродление подключится при оплате через ЮKassa", text)
+        self.assertIn("При оплате через ЮKassa автопродление включится автоматически", text)
         urls = {button.text: button.url for button in buttons(keyboard)}
         self.assertEqual(urls["ЮKassa · 357 ₽"], "https://pay.example/yk")
         self.assertEqual(urls["CryptoBot · 357 ₽"], "https://pay.example/crypto")
@@ -208,7 +208,7 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<blockquote>", text)
         self.assertIn("1–49 подписчиков — 1 месяц", text)
         self.assertIn("от 350 подписчиков — год", text)
-        self.assertIn("Бонус начисляется после проверки", text)
+        self.assertIn("Бонус начисляется сразу после проверки канала", text)
 
 
 if __name__ == "__main__":
