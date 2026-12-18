@@ -2390,7 +2390,7 @@ async def cb_whitelist_view(callback: CallbackQuery, bot: Bot):
         "Пакеты трафика для мобильного интернета при ограничениях.\n"
         "<blockquote>Остаток не сгорает и переносится на следующие месяцы.</blockquote>\n"
         f"{packages}\n\n"
-        "Доступно при активной подписке."
+        "Покупка — при активной подписке ByMeVPN."
     )
     await send_with_photo(bot, callback, text, whitelist_plans_kb(), photo=PLANS)
 
