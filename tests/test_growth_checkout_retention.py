@@ -57,8 +57,8 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("В обычной VPN-подписке нет ограничений по объёму трафика.", text)
         self.assertIn("329 ₽", text)
         self.assertIn("90 дней", text)
-        self.assertIn("Автопродление подключится при оплате через ЮKassa: 329 ₽ каждые 90 дней", text)
-        self.assertIn("Отключить можно в любой момент", text)
+        self.assertIn("При оплате через ЮKassa автопродление включится автоматически: 329 ₽ раз в 90 дней", text)
+        self.assertIn("Отключить автопродление можно в любой момент", text)
         self.assertNotIn("условия автоматического продления", text)
         self.assertNotIn("политику конфиденциальности", text)
         legacy_display = _checkout_confirmation_text({**base, "autorenew_enabled": False})
@@ -73,7 +73,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         })
         self.assertIn("<b>К оплате: 230 ₽</b>", text)
         self.assertIn("Промокод: −99 ₽", text)
-        self.assertIn("329 ₽ каждые 90 дней", text)
+        self.assertIn("329 ₽ раз в 90 дней", text)
 
     def test_recurring_quote_is_validated_and_legacy_terms_preserved(self):
         from webhook import _recurring_terms_for_saved_method
