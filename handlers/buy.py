@@ -570,7 +570,7 @@ async def _create_yookassa_checkout_link(user_id: int, params: dict) -> tuple[st
         return "", save_payment_method, ""
     if not lease:
         logger.info("YooKassa checkout already in progress for user %s", user_id)
-        return "", save_payment_method
+        return "", save_payment_method, ""
 
     recurring_checkout = save_payment_method
     invoice_id = ""
