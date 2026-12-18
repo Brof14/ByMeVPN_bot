@@ -177,7 +177,7 @@ async def cb_ad_program(callback: CallbackQuery, bot: Bot, state: FSMContext):
     text = (
         "<b>VPN за рекламу</b>\n"
         "Перешлите официальный пост из @ByMeVPN в свой канал без изменений.\n"
-        "После проверки получите до года VPN. Публикация должна оставаться в канале 30 дней."
+        "После проверки начислим до года VPN. Пост должен оставаться в канале 30 дней."
     )
     try:
         applications = await get_user_ad_applications(user_id)
