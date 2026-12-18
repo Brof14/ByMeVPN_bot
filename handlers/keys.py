@@ -343,7 +343,7 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
         )
         if subscription_url:
             text += (
-                "\n\n<b>Ссылка для VPN-клиента</b>\n"
+                "\n\n<b>Ссылка для подключения</b>\n"
                 f"<blockquote><code>{escape(subscription_url)}</code></blockquote>"
             )
     else:
