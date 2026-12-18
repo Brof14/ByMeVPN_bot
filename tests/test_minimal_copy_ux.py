@@ -112,9 +112,9 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn(f"<b>К оплате: {formatted} ₽</b>", message)
                 self.assertNotIn("комиссия", message.lower())
                 self.assertNotIn("К оплате через", message)
-                self.assertIn("Автопродление подключится при оплате через ЮKassa: ", message)
+                self.assertIn("При оплате через ЮKassa автопродление включится автоматически: ", message)
                 self.assertIn("при оплате через ЮKassa", message)
-                self.assertIn("Отключить можно в любой момент", message)
+                self.assertIn("Отключить автопродление можно в любой момент", message)
 
     def test_payment_provider_screen_shows_compact_order_and_exact_fees(self):
         message = _payment_method_text({
@@ -127,8 +127,8 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("комиссия", message.lower())
         self.assertIn("<blockquote>", message)
         self.assertIn("<b>Подписка на 3 месяца</b>\n\n<blockquote>\nСрок: 90 дней", message)
-        self.assertIn("Автопродление подключится при оплате через ЮKassa: 419 ₽ каждые 90 дней", message)
-        self.assertIn("Отключить можно в любой момент", message)
+        self.assertIn("При оплате через ЮKassa автопродление включится автоматически: 419 ₽ раз в 90 дней", message)
+        self.assertIn("Отключить автопродление можно в любой момент", message)
 
     def test_promo_discount_does_not_change_future_billing_disclosure(self):
         message = _checkout_confirmation_text({
@@ -137,7 +137,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         })
         self.assertIn("<b>К оплате: 230 ₽</b>", message)
         self.assertIn("Промокод: −99 ₽", message)
-        self.assertIn("329 ₽ каждые 90 дней", message)
+        self.assertIn("329 ₽ раз в 90 дней", message)
 
     def test_provider_link_cache_key_changes_with_order(self):
         from handlers.buy import _provider_link_cache_key
