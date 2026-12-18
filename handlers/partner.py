@@ -25,8 +25,8 @@ logger = logging.getLogger(__name__)
 def referral_share_url(link: str) -> str:
     """One consistent, editable friend-to-friend invitation everywhere."""
     text = (
-        "Попробуй ByMeVPN — VPN для телефона и компьютера.\n"
-        "Для новых пользователей есть пробный доступ на 7 дней за 10 ₽."
+        "Подключи ByMeVPN — VPN для телефона и компьютера.\n"
+        "Новым пользователям доступны 7 дней за 10 ₽."
     )
     return f"https://t.me/share/url?url={quote_plus(link)}&text={quote_plus(text)}"
 
