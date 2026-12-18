@@ -793,21 +793,26 @@ async def cb_back_to_menu(callback: CallbackQuery, bot: Bot, state: FSMContext):
 async def cb_about(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
-        "<b>О сервисе</b>\n"
-        "ByMeVPN — VPN для телефона и компьютера. Управляйте подпиской и устройствами в Telegram.\n\n"
-        "Вход через Telegram — без почты и пароля.\n"
-        "Обычный VPN — безлимитный. Белые списки доступны отдельно, со своим лимитом.\n"
-        "До 10 устройств по тарифу.\n"
-        "Оплата картой, Telegram Stars или CryptoBot.\n"
-        "Историю посещений не сохраняем.\n\n"
+        "<b>ByMeVPN — VPN для телефона и компьютера</b>\n"
+        "Подключение и управление подпиской — прямо в Telegram.\n\n"
+        "<blockquote>⚡ Обычный VPN — безлимитный трафик\n"
+        "📱 До 10 устройств по тарифу\n"
+        "🔒 Историю посещений не сохраняем\n"
+        "💳 Карта, Telegram Stars и CryptoBot</blockquote>\n\n"
+        "<b>Белые списки</b>\n"
+        "Отдельный профиль со своим лимитом ГБ. На обычный VPN он не влияет.\n\n"
         "<b>Приложения</b>\n"
         "ByMeVPN — Android и Windows.\n"
         "Happ — iPhone, Android, Windows, macOS и Linux.\n"
         "INCY — Android, iPhone и macOS.\n\n"
-        "<blockquote>7 дней за 10 ₽ для новых пользователей.</blockquote>"
+        "<blockquote>🎁 7 дней за 10 ₽ для новых пользователей.</blockquote>"
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(
+            text="Тарифы и цены", callback_data="buy_vpn",
+            style="primary", icon_custom_emoji_id=ICON_IDS["plans"],
+        )],
         [InlineKeyboardButton(text="Документы", callback_data="legal")],
         [
             InlineKeyboardButton(text="Новости", url="https://t.me/ByMeVPN", icon_custom_emoji_id=ICON_IDS["ads"]),
@@ -920,7 +925,7 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
 
     if channel_status == "awarded":
         reward_rows = []
-        channel_line = "Подписка на канал · бонус получен"
+        channel_line = "Подписка на канал · получено +15 дней"
     elif channel_status == "revoked":
         reward_rows = []
         channel_line = "Подписка на канал · бонус не действует"
