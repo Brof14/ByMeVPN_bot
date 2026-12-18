@@ -278,7 +278,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         with patch("utils._photo_source", new=AsyncMock(return_value=("cached-photo", None))):
             result = await send_or_edit(
                 bot, callback,
-                "<b>3 месяца · до 5 устройств</b>\\n90 дней · безлимитный трафик\\n"
+                "<b>Подписка на 3 месяца</b>\\n<blockquote>Срок: 90 дней</blockquote>\\n"
                 "<b>Стоимость тарифа: 297 ₽</b>",
                 markup,
             )
@@ -304,7 +304,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         with patch("utils.send_photo_message", new=AsyncMock()) as send:
             result = await send_or_edit(
                 bot, callback,
-                "<b>3 месяца · до 5 устройств</b>\\n90 дней · безлимитный трафик\\n"
+                "<b>Подписка на 3 месяца</b>\\n<blockquote>Срок: 90 дней</blockquote>\\n"
                 "<b>К оплате: 419 ₽</b>", markup,
             )
         self.assertIs(result, edited)
