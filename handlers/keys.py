@@ -338,7 +338,7 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
         text = (
             "<b>Подписка активна</b>\n"
             f"<blockquote>Осталось: {remaining_days} дн.\n"
-            f"Действует до: {expiry}\n"
+            f"До: {expiry}\n"
             f"{device_label}</blockquote>"
         )
         if subscription_url:
@@ -805,7 +805,7 @@ def _get_payment_methods_text(
     if not card_title:
         return (
             "<b>Автопродление</b>\n"
-            "<blockquote>Статус: <b>выключено</b></blockquote>"
+            "<blockquote>Статус: <b>выключено</b></blockquote>\n"
             "Доступно при оплате через ЮKassa с сохранением способа оплаты. "
             "Stars и CryptoBot — разовые платежи."
         )
