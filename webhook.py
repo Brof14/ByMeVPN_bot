@@ -1504,12 +1504,16 @@ async def _process_payment(bot: Bot, payment_id: str, verified_payment: Optional
         if metadata.get("paid_trial") == "1":
             from constants import get_price_for_months
             claim_id = str(metadata.get("trial_claim_id") or "")
+            has_renewal_consent = metadata.get("auto_renew_consent") == "1"
             recurring_quote = _recurring_terms_for_saved_method(metadata, amount_rub, days, devices)
+            invalid_renewal_terms = (
+                recurring_quote != get_price_for_months(1, 2)
+                if has_renewal_consent else recurring_quote is not None
+            )
             if (
                 amount_rub != 10 or days != 7 or devices != 2
                 or int(metadata.get("months") or 0) != 1
-                or metadata.get("auto_renew_consent") != "1"
-                or recurring_quote != get_price_for_months(1, 2)
+                or invalid_renewal_terms
                 or not claim_id or len(claim_id) > 128
             ):
                 logger.error("Paid trial invoice %s has invalid immutable terms", payment_id)

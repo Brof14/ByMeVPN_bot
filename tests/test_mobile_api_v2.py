@@ -535,17 +535,35 @@ class TestMobileApiV2(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("ЮKassa", response.text)
 
-    def test_mobile_paid_trial_yookassa_requires_explicit_auto_renew_consent(self):
+    def test_mobile_paid_trial_can_be_purchased_without_auto_renew_consent(self):
         with (
             patch.dict(os.environ, {"MOBILE_V2_WEBHOOK_GUARD_ENABLED": "1"}),
             patch.object(api_router.database, "is_account_tombstoned", new=AsyncMock(return_value=False)),
+            patch.object(
+                api_router.database, "get_trial_claim_reservation",
+                new=AsyncMock(return_value={"claim_id": "claim_mobile_trial_123"}),
+            ),
+            patch.object(
+                api_router.database, "begin_trial_claim_checkout",
+                new=AsyncMock(return_value={"newly_created": True, "status": "creating"}),
+            ),
+            patch(
+                "handlers.buy._create_yookassa_checkout_link",
+                new=AsyncMock(return_value=("https://pay.example.invalid/trial", False, "trial-no-renew")),
+            ) as create_checkout,
+            patch.object(
+                api_router.database, "finish_trial_claim_checkout",
+                new=AsyncMock(return_value=True),
+            ),
         ):
             response = self.client.post(
                 "/api/v1/mobile/v2/trial/payment/create",
                 json={"request_id": "paid_trial_request_123", "provider": "yookassa"},
             )
-        self.assertEqual(response.status_code, 400)
-        self.assertIn("автопродление", response.text.lower())
+        self.assertEqual(response.status_code, 200, response.text)
+        params = create_checkout.await_args.args[1]
+        self.assertFalse(params["autorenew_enabled"])
+        self.assertFalse(response.json()["auto_renew"])
 
     def test_mobile_paid_trial_checkout_rejects_repeated_claim_without_second_invoice(self):
         with (
