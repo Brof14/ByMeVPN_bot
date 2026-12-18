@@ -75,7 +75,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(query["url"], [link])
         share_text = query["text"][0]
         self.assertIn("Подключи ByMeVPN", share_text)
-        self.assertIn("пробный доступ на 7 дней за 10 ₽", share_text)
+        self.assertIn("Новым пользователям доступны 7 дней за 10 ₽", share_text)
         self.assertNotIn("автопродление", share_text.lower())
         self.assertNotIn("3 дня бесплатно", share_text)
         self.assertNotIn("без оплаты и привязки карты", share_text)
