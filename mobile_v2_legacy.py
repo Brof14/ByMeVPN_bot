@@ -42,6 +42,15 @@ class CreateOrder(BaseModel):
         extra = "forbid"
 
 
+class CreateWhitelistOrder(BaseModel):
+    package_gb: int
+    request_id: str
+    provider: str = "yookassa"
+
+    class Config:
+        extra = "forbid"
+
+
 def _runtime():
     import database
     import config
@@ -181,7 +190,10 @@ def create_router() -> APIRouter:
         description = f"ByMeVPN — {plan['days']} дней, {plan['devices']} устройства"
         if req.provider == "yookassa":
             # Stable YooKassa idempotency key safely reconciles ambiguous retries.
-            result = await _create_yookassa(config, plan, user_id, description, order_hash)
+            result = await _create_yookassa(
+                config, plan, user_id, description, order_hash,
+                return_url=f"bymevpn://payment?plan={req.plan_code}&days={plan['days']}",
+            )
             if not result or not result.get("id") or not result.get("url"):
                 raise HTTPException(502, "Провайдер не подтвердил создание счёта")
             invoice_id, payment_url = str(result["id"]), str(result["url"])
@@ -246,6 +258,89 @@ def create_router() -> APIRouter:
         return {"payment_url": payment_url, "invoice_id": invoice_id,
                 "provider": req.provider, "request_id": req.request_id}
 
+    @router.get("/whitelist/packages")
+    async def whitelist_packages_catalog():
+        from whitelist_packages import PACKAGE_PRICES_RUB
+        return {
+            "purchase_enabled": True,
+            "packages": [
+                {"package_gb": gb, "price_rub": price}
+                for gb, price in sorted(PACKAGE_PRICES_RUB.items())
+            ],
+        }
+
+    @router.post("/whitelist/payment/create")
+    async def create_whitelist_payment(
+        req: CreateWhitelistOrder,
+        user_id: int = Depends(current_user_id),
+    ):
+        import database
+
+        if req.package_gb not in (10, 20, 50, 100):
+            raise HTTPException(400, "Неизвестный пакет трафика")
+        if req.provider != "yookassa":
+            raise HTTPException(400, "В приложении доступна прямая оплата через ЮKassa")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{8,128}", req.request_id or ""):
+            raise HTTPException(422, "Некорректный request_id")
+
+        try:
+            if await database.is_account_tombstoned(user_id):
+                raise HTTPException(403, "Аккаунт закрыт")
+            if not await database.has_active_subscription(user_id):
+                raise HTTPException(403, "Для покупки пакета нужна активная основная подписка")
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(503, "Не удалось проверить подписку. Попробуйте позже") from None
+
+        order_ref = hashlib.sha256(
+            f"bymevpn-mobile-whitelist:{user_id}:{req.package_gb}:{req.provider}:{req.request_id}".encode()
+        ).hexdigest()[:32]
+        try:
+            from whitelist_packages import create_checkout_invoice
+            order = await create_checkout_invoice(
+                None,
+                user_id,
+                req.package_gb,
+                req.provider,
+                order_ref,
+                return_url=f"bymevpn://whitelist-payment?order_id={order_ref}",
+            )
+        except ValueError as exc:
+            raise HTTPException(409, "Этот заказ уже нельзя оплатить. Создайте новый запрос") from exc
+        except Exception as exc:
+            raise HTTPException(503, "Не удалось создать счёт. Повторите попытку позже") from None
+
+        if not order or not str(order.get("payment_url") or "").startswith("https://"):
+            raise HTTPException(503, "Провайдер не вернул ссылку на оплату")
+        return {
+            "order_id": order_ref,
+            "invoice_id": str(order.get("provider_payment_id") or ""),
+            "payment_url": str(order["payment_url"]),
+            "provider": req.provider,
+            "package_gb": req.package_gb,
+            "price_rub": int(order.get("amount_rub") or 0),
+            "status": str(order.get("status") or "pending"),
+        }
+
+    @router.get("/whitelist/payment/check")
+    async def check_whitelist_payment(
+        order_id: str,
+        user_id: int = Depends(current_user_id),
+    ):
+        if not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", order_id or ""):
+            raise HTTPException(400, "Некорректный номер заказа")
+        from whitelist_packages import get_order
+        order = await get_order(order_id)
+        if not order or int(order.get("user_id") or 0) != user_id:
+            raise HTTPException(404, "Заказ не найден")
+        return {
+            "status": str(order.get("status") or "pending"),
+            "package_gb": int(order.get("package_gb") or 0),
+            "price_rub": int(order.get("amount_rub") or 0),
+            "subscription_url": order.get("subscription_url") if order.get("status") == "fulfilled" else None,
+        }
+
     @router.get("/payment/check")
     async def check_payment(request: Request, invoice_id: str, provider: str,
                             user_id: int = Depends(current_user_id)):
@@ -267,7 +362,15 @@ def create_router() -> APIRouter:
     return router
 
 
-async def _create_yookassa(config, plan: dict, user_id: int, description: str, order_hash: str):
+async def _create_yookassa(
+    config,
+    plan: dict,
+    user_id: int,
+    description: str,
+    order_hash: str,
+    *,
+    return_url: str,
+):
     """Use YooKassa's stable idempotency key without changing Telegram callers."""
     import httpx
     shop_id = getattr(config, "YOOKASSA_SHOP_ID", "")
@@ -276,7 +379,7 @@ async def _create_yookassa(config, plan: dict, user_id: int, description: str, o
         return None
     auth = base64.b64encode(f"{shop_id}:{secret}".encode()).decode()
     body = {"amount": {"value": f"{plan['price_rub']}.00", "currency": "RUB"},
-            "confirmation": {"type": "redirect", "return_url": "https://t.me/ByMeVPNbot"},
+            "confirmation": {"type": "redirect", "return_url": return_url},
             "capture": True, "description": description,
             "metadata": {"user_id": str(user_id), "days": str(plan["days"]),
                          "devices": str(plan["devices"]), "months": str(plan["months"]),
