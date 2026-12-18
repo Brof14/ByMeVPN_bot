@@ -355,7 +355,7 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertIn("pay-option--crypto", page)
         self.assertNotIn("/app/assets/android.png", page)
         self.assertIn('android:\'<svg viewBox="0 0 24 24"', page)
-        self.assertIn("client-card:only-child{grid-column:1/-1;justify-self:center;width:min(100%,260px)}", page)
+        self.assertIn(".client-card:only-child{grid-column:1/-1;justify-self:stretch;width:100%;max-width:none}", page)
         self.assertLess(page.index('id="download-action"'), page.index('id="connect-action"'))
 
     def test_connection_page_lists_all_tariffs_and_white_list_packages(self):
