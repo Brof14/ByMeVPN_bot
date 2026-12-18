@@ -794,8 +794,8 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "<b>О сервисе</b>\n"
-        "VPN для телефона и компьютера. Управляйте подпиской и устройствами в Telegram.\n\n"
-        "Без почты и пароля — вход через Telegram.\n"
+        "ByMeVPN — VPN для телефона и компьютера. Управляйте подпиской и устройствами в Telegram.\n\n"
+        "Вход через Telegram — без почты и пароля.\n"
         "Безлимитный трафик · до 10 устройств по тарифу.\n"
         "Оплата картой, Telegram Stars или CryptoBot.\n"
         "Историю посещений не сохраняем.\n\n"
