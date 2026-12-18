@@ -938,7 +938,7 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
 
     text = (
         "<b>Бонусные дни</b>\n"
-        "Дни за приглашения, публикации в Telegram и подписку на канал.\n"
+        "Бонусные дни — за приглашения, публикации, подписку на канал и розыгрыши.\n"
         f"{channel_line}"
     )
     rows = [
