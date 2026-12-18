@@ -1518,6 +1518,7 @@ class RegisterRequest(BaseModel):
     password: str
     name: Optional[str] = "User"
     install_id: Optional[str] = None
+    supports_email_code: bool = False
 
 
 class LoginRequest(BaseModel):
@@ -1996,10 +1997,16 @@ async def register(req: RegisterRequest, request: Request):
     validate_registration_credentials(email, req.password)
     if email_identity.verification_enabled():
         try:
-            if req.install_id:
-                # Native Android registration uses an in-app six-digit code;
-                # browser registration keeps the established action-link flow.
+            if req.supports_email_code:
+                # New native Android versions explicitly opt into the OTP response contract.
                 email_identity.validate_code_delivery()
+            elif req.install_id:
+                # Older native clients expect an immediate session and cannot consume
+                # verification_required responses. Do not silently break their parser.
+                raise HTTPException(
+                    status_code=426,
+                    detail="Обновите приложение для регистрации по email",
+                )
             else:
                 email_identity._mail_settings("verify")
         except Exception as exc:
@@ -2012,7 +2019,7 @@ async def register(req: RegisterRequest, request: Request):
         existing_user_id = int(existing[0])
         if (
             email_identity.verification_enabled()
-            and req.install_id
+            and req.supports_email_code
             and await email_identity.is_email_pending(existing_user_id)
         ):
             try:
@@ -2045,7 +2052,7 @@ async def register(req: RegisterRequest, request: Request):
     if email_identity.verification_enabled():
         try:
             await email_identity.mark_registration_pending(user_id)
-            if req.install_id:
+            if req.supports_email_code:
                 code = await email_identity.issue_verification_code(user_id)
                 await email_identity.send_verification_code(email, code)
                 return {
