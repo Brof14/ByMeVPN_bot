@@ -147,6 +147,38 @@ class LegacyMobileV2HttpTests(unittest.TestCase):
             **body, "request_id": "req_tamper123", "amount_rub": 1, "days": 1, "devices": 10})
         self.assertEqual(tampered.status_code, 422)
 
+    def test_paid_trial_checkout_returns_invoice_id_and_deep_link(self):
+        with (
+            patch.object(self.db, "is_account_tombstoned", new=AsyncMock(return_value=False), create=True),
+            patch.object(self.db, "get_trial_claim_reservation", new=AsyncMock(return_value={"claim_id": "trial-claim-1"}), create=True),
+            patch.object(self.db, "begin_trial_claim_checkout", new=AsyncMock(return_value={"newly_created": True}), create=True),
+            patch.object(self.db, "finish_trial_claim_checkout", new=AsyncMock(return_value=True), create=True) as finish,
+            patch(
+                "handlers.buy._create_yookassa_checkout_link",
+                new=AsyncMock(return_value=("https://pay.invalid/trial", True, "trial-invoice-1")),
+            ) as create,
+        ):
+            response = self.client.post(
+                "/api/v1/mobile/v2/trial/payment/create",
+                json={"request_id": "paid_trial_req_123", "provider": "yookassa", "auto_renew_consent": True},
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["invoice_id"], "trial-invoice-1")
+        self.assertTrue(response.json()["auto_renew"])
+        params = create.await_args.args[1]
+        self.assertEqual(params["return_url"], "bymevpn://payment?plan=paid_trial&days=7")
+        self.assertEqual((params["price_rub"], params["days"], params["devices"]), (10, 7, 2))
+        finish.assert_awaited_once()
+        self.assertEqual(finish.await_args.kwargs["provider_payment_id"], "trial-invoice-1")
+
+    def test_paid_trial_checkout_requires_explicit_auto_renew_consent(self):
+        response = self.client.post(
+            "/api/v1/mobile/v2/trial/payment/create",
+            json={"request_id": "paid_trial_req_123", "provider": "yookassa", "auto_renew_consent": False},
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("автопродление", response.text.lower())
+
     def test_whitelist_catalog_and_checkout_are_independent_of_main_payment_guard(self):
         order = {
             "payment_url": "https://pay.invalid/whitelist",
