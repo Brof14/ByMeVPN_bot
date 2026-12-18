@@ -45,7 +45,7 @@ class TestMobilePaymentContract(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["trial"]["days"], 7)
         self.assertEqual(result["trial"]["devices"], 2)
         self.assertEqual(result["trial"]["checkout"], "native")
-        self.assertEqual(result["trial"]["providers"], ["yookassa", "crypto"])
+        self.assertEqual(result["trial"]["providers"], ["yookassa"])
         for code, months in (("1m", 1), ("3m", 3), ("6m", 6), ("12m", 12)):
             item = next(plan for plan in result["plans"] if plan["code"] == code)
             amount, days = get_price_for_months(months, 2)
