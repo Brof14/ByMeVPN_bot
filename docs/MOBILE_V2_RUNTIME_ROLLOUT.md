@@ -93,11 +93,12 @@ recorded DDL changes; `user_version` remained 0. The exact older runtime's DB
 initializer was also run against another copy of the migrated snapshot and
 kept the additive objects intact, confirming DB-level rollback compatibility.
 
-HTTP route, migration, request replay, owner, pending-payment, webhook-order,
-subscription-delivery, allowlist checkout and app-return URL, and mocked
-HWID/IP-limit checks passed locally on the isolated copy. Provider and panel
-checks remain mocked. The full backend suite passed in GitHub
-Actions. Provider and 3x-ui tests are mocks only. No real payment or live
+The earlier isolated-runtime checks cover the legacy plan routes,
+migration, request replay, ownership, pending-payment, webhook-order,
+subscription-delivery and mocked HWID/IP-limit behavior. PR #172 adds
+automated regression coverage for native trial checkout, allowlist checkout,
+and app return deep links; its full backend test workflow passed in GitHub
+Actions. Provider and 3x-ui behavior remain mocked. No real payment or live
 panel check was performed.
 
 The host key was verified strictly against the fingerprint confirmed by the
