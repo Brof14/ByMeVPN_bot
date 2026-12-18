@@ -3083,15 +3083,25 @@ async def create_mobile_paid_trial_payment(
         if not checkout:
             raise HTTPException(status_code=409, detail="Не удалось начать оформление пробного тарифа")
         if not checkout.get("newly_created"):
-            if checkout.get("status") == "ready" and str(checkout.get("payment_url") or "").startswith("https://"):
+            if str(checkout.get("provider") or "") != provider:
+                raise HTTPException(status_code=409, detail="Пробный заказ уже привязан к другому способу оплаты")
+            if (
+                checkout.get("status") == "ready"
+                and str(checkout.get("payment_url") or "").startswith("https://")
+                and str(checkout.get("provider_payment_id") or "").strip()
+            ):
                 return {
                     "payment_url": str(checkout["payment_url"]),
+                    "invoice_id": str(checkout["provider_payment_id"]),
                     "provider": provider,
                     "claim_id": claim_id,
                     "status": "pending",
                     "auto_renew": bool(checkout.get("auto_renew")),
                 }
-            raise HTTPException(status_code=409, detail="Счёт уже создаётся или требует проверки")
+            raise HTTPException(
+                status_code=409,
+                detail="Счёт уже создаётся или требует сверки. Не оплачивайте повторно; обратитесь в поддержку.",
+            )
 
         payment_url = ""
         invoice_id = ""
