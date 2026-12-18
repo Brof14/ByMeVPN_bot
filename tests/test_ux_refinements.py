@@ -274,14 +274,16 @@ class AdForwardingTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(any(b.text == "Сообщить об ошибке или идее" for b in buttons(kb)))
             self.assertEqual(kb.inline_keyboard[-1][0].callback_data, "back_to_menu")
             if handler is cb_about:
-                self.assertFalse(any(b.text in {"Тарифы", "Подключение"} for b in buttons(kb)))
                 self.assertEqual(
                     [[b.text for b in row] for row in kb.inline_keyboard],
-                    [["Документы"], ["Новости", "Сайт"], ["← Назад"]],
+                    [["Тарифы и цены"], ["Документы"], ["Новости", "Сайт"], ["← Назад"]],
                 )
-                self.assertEqual(kb.inline_keyboard[1][0].url, "https://t.me/ByMeVPN")
-                self.assertEqual(kb.inline_keyboard[1][1].url, "https://bymevpn.duckdns.org")
-                self.assertEqual(kb.inline_keyboard[1][1].icon_custom_emoji_id, "5879585266426973039")
+                self.assertEqual(kb.inline_keyboard[0][0].callback_data, "buy_vpn")
+                from bot_style import ICON_IDS
+                self.assertEqual(kb.inline_keyboard[0][0].icon_custom_emoji_id, ICON_IDS["plans"])
+                self.assertEqual(kb.inline_keyboard[2][0].url, "https://t.me/ByMeVPN")
+                self.assertEqual(kb.inline_keyboard[2][1].url, "https://bymevpn.duckdns.org")
+                self.assertEqual(kb.inline_keyboard[2][1].icon_custom_emoji_id, "5879585266426973039")
                 self.assertFalse(any(b.text == "Поддержка" for b in buttons(kb)))
 
 
