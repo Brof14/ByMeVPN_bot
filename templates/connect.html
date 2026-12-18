@@ -457,6 +457,12 @@ let toastTimer=0;
 function toast(text,bad){const el=$("toast");if(!el)return;el.textContent=text;el.classList.toggle("bad",Boolean(bad));el.hidden=false;window.clearTimeout(toastTimer);toastTimer=window.setTimeout(()=>{el.hidden=true},2600)}
 function copy(value){if(!value)return false;const fallback=()=>{const t=document.createElement("textarea");t.value=value;t.style.position="fixed";t.style.opacity="0";document.body.appendChild(t);t.select();try{document.execCommand("copy")}catch(_){}t.remove()};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(value).catch(fallback);else fallback();return true}
 function appIconMarkup(app){
+  const generic={
+    v2box:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="7" height="7" rx="1.5"/><rect x="13" y="12" width="7" height="7" rx="1.5"/><path d="M11 8.5h2M8 12v4h5M16.5 12V9"/></svg>',
+    onexray:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><ellipse cx="12" cy="12" rx="9" ry="4.5"/><ellipse cx="12" cy="12" rx="4.5" ry="9"/></svg>',
+    '4net':'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="m7 11 10-5M7 13l10 5"/></svg>'
+  };
+  if(generic[app.icon])return generic[app.icon].replace("<svg","<svg fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"");
   const suffix=app.icon==="hiddify"||app.icon==="singbox"?".svg":".png";
   const source=app.icon==="bymevpn"?"/app/assets/bymevpn-logo.png?v=20261217":"/app/assets/"+app.icon+suffix;
   return '<img src="'+esc(source)+'" alt="" width="24" height="24" loading="lazy" decoding="async">';

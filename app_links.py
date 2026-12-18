@@ -727,6 +727,22 @@ def render_connection_choice_page(
             {"name": "INCY", "icon": "incy", "deep": "incy://import/" + subscription_url, "download": "https://apps.apple.com/us/app/incy/id6756943388"},
             {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://apps.apple.com/us/app/happ-proxy-utility/id6504287215"},
             hiddify_ios,
+            {
+                "name": "V2Box", "icon": "v2box", "manual": True,
+                "note": "Импорт подписки: Configs → + → Add Subscription. Поддерживает VLESS и Reality.",
+                "deep": "v2box://install-sub?url=" + encoded_sub + "#ByMeVPN",
+                "download": "https://apps.apple.com/us/app/v2box-v2ray-client/id6446814690",
+            },
+            {
+                "name": "OneXray", "icon": "onexray", "manual": True,
+                "note": "Импортируйте ссылку подписки в разделе Subscriptions.",
+                "download": "https://apps.apple.com/us/app/onexray/id6745748773",
+            },
+            {
+                "name": "4net", "icon": "4net", "manual": True,
+                "note": "Поддерживает импорт совместимых Xray-подписок по ссылке или QR-коду.",
+                "download": "https://apps.apple.com/us/app/4net-proxy-vless-xray-vpn/id6813498672",
+            },
         ],
         "windows": [
             {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://github.com/Happ-proxy/happ-desktop/releases/latest/download/setup-Happ.x64.exe"},

@@ -272,8 +272,14 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertTrue(apps["android"][0]["deep"].startswith("happ://add/"))
         self.assertIn("sub.example", apps["android"][0]["deep"])
         self.assertEqual(urlsplit(apps["android"][0]["download"]).scheme, "https")
-        self.assertEqual([a["name"] for a in apps["ios"]], ["INCY", "Happ", "Hiddify"])
+        self.assertEqual(
+            [a["name"] for a in apps["ios"]],
+            ["INCY", "Happ", "Hiddify", "V2Box", "OneXray", "4net"],
+        )
         self.assertTrue(all(urlsplit(app["download"]).hostname == "apps.apple.com" for app in apps["ios"]))
+        ios = {a["name"]: a for a in apps["ios"]}
+        self.assertIn("v2box://install-sub?url=", ios["V2Box"]["deep"])
+        self.assertIn("url=", ios["V2Box"]["deep"])
         for platform in ("windows", "macos", "linux"):
             self.assertIn("v2rayN", [a["name"] for a in apps[platform]])
             self.assertIn("Koala Clash", [a["name"] for a in apps[platform]])
