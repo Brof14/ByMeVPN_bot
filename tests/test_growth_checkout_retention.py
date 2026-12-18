@@ -65,7 +65,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("условия автоматического продления", text)
         self.assertNotIn("политику конфиденциальности", text)
         legacy_display = _checkout_confirmation_text({**base, "autorenew_enabled": False})
-        self.assertIn("Разовая оплата. Автопродления не будет.", legacy_display)
+        self.assertIn("<blockquote>Разовая оплата.</blockquote>", legacy_display)
 
     def test_promo_disclosure_shows_regular_future_billing_amount(self):
         from handlers.buy import _checkout_confirmation_text
