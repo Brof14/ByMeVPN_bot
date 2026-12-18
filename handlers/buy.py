@@ -547,7 +547,7 @@ def _provider_link_cache_key(params: dict) -> str:
     return hashlib.sha256(json.dumps(values, separators=(",", ":")).encode()).hexdigest()
 
 
-async def _create_yookassa_checkout_link(user_id: int, params: dict) -> tuple[str, bool]:
+async def _create_yookassa_checkout_link(user_id: int, params: dict) -> tuple[str, bool, str]:
     """Create one durable YooKassa checkout link, serialized by an order lease."""
     price_rub = int(params["price_rub"])
     days = int(params["days"])
@@ -567,12 +567,13 @@ async def _create_yookassa_checkout_link(user_id: int, params: dict) -> tuple[st
         lease = await claim_yookassa_checkout_attempt(user_id, fingerprint)
     except Exception as exc:
         logger.error("Checkout claim unavailable for user %s (%s)", user_id, type(exc).__name__)
-        return "", save_payment_method
+        return "", save_payment_method, ""
     if not lease:
         logger.info("YooKassa checkout already in progress for user %s", user_id)
         return "", save_payment_method
 
     recurring_checkout = save_payment_method
+    invoice_id = ""
     try:
         created = await create_yookassa_payment(
             price_rub, f"ByMeVPN {days} дней ({devices} устр.)", user_id, days, devices,
@@ -592,9 +593,11 @@ async def _create_yookassa_checkout_link(user_id: int, params: dict) -> tuple[st
             save_payment_method=save_payment_method,
             return_payment_details=True,
             idempotency_key=lease["idempotency_key"],
+            return_url=str(params.get("return_url") or "") or None,
         )
         if isinstance(created, dict):
             url = str(created.get("payment_url") or "")
+            invoice_id = str(created.get("payment_id") or "")
             recurring_checkout = bool(created.get("recurring_requested", save_payment_method))
         else:
             url = str(created or "")
@@ -603,7 +606,7 @@ async def _create_yookassa_checkout_link(user_id: int, params: dict) -> tuple[st
         url = ""
     finally:
         await release_yookassa_checkout_attempt(user_id, lease["token"])
-    return url, recurring_checkout
+    return url, recurring_checkout, invoice_id
 
 
 async def _create_crypto_checkout_link(user_id: int, params: dict) -> tuple[str, str]:
