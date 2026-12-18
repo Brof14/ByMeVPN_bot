@@ -35,9 +35,9 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
                 with self.subTest(devices=devices, renewal=renewal):
                     text = _tariff_intro(devices, renewal=renewal)
                     self.assertIn("<b>Выберите срок подписки</b>", text)
-                    self.assertIn("Чем дольше срок, тем ниже цена за месяц.", text)
+                    self.assertIn("Дольше срок — ниже цена за месяц.", text)
                     self.assertIn(f"До {devices} устройств · безлимитный трафик.", text)
-                    self.assertIn("<b>Белые списки</b>", text)
+                    self.assertIn("Пакеты «Белые списки»", text)
                     self.assertNotIn("условия автопродления", text.lower())
                     self.assertNotIn("Полная сумма указана", text)
 
@@ -458,13 +458,13 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
 
         text = send.call_args.args[2]
         self.assertIn("<b>Партнёрская программа</b>", text)
-        self.assertIn("+5 дней к подписке за первый запуск бота другом", text)
-        self.assertIn("50% от первой оплаты друга", text)
+        self.assertIn("+5 дней за первый запуск бота другом", text)
+        self.assertIn("50% с первой оплаты подписки в рублях", text)
         self.assertNotIn("+30 дней за первую оплату", text)
         self.assertNotIn("Пробник", text)
         self.assertIn("Приглашено: 1", text)
         self.assertIn("оплатили: 1", text)
-        self.assertIn("Балансом можно продлить подписку или вывести от 200 ₽ через СБП либо на банковскую карту.", text)
+        self.assertIn("Баланс можно потратить на продление или вывести от 200 ₽ через СБП или на карту.", text)
         self.assertIn("Баланс: <b>0 ₽</b>", text)
         self.assertIn("<b>Ваша ссылка</b>\n<code>https://t.me/ByMeVPNbot?start=123</code>", text)
         buttons = [b for row in send.call_args.args[3].inline_keyboard for b in row]
