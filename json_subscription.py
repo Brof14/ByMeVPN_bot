@@ -23,6 +23,7 @@ from __future__ import annotations
 import base64
 import binascii
 import copy
+import itertools
 import logging
 import re
 from typing import Any, Dict, List, Optional
@@ -684,26 +685,25 @@ def _edge_rules(*, use_balancer: bool) -> List[Dict[str, Any]]:
     ]
 
 
-def _fallback_tag(nodes: List[Dict[str, Any]]) -> str:
-    """Prefer a stable XHTTP/CDN node for the balancer fallback.
+_fallback_rotation = itertools.count()
 
-    XHTTP sessions survive network changes better than raw TCP Reality, so if
-    the pool contains one, use the preferred country order (Germany, Sweden,
-    Poland, Spain, then the rest) for a deterministic low-latency cold start;
-    otherwise keep the first node.
+
+def _fallback_tag(nodes: List[Dict[str, Any]]) -> str:
+    """Prefer an XHTTP/CDN node for the balancer fallback, without country bias.
+
+    XHTTP sessions survive network changes better than raw TCP Reality. Rotate
+    the fallback evenly across every XHTTP node so cold starts and all-failed
+    probe rounds do not concentrate users on one country; once the burst
+    observatory has results, leastPing selects the genuinely fastest reachable
+    node for each client's network.
     """
-    candidates = []
-    for index, node in enumerate(nodes):
-        if str((node.get("config") or {}).get("network") or "").lower() != "xhttp":
-            continue
-        country_code = str(node.get("country_code") or "").lower()
-        candidates.append((
-            COUNTRY_PROFILE_RANK.get(country_code, len(COUNTRY_PROFILE_RANK)),
-            country_code or "zzz",
-            index,
-        ))
+    candidates = [
+        index
+        for index, node in enumerate(nodes)
+        if str((node.get("config") or {}).get("network") or "").lower() == "xhttp"
+    ]
     if candidates:
-        _, _, index = min(candidates)
+        index = candidates[next(_fallback_rotation) % len(candidates)]
         return f"node-{index}"
     return "node-0"
 

@@ -402,7 +402,7 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
         self.assertEqual(profiles[1]["remarks"], "🇵🇱Poland")
         self.assertEqual(profiles[2]["remarks"], "🇪🇸Spain")
 
-    def test_auto_fallback_prefers_mobile_nodes_in_country_priority_order(self):
+    def test_auto_fallback_rotates_across_mobile_nodes_without_country_bias(self):
         nodes = json_subscription.parse_supported_nodes(
             _base64_body(
                 _link("es.example.com", "🇪🇸Spain", network="xhttp"),
@@ -412,10 +412,18 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
                 _link("nl.example.com", "🇳🇱Netherlands", network="xhttp"),
             )
         )
-        auto = json_subscription.build_least_ping_config(nodes)
-        # DE is first in the priority order, then SE, PL, ES, remaining.
+        fallbacks = {
+            json_subscription._fallback_tag(nodes)
+            for _ in range(len(nodes))
+        }
         self.assertEqual(
-            auto["routing"]["balancers"][0]["fallbackTag"], "node-3"
+            fallbacks,
+            {f"node-{index}" for index in range(len(nodes))},
+        )
+        auto = json_subscription.build_least_ping_config(nodes)
+        self.assertIn(
+            auto["routing"]["balancers"][0]["fallbackTag"],
+            {f"node-{index}" for index in range(len(nodes))},
         )
 
     def test_grpc_inbound_is_exposed_as_standalone_profile(self):
