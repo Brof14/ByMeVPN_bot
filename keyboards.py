@@ -190,7 +190,7 @@ def tariff_selection_kb(
             icon_custom_emoji_id="5983399041197675256",
         ))
     kb.row(InlineKeyboardButton(
-        text="Белые списки · дополнительный трафик",
+        text="Белые списки · пакеты трафика",
         callback_data="whitelist_shop",
         icon_custom_emoji_id=ICON_IDS["site"],
     ))
