@@ -807,7 +807,7 @@ def _get_payment_methods_text(
             "<b>Автопродление</b>\n"
             "<blockquote>Статус: <b>выключено</b></blockquote>\n"
             "Доступно при оплате через ЮKassa с сохранением способа оплаты. "
-            "Stars и CryptoBot — разовые платежи."
+            "Telegram Stars и CryptoBot — разовые платежи."
         )
 
     active = bool(sub and sub.get("status") == "active")
