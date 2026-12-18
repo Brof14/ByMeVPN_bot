@@ -2306,8 +2306,8 @@ async def _show_whitelist_gate(bot: Bot, callback: CallbackQuery) -> None:
     await send_with_photo(
         bot, callback,
         "<b>Белые списки</b>\n"
-        "<blockquote>Дополнительные пакеты трафика для мобильного интернета во время ограничений и глушения сети.</blockquote>\n"
-        "Покупка доступна при активной подписке ByMeVPN. Тарифы и цены — в разделе «Тарифы и цены».",
+        "Пакеты трафика для мобильного интернета при ограничениях.\n"
+        "Покупка — при активной подписке ByMeVPN.",
         InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(
                 text="Тарифы и цены", callback_data="buy_vpn",
