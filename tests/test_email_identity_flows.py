@@ -146,6 +146,36 @@ class EmailPublicApiContractTests(unittest.IsolatedAsyncioTestCase):
             )
         self.assertEqual(result, {"status": "accepted"})
 
+    async def test_mobile_registration_retry_resends_code_for_existing_pending_account(self):
+        fake = api_router.RegisterRequest(
+            email="hello@example.test", password="strong-password-123",
+            name="Test", install_id="device-install-id",
+        )
+        cursor = AsyncMock()
+        cursor.fetchone = AsyncMock(return_value=(42,))
+        db = AsyncMock()
+        db.execute = AsyncMock(return_value=cursor)
+        with (
+            patch("api_router.email_identity.verification_enabled", return_value=True),
+            patch("api_router.email_identity.validate_code_delivery"),
+            patch("api_router.require_auth_quota", new=AsyncMock()),
+            patch("api_router._ensure_auth_db", new=AsyncMock()),
+            patch("api_router.database.get_db", new=AsyncMock(return_value=db)),
+            patch("api_router.email_identity.is_email_pending", new=AsyncMock(return_value=True)),
+            patch("api_router.email_identity.issue_verification_code", new=AsyncMock(return_value="012345")),
+            patch("api_router.email_identity.send_verification_code", new=AsyncMock()) as send,
+            patch("api_router.database.create_email_account", new=AsyncMock()) as create,
+        ):
+            result = await api_router.register(fake, None)
+        self.assertEqual(result, {
+            "verification_required": True,
+            "verification_method": "code",
+            "email": "hello@example.test",
+            "expires_in": 600,
+        })
+        send.assert_awaited_once_with("hello@example.test", "012345")
+        create.assert_not_awaited()
+
     async def test_mobile_registration_requires_smtp_before_storage(self):
         fake = api_router.RegisterRequest(
             email="hello@example.test", password="strong-password-123",
