@@ -113,7 +113,8 @@ def _catalog_response(devices: int = 2) -> dict[str, Any]:
                        "name": "7 дней за 10 ₽", "price": "10 ₽",
                        "price_rub": 10, "days": 7, "devices": 2,
                        "renewal": "119 ₽ за 30 дней через ЮKassa",
-                       "checkout": "telegram"},
+                       "checkout": "native",
+                        "providers": ["yookassa", "crypto"]},
             "plans": plans, "payment_enabled": payment_enabled,
             "purchase_enabled": payment_enabled}
 
