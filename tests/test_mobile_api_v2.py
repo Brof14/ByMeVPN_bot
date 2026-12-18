@@ -510,7 +510,7 @@ class TestMobileApiV2(unittest.TestCase):
         with patch.object(api_router.database, "is_account_tombstoned", new=AsyncMock(return_value=False)):
             response = self.client.post(
                 "/api/v1/mobile/v2/trial/payment/create",
-                json={"request_id": "paid_trial_request_123", "provider": "yookassa", "auto_renew_consent": True},
+                json={"request_id": "paid_trial_request_123", "provider": "yookassa"},
             )
         self.assertEqual(response.status_code, 400)
         self.assertIn("автопродление", response.text.lower())
@@ -530,7 +530,7 @@ class TestMobileApiV2(unittest.TestCase):
         ):
             response = self.client.post(
                 "/api/v1/mobile/v2/trial/payment/create",
-                json={"request_id": "paid_trial_request_123", "provider": "yookassa"},
+                json={"request_id": "paid_trial_request_123", "provider": "yookassa", "auto_renew_consent": True},
             )
         self.assertEqual(response.status_code, 409)
         create_checkout.assert_not_awaited()
