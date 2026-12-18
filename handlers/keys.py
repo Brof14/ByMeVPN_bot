@@ -343,7 +343,7 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
         )
         if subscription_url:
             text += (
-                "\n\n<b>Ссылка для VPN-клиента</b>\n"
+                "\n\n<b>Ссылка для подключения</b>\n"
                 f"<blockquote><code>{escape(subscription_url)}</code></blockquote>"
             )
     else:
@@ -806,8 +806,8 @@ def _get_payment_methods_text(
         return (
             "<b>Автопродление</b>\n"
             "<blockquote>Статус: <b>выключено</b></blockquote>"
-            "Автопродление доступно при оплате через ЮKassa, если способ оплаты поддерживает сохранение. "
-            "Telegram Stars и CryptoBot — разовые платежи. Без сохранённого способа оплаты новых списаний не будет."
+            "Автопродление доступно при оплате через ЮKassa, если платёжный способ поддерживает сохранение. "
+            "Telegram Stars и CryptoBot — разовые платежи без автопродления."
         )
 
     active = bool(sub and sub.get("status") == "active")

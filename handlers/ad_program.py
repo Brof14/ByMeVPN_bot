@@ -176,10 +176,10 @@ async def cb_ad_program(callback: CallbackQuery, bot: Bot, state: FSMContext):
 
     text = (
         "<b>VPN за рекламу</b>\n"
-        "Разместите официальный пост о ByMeVPN в своём Telegram-канале — получите до 1 года VPN.\n\n"
-        "<blockquote>Укажите канал → перешлите пост @ByMeVPN без изменений → отправьте ссылку на публикацию.</blockquote>\n"
-        "После проверки публикации начислим бонус. Пост должен оставаться в канале 30 дней. "
-        "Размер бонуса зависит от числа подписчиков."
+        "Опубликуйте пост о ByMeVPN в своём Telegram-канале и получите до 1 года VPN бесплатно.\n\n"
+        "Укажите канал, затем перешлите официальный пост из @ByMeVPN без изменений и отправьте ссылку на публикацию.\n"
+        "После проверки публикации начислим бонус. Пост должен оставаться в канале 30 дней.\n"
+        "Размер бонуса зависит от количества подписчиков."
     )
     try:
         applications = await get_user_ad_applications(user_id)
@@ -209,9 +209,9 @@ async def cb_ad_bonus_tiers(callback: CallbackQuery, bot: Bot):
         f"{_bonus_tier_lines()}"
         "</blockquote>\n\n"
         "<b>Условия</b>\n"
-        "<blockquote>Один оригинальный пост на канал.\n"
-        "Пост должен оставаться в канале не менее 30 дней.\n"
-        "Бонус начисляется после проверки.</blockquote>"
+        "<blockquote>Перешлите официальный пост из @ByMeVPN без изменений.\n"
+        "Публикация должна оставаться в канале 30 дней.\n"
+        "Бонус начисляется сразу после проверки канала.</blockquote>"
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Проверить канал", callback_data="ad_check_channel")],
@@ -245,9 +245,8 @@ async def cb_ad_check_channel(callback: CallbackQuery, bot: Bot, state: FSMConte
         return
 
     text = (
-        "📣 <b>Укажите Telegram-канал</b>\n\n"
-        "Отправьте @username или ссылку на канал.\n"
-        "Для закрытого канала подойдёт ссылка-приглашение."
+        "<b>Укажите канал</b>\n\n"
+        "Отправьте @username, ссылку на канал или ссылку-приглашение для закрытого канала."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Отмена", callback_data="ad_program")],

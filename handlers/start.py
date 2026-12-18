@@ -793,13 +793,18 @@ async def cb_back_to_menu(callback: CallbackQuery, bot: Bot, state: FSMContext):
 async def cb_about(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
-        "<b>ByMeVPN — VPN для телефона и компьютера.</b>\n"
-        "Подпиской и устройствами можно управлять прямо в Telegram.\n\n"
-        "<blockquote>Безлимитный трафик\nДо 10 устройств — в зависимости от тарифа\nОплата картой, Telegram Stars или CryptoBot</blockquote>\n"
+        "<b>О сервисе</b>\n"
+        "ByMeVPN — VPN для телефона и компьютера в Telegram. Подпиской и устройствами можно управлять в пару касаний прямо в боте.\n\n"
+        "Без почты и паролей — для входа используется ваш Telegram.\n"
+        "Безлимитный трафик.\n"
+        "До 10 устройств на одной подписке — в зависимости от выбранного тарифа.\n"
+        "Оплата картой, Telegram Stars или CryptoBot.\n"
+        "Не ведём журналы истории посещений.\n\n"
         "<b>Приложения</b>\n"
-        "ByMeVPN — Android и Windows. Happ — iPhone, Android, Windows, macOS и Linux; INCY — Android, iPhone и macOS.\n\n"
-        "Приглашайте друзей и получайте бонусы.\n"
-        "<b>Новый аккаунт: 7 дней за 10 ₽.</b>"
+        "ByMeVPN — Android и Windows.\n"
+        "Happ — iPhone, Android, Windows, macOS и Linux.\n"
+        "INCY — Android, iPhone и macOS.\n\n"
+        "Новым пользователям — <b>7 дней за 10 ₽</b>. Приглашайте друзей и получайте бонусы."
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
