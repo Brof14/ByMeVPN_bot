@@ -1598,6 +1598,7 @@ class MobileWhitelistPaymentCreateRequest(BaseModel):
 class MobileTrialPaymentCreateRequest(BaseModel):
     request_id: str
     provider: str = "yookassa"
+    auto_renew_consent: bool = False
 
     class Config:
         extra = "forbid"
@@ -3051,6 +3052,10 @@ async def create_mobile_paid_trial_payment(
         raise HTTPException(status_code=400, detail="Создайте новый запрос на оплату")
     if req.provider not in ("yookassa", "crypto"):
         raise HTTPException(status_code=400, detail="Этот способ оплаты недоступен в приложении")
+    if req.provider == "yookassa" and not req.auto_renew_consent:
+        raise HTTPException(status_code=400, detail="Подтвердите автопродление 119 ₽ за 30 дней")
+    if req.provider == "crypto" and req.auto_renew_consent:
+        raise HTTPException(status_code=400, detail="CryptoBot не поддерживает автопродление")
 
     try:
         if await database.is_account_tombstoned(user_id):
