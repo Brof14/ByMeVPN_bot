@@ -77,7 +77,7 @@ class CustomerUxFollowthroughTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<b>Выберите срок подписки</b>", copy)
         self.assertIn("Дольше срок — ниже цена за месяц.", copy)
         self.assertIn("До 2 устройств · безлимитный трафик.", copy)
-        self.assertIn("<b>Белые списки</b>", copy)
+        self.assertIn("Пакеты «Белые списки»", copy)
         self.assertNotIn("автопродления", copy.lower())
         self.assertNotIn("Полная сумма", copy)
 
