@@ -2926,7 +2926,7 @@ async def get_mobile_v2_plans(devices: int = 2):
             "devices": 2,
             "renewal": "119 ₽ за 30 дней через ЮKassa",
             "checkout": "native",
-            "providers": ["yookassa", "crypto"],
+            "providers": ["yookassa"],
         },
         "payment_enabled": payment_enabled,
         "purchase_enabled": payment_enabled,
