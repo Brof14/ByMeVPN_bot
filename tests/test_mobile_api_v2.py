@@ -295,23 +295,8 @@ class TestMobileApiV2(unittest.TestCase):
         self.assertEqual(response.json()["payment_url"], "https://pay.example.invalid/existing")
         create_payment.assert_not_awaited()
 
-    def test_crypto_create_uses_same_server_catalog_terms(self):
-        reservation = {
-            "plan_code": "6m", "provider": "yookassa", "devices": 10,
-            "payment_id": None, "confirmation_url": None, "generation": 0,
-            "creation_state": "ready",
-        }
-        with patch.object(
-            api_router.database, "ensure_mobile_payment_request",
-            new=AsyncMock(return_value=reservation),
-        ), patch.object(
-            api_router.database, "claim_mobile_payment_creation", new=AsyncMock(return_value=True),
-        ), patch.object(
-            api_router.database, "save_mobile_crypto_checkout", new=AsyncMock(return_value=True),
-        ), patch(
-            "payments.create_crypto_payment",
-            new=AsyncMock(return_value=("https://pay.example.invalid/crypto", "crypto-test-invoice")),
-        ) as create_payment:
+    def test_mobile_plan_checkout_rejects_telegram_based_provider(self):
+        with patch.dict(os.environ, {"MOBILE_V2_WEBHOOK_GUARD_ENABLED": "1"}):
             response = self.client.post(
                 "/api/v1/mobile/v2/payment/create",
                 json={
@@ -320,13 +305,8 @@ class TestMobileApiV2(unittest.TestCase):
                     "provider": "crypto",
                 },
             )
-        self.assertEqual(response.status_code, 200, response.text)
-        args = create_payment.await_args.kwargs
-        self.assertEqual(
-            (args["amount_rub"], args["days"], args["devices"]),
-            (1299, 180, 10),
-        )
-        self.assertEqual(response.json()["invoice_id"], "crypto-test-invoice")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("ЮKassa", response.text)
 
     def test_legacy_mobile_checkout_is_also_tagged_for_order_bound_fulfillment(self):
         reservation = {
@@ -430,14 +410,14 @@ class TestMobileApiV2(unittest.TestCase):
                 json={
                     "package_gb": 20,
                     "request_id": "allowlist_request_123",
-                    "provider": "crypto",
+                    "provider": "yookassa",
                 },
             )
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["payment_url"], order["payment_url"])
         self.assertEqual(response.json()["provider"], "yookassa")
         self.assertEqual(response.json()["price_rub"], 69)
-        self.assertEqual(create_order.await_args.args[:4], (None, 987654321, 20, "cryptobot"))
+        self.assertEqual(create_order.await_args.args[:4], (None, 987654321, 20, "yookassa"))
 
     def test_mobile_whitelist_checkout_rejects_telegram_based_provider(self):
         with patch.dict(os.environ, {"MOBILE_V2_WEBHOOK_GUARD_ENABLED": "1"}):
