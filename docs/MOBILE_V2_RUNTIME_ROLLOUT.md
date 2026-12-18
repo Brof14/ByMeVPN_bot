@@ -14,7 +14,11 @@ the old client-priced checkout handler and incomplete invoice persistence in
 the call path. The focused runtime change set is:
 
 1. Add the `/mobile/v2/plans`, `/mobile/v2/payment/create`, and
-   `/mobile/v2/payment/check` router to the mounted API router.
+   `/mobile/v2/payment/check` routes plus `/mobile/v2/whitelist/packages`,
+   `/mobile/v2/whitelist/payment/create`, and
+   `/mobile/v2/whitelist/payment/check` to the mounted API router. Mobile
+   YooKassa orders must return to the app through `bymevpn://` deep links;
+   the global Telegram bot return URL must remain unchanged for bot checkouts.
 2. Add the `mobile_payment_requests` schema/bootstrap and owner-scoped request
    helpers from `database.py`.
 3. Add the idempotent YooKassa request and Crypto Pay payload reconciliation
@@ -88,8 +92,9 @@ initializer was also run against another copy of the migrated snapshot and
 kept the additive objects intact, confirming DB-level rollback compatibility.
 
 HTTP route, migration, request replay, owner, pending-payment, webhook-order,
-subscription-delivery, and mocked HWID/IP-limit checks passed locally on the
-isolated copy (18 focused tests). The full backend suite passed in GitHub
+subscription-delivery, allowlist checkout and app-return URL, and mocked
+HWID/IP-limit checks passed locally on the isolated copy. Provider and panel
+checks remain mocked. The full backend suite passed in GitHub
 Actions. Provider and 3x-ui tests are mocks only. No real payment or live
 panel check was performed.
 
