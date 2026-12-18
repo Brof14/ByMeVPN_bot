@@ -171,13 +171,24 @@ class LegacyMobileV2HttpTests(unittest.TestCase):
         finish.assert_awaited_once()
         self.assertEqual(finish.await_args.kwargs["provider_payment_id"], "trial-invoice-1")
 
-    def test_paid_trial_checkout_requires_explicit_auto_renew_consent(self):
-        response = self.client.post(
-            "/api/v1/mobile/v2/trial/payment/create",
-            json={"request_id": "paid_trial_req_123", "provider": "yookassa", "auto_renew_consent": False},
-        )
-        self.assertEqual(response.status_code, 400)
-        self.assertIn("автопродление", response.text.lower())
+    def test_paid_trial_checkout_can_be_purchased_without_auto_renew_consent(self):
+        with (
+            patch.object(self.db, "is_account_tombstoned", new=AsyncMock(return_value=False), create=True),
+            patch.object(self.db, "get_trial_claim_reservation", new=AsyncMock(return_value={"claim_id": "trial-claim-no-renew"}), create=True),
+            patch.object(self.db, "begin_trial_claim_checkout", new=AsyncMock(return_value={"newly_created": True}), create=True),
+            patch.object(self.db, "finish_trial_claim_checkout", new=AsyncMock(return_value=True), create=True),
+            patch(
+                "handlers.buy._create_yookassa_checkout_link",
+                new=AsyncMock(return_value=("https://pay.invalid/trial", False, "trial-no-renew")),
+            ) as create,
+        ):
+            response = self.client.post(
+                "/api/v1/mobile/v2/trial/payment/create",
+                json={"request_id": "paid_trial_req_123", "provider": "yookassa", "auto_renew_consent": False},
+            )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertFalse(response.json()["auto_renew"])
+        self.assertFalse(create.await_args.args[1]["autorenew_enabled"])
 
     def test_whitelist_catalog_and_checkout_are_independent_of_main_payment_guard(self):
         order = {
