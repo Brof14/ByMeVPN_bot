@@ -71,11 +71,11 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
             await _show_checkout(object(), callback, state, data)
         text = send.await_args.args[2]
         keyboard = send.await_args.args[3]
-        self.assertIn("<b>Подписка на 3 месяца</b>", text)
+        self.assertIn("<b>3 месяца · до 10 устройств</b>", text)
         self.assertIn("<blockquote>", text)
-        self.assertIn("В обычной VPN-подписке нет ограничений по объёму трафика.", text)
-        self.assertIn("Срок: 90 дней", text)
-        self.assertIn("При оплате через ЮKassa автопродление включится автоматически", text)
+        self.assertIn("90 дней · безлимитный трафик", text)
+        self.assertIn("90 дней · безлимитный трафик", text)
+        self.assertIn("ЮKassa: 357 ₽ сейчас, затем 357 ₽ каждые 90 дней", text)
         urls = {button.text: button.url for button in buttons(keyboard)}
         self.assertEqual(urls["ЮKassa · 357 ₽"], "https://pay.example/yk")
         self.assertEqual(urls["CryptoBot · 357 ₽"], "https://pay.example/crypto")
@@ -129,7 +129,7 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         ):
             await cb_about(callback, object())
         text = send.await_args.args[2]
-        self.assertIn("ByMeVPN — VPN для телефона и компьютера", text)
+        self.assertIn("VPN для телефона и компьютера", text)
         self.assertIn("Безлимитный трафик", text)
         self.assertIn("До 10 устройств", text)
         self.assertIn("Telegram Stars", text)
@@ -137,7 +137,7 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Happ", text)
         self.assertIn("INCY", text)
         self.assertIn("7 дней за 10 ₽", text)
-        self.assertIn("бонусы", text)
+        self.assertIn("7 дней за 10 ₽ для новых пользователей", text)
         self.assertNotIn("@ByMeVPNSupportBot", text)
         self.assertNotIn("Без автосписаний", text)
         self.assertNotIn("∞", text)
@@ -204,11 +204,11 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         ):
             await cb_ad_bonus_tiers(callback, object())
         text = send.await_args.args[2]
-        self.assertIn("<b>Размер бонуса</b>", text)
+        self.assertIn("<b>Бонус за публикацию</b>", text)
         self.assertIn("<blockquote>", text)
         self.assertIn("1–49 подписчиков — 1 месяц", text)
         self.assertIn("от 350 подписчиков — год", text)
-        self.assertIn("Бонус начисляется сразу после проверки канала", text)
+        self.assertIn("Бонус начислим после проверки", text)
 
 
 if __name__ == "__main__":
