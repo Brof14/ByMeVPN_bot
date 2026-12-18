@@ -176,10 +176,8 @@ async def cb_ad_program(callback: CallbackQuery, bot: Bot, state: FSMContext):
 
     text = (
         "<b>VPN за рекламу</b>\n"
-        "Опубликуйте пост о ByMeVPN в своём Telegram-канале и получите до 1 года VPN бесплатно.\n\n"
-        "Укажите канал, затем перешлите официальный пост из @ByMeVPN без изменений и отправьте ссылку на публикацию.\n"
-        "После проверки публикации начислим бонус. Пост должен оставаться в канале 30 дней.\n"
-        "Размер бонуса зависит от количества подписчиков."
+        "Перешлите официальный пост из @ByMeVPN в свой канал без изменений.\n"
+        "После проверки получите до года VPN. Публикация должна оставаться в канале 30 дней."
     )
     try:
         applications = await get_user_ad_applications(user_id)
@@ -203,15 +201,10 @@ async def cb_ad_bonus_tiers(callback: CallbackQuery, bot: Bot):
     """Show campaign rewards only on request, not on the first screen."""
     await safe_answer(callback)
     text = (
-        "<b>Размер бонуса</b>\n"
-        "Размер бонуса зависит от количества подписчиков вашего канала.\n\n"
-        "<blockquote>"
-        f"{_bonus_tier_lines()}"
-        "</blockquote>\n\n"
-        "<b>Условия</b>\n"
-        "<blockquote>Перешлите официальный пост из @ByMeVPN без изменений.\n"
-        "Публикация должна оставаться в канале 30 дней.\n"
-        "Бонус начисляется сразу после проверки канала.</blockquote>"
+        "<b>Бонус за публикацию</b>\n"
+        f"<blockquote>{_bonus_tier_lines()}</blockquote>\n\n"
+        "Перешлите официальный пост из @ByMeVPN без изменений.\n"
+        "Оставьте его в канале на 30 дней. Бонус начислим после проверки."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Проверить канал", callback_data="ad_check_channel")],
