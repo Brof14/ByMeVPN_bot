@@ -2506,7 +2506,7 @@ async def activate_trial(
     """Legacy free-trial endpoint; trial activation now requires a paid YooKassa checkout."""
     raise HTTPException(
         status_code=410,
-        detail="Бесплатный пробный доступ больше не предоставляется. Оформите пробный тариф за 10 ₽ через Telegram-бота.",
+        detail="Бесплатный пробный доступ больше не предоставляется. Оформите пробный тариф за 10 ₽ в разделе «Пробный доступ» приложения или через Telegram-бота.",
     )
 
 
@@ -2542,14 +2542,15 @@ async def get_plans(devices: int = 2):
         })
     return {
         "trial": {
-            "available": False,
+            "available": os.getenv("MOBILE_V2_WEBHOOK_GUARD_ENABLED") == "1",
             "name": "7 дней за 10 ₽",
             "price": "10 ₽",
             "price_rub": 10,
             "days": 7,
             "devices": 2,
             "renewal": "119 ₽ за 30 дней через ЮKassa",
-            "checkout": "telegram",
+            "checkout": "native",
+            "providers": ["yookassa", "crypto"],
         },
         "plans": plans,
     }
