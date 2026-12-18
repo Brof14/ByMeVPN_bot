@@ -108,9 +108,6 @@ def _promo_purchase_keyboard(months: int | None = None, devices: int = DEFAULT_D
 
 def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | None = None) -> str:
     """Show only what a customer needs before choosing a plan."""
-    device_label = {2: "2 устройства", 5: "5 устройств", 10: "10 устройств"}.get(
-        validate_device_limit(devices), "2 устройства",
-    )
     text = (
         "<b>Выберите срок подписки</b>\n"
         "Дольше срок — ниже цена за месяц.\n"
@@ -1585,7 +1582,7 @@ async def cb_pay_yookassa(callback: CallbackQuery, bot: Bot, state: FSMContext):
         f"<b>ЮKassa · {charge_rub} ₽</b>\n"
         f"<blockquote>{days} дней · до {devices} устройств</blockquote>\n"
         + (f"Далее — {next_charge_rub} ₽ каждые {next_charge_days} дней. "
-           "Автопродление можно отключить в «Подписка»."
+           "Автопродление можно отключить в разделе «Подписка»."
            if recurring_checkout else "Разовая оплата. Автопродления нет."),
         kb,
     )
@@ -1694,7 +1691,7 @@ async def cb_pay_crypto(callback: CallbackQuery, bot: Bot, state: FSMContext):
         f"<b>CryptoBot · {charge_rub} ₽</b>\n"
         f"<blockquote>{days} дней · до {devices} устройств</blockquote>\n"
         "Разовая оплата. Доступ откроется после подтверждения.",
-                kb,
+        kb,
     )
 
 
