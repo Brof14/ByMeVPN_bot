@@ -507,7 +507,10 @@ class TestMobileApiV2(unittest.TestCase):
         self.assertEqual(finish_checkout.await_args.args[2], "yookassa")
 
     def test_mobile_paid_trial_yookassa_requires_explicit_auto_renew_consent(self):
-        with patch.object(api_router.database, "is_account_tombstoned", new=AsyncMock(return_value=False)):
+        with (
+            patch.dict(os.environ, {"MOBILE_V2_WEBHOOK_GUARD_ENABLED": "1"}),
+            patch.object(api_router.database, "is_account_tombstoned", new=AsyncMock(return_value=False)),
+        ):
             response = self.client.post(
                 "/api/v1/mobile/v2/trial/payment/create",
                 json={"request_id": "paid_trial_request_123", "provider": "yookassa"},
@@ -517,6 +520,7 @@ class TestMobileApiV2(unittest.TestCase):
 
     def test_mobile_paid_trial_checkout_rejects_repeated_claim_without_second_invoice(self):
         with (
+            patch.dict(os.environ, {"MOBILE_V2_WEBHOOK_GUARD_ENABLED": "1"}),
             patch.object(api_router.database, "is_account_tombstoned", new=AsyncMock(return_value=False)),
             patch.object(
                 api_router.database, "get_trial_claim_reservation",
