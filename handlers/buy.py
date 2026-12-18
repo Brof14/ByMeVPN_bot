@@ -135,7 +135,6 @@ def _checkout_summary_text(data: dict) -> str:
     lines = [
         "<b>Подписка</b>",
         "",
-        "<blockquote>",
         f"{actual_days} дней · до {devices} устройств · безлимитный трафик",
         f"<b>Итого: {price_rub:,} ₽</b>".replace(",", " "),
     ]
@@ -168,9 +167,9 @@ def _payment_method_text(data: dict) -> str:
         recurring_label = f"{recurring_price:,}".replace(",", " ")
         lines.extend([
             "",
-            f"ЮKassa: {price_label} ₽ сейчас, затем {recurring_label} ₽ каждые {recurring_days} дней.\n"
+            f"<blockquote>ЮKassa: {price_label} ₽ сейчас, затем {recurring_label} ₽ каждые {recurring_days} дней.\n"
             "Автопродление можно отключить в разделе «Подписка».\n"
-            "Stars и CryptoBot: разовая оплата, без автопродления.",
+            "Stars и CryptoBot: разовая оплата, без автопродления.</blockquote>",
         ])
     else:
         lines.extend(["", "Разовая оплата. Автопродления не будет."])
