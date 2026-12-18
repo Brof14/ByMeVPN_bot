@@ -85,7 +85,8 @@ class MobileTrialHttpTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(trial["days"], 7)
         self.assertEqual(trial["devices"], 2)
         self.assertIn("119 ₽", trial["renewal"])
-        self.assertEqual(trial["checkout"], "telegram")
+        self.assertEqual(trial["checkout"], "native")
+        self.assertEqual(trial["providers"], ["yookassa", "crypto"])
 
 
 if __name__ == "__main__":
