@@ -34,7 +34,7 @@ import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 
-from config import XUI_SUB_PATH, XUI_URL
+from config import XUI_SUB_PATH, XUI_URL, XHTTP_KEEPALIVE_SECONDS
 import whitelist_node
 from routing_data import (
     PRIVATE_DOMAINS,
@@ -49,10 +49,14 @@ MOBILE_REMARKS = "🇪🇺Авто · Мобильный интернет"
 # Requested customer-facing country order after the two automatic profiles.
 COUNTRY_PROFILE_RANK = {"de": 0, "se": 1, "pl": 2, "es": 3}
 PROBE_URL = "https://www.gstatic.com/generate_204"
-PROBE_INTERVAL = "10s"
-MOBILE_PROBE_INTERVAL = "30s"
-PROBE_TIMEOUT = "3s"
+# Probe often enough to fail over before a dead node stalls pages, with a tight
+# timeout so slow paths drop out of leastPing immediately. Mobile samples once
+# per round to keep radio wakeups modest while reacting twice as fast as before.
+PROBE_INTERVAL = "5s"
+MOBILE_PROBE_INTERVAL = "15s"
+PROBE_TIMEOUT = "2s"
 PROBE_SAMPLING = 2
+MOBILE_PROBE_SAMPLING = 1
 PROBE_METHOD = "GET"
 DOMAIN_STRATEGY = "IPIfNonMatch"
 # Happ ships a trimmed ``geosite.dat`` with a few hundred brand sections only;
@@ -462,7 +466,7 @@ def _stream_settings(config: Dict[str, Any], *, exact_xhttp_extra: bool = False)
         # mobile traffic. This is a client-side hint only; the panel inbound
         # does not need any matching server-side option.
         if not exact_xhttp_extra and "xmux" not in xhttp:
-            xhttp["xmux"] = {"hKeepAlivePeriod": 30}
+            xhttp["xmux"] = {"hKeepAlivePeriod": XHTTP_KEEPALIVE_SECONDS}
         stream["xhttpSettings"] = xhttp
     return stream
 
@@ -684,16 +688,22 @@ def _fallback_tag(nodes: List[Dict[str, Any]]) -> str:
     """Prefer a stable XHTTP/CDN node for the balancer fallback.
 
     XHTTP sessions survive network changes better than raw TCP Reality, so if
-    the pool contains one, use the first by country code (a deterministic,
-    region-stable choice); otherwise keep the first node.
+    the pool contains one, use the preferred country order (Germany, Sweden,
+    Poland, Spain, then the rest) for a deterministic low-latency cold start;
+    otherwise keep the first node.
     """
-    candidates = [
-        (str(node.get("country_code") or ""), index)
-        for index, node in enumerate(nodes)
-        if str((node.get("config") or {}).get("network") or "").lower() == "xhttp"
-    ]
+    candidates = []
+    for index, node in enumerate(nodes):
+        if str((node.get("config") or {}).get("network") or "").lower() != "xhttp":
+            continue
+        country_code = str(node.get("country_code") or "").lower()
+        candidates.append((
+            COUNTRY_PROFILE_RANK.get(country_code, len(COUNTRY_PROFILE_RANK)),
+            country_code or "zzz",
+            index,
+        ))
     if candidates:
-        _, index = min(candidates, key=lambda item: (item[0] or "zzz", item[1]))
+        _, _, index = min(candidates)
         return f"node-{index}"
     return "node-0"
 
@@ -723,7 +733,7 @@ def _balanced_config(
     config["outbounds"] = outbounds
     # Burst observatory supports a hard per-probe timeout (unlike the older
     # background observatory). The initial check runs immediately, so a client
-    # gets a usable leastPing result within one 3-second timeout. Mobile uses a
+    # gets a usable leastPing result within one 2-second timeout. Mobile uses a
     # slower interval and lower sampling to save battery.
     config["burstObservatory"] = {
         "subjectSelector": ["node-"],
@@ -774,6 +784,7 @@ def build_mobile_config(nodes: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]
         pool,
         MOBILE_REMARKS,
         probe_interval=MOBILE_PROBE_INTERVAL,
+        probe_sampling=MOBILE_PROBE_SAMPLING,
     )
 
 

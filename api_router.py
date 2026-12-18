@@ -35,7 +35,7 @@ import database
 import email_identity
 from auth_rate_limits import require_auth_quota
 from entitlements import EntitlementSigningError, create_entitlement, device_binding, load_private_key
-from config import BOT_TOKEN, PUBLIC_SUB_BASE_URL, XUI_SUB_PATH, XUI_URL
+from config import BOT_TOKEN, PUBLIC_SUB_BASE_URL, XUI_SUB_PATH, XUI_URL, XHTTP_KEEPALIVE_SECONDS
 from telegram_post_compat import TelegramSessionTokenBody, register_telegram_check_post
 from telegram_auth_storage_compat import install_telegram_auth_storage_compat
 from mobile_refresh_compat import install_mobile_refresh_storage_compat
@@ -425,10 +425,8 @@ def _detect_geo(remark: str) -> Tuple[str, str, str, str]:
     return country, code, city, flag
 
 
-# Keep the client-side XHTTP session reuse hint in one place. The public JSON
-# subscription embeds the same value so native apps and third-party clients
-# behave identically.
-XHTTP_KEEPALIVE_SECONDS = 30
+# XHTTP session reuse hint shared with the public JSON subscription so native
+# apps and third-party clients behave identically.
 
 
 def _is_xhttp(net_type: str) -> bool:

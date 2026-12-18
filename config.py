@@ -184,6 +184,9 @@ if WHITELIST_INBOUND_ID <= 0:
     raise ValueError("XUI_WHITELIST_INBOUND_ID must be a positive integer")
 
 XUI_SUB_PATH = os.getenv("XUI_SUB_PATH", "sub")
+# Keep XHTTP/2 sessions warm across short mobile idle gaps (carrier NAT timeouts
+# are commonly around 30 seconds). Shared by native sessions and JSON profiles.
+XHTTP_KEEPALIVE_SECONDS = 15
 
 # ============================================================================
 # YooKassa Payment Configuration

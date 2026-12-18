@@ -45,7 +45,7 @@ XHTTP = {
         "protocol": "vless", "security": "reality", "network": "xhttp",
         "server": "mobile.example.invalid", "public_key": "test-key",
         "uuid": "11111111-1111-4111-8111-111111111111",
-        "transport_extra": {"xmux": {"hKeepAlivePeriod": 30}},
+        "transport_extra": {"xmux": {"hKeepAlivePeriod": 15}},
     },
 }
 
@@ -90,7 +90,7 @@ class DesktopSessionContract(unittest.IsolatedAsyncioTestCase):
                 request("Android"), user_id=123,
             )
         self.assertEqual(
-            actual["transport_extra"], {"xmux": {"hKeepAlivePeriod": 30}}
+            actual["transport_extra"], {"xmux": {"hKeepAlivePeriod": 15}}
         )
         self.assertEqual(actual["transport"], "xhttp")
         self.assertEqual(actual["purpose"], "mobile")

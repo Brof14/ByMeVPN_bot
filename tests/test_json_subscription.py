@@ -33,9 +33,9 @@ BURST_OBSERVATORY = {
     "pingConfig": {
         "destination": "https://www.gstatic.com/generate_204",
         "connectivity": "",
-        "interval": "10s",
+        "interval": "5s",
         "sampling": 2,
-        "timeout": "3s",
+        "timeout": "2s",
         "httpMethod": "GET",
     },
 }
@@ -43,7 +43,8 @@ MOBILE_BURST_OBSERVATORY = {
     **BURST_OBSERVATORY,
     "pingConfig": {
         **BURST_OBSERVATORY["pingConfig"],
-        "interval": "30s",
+        "interval": "15s",
+        "sampling": 1,
     },
 }
 BALANCER = {
@@ -296,10 +297,10 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
             "https://www.gstatic.com/generate_204",
         )
         self.assertEqual(
-            auto["burstObservatory"]["pingConfig"]["timeout"], "3s"
+            auto["burstObservatory"]["pingConfig"]["timeout"], "2s"
         )
         self.assertEqual(
-            auto["burstObservatory"]["pingConfig"]["interval"], "10s"
+            auto["burstObservatory"]["pingConfig"]["interval"], "5s"
         )
         self.assertEqual(
             auto["burstObservatory"]["pingConfig"]["sampling"], 2
@@ -362,7 +363,7 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
         )
         self.assertEqual(
             node["streamSettings"]["xhttpSettings"]["xmux"],
-            {"hKeepAlivePeriod": 30},
+            {"hKeepAlivePeriod": 15},
         )
         self.assertEqual(mobile["burstObservatory"], MOBILE_BURST_OBSERVATORY)
         self.assertEqual(mobile["routing"]["domainStrategy"], "IPIfNonMatch")
@@ -400,6 +401,22 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
         self.assertEqual(len(profiles), 3)
         self.assertEqual(profiles[1]["remarks"], "🇵🇱Poland")
         self.assertEqual(profiles[2]["remarks"], "🇪🇸Spain")
+
+    def test_auto_fallback_prefers_mobile_nodes_in_country_priority_order(self):
+        nodes = json_subscription.parse_supported_nodes(
+            _base64_body(
+                _link("es.example.com", "🇪🇸Spain", network="xhttp"),
+                _link("pl.example.com", "🇵🇱Poland", network="xhttp"),
+                _link("se.example.com", "🇸🇪Sweden", network="xhttp"),
+                _link("de.example.com", "🇩🇪Germany", network="xhttp"),
+                _link("nl.example.com", "🇳🇱Netherlands", network="xhttp"),
+            )
+        )
+        auto = json_subscription.build_least_ping_config(nodes)
+        # DE is first in the priority order, then SE, PL, ES, remaining.
+        self.assertEqual(
+            auto["routing"]["balancers"][0]["fallbackTag"], "node-3"
+        )
 
     def test_grpc_inbound_is_exposed_as_standalone_profile(self):
         profiles = json_subscription.build_profiles(self.nodes)
@@ -535,7 +552,7 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
         self.assertEqual(stream["xhttpSettings"]["path"], "/xhttp-mobile")
         self.assertEqual(stream["xhttpSettings"]["mode"], "packet-up")
         self.assertEqual(
-            stream["xhttpSettings"]["xmux"], {"hKeepAlivePeriod": 30}
+            stream["xhttpSettings"]["xmux"], {"hKeepAlivePeriod": 15}
         )
         self.assertNotIn("flow", outbound["settings"]["vnext"][0]["users"][0])
 

@@ -134,7 +134,7 @@ class WhitelistNodeParserTests(unittest.TestCase):
         self.assertEqual(node["config"]["transport_extra"]["xPaddingBytes"], "100-1000")
         self.assertEqual(
             node["config"]["transport_extra"]["xmux"],
-            {"hKeepAlivePeriod": 30},
+            {"hKeepAlivePeriod": 15},
         )
 
 

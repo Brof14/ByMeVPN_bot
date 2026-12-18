@@ -82,7 +82,7 @@ class SubscriptionTransportParityTests(unittest.TestCase):
         self.assertTrue(node["hidden_from_country_list"])
         self.assertEqual(
             node["config"]["transport_extra"],
-            {"xmux": {"hKeepAlivePeriod": 30}},
+            {"xmux": {"hKeepAlivePeriod": 15}},
         )
 
     def test_tcp_node_stays_visible_for_manual_country_choice(self):
