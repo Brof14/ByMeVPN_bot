@@ -91,12 +91,12 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
     def test_renewal_intro_is_one_instruction(self):
         intro = _tariff_intro(10, renewal=True)
         self.assertIn("<b>Выберите срок подписки</b>", intro)
-        self.assertIn("Чем дольше срок, тем ниже цена за месяц.", intro)
+        self.assertIn("Дольше срок — ниже цена за месяц.", intro)
         self.assertIn("До 10 устройств · безлимитный трафик.", intro)
-        self.assertIn("<b>Белые списки</b>", intro)
-        self.assertIn("<blockquote>", intro)
-        self.assertIn("Дополнительные пакеты мобильного трафика", intro)
-        self.assertIn("Купить пакет можно при активной подписке ByMeVPN", intro)
+        self.assertIn("Пакеты «Белые списки»", intro)
+        self.assertNotIn("<blockquote>", intro)
+        self.assertIn("дополнительный трафик для мобильного интернета", intro)
+        self.assertIn("Остаток переносится", intro)
         self.assertIn(">оферту</a>", intro)
         self.assertIn(">политику конфиденциальности</a>", intro)
         self.assertNotIn("условия автопродления", intro)
@@ -112,23 +112,23 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn(f"<b>К оплате: {formatted} ₽</b>", message)
                 self.assertNotIn("комиссия", message.lower())
                 self.assertNotIn("К оплате через", message)
-                self.assertIn("При оплате через ЮKassa автопродление включится автоматически: ", message)
-                self.assertIn("При оплате через ЮKassa автопродление включится автоматически", message)
-                self.assertIn("Отключить автопродление можно в любой момент", message)
+                self.assertIn("ЮKassa: ", message)
+                self.assertIn("затем ", message)
+                self.assertIn("Автопродление можно отключить в разделе «Подписка»", message)
 
     def test_payment_provider_screen_shows_compact_order_and_exact_fees(self):
         message = _payment_method_text({
             "months": 3, "devices": 5, "price_rub": 419, "days": 90,
         })
-        self.assertIn("Срок: 90 дней", message)
-        self.assertIn("Устройств: до 5", message)
-        self.assertIn("В обычной VPN-подписке нет ограничений по объёму трафика.", message)
+        self.assertIn("90 дней · безлимитный трафик", message)
+        self.assertIn("до 5 устройств", message)
+        self.assertIn("безлимитный трафик", message)
         self.assertIn("<b>К оплате: 419 ₽</b>", message)
         self.assertNotIn("комиссия", message.lower())
         self.assertIn("<blockquote>", message)
-        self.assertIn("<b>Подписка на 3 месяца</b>\n\n<blockquote>\nСрок: 90 дней", message)
-        self.assertIn("При оплате через ЮKassa автопродление включится автоматически: 419 ₽ раз в 90 дней", message)
-        self.assertIn("Отключить автопродление можно в любой момент", message)
+        self.assertIn("<b>3 месяца · до 5 устройств</b>", message)
+        self.assertIn("ЮKassa: 419 ₽ сейчас, затем 419 ₽ каждые 90 дней", message)
+        self.assertIn("Автопродление можно отключить в разделе «Подписка»", message)
 
     def test_promo_discount_does_not_change_future_billing_disclosure(self):
         message = _checkout_confirmation_text({
@@ -137,7 +137,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         })
         self.assertIn("<b>К оплате: 230 ₽</b>", message)
         self.assertIn("Промокод: −99 ₽", message)
-        self.assertIn("329 ₽ раз в 90 дней", message)
+        self.assertIn("затем 329 ₽ каждые 90 дней", message)
 
     def test_provider_link_cache_key_changes_with_order(self):
         from handlers.buy import _provider_link_cache_key
@@ -200,9 +200,9 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         provider_links.assert_awaited_once()
         self.assertIs(send.await_args.args[1], callback)
         self.assertEqual(send.await_args.kwargs["photo"], PAYMENT)
-        self.assertIn("<b>Подписка на 1 месяц</b>", send.await_args.args[2])
-        self.assertIn("Устройств: до 2", send.await_args.args[2])
-        self.assertIn("В обычной VPN-подписке нет ограничений по объёму трафика.", send.await_args.args[2])
+        self.assertIn("<b>1 месяц · до 2 устройств</b>", send.await_args.args[2])
+        self.assertIn("30 дней · безлимитный трафик", send.await_args.args[2])
+        self.assertNotIn("ограничений по объёму", send.await_args.args[2])
         self.assertIn("К оплате: 119 ₽", send.await_args.args[2])
         provider_buttons = [button for row in send.await_args.args[3].inline_keyboard for button in row]
         provider_urls = {button.text: button.url for button in provider_buttons}
@@ -278,7 +278,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         with patch("utils._photo_source", new=AsyncMock(return_value=("cached-photo", None))):
             result = await send_or_edit(
                 bot, callback,
-                "<b>Подписка на 3 месяца</b>\\n<blockquote>Срок: 90 дней</blockquote>\\n"
+                "<b>3 месяца · до 5 устройств</b>\\n90 дней · безлимитный трафик\\n"
                 "<b>Стоимость тарифа: 297 ₽</b>",
                 markup,
             )
@@ -304,7 +304,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         with patch("utils.send_photo_message", new=AsyncMock()) as send:
             result = await send_or_edit(
                 bot, callback,
-                "<b>Подписка на 3 месяца</b>\\n<blockquote>Срок: 90 дней</blockquote>\\n"
+                "<b>3 месяца · до 5 устройств</b>\\n90 дней · безлимитный трафик\\n"
                 "<b>К оплате: 419 ₽</b>", markup,
             )
         self.assertIs(result, edited)
