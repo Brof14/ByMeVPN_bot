@@ -2550,7 +2550,7 @@ async def get_plans(devices: int = 2):
             "devices": 2,
             "renewal": "119 ₽ за 30 дней через ЮKassa",
             "checkout": "native",
-            "providers": ["yookassa", "crypto"],
+            "providers": ["yookassa"],
         },
         "plans": plans,
     }
@@ -2982,9 +2982,9 @@ async def create_mobile_whitelist_payment(
         raise HTTPException(status_code=400, detail="Неизвестный пакет трафика")
     if not re.fullmatch(r"[A-Za-z0-9_-]{8,128}", req.request_id or ""):
         raise HTTPException(status_code=400, detail="Создайте новый запрос на оплату")
-    provider = {"crypto": "cryptobot"}.get(req.provider, req.provider)
-    if provider not in ("yookassa", "cryptobot"):
-        raise HTTPException(status_code=400, detail="Этот способ оплаты недоступен в приложении")
+    if req.provider != "yookassa":
+        raise HTTPException(status_code=400, detail="В приложении доступна прямая оплата через ЮKassa")
+    provider = "yookassa"
     try:
         if await database.is_account_tombstoned(user_id):
             raise HTTPException(status_code=403, detail="Аккаунт закрыт")
@@ -3051,12 +3051,10 @@ async def create_mobile_paid_trial_payment(
         raise HTTPException(status_code=503, detail="Мобильная оплата временно недоступна")
     if not re.fullmatch(r"[A-Za-z0-9_-]{8,128}", req.request_id or ""):
         raise HTTPException(status_code=400, detail="Создайте новый запрос на оплату")
-    if req.provider not in ("yookassa", "crypto"):
-        raise HTTPException(status_code=400, detail="Этот способ оплаты недоступен в приложении")
-    if req.provider == "yookassa" and not req.auto_renew_consent:
+    if req.provider != "yookassa":
+        raise HTTPException(status_code=400, detail="В приложении доступна прямая оплата через ЮKassa")
+    if not req.auto_renew_consent:
         raise HTTPException(status_code=400, detail="Подтвердите автопродление 119 ₽ за 30 дней")
-    if req.provider == "crypto" and req.auto_renew_consent:
-        raise HTTPException(status_code=400, detail="CryptoBot не поддерживает автопродление")
 
     try:
         if await database.is_account_tombstoned(user_id):
@@ -3071,7 +3069,7 @@ async def create_mobile_paid_trial_payment(
         if not claim_id:
             raise HTTPException(status_code=503, detail="Не удалось подтвердить оформление пробного тарифа")
 
-        provider = "cryptobot" if req.provider == "crypto" else "yookassa"
+        provider = "yookassa"
         checkout = await database.begin_trial_claim_checkout(user_id, claim_id, provider)
         if not checkout:
             raise HTTPException(status_code=409, detail="Не удалось начать оформление пробного тарифа")
@@ -3100,29 +3098,7 @@ async def create_mobile_paid_trial_payment(
             if not payment_url or not str(payment_url).startswith("https://"):
                 raise RuntimeError("YooKassa checkout URL unavailable")
             auto_renew = bool(recurring)
-        else:
-            from payments import create_crypto_payment, CryptoPayCreateError
-            from database import add_crypto_pending
-            payload = f"trial:{user_id}:{claim_id}"
-            try:
-                result = await create_crypto_payment(
-                    10, "ByMeVPN — пробный тариф на 7 дней", user_id, 7, 2,
-                    external_payload=payload, raise_errors=True,
-                )
-            except CryptoPayCreateError as exc:
-                if not exc.outcome_unknown:
-                    await database.abandon_trial_claim_checkout(user_id, claim_id, provider)
-                raise
-            if not result:
-                raise RuntimeError("CryptoBot did not return an invoice")
-            payment_url, invoice_id = map(str, result)
-            if not payment_url.startswith("https://") or not invoice_id:
-                raise RuntimeError("CryptoBot returned an invalid invoice")
-            saved = await add_crypto_pending(
-                invoice_id, user_id, 7, 2, 10, payload=payload,
-            )
-            if saved is False:
-                raise RuntimeError("CryptoBot invoice was not persisted")
+
 
         if not await database.finish_trial_claim_checkout(
             user_id, claim_id, provider, payment_url,
