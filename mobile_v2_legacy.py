@@ -277,9 +277,6 @@ def create_router() -> APIRouter:
             raise HTTPException(400, "Создайте новый запрос на оплату")
         if req.provider != "yookassa":
             raise HTTPException(400, "В приложении доступна прямая оплата через ЮKassa")
-        if not req.auto_renew_consent:
-            raise HTTPException(400, "Подтвердите автопродление 119 ₽ за 30 дней")
-
         database, _ = _runtime()
         try:
             if await database.is_account_tombstoned(user_id):
@@ -326,7 +323,7 @@ def create_router() -> APIRouter:
                 "devices": 2,
                 "promo_code": "",
                 "renew_key_id": None,
-                "autorenew_enabled": True,
+                "autorenew_enabled": bool(req.auto_renew_consent),
                 "paid_trial": True,
                 "trial_claim_id": claim_id,
                 "return_url": "bymevpn://payment?plan=paid_trial&days=7",
