@@ -72,7 +72,8 @@ class MobileTrialHttpTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(trial["days"], 7)
         self.assertEqual(trial["devices"], 2)
         self.assertIn("119 ₽", trial["renewal"])
-        self.assertEqual(trial["checkout"], "telegram")
+        self.assertEqual(trial["checkout"], "native")
+        self.assertEqual(trial["providers"], ["yookassa", "crypto"])
 
     async def test_mobile_v2_catalog_advertises_paid_trial(self):
         response = await self.client.get("/api/v1/mobile/v2/plans?devices=2")
