@@ -493,7 +493,7 @@ class TestMobileApiV2(unittest.TestCase):
         ):
             response = self.client.post(
                 "/api/v1/mobile/v2/trial/payment/create",
-                json={"request_id": "paid_trial_request_123", "provider": "yookassa"},
+                json={"request_id": "paid_trial_request_123", "provider": "yookassa", "auto_renew_consent": True},
             )
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["payment_url"], "https://pay.example.invalid/trial")
@@ -503,7 +503,17 @@ class TestMobileApiV2(unittest.TestCase):
             (10, 7, 1, 2),
         )
         self.assertTrue(params["paid_trial"])
+        self.assertTrue(params["autorenew_enabled"])
         self.assertEqual(finish_checkout.await_args.args[2], "yookassa")
+
+    def test_mobile_paid_trial_yookassa_requires_explicit_auto_renew_consent(self):
+        with patch.object(api_router.database, "is_account_tombstoned", new=AsyncMock(return_value=False)):
+            response = self.client.post(
+                "/api/v1/mobile/v2/trial/payment/create",
+                json={"request_id": "paid_trial_request_123", "provider": "yookassa"},
+            )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("автопродление", response.text.lower())
 
     def test_mobile_paid_trial_checkout_rejects_repeated_claim_without_second_invoice(self):
         with (
