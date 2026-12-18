@@ -2046,7 +2046,11 @@ async def register(req: RegisterRequest, request: Request):
     # Allocate and persist an unpredictable ID atomically in the same DB.
     try:
         user_id = await database.create_email_account(
-            email, pw_hash, salt, req.name or email.split("@")[0],
+            email,
+            pw_hash,
+            salt,
+            req.name or email.split("@")[0],
+            require_email_verification=email_identity.verification_enabled(),
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
