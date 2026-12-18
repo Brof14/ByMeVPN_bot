@@ -201,7 +201,7 @@ class EmailPublicApiContractTests(unittest.IsolatedAsyncioTestCase):
     async def test_mobile_registration_requires_smtp_before_storage(self):
         fake = api_router.RegisterRequest(
             email="hello@example.test", password="strong-password-123",
-            name="Test", install_id="device-install-id",
+            name="Test", install_id="device-install-id", supports_email_code=True,
         )
         with (patch("api_router.email_identity.verification_enabled", return_value=True),
               patch("api_router.email_identity.validate_code_delivery", side_effect=RuntimeError("no SMTP")),
