@@ -131,7 +131,7 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         text = send.await_args.args[2]
         self.assertIn("VPN для телефона и компьютера", text)
         self.assertIn("Безлимитный трафик", text)
-        self.assertIn("До 10 устройств", text)
+        self.assertIn("до 10 устройств", text)
         self.assertIn("Telegram Stars", text)
         self.assertIn("CryptoBot", text)
         self.assertIn("Happ", text)
