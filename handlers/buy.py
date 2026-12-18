@@ -1312,16 +1312,16 @@ async def cb_paid_trial_provider(callback: CallbackQuery, bot: Bot):
                 "autorenew_enabled": True, "paid_trial": True,
                 "trial_claim_id": claim_id,
             }
-            payment_url, recurring = await _create_yookassa_checkout_link(user_id, params)
-            if not payment_url:
-                raise RuntimeError("YooKassa checkout URL unavailable")
+            payment_url, recurring, invoice_id = await _create_yookassa_checkout_link(user_id, params)
+            if not payment_url or not invoice_id:
+                raise RuntimeError("YooKassa checkout URL or invoice ID unavailable")
             auto_renew = bool(recurring)
             if not await finish_trial_claim_checkout(
                 user_id,
                 claim_id,
                 provider,
                 payment_url,
-                provider_payment_id="",
+                provider_payment_id=invoice_id,
                 auto_renew=auto_renew,
             ):
                 raise RuntimeError("YooKassa trial checkout was not durably saved")
@@ -1548,7 +1548,7 @@ async def cb_pay_yookassa(callback: CallbackQuery, bot: Bot, state: FSMContext):
     user_id = callback.from_user.id
     save_payment_method = bool(params.get("autorenew_enabled", True))
     next_charge_rub, next_charge_days = get_price_for_months(months, devices)
-    url, recurring_checkout = await _create_yookassa_checkout_link(user_id, params)
+    url, recurring_checkout, _invoice_id = await _create_yookassa_checkout_link(user_id, params)
 
     if not url:
         await safe_answer(callback)
