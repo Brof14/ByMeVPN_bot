@@ -261,7 +261,7 @@ class TestAppOpenPage(unittest.TestCase):
         encoded = re.search(r'const apps=JSON.parse\(("(?:\\.|[^"\\])*")\)', page)
         self.assertIsNotNone(encoded)
         apps = json.loads(json.loads(encoded.group(1)))
-        self.assertEqual([a["name"] for a in apps["android"]], ["Happ", "INCY", "v2RayTun", "v2rayNG", "Hiddify", "sing-box"])
+        self.assertEqual([a["name"] for a in apps["android"]], ["Happ", "INCY", "v2rayTun", "v2rayNG", "Hiddify", "sing-box"])
         self.assertNotIn("ByMeVPN", [app["name"] for app in apps["android"]])
         android = {app["name"]: app for app in apps["android"]}
         self.assertTrue(all(
@@ -276,25 +276,28 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertEqual(urlsplit(apps["android"][0]["download"]).scheme, "https")
         self.assertEqual(
             [a["name"] for a in apps["ios"]],
-            ["INCY", "Happ", "Hiddify", "v2RayTun", "Streisand", "V2Box", "OneXray", "4net"],
+            ["INCY", "Happ", "Hiddify", "v2rayTun", "Streisand", "V2Box", "OneXray", "4net"],
         )
         self.assertTrue(all(
             urlsplit(app["download"]).hostname == "apps.apple.com"
-            for app in apps["ios"] if app["name"] != "v2RayTun"
+            for app in apps["ios"] if app["name"] != "v2rayTun"
         ))
         self.assertTrue(all(
             urlsplit(app["download"]).hostname == "v2raytun.com"
-            for app in apps["ios"] if app["name"] == "v2RayTun"
+            for app in apps["ios"] if app["name"] == "v2rayTun"
         ))
-        self.assertIn("id6450534064", {app["download"] for app in apps["ios"] if app["name"] == "Streisand"})
+        self.assertTrue(any(
+            "id6450534064" in app["download"]
+            for app in apps["ios"] if app["name"] == "Streisand"
+        ))
         ios = {a["name"]: a for a in apps["ios"]}
         self.assertIn("v2box://install-sub?url=", ios["V2Box"]["deep"])
         self.assertIn("url=", ios["V2Box"]["deep"])
         self.assertIn("Streisand", ios)
         self.assertTrue(ios["Streisand"]["manual"])
         self.assertIn("V2Box", {app["name"] for app in apps["macos"]})
-        self.assertIn("v2RayTun", {app["name"] for app in apps["windows"]})
-        self.assertIn("v2RayTun", {app["name"] for app in apps["macos"]})
+        self.assertIn("v2rayTun", {app["name"] for app in apps["windows"]})
+        self.assertIn("v2rayTun", {app["name"] for app in apps["macos"]})
         for platform in ("windows", "macos", "linux"):
             self.assertIn("v2rayN", [a["name"] for a in apps[platform]])
             self.assertIn("Koala Clash", [a["name"] for a in apps[platform]])
@@ -484,7 +487,7 @@ class TestConnectionPageHttp(unittest.TestCase):
         apps = json.loads(json.loads(encoded.group(1)))
         android = {a["name"]: a for a in apps["android"]}
         self.assertEqual(parse_qs(urlsplit(android["Hiddify"]["deep"]).query)["url"], ["https://sub.example/abc?x=1&y=2"])
-        self.assertIn("v2raytun://import/https://sub.example/abc?x=1&y=2", android["v2RayTun"]["deep"])
+        self.assertIn("v2raytun://import/https://sub.example/abc?x=1&y=2", android["v2rayTun"]["deep"])
         self.assertTrue(android["sing-box"]["manual"])
         self.assertIn("JSON", android["sing-box"]["note"])
 
