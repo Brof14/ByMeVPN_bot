@@ -349,7 +349,7 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertIn('window.addEventListener("load",()=>window.setTimeout(()=>{const n=', page)
         self.assertIn('navigator.sendBeacon("/connect/metrics"', page)
         self.assertIn("prefers-reduced-motion", page)
-        self.assertIn("Скопировать страницу", page)
+        self.assertIn("Скопировать ссылку", page)
         self.assertIn("pay-option--yookassa", page)
         self.assertIn("pay-option--stars", page)
         self.assertIn("pay-option--crypto", page)

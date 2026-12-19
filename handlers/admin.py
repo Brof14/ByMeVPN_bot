@@ -896,8 +896,7 @@ async def cb_stats(callback: CallbackQuery):
             "━━━━━━━━━━━━━━━\n\n"
             "👥 <b>Пользователи:</b>\n"
             f"  📊 Всего: <b>{s['total_users']}</b>\n"
-            f"  ✅ Активные: <b>{s['active_users']}</b>\n"
-            f"  С действующим доступом: <b>{s['active_users']}</b>\n\n"
+            f"  ✅ С действующим доступом: <b>{s['active_users']}</b>\n\n"
             "💰 <b>Доходы:</b>\n"
             f"  📅 Сегодня: <b>{s['today_revenue']} ₽</b>\n"
             f"  📆 Неделя: <b>{s['week_revenue']} ₽</b>\n"
@@ -3856,13 +3855,31 @@ async def cb_promo_manage(callback: CallbackQuery):
 
 
 @router.callback_query(F.data.startswith("admin_promo_delete:"))
-async def cb_promo_delete(callback: CallbackQuery):
-    """Delete promo code."""
+async def cb_promo_delete_prompt(callback: CallbackQuery):
+    """Ask for confirmation before deleting a promo code."""
     if not _is_admin(callback.from_user.id):
         await safe_answer(callback, "Нет доступа.", alert=True); return
     await safe_answer(callback)
 
-    code = callback.data.split(":")[1]
+    code = callback.data.split(":", 1)[1]
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Да, удалить промокод", callback_data=f"admin_promo_delete_confirm:{code}")],
+        [InlineKeyboardButton(text="◀️ Назад", callback_data=f"admin_promo_manage:{code}")],
+    ])
+    await callback.message.edit_text(
+        f"Удалить промокод <code>{code}</code>?\n\nДействие необратимо. Уже выданные скидки сохранятся у пользователей.",
+        parse_mode="HTML", reply_markup=kb,
+    )
+
+
+@router.callback_query(F.data.startswith("admin_promo_delete_confirm:"))
+async def cb_promo_delete(callback: CallbackQuery):
+    """Delete promo code after explicit confirmation."""
+    if not _is_admin(callback.from_user.id):
+        await safe_answer(callback, "Нет доступа.", alert=True); return
+    await safe_answer(callback)
+
+    code = callback.data.split(":", 1)[1]
     success = await delete_promo_code(code)
 
     if success:

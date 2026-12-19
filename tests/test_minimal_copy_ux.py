@@ -80,7 +80,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(any("⭐" in button.text for button in buttons))
         self.assertEqual(
             [button.text for button in buttons if button.callback_data and button.callback_data.startswith("tariff_")],
-            ["2", "5 устройств", "10"],
+            ["2 устройства", "5 устройств", "10 устройств"],
         )
         self.assertFalse(any("✓" in button.text for button in buttons))
         self.assertIn("promo_enter", actions(kb))

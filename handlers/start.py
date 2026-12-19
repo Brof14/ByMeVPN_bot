@@ -802,7 +802,7 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
         "<b>Белые списки</b>\n"
         "Отдельный профиль со своим лимитом ГБ. На обычный VPN он не влияет.\n\n"
         "<b>Приложения</b>\n"
-        "ByMeVPN — Android и Windows.\n"
+        "ByMeVPN — Android.\n"
         "Happ — iPhone, Android, Windows, macOS и Linux.\n"
         "INCY — Android, iPhone и macOS.\n\n"
         "<blockquote>🎁 7 дней за 10 ₽ для новых пользователей.</blockquote>"
@@ -894,7 +894,10 @@ async def cb_winback_reason(callback: CallbackQuery):
     if reason in {"connection", "payment"}:
         await callback.message.answer(
             "Спасибо за ответ. Если хотите восстановить доступ или решить проблему, "
-            "откройте поддержку: @ByMeVPNSupportBot."
+            "напишите в поддержку — поможем.",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="Открыть поддержку", url=support_url("connection" if reason == "connection" else "payment"), style="primary")],
+            ]),
         )
     else:
         await callback.message.answer("Спасибо за ответ. Больше ничего делать не нужно.")

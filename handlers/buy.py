@@ -1036,7 +1036,9 @@ async def _show_paid_trial_methods(bot: Bot, callback: CallbackQuery) -> None:
     text = (
         "<b>7 дней за 10 ₽</b>\n"
         "До 2 устройств · безлимитный трафик.\n\n"
-        "Выберите способ оплаты."
+        "Выберите способ оплаты.\n\n"
+        "<blockquote>ЮKassa: после 7 дней — 119 ₽ за 30 дней, автопродление можно отключить в «Подписке».\n"
+        "Stars и CryptoBot — разовая оплата, дальше ничего не спишется.</blockquote>"
     )
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="ЮKassa · 10 ₽", callback_data="paid_trial_provider:yookassa", style="primary", icon_custom_emoji_id=ICON_IDS["card"])],
@@ -1555,7 +1557,6 @@ async def cb_pay_yookassa(callback: CallbackQuery, bot: Bot, state: FSMContext):
     url, recurring_checkout, _invoice_id = await _create_yookassa_checkout_link(user_id, params)
 
     if not url:
-        await safe_answer(callback)
         await send_with_photo(
             bot, callback,
             "<b>Оплата через ЮKassa</b>\n\n"

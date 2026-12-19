@@ -169,7 +169,7 @@ async def cb_partner_referrals_list(callback: CallbackQuery, bot: Bot):
     if nav:
         rows.append(nav)
     rows.extend([
-        [InlineKeyboardButton(text="← К приглашениям", callback_data="partner")],
+        [InlineKeyboardButton(text="← К партнёрской программе", callback_data="partner")],
         [InlineKeyboardButton(text="Главное меню", callback_data="back_to_menu")],
     ])
     await send_with_photo(bot, callback, text, InlineKeyboardMarkup(inline_keyboard=rows), photo=MY_INVITATIONS)

@@ -653,12 +653,12 @@ def _button_style(label: str, callback: str, *, destructive: bool, navigation: b
     if callback in {"trial_free", "channel_bonus_check"}:
         return "success"
     if navigation:
+        return None
+    if callback in _SECONDARY_CALLBACKS or callback.startswith(_SECONDARY_PREFIXES):
+        return None
+    if callback in _PRIMARY_CALLBACKS or callback.startswith(_PRIMARY_PREFIXES):
         return "primary"
-    if callback == "ad_check_channel":
-        return "primary"
-    if callback.startswith(_PRIMARY_PREFIXES):
-        return "primary"
-    return "primary"
+    return None
 
 
 def themed_button(*args, **kwargs) -> TelegramInlineKeyboardButton:
@@ -672,8 +672,8 @@ def themed_button(*args, **kwargs) -> TelegramInlineKeyboardButton:
     destructive = callback.startswith(_DESTRUCTIVE_PREFIXES)
     navigation = _is_navigation(label, callback)
 
-    # Explicit None would render a neutral button; infer a visible color instead.
-    if kwargs.get("style") is None or kwargs.get("style") not in {"primary", "success", "danger"}:
+    # Omitted style is inferred; an explicit None keeps the button neutral.
+    if "style" not in kwargs:
         kwargs["style"] = _button_style(label, callback, destructive=destructive, navigation=navigation)
 
     if (
