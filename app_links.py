@@ -712,7 +712,7 @@ def render_connection_choice_page(
 
     encoded_sub = quote(subscription_url, safe="")
     tun = {
-        "name": "v2RayTun", "icon": "v2raytun",
+        "name": "v2rayTun", "icon": "v2raytun",
         "deep": "v2raytun://import/" + subscription_url,
         "download": "https://v2raytun.com/",
         "note": "Импортируйте ссылку подписки — v2RayTun поддерживает VLESS и другие протоколы Xray.",
