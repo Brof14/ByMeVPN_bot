@@ -231,11 +231,11 @@ body{background:var(--bg)}
 @keyframes heroEnter{0%{opacity:0;transform:translateY(18px) scale(.985)}100%{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes surfaceEnter{0%{opacity:0;transform:translateY(12px)}100%{opacity:1;transform:translateY(0)}}
 .page.active .hero{animation:heroEnter .54s cubic-bezier(.22,1,.36,1) both}
-.page.active .year-report,.page.active #share-panel,.page.active .apps{animation:surfaceEnter .46s cubic-bezier(.22,1,.36,1) both}
+.page.active #share-panel,.page.active .apps{animation:surfaceEnter .46s cubic-bezier(.22,1,.36,1) both}
 .page.active #share-panel{animation-delay:.06s}
 .page.active .apps{animation-delay:.12s}
 .sheet{animation:sheetIn .24s cubic-bezier(.22,1,.36,1)}
-@media(prefers-reduced-motion:reduce){.page.active,.sheet,.hero,.year-report,.share,.apps{animation:none!important}*,*::before,*::after{transition-duration:.01ms!important;scroll-behavior:auto!important}}
+@media(prefers-reduced-motion:reduce){.page.active,.sheet,.hero,.share,.apps{animation:none!important}*,*::before,*::after{transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
 
 /* Winter details: one restrained garland and live, depth-based snowfall. */
