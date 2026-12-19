@@ -129,27 +129,9 @@ h3{font-size:14px}
 .qr-actions .secondary{min-height:38px;font-size:12px;border-radius:11px}
 .support-line{margin-top:13px;text-align:center;color:var(--quiet);font-size:12px;line-height:1.5}
 .support-line a{display:block;margin-top:2px;color:#ffcf7a;font-weight:720}
-.packages{display:grid;gap:8px;margin-top:11px}
-.package{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:12px 13px;border:1px solid var(--line);border-radius:15px;background:rgba(13,26,40,.8);text-align:left}
-.package:hover{border-color:var(--line-strong)}
-.pkg-meta{min-width:0;flex:1}
-.pkg-meta strong{display:block;font-size:15px}
-.pkg-meta small{display:block;margin-top:2px;color:var(--quiet);font-size:11px}
 .package b{font-size:15px;color:var(--mint);white-space:nowrap}
 .chev{flex:none;color:var(--quiet);font-size:17px;line-height:1}
 .lock-note{padding:9px 11px;border:1px dashed rgba(130,200,255,.24);border-radius:11px;color:var(--muted);font-size:12px;line-height:1.45}
-.tier-choice{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:11px}
-.tier-choice button{min-height:40px;border:1px solid var(--line);background:#0d1d2e;color:var(--muted);border-radius:11px;font-size:12px;font-weight:680;padding:6px}
-.tier-choice button[aria-pressed=true]{border-color:rgba(62,230,168,.52);background:rgba(62,230,168,.13);color:#eafff7}
-.periods{display:grid;gap:7px;margin-top:10px}
-.period{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:56px;padding:9px 12px;border:1px solid var(--line);border-radius:13px;background:rgba(10,22,36,.8);text-align:left}
-.period:hover{border-color:var(--line-strong)}
-.period-main{display:block;min-width:0}
-.period-main strong{display:block;font-size:14px}
-.period-main small{display:block;color:var(--quiet);font-size:11px;margin-top:1px}
-.period-side{text-align:right;white-space:nowrap}
-.period-side b{display:block;font-size:15px;letter-spacing:-.02em}
-.period-side small{display:block;color:#8ff0cf;font-size:10px;margin-top:1px;font-weight:680}
 .limit-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .count-line{font-size:12px;color:var(--muted)}
 .limit-row strong{font-size:15px}
@@ -239,19 +221,6 @@ body{background:var(--bg)}
 .client-card:only-child{grid-column:1/-1;justify-self:stretch;width:100%;max-width:none}
 .client-card{min-width:0}
 .client-card:only-child .client-meta{min-width:0}
-.year-report{margin-top:14px;padding:13px 15px}
-.year-report-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.year-report-head span{font-size:11px;color:var(--quiet);font-weight:600}
-.year-report p{margin-top:6px;color:var(--muted);font-size:12px;line-height:1.45}
-.whitelist-usage{margin-top:12px}
-.usage-card{padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface2)}
-.usage-head,.usage-numbers{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.usage-head strong{font-size:13px}
-.usage-head span{font-size:11px;color:var(--muted)}
-.usage-numbers{margin-top:9px;justify-content:flex-start}
-.usage-numbers strong{font-size:25px;line-height:1;font-weight:650;letter-spacing:-.04em}
-.usage-numbers span{font-size:12px;color:var(--muted)}
-.usage-foot{margin-top:7px;color:var(--quiet);font-size:11px}
 .client-card,.package,.period,.device-row,.secondary,.icon-btn,.tabs button{transition:transform .18s cubic-bezier(.22,1,.36,1),border-color .18s ease,background-color .18s ease,color .18s ease}
 .client-card:hover,.package:hover,.period:hover{transform:translateY(-2px);border-color:var(--line-strong)}
 .client-card:active,.package:active,.period:active,.secondary:active{transform:scale(.98)}
@@ -312,14 +281,14 @@ body{background:var(--bg)}
   <div class="hero-wrap">
     <div class="hero">
       <div class="garland garland-drape garland-top" aria-hidden="true">
-        <svg class="wire" viewBox="0 0 100 24" preserveAspectRatio="none"><path d="M0 2 Q12 22 25 7 Q37 22 50 7 Q62 22 75 7 Q87 22 100 2"/></svg>
-        <i class="xbulb warm" style="left:7%;top:3px"></i>
-        <i class="xbulb red" style="left:21%;top:10px"></i>
-        <i class="xbulb mint" style="left:35%;top:12px"></i>
-        <i class="xbulb blue" style="left:50%;top:11px"></i>
-        <i class="xbulb warm" style="left:65%;top:12px"></i>
-        <i class="xbulb red" style="left:79%;top:10px"></i>
-        <i class="xbulb mint" style="left:93%;top:3px"></i>
+        <svg class="wire" viewBox="0 0 100 24" preserveAspectRatio="none"><path d="M0 3 C12 3 14 17 26 18 C37 19 39 5 50 5 C61 5 63 19 75 18 C87 17 89 4 100 4"/></svg>
+        <i class="xbulb warm" style="left:6%;top:4px"></i>
+        <i class="xbulb red" style="left:23%;top:13px"></i>
+        <i class="xbulb mint" style="left:38%;top:16px"></i>
+        <i class="xbulb warm" style="left:52%;top:5px"></i>
+        <i class="xbulb blue" style="left:68%;top:16px"></i>
+        <i class="xbulb red" style="left:84%;top:12px"></i>
+        <i class="xbulb mint" style="left:96%;top:4px"></i>
       </div>
       <div class="hero-top">
         <div class="hero-headline" id="status-headline">Доступ к VPN</div>
@@ -464,14 +433,6 @@ const tariffProviders=[
 function regularOptions(plan){
   return tariffProviders.map(p=>({name:p.name,sub:p.sub(plan.price),url:plan.url+"&provider="+p.id,provider:p.id,newTab:Boolean(p.newTab)}));
 }
-function whitelistOptions(pkg){
-  const urls=Array.isArray(pkg.urls)?pkg.urls:[];
-  return urls.map(entry=>{
-    const id=whitelistProviderId(entry);
-    const meta=whitelistProviders[id]||{name:entry.label||"Оплата",sub:()=>""};
-    return {name:meta.name,sub:meta.sub(pkg.price),url:entry.url,provider:id==="cryptobot"?"crypto":id,newTab:Boolean(meta.newTab)};
-  });
-}
 function openPayModal(title,summary,options,message,actionUrl){
   $("pay-title").textContent=title;
   $("pay-summary").textContent=summary||"";
@@ -604,7 +565,7 @@ function renderDevices(){
   $("device-count-value").textContent=limit?count+" из "+limit:"—";
   const bar=$("device-progress");if(bar)bar.style.width=(limit?Math.min(100,Math.round(count/limit*100)):0)+"%";
   const list=$("device-list");
-  if(!devices.length){list.innerHTML='<div class="empty">Подключённых устройств пока нет. Нажмите «Подключить устройство» ниже и добавьте подписку в VPN-клиенте.</div>';return}
+  if(!devices.length){list.innerHTML='<div class="empty">Пока нет подключённых устройств. Нажмите «Подключить устройство» и следуйте инструкции.</div>';return}
   list.innerHTML=devices.map((d,i)=>{
     const meta=[d.os,d.client,fmtWhen(d.last_seen)].filter(Boolean).join(" · ");
     const actions=d.delete_ticket?'<div class="device-actions"><button class="icon-btn" type="button" data-act="ask" aria-label="Удалить устройство" title="Удалить устройство"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M7 7l1 12h8l1-12M10 11v5M14 11v5"/></svg></button><button class="danger-btn" type="button" data-act="cancel" hidden>Отмена</button><button class="danger-btn solid" type="button" data-act="delete" hidden>Удалить</button></div>':"";
@@ -635,7 +596,7 @@ let selectedClient="happ";
 const primaryNames=["happ","incy"];
 function currentApps(){return apps[platform]||apps.android||[]}
 function renderPlatforms(){
-  $("detected-platform").textContent=platformManual?"выбрано вручную":(platformLabels[platform]||"выберите устройство");
+  $("detected-platform").textContent=platformManual?"Выбрано вручную":(platformLabels[platform]||"Выберите устройство");
   $("platform-hint").hidden=Boolean(platform);
   $("platforms").innerHTML=Object.keys(platformLabels).map(k=>'<button class="platform" type="button" data-platform="'+k+'" aria-pressed="'+(k===platform)+'" aria-label="'+esc(platformLabels[k])+'">'+osSvg[platformIcons[k]]+'<span class="platform-label">'+esc(platformShort[k])+'</span></button>').join("");
   $("platforms").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{platform=b.dataset.platform;platformManual=true;selectedClient="happ";renderPlatforms();renderClients()}));
@@ -698,7 +659,7 @@ $("add-device").addEventListener("click",()=>switchTab("connection","apps"));
 $("renew-options").addEventListener("click",()=>openPlanModal(renewPlan()));
 function shareSubscription(){
   if(!familyUrl){toast("Ссылка для приглашения пока недоступна",true);return}
-  const text="Подключи ByMeVPN. Здесь инструкция для твоего устройства.";
+  const text="Подключи ByMeVPN — здесь инструкция для твоего устройства.";
   if(navigator.share){navigator.share({title:"Подключение ByMeVPN",text:text,url:familyUrl}).catch(()=>{});return}
   const link="https://t.me/share/url?url="+encodeURIComponent(familyUrl)+"&text="+encodeURIComponent(text);
   if(window.Telegram&&window.Telegram.WebApp&&Telegram.WebApp.openTelegramLink)Telegram.WebApp.openTelegramLink(link);
@@ -763,7 +724,7 @@ function initSnowfall(){
       flake.rotation+=delta*flake.spin;
       flake.x+=(wind+Math.sin(flake.phase)*flake.drift)*delta;
       flake.y+=flake.speed*delta;
-      if(flake.y>height+12){Object.assign(flake,makeFlake(false));flake.y=-8}
+      if(flake.y>height+12)Object.assign(flake,makeFlake(false))
       if(flake.x<-30)flake.x=width+20;
       else if(flake.x>width+30)flake.x=-20;
       const shimmer=.92+.08*Math.sin(flake.phase*1.7);
