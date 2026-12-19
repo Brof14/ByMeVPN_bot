@@ -2,6 +2,7 @@
 import os
 import secrets
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
@@ -50,11 +51,12 @@ class EmailOtpStorageTests(unittest.IsolatedAsyncioTestCase):
             self.assertRegex(code, r"^[0-9]{6}$")
             async with aiosqlite.connect(self.file) as db:
                 row = await (await db.execute(
-                    "SELECT code_hash,expires_at,attempts FROM email_verification_codes WHERE user_id=42"
+                    "SELECT code_hash,created_at,expires_at,attempts FROM email_verification_codes WHERE user_id=42"
                 )).fetchone()
             self.assertNotEqual(row[0], code)
-            self.assertEqual(row[1] - row[1] // 1, 0)
-            self.assertEqual(row[2], 0)
+            self.assertEqual(row[2] - row[1], 600)
+            self.assertGreater(row[2], int(time.time()))
+            self.assertEqual(row[3], 0)
             self.assertTrue(await email_identity.verify_verification_code(42, code))
             self.assertFalse(await email_identity.verify_verification_code(42, code))
 
