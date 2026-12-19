@@ -1741,6 +1741,103 @@ async def delete_mobile_device_bootstrap(user_id: int, device_hash: str) -> None
         await db.commit()
 
 
+async def ensure_passwordless_email_account(email: str, name: str = "") -> tuple[int, str]:
+    """Resolve or create an email identity without storing password material.
+
+    Existing Telegram users and Google users keep their current user_id so
+    subscriptions, payment history and device limits stay attached to the same
+    account. A new identity is created only when the email has no known owner.
+    """
+    normalized_email = str(email or "").strip().lower()
+    if not normalized_email or len(normalized_email) > 254:
+        raise ValueError("Некорректный email")
+    normalized_name = str(name or normalized_email.split("@")[0]).strip()[:160]
+    async with aiosqlite.connect(DB_FILE, timeout=30) as db:
+        await db.execute("PRAGMA busy_timeout=30000")
+        await db.execute("BEGIN IMMEDIATE")
+        try:
+            candidates: set[int] = set()
+            existing_app = await (await db.execute(
+                "SELECT user_id,name FROM app_users WHERE lower(email)=?",
+                (normalized_email,),
+            )).fetchone()
+            if existing_app:
+                candidates.add(int(existing_app[0]))
+
+            existing_user = await (await db.execute(
+                "SELECT user_id,username FROM users WHERE lower(email)=?",
+                (normalized_email,),
+            )).fetchone()
+            if existing_user:
+                candidates.add(int(existing_user[0]))
+
+            google_table = await (await db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='google_accounts'"
+            )).fetchone()
+            if google_table:
+                google_rows = await (await db.execute(
+                    "SELECT user_id FROM google_accounts WHERE lower(email)=? LIMIT 3",
+                    (normalized_email,),
+                )).fetchall()
+                candidates.update(int(row[0]) for row in google_rows)
+
+            if len(candidates) > 1:
+                raise ValueError(
+                    "Этот email связан с несколькими аккаунтами. Обратитесь в поддержку."
+                )
+
+            if candidates:
+                user_id = next(iter(candidates))
+            else:
+                user_id = 0
+                for _ in range(32):
+                    candidate = secrets.randbelow(2**62 - 1) + 1
+                    cur = await db.execute(
+                        "SELECT 1 FROM users WHERE user_id=? "
+                        "UNION ALL SELECT 1 FROM app_users WHERE user_id=? "
+                        "UNION ALL SELECT 1 FROM account_tombstones WHERE user_id=? LIMIT 1",
+                        (candidate, candidate, candidate),
+                    )
+                    if not await cur.fetchone():
+                        user_id = candidate
+                        break
+                if not user_id:
+                    raise RuntimeError("Could not allocate a unique account ID")
+
+            user_row = await (await db.execute(
+                "SELECT email,username FROM users WHERE user_id=?",
+                (user_id,),
+            )).fetchone()
+            if user_row is None:
+                await db.execute(
+                    "INSERT INTO users(user_id,email,username) VALUES(?,?,?)",
+                    (user_id, normalized_email, normalized_name),
+                )
+            else:
+                stored_email = str(user_row[0] or "").strip().lower()
+                if stored_email and stored_email != normalized_email:
+                    raise ValueError("Аккаунт уже связан с другим email")
+                await db.execute(
+                    "UPDATE users SET email=COALESCE(NULLIF(email,''),?), "
+                    "username=COALESCE(NULLIF(username,''),?) WHERE user_id=?",
+                    (normalized_email, normalized_name, user_id),
+                )
+
+            await db.execute(
+                "INSERT INTO app_users(user_id,email,password_hash,salt,name,created_at) "
+                "VALUES(?,?,?,?,?,?) "
+                "ON CONFLICT(user_id) DO UPDATE SET "
+                "email=excluded.email,password_hash='',salt='',"
+                "name=COALESCE(NULLIF(app_users.name,''),excluded.name)",
+                (user_id, normalized_email, "", "", normalized_name, int(time.time())),
+            )
+            await db.commit()
+            return user_id, normalized_name
+        except Exception:
+            await db.rollback()
+            raise
+
+
 async def create_email_account(
     email: str,
     password_hash: str,
