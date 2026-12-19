@@ -206,10 +206,10 @@ CRYPTO_BOT_TOKEN = os.getenv("CRYPTO_BOT_TOKEN", "")
 # One Brevo-compatible transactional SMTP identity shared by native email OTP
 # and the Telegram bot's existing email-confirmation flow. The From address must
 # be verified in the Brevo account; it is not the SMTP login.
-SMTP_HOST = os.getenv("EMAIL_SMTP_HOST", os.getenv("SMTP_HOST", "")).strip()
-SMTP_PORT = int(os.getenv("EMAIL_SMTP_PORT", os.getenv("SMTP_PORT", "587")))
-SMTP_USER = os.getenv("EMAIL_SMTP_USERNAME", os.getenv("SMTP_USER", "")).strip()
-SMTP_PASSWORD = os.getenv("EMAIL_SMTP_PASSWORD", os.getenv("SMTP_PASSWORD", ""))
+SMTP_HOST = os.getenv("EMAIL_SMTP_HOST", "").strip()
+SMTP_PORT = int(os.getenv("EMAIL_SMTP_PORT", "587"))
+SMTP_USER = os.getenv("EMAIL_SMTP_USERNAME", "").strip()
+SMTP_PASSWORD = os.getenv("EMAIL_SMTP_PASSWORD", "")
 SMTP_FROM = os.getenv("EMAIL_SMTP_FROM", "").strip()
 
 # ============================================================================
