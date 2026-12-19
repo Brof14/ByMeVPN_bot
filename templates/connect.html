@@ -310,17 +310,6 @@ body{background:var(--bg)}
       </div>
     </div>
 
-  <section class="panel share" id="share-panel" aria-labelledby="share-title">
-    <div>
-      <h2 id="share-title">Пригласить близких</h2>
-      <p>Отправьте ссылку на эту страницу. По ней откроется инструкция для устройства; адрес вашей подписки не передаётся.</p>
-    </div>
-    <div class="share-actions">
-      <button class="primary" id="share-subscription" type="button">Поделиться</button>
-      <button class="secondary" id="copy-subscription" type="button">Скопировать ссылку</button>
-    </div>
-  </section>
-
   <div id="apps">
     <section class="section panel apps">
       <div class="section-head"><h2>Подключение</h2><span class="quiet small" id="detected-platform">Выберите устройство</span></div>
@@ -349,6 +338,17 @@ body{background:var(--bg)}
       <p class="support-line">Нужна помощь?<a href="https://t.me/ByMeVPNSupportBot?start=help_connection" target="_blank" rel="noopener noreferrer">Написать в поддержку</a></p>
     </section>
   </div>
+
+  <section class="panel share" id="share-panel" aria-labelledby="share-title">
+    <div>
+      <h2 id="share-title">Пригласить близких</h2>
+      <p>Отправьте ссылку на эту страницу. По ней откроется инструкция для устройства; адрес вашей подписки не передаётся.</p>
+    </div>
+    <div class="share-actions">
+      <button class="primary" id="share-subscription" type="button">Поделиться</button>
+      <button class="secondary" id="copy-subscription" type="button">Скопировать ссылку</button>
+    </div>
+  </section>
 
 
 </section>
@@ -636,7 +636,7 @@ function renderClients(){
   downloadHelp.hidden=true;
   const connect=$("connect-action");
   if(app.deep){connect.href=app.deep;connect.textContent="Добавить в "+app.name;connect.onclick=null}
-  else{connect.href="#apps";connect.textContent="Инструкция";connect.onclick=e=>{e.preventDefault();const q=$("apps");if(q)q.scrollIntoView({behavior:"smooth",block:"center"})}}
+  else{connect.href="#apps";connect.textContent="Открыть инструкцию";connect.onclick=e=>{e.preventDefault();const q=$("installation-guide");if(q){q.open=true;q.scrollIntoView({behavior:"smooth",block:"center"})}}}
   $("client-note").textContent=app.note||("Нажмите «Добавить в "+app.name+"». После импорта включите VPN в приложении.");
   const others=list.filter(a=>!shown.some(s=>s.name===a.name));
   const host=$("other-apps"),wrap=$("alternatives");
