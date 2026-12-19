@@ -20,6 +20,7 @@ def _device_option_button(months: int, count: int) -> InlineKeyboardButton:
     return InlineKeyboardButton(
         text=_DEVICE_BUTTON_LABELS[count],
         callback_data=f"tariff_{int(months)}_{count}",
+        style="primary",
         icon_custom_emoji_id=ICON_IDS["device_option"],
     )
 
@@ -206,9 +207,9 @@ def whitelist_plans_kb() -> InlineKeyboardMarkup:
         kb.row(InlineKeyboardButton(
             text=f"{gb} ГБ · {price} ₽",
             callback_data=f"whitelist_buy:{gb}",
-            icon_custom_emoji_id=ICON_IDS["connect"],
+            icon_custom_emoji_id=ICON_IDS["device_tier"],
         ))
-    kb.row(InlineKeyboardButton(text="← К тарифам", callback_data="buy_vpn"))
+    kb.row(InlineKeyboardButton(text="← К тарифам", callback_data="buy_vpn", style="primary"))
     return kb.as_markup()
 
 
@@ -226,7 +227,7 @@ def checkout_device_kb(
     kb.row(device_buttons[10])
     kb.row(InlineKeyboardButton(
         text="Промокод", callback_data="promo_enter",
-        icon_custom_emoji_id=ICON_IDS["coupon"],
+        style="primary", icon_custom_emoji_id=ICON_IDS["coupon"],
     ))
     if price_rub is not None:
         amount = f"{int(price_rub):,}".replace(",", " ")
@@ -235,7 +236,7 @@ def checkout_device_kb(
             callback_data="checkout_payment",
             style="primary",
         ))
-    kb.row(InlineKeyboardButton(text="← К тарифам", callback_data="buy_vpn"))
+    kb.row(InlineKeyboardButton(text="← К тарифам", callback_data="buy_vpn", style="primary"))
     return kb.as_markup()
 
 
@@ -267,20 +268,20 @@ def payment_provider_kb(
     ))
     kb.row(_payment_button(
         label=f"Stars · {price_rub}", callback="pay_stars",
-        url=str(urls.get("stars") or ""), style=None,
+        url=str(urls.get("stars") or ""), style="primary",
         icon_id=ICON_IDS["stars"],
     ))
     kb.row(_payment_button(
         label=f"CryptoBot · {price_rub} ₽", callback="pay_crypto",
-        url=str(urls.get("crypto") or ""), style=None,
+        url=str(urls.get("crypto") or ""), style="primary",
         icon_id=ICON_IDS["crypto"],
     ))
     kb.row(
         InlineKeyboardButton(
         text="Промокод", callback_data="promo_enter",
-        icon_custom_emoji_id=ICON_IDS["coupon"],
+        style="primary", icon_custom_emoji_id=ICON_IDS["coupon"],
     ),
-        InlineKeyboardButton(text="← Назад", callback_data="buy_vpn"),
+        InlineKeyboardButton(text="← Назад", callback_data="buy_vpn", style="primary"),
     )
     return kb.as_markup()
 
@@ -294,15 +295,18 @@ def payment_kb(
     kb.row(*[_device_option_button(months, count) for count in (2, 5, 10)])
     kb.row(InlineKeyboardButton(
         text=f"Stars · {price_rub}",
-        callback_data="pay_stars",
+        callback_data="pay_stars", style="primary",
+        icon_custom_emoji_id=ICON_IDS["stars"],
     ))
     kb.row(InlineKeyboardButton(
         text=f"ЮKassa · {price_rub} ₽",
-        callback_data="pay_yookassa",
+        callback_data="pay_yookassa", style="primary",
+        icon_custom_emoji_id=ICON_IDS["card"],
     ))
     kb.row(InlineKeyboardButton(
         text=f"CryptoBot · {price_rub} ₽",
-        callback_data="pay_crypto",
+        callback_data="pay_crypto", style="primary",
+        icon_custom_emoji_id=ICON_IDS["crypto"],
     ))
     kb.row(InlineKeyboardButton(text="Ввести промокод", callback_data="promo_enter"))
     kb.row(InlineKeyboardButton(text="← Назад", callback_data="buy_vpn"))

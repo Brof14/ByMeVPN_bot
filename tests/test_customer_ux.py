@@ -36,10 +36,10 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
                     text = _tariff_intro(devices, renewal=renewal)
                     self.assertIn("<b>Выберите срок подписки</b>", text)
                     self.assertIn("Чем дольше срок, тем ниже цена за месяц.", text)
-                    self.assertIn(f"📱 До {devices} устройств", text)
-                    self.assertIn("📦 Белые списки — отдельный профиль со своим лимитом ГБ", text)
-                    self.assertIn("⚡ Обычный VPN — безлимитный трафик", text)
-                    self.assertIn("<blockquote>", text)
+                    self.assertIn(f"Безлимитный трафик · до {devices} устройств.", text)
+                    self.assertIn("Белые списки — дополнительный трафик для выбранных сервисов.", text)
+                    self.assertNotIn("отдельный профиль со своим лимитом ГБ", text)
+                    self.assertNotIn("<blockquote>", text)
                     self.assertNotIn("условия автопродления", text.lower())
                     self.assertNotIn("Полная сумма указана", text)
 
@@ -205,15 +205,21 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             patch("handlers.start.get_user_keys", new=AsyncMock(return_value=[])),
             patch("handlers.start.time.time", return_value=now),
             patch("xui_client.get_xui_client_details", new=AsyncMock(return_value=panel_client)),
+            patch("xui_client.get_xui_devices", new=AsyncMock(return_value={
+                "devices": [], "limit_hwid": 2, "limit_ip": 0,
+            })),
+            patch("database.get_referral_stats_enhanced", new=AsyncMock(return_value={"balance_rub": 0})),
             patch("constants.format_timestamp", return_value="09.03.2027"),
             patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
         ):
             await _send_main_menu(object(), target, 123, "User")
 
-        self.assertEqual(
-            send.await_args.args[2],
-            "<b>ByMeVPN</b>\nVPN для телефона и компьютера.\n<blockquote>Подписка активна</blockquote>",
-        )
+        home_text = send.await_args.args[2]
+        self.assertIn("<b>ByMeVPN</b>", home_text)
+        self.assertIn("ID: <code>123</code>", home_text)
+        self.assertIn("Подписка: активна до", home_text)
+        self.assertIn("Устройства: 0 из 2", home_text)
+        self.assertIn("Баланс: 0 ₽", home_text)
         first_button = send.await_args.args[3].inline_keyboard[0][0]
         self.assertEqual(first_button.text, "Подписка")
         self.assertEqual(first_button.callback_data, "my_keys")
@@ -322,7 +328,8 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         markup = send.call_args.args[3]
         buttons = [button for row in markup.inline_keyboard for button in row]
         self.assertIn("<b>Бонусные дни</b>", text)
-        self.assertIn("Бонусные дни — за приглашения, публикации, подписку на канал и розыгрыши.", text)
+        self.assertIn("<blockquote>", text)
+        self.assertIn("Получайте дополнительные дни за приглашения друзей", text)
         self.assertIn("Подписка на канал · +15 дней", text)
         self.assertNotIn("+5 дней за друга", text)
         self.assertNotIn("до 1 года VPN", text)
@@ -460,13 +467,13 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
 
         text = send.call_args.args[2]
         self.assertIn("<b>Партнёрская программа</b>", text)
-        self.assertIn("+5 дней за первый запуск бота другом", text)
-        self.assertIn("50% с первой оплаты подписки в рублях", text)
+        self.assertIn("Друг впервые запустил бота — вам +5 дней.", text)
+        self.assertIn("50% от первой полноценной оплаты подписки друга — на баланс.", text)
+        self.assertIn("Пробный период не учитывается.", text)
         self.assertNotIn("+30 дней за первую оплату", text)
-        self.assertNotIn("Пробник", text)
         self.assertIn("Приглашено: 1", text)
         self.assertIn("оплатили: 1", text)
-        self.assertIn("Баланс можно потратить на продление или вывести от 200 ₽ через СБП или на карту.", text)
+        self.assertIn("Баланс можно использовать для продления или вывести от 200 ₽ через СБП или на карту.", text)
         self.assertIn("Баланс: <b>0 ₽</b>", text)
         self.assertIn("<b>Ваша ссылка</b>\n<code>https://t.me/ByMeVPNbot?start=123</code>", text)
         buttons = [b for row in send.call_args.args[3].inline_keyboard for b in row]

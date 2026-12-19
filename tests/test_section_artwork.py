@@ -67,7 +67,9 @@ class TestSectionArtwork(unittest.IsolatedAsyncioTestCase):
             await cb_buy_vpn(callback, object(), state)
         self.assertEqual(send.call_args.kwargs["photo"], bot_assets.PLANS)
         self.assertIn("Чем дольше срок, тем ниже цена за месяц.", send.call_args.args[2])
-        self.assertIn("<blockquote>", send.call_args.args[2])
+        self.assertIn("<b>Выберите срок подписки</b>", send.call_args.args[2])
+        self.assertIn("Безлимитный трафик · до 2 устройств.", send.call_args.args[2])
+        self.assertNotIn("<blockquote>", send.call_args.args[2])
 
     async def test_key_renewal_screen_uses_renewal_artwork(self):
         from handlers.keys import cb_key_renew

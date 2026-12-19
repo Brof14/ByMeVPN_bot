@@ -48,7 +48,8 @@ ICON_IDS: dict[str, str] = _IconCatalog({
     "device_tier": "5877485980901971030",   # data
     "device_option": "6019098624678435283", # device option selector
     "site": "5879585266426973039",          # website/globe
-    "settings": "5877260593903177342",      # TgAndroidIcons gear
+    "settings": "5877260593903177342",
+    "security": "5361948635317680832",      # TgAndroidIcons gear
     "copy": "5877301185639091664",          # copy
     "renew": "5877410604225924969",         # updates
     "refresh": "5845943483382110702",       # refresh
@@ -120,7 +121,7 @@ PREMIUM_EMOJI_IDS = {
     "📥": ICON_IDS["share"], "📦": ICON_IDS["list"],
     "📬": ICON_IDS["support"], "📭": ICON_IDS["support"],
     "🔌": ICON_IDS["settings"], "🔍": ICON_IDS["search"],
-    "🔐": ICON_IDS["settings"], "🔒": ICON_IDS["settings"],
+    "🔐": ICON_IDS["security"], "🔒": ICON_IDS["security"], "🛡": ICON_IDS["security"],
     "🔛": ICON_IDS["settings"], "🔢": ICON_IDS["list"],
     "🔴": ICON_IDS["warning"], "🔵": ICON_IDS["connect"],
     "🗄": ICON_IDS["history"], "🗝": ICON_IDS["subscription"],

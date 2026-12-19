@@ -726,7 +726,7 @@ def render_connection_choice_page(
     hiddify = {
         "name": "Hiddify", "icon": "hiddify",
         "deep": "hiddify://install-sub?url=" + encoded_sub + "#ByMeVPN",
-        "download": "https://github.com/hiddify/hiddify-app/releases/latest",
+        "download": "https://hiddify.com/",
         "note": "Откройте ссылку и подтвердите добавление профиля.",
     }
     hiddify_android = {
@@ -740,7 +740,7 @@ def render_connection_choice_page(
     v2rayng = {
         "name": "v2rayNG", "icon": "v2rayng",
         "deep": "v2rayng://install-config/?url=" + encoded_sub,
-        "download": "https://github.com/2dust/v2rayNG/releases/latest",
+        "download": "https://2dust.org/en/",
         "note": "Ссылка откроет импорт подписки в v2rayNG. Доступно для Android.",
     }
     v2box = {
@@ -748,6 +748,10 @@ def render_connection_choice_page(
         "note": "Скопируйте ссылку. В V2Box откройте Configs → + → Add Subscription и вставьте её.",
         "deep": "v2box://install-sub?url=" + encoded_sub + "#ByMeVPN",
         "download": "https://apps.apple.com/us/app/v2box-v2ray-client/id6446814690",
+    }
+    v2box_android = {
+        **v2box,
+        "download": "https://play.google.com/store/apps/details?id=dev.hexasoftware.v2box",
     }
     streisand = {
         "name": "Streisand", "icon": "streisand", "manual": True,
@@ -762,21 +766,22 @@ def render_connection_choice_page(
     v2rayn = {
         "name": "v2rayN", "icon": "v2rayn", "manual": True,
         "note": "Скопируйте ссылку и добавьте её в разделе «Подписки» v2rayN.",
-        "download": "https://github.com/2dust/v2rayN/releases/latest",
+        "download": "https://2dust.org/en/",
     }
     koala = {
         "name": "Koala Clash", "icon": "koala", "manual": True,
         "note": "Скопируйте ссылку и добавьте её как профиль подписки в Koala Clash.",
-        "download": "https://github.com/coolcoala/koala-clash/releases/latest",
+        "download": "https://koalaclash.com/download",
     }
     apps = {
         "android": [
-            {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://play.google.com/store/apps/details?id=com.happproxy"},
+            {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://files-hub.com/?p=android"},
             {"name": "INCY", "icon": "incy", "deep": "incy://import/" + subscription_url, "download": "https://play.google.com/store/apps/details?id=llc.itdev.incy"},
             tun_android,
             v2rayng,
             hiddify_android,
             singbox,
+            v2box_android,
         ],
         "ios": [
             {"name": "INCY", "icon": "incy", "deep": "incy://import/" + subscription_url, "download": "https://apps.apple.com/us/app/incy/id6756943388"},
@@ -797,15 +802,15 @@ def render_connection_choice_page(
             },
         ],
         "windows": [
-            {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://github.com/Happ-proxy/happ-desktop/releases/latest/download/setup-Happ.x64.exe"},
+            {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://happ.info/"},
             v2rayn,
             koala,
             tun,
             hiddify,
         ],
         "macos": [
-            {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://github.com/Happ-proxy/happ-desktop/releases/latest/download/Happ.macOS.universal.dmg"},
-            {"name": "INCY", "icon": "incy", "deep": "incy://import/" + subscription_url, "download": "https://docs.incy.cc/"},
+            {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://apps.apple.com/us/app/happ-proxy-utility/id6504287215?platform=mac"},
+            {"name": "INCY", "icon": "incy", "deep": "incy://import/" + subscription_url, "download": "https://apps.apple.com/us/app/incy/id6756943388?platform=mac"},
             v2rayn,
             koala,
             tun,
@@ -813,7 +818,7 @@ def render_connection_choice_page(
             v2box,
         ],
         "linux": [
-            {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://github.com/Happ-proxy/happ-desktop/releases/latest"},
+            {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://happ.info/"},
             v2rayn,
             koala,
             hiddify,

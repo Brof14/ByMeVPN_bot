@@ -182,7 +182,10 @@ async def cb_ad_program(callback: CallbackQuery, bot: Bot, state: FSMContext):
         await log_ad_notification(user_id, campaign["id"] if campaign else None)
     except Exception as e:
         logger.debug("ad notification log failed: %s", e)
-    await log_ad_analytics_event(user_id, "ad_offer_view")
+    try:
+        await log_ad_analytics_event(user_id, "ad_offer_view")
+    except Exception as exc:
+        logger.debug("ad offer analytics failed: %s", exc)
 
     text = (
         "<b>VPN за рекламу</b>\n"
