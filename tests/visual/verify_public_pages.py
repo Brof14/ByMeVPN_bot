@@ -69,6 +69,10 @@ def test_connection(browser, *, name, width, height, ua, selected):
     page.wait_for_selector("#app:not([hidden])")
     assert page.locator("h1").inner_text() == "Подключение VPN"
     assert page.locator("#snow-canvas").count() == 1
+    assert page.locator("#santa-flight").count() == 1
+    assert page.locator("#newyear-countdown").count() == 1
+    assert page.locator(".brand .santa-hat").count() == 1
+    assert page.locator("#support-footer").count() == 1
     assert page.locator("#page-traffic").count() == 0
     assert page.locator('[data-tab="traffic"]').count() == 0
     assert page.locator('[data-tab="connection"]').is_visible()
@@ -98,10 +102,27 @@ def test_connection(browser, *, name, width, height, ua, selected):
     assert page.locator("#download-action").is_visible()
     assert page.locator("#connect-action").is_visible()
     assert "happ://add/" in page.locator("#connect-action").get_attribute("href")
+    assert page.locator("#copy-subscription").is_visible()
+    assert "Скопировать ссылку подписки" in page.locator("#copy-subscription").inner_text()
+    alternatives = page.locator("#alternatives")
+    assert alternatives.is_visible()
+    alternatives.locator("summary").click()
+    assert page.locator("#other-apps .other-app").count() >= 2
+    if selected == "android" or (selected is None and name == "unknown"):
+        assert page.get_by_text("v2rayNG", exact=True).is_visible()
+    if selected == "ios":
+        assert page.get_by_text("Streisand", exact=True).is_visible()
+        assert page.get_by_text("V2Box", exact=True).is_visible()
+    if selected == "windows":
+        assert page.get_by_text("v2rayN", exact=True).is_visible()
+        assert page.get_by_text("Koala Clash", exact=True).is_visible()
     page.locator('[data-tab="devices"]').click()
     assert page.locator("#page-devices").is_visible()
     page.locator('[data-tab="connection"]').click()
     assert page.locator("#page-connection").is_visible()
+    footer_top = page.locator("#support-footer").bounding_box()["y"]
+    share_top = page.locator("#share-panel").bounding_box()["y"]
+    assert footer_top > share_top
     if width <= 430:
         download_top = page.locator("#download-action").bounding_box()["y"]
         connect_top = page.locator("#connect-action").bounding_box()["y"]

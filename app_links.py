@@ -711,56 +711,111 @@ def render_connection_choice_page(
         pass
 
     encoded_sub = quote(subscription_url, safe="")
-    tun = {"name": "v2rayTun", "icon": "v2raytun", "deep": "v2raytun://import/" + subscription_url, "download": "https://v2raytun.com/"}
-    hiddify = {"name": "Hiddify", "icon": "hiddify", "deep": "hiddify://install-sub?url=" + encoded_sub + "#ByMeVPN", "download": "https://github.com/hiddify/hiddify-app/releases/latest"}
-    hiddify_android = {"name": "Hiddify", "icon": "hiddify", "deep": hiddify["deep"], "download": "https://play.google.com/store/apps/details?id=app.hiddify.com"}
-    hiddify_ios = {"name": "Hiddify", "icon": "hiddify", "deep": hiddify["deep"], "download": "https://apps.apple.com/us/app/hiddify-proxy-vpn/id6596777532"}
-    singbox = {"name": "sing-box", "icon": "singbox", "manual": True, "note": "Для sing-box нужна отдельная конфигурация JSON.", "download": "https://play.google.com/store/apps/details?id=io.nekohasekai.sfa"}
+    tun = {
+        "name": "v2rayTun", "icon": "v2raytun",
+        "deep": "v2raytun://import/" + subscription_url,
+        "download": "https://v2raytun.com/",
+        "note": "Импортируйте ссылку подписки — v2RayTun поддерживает VLESS и другие протоколы Xray.",
+    }
+    tun_android = {
+        "name": tun["name"], "icon": tun["icon"],
+        "deep": tun["deep"],
+        "download": "https://play.google.com/store/apps/details?id=com.v2raytun.android",
+        "note": "Импортируйте ссылку подписки — v2RayTun поддерживает VLESS и другие протоколы Xray.",
+    }
+    hiddify = {
+        "name": "Hiddify", "icon": "hiddify",
+        "deep": "hiddify://install-sub?url=" + encoded_sub + "#ByMeVPN",
+        "download": "https://github.com/hiddify/hiddify-app/releases/latest",
+        "note": "Откройте ссылку и подтвердите добавление профиля.",
+    }
+    hiddify_android = {
+        **hiddify,
+        "download": "https://play.google.com/store/apps/details?id=app.hiddify.com",
+    }
+    hiddify_ios = {
+        **hiddify,
+        "download": "https://apps.apple.com/us/app/hiddify-proxy-vpn/id6596777532",
+    }
+    v2rayng = {
+        "name": "v2rayNG", "icon": "v2rayng",
+        "deep": "v2rayng://install-config/?url=" + encoded_sub,
+        "download": "https://github.com/2dust/v2rayNG/releases/latest",
+        "note": "Ссылка откроет импорт подписки в v2rayNG. Доступно для Android.",
+    }
+    v2box = {
+        "name": "V2Box", "icon": "v2box", "manual": True,
+        "note": "Скопируйте ссылку. В V2Box откройте Configs → + → Add Subscription и вставьте её.",
+        "deep": "v2box://install-sub?url=" + encoded_sub + "#ByMeVPN",
+        "download": "https://apps.apple.com/us/app/v2box-v2ray-client/id6446814690",
+    }
+    streisand = {
+        "name": "Streisand", "icon": "streisand", "manual": True,
+        "note": "Скопируйте ссылку. В Streisand нажмите + — приложение добавит профиль из буфера обмена.",
+        "download": "https://apps.apple.com/us/app/streisand/id6450534064",
+    }
+    singbox = {
+        "name": "sing-box", "icon": "singbox", "manual": True,
+        "note": "Для sing-box нужна отдельная конфигурация JSON.",
+        "download": "https://play.google.com/store/apps/details?id=io.nekohasekai.sfa",
+    }
+    v2rayn = {
+        "name": "v2rayN", "icon": "v2rayn", "manual": True,
+        "note": "Скопируйте ссылку и добавьте её в разделе «Подписки» v2rayN.",
+        "download": "https://github.com/2dust/v2rayN/releases/latest",
+    }
+    koala = {
+        "name": "Koala Clash", "icon": "koala", "manual": True,
+        "note": "Скопируйте ссылку и добавьте её как профиль подписки в Koala Clash.",
+        "download": "https://github.com/coolcoala/koala-clash/releases/latest",
+    }
     apps = {
         "android": [
             {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://play.google.com/store/apps/details?id=com.happproxy"},
             {"name": "INCY", "icon": "incy", "deep": "incy://import/" + subscription_url, "download": "https://play.google.com/store/apps/details?id=llc.itdev.incy"},
-            {"name": "v2rayTun", "icon": "v2raytun", "deep": "v2raytun://import/" + subscription_url, "download": "https://play.google.com/store/apps/details?id=com.v2raytun.android"},
-            hiddify_android, singbox,
+            tun_android,
+            v2rayng,
+            hiddify_android,
+            singbox,
         ],
         "ios": [
             {"name": "INCY", "icon": "incy", "deep": "incy://import/" + subscription_url, "download": "https://apps.apple.com/us/app/incy/id6756943388"},
             {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://apps.apple.com/us/app/happ-proxy-utility/id6504287215"},
             hiddify_ios,
-            {
-                "name": "V2Box", "icon": "v2box", "manual": True,
-                "note": "Импорт подписки: Configs → + → Add Subscription. Поддерживает VLESS и Reality.",
-                "deep": "v2box://install-sub?url=" + encoded_sub + "#ByMeVPN",
-                "download": "https://apps.apple.com/us/app/v2box-v2ray-client/id6446814690",
-            },
+            tun,
+            streisand,
+            v2box,
             {
                 "name": "OneXray", "icon": "onexray", "manual": True,
-                "note": "Импортируйте ссылку подписки в разделе Subscriptions.",
+                "note": "Скопируйте ссылку и добавьте её в разделе Subscriptions.",
                 "download": "https://apps.apple.com/us/app/onexray/id6745748773",
             },
             {
                 "name": "4net", "icon": "4net", "manual": True,
-                "note": "Поддерживает импорт совместимых Xray-подписок по ссылке или QR-коду.",
+                "note": "Импортируйте совместимую Xray-подписку по ссылке или QR-коду.",
                 "download": "https://apps.apple.com/us/app/4net-proxy-vless-xray-vpn/id6813498672",
             },
         ],
         "windows": [
             {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://github.com/Happ-proxy/happ-desktop/releases/latest/download/setup-Happ.x64.exe"},
-            {"name": "v2rayN", "icon": "v2rayn", "manual": True, "download": "https://github.com/2dust/v2rayN/releases/latest"},
-            {"name": "Koala Clash", "icon": "koala", "manual": True, "download": "https://github.com/coolcoala/koala-clash/releases/latest"},
-            tun, hiddify,
+            v2rayn,
+            koala,
+            tun,
+            hiddify,
         ],
         "macos": [
             {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://github.com/Happ-proxy/happ-desktop/releases/latest/download/Happ.macOS.universal.dmg"},
             {"name": "INCY", "icon": "incy", "deep": "incy://import/" + subscription_url, "download": "https://docs.incy.cc/"},
-            {"name": "v2rayN", "icon": "v2rayn", "manual": True, "download": "https://github.com/2dust/v2rayN/releases/latest"},
-            {"name": "Koala Clash", "icon": "koala", "manual": True, "download": "https://github.com/coolcoala/koala-clash/releases/latest"},
-            tun, hiddify,
+            v2rayn,
+            koala,
+            tun,
+            hiddify,
+            v2box,
         ],
         "linux": [
             {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://github.com/Happ-proxy/happ-desktop/releases/latest"},
-            {"name": "v2rayN", "icon": "v2rayn", "manual": True, "download": "https://github.com/2dust/v2rayN/releases/latest"},
-            {"name": "Koala Clash", "icon": "koala", "manual": True, "download": "https://github.com/coolcoala/koala-clash/releases/latest"},
+            v2rayn,
+            koala,
             hiddify,
         ],
     }
