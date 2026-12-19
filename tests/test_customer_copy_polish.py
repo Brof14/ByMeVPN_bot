@@ -47,7 +47,7 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
         kb = payment_provider_kb(357, months=3, devices=10)
         self.assertFalse(any("✓" in button.text for button in buttons(kb)))
         by_label = {button.text: button for button in buttons(kb)}
-        self.assertEqual([by_label[x].style for x in ("2", "5 устройств", "10")], ["primary"] * 3)
+        self.assertEqual([by_label[x].style for x in ("2 устройства", "5 устройств", "10 устройств")], ["primary"] * 3)
         self.assertTrue(all(button.style == "primary" for button in buttons(kb)))
 
     async def test_checkout_prefetches_provider_urls_into_same_screen(self):
@@ -74,7 +74,7 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
             await _show_checkout(object(), callback, state, data)
         text = send.await_args.args[2]
         keyboard = send.await_args.args[3]
-        self.assertIn("<b>3 месяца · 10 устройств</b>", text)
+        self.assertIn("<b>Подписка на 3 месяца · 10 устройств</b>", text)
         self.assertNotIn("<blockquote>", text)
         self.assertIn("Безлимитный трафик.", text)
         self.assertNotIn("90 дней · безлимитный трафик", text)
@@ -139,7 +139,7 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("VPN для телефона и компьютера", text)
         self.assertIn("Безлимитный трафик · до 10 устройств", text)
         self.assertIn("Белые списки", text)
-        self.assertIn("дополнительный трафик для выбранных сервисов", text)
+        self.assertIn("Дополнительный трафик для выбранных сервисов при ограничениях мобильного интернета.", text)
         self.assertNotIn("своим лимитом ГБ", text)
         self.assertIn("<blockquote>", text)
         self.assertIn("Конфиденциальность", text)

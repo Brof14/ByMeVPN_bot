@@ -12,7 +12,7 @@ from config import APP_PUBLIC_URL
 _SUPPORT_URL = "https://t.me/ByMeVPNSupportBot"
 
 # Full device labels: the word "устройств" makes the choice clear.
-_DEVICE_BUTTON_LABELS = {2: "2", 5: "5 устройств", 10: "10"}
+_DEVICE_BUTTON_LABELS = {2: "2 устройства", 5: "5 устройств", 10: "10 устройств"}
 
 
 def _device_option_button(months: int, count: int) -> InlineKeyboardButton:

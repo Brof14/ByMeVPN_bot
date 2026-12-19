@@ -196,12 +196,13 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         ):
             await cb_whitelist_view(callback, object())
         text = send.await_args.args[2]
-        self.assertIn("Собственный лимит ГБ", text)
+        self.assertIn("Дополнительный трафик для выбранных сервисов при ограничениях мобильного интернета.", text)
+        self.assertIn("Основной VPN остаётся безлимитным.", text)
         self.assertNotIn("10 ГБ", text)
         self.assertNotIn("39 ₽", text)
         self.assertNotIn("100 ГБ", text)
         self.assertNotIn("249 ₽", text)
-        self.assertIn("Покупка доступна при активной подписке ByMeVPN.", text)
+        self.assertIn("Покупка доступна при активной подписке.", text)
         self.assertIn("whitelist_buy:100", _button_callbacks(send.await_args.args[3]))
 
     async def test_buy_requires_active_subscription_and_never_starts_invoice(self):
@@ -238,7 +239,7 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         yookassa.assert_not_awaited()
         crypto.assert_not_awaited()
         text = send.await_args.args[2]
-        self.assertIn("Белые списки · +10 ГБ", text)
+        self.assertIn("Белые списки · 10 ГБ", text)
         self.assertIn("Выберите способ оплаты.", text)
         markup = send.await_args.args[3]
         buttons = [button for row in markup.inline_keyboard for button in row]

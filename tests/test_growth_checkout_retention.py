@@ -41,8 +41,9 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         intro = _tariff_intro(10, renewal=True)
         self.assertIn("<b>Выберите срок подписки</b>", intro)
         self.assertIn("Чем дольше срок, тем ниже цена за месяц.", intro)
-        self.assertIn("⚡ Обычный VPN — безлимитный трафик", intro)
-        self.assertIn("<blockquote>", intro)
+        self.assertIn("Безлимитный трафик · до 10 устройств.", intro)
+        self.assertIn("Белые списки — дополнительный трафик для выбранных сервисов.", intro)
+        self.assertNotIn("<blockquote>", intro)
         self.assertNotIn("3+1", intro)
         self.assertEqual(len(kb.inline_keyboard), 6)
 
@@ -55,17 +56,18 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         }
         text = _checkout_confirmation_text(base)
         self.assertNotIn("90 дней · безлимитный трафик", text)
-        self.assertIn("до 2 устройств", text)
-        self.assertIn("⚡ Безлимитный трафик", text)
+        self.assertIn("Подписка на 3 месяца · 2 устройства", text)
+        self.assertIn("Безлимитный трафик.", text)
         self.assertIn("329 ₽", text)
         self.assertNotIn("90 дней", text)
-        self.assertIn("ЮKassa: подписка будет продлеваться автоматически — 329 ₽ раз в 3 месяца", text)
-        self.assertIn("Отключить автопродление можно в любой момент в разделе «Подписка»", text)
+        self.assertIn("Автопродление через ЮKassa: 329 ₽ раз в 3 месяца.", text)
+        self.assertIn("Отключить можно в разделе «Подписка».", text)
         self.assertNotIn("Telegram Stars и CryptoBot", text)
         self.assertNotIn("условия автоматического продления", text)
         self.assertNotIn("политику конфиденциальности", text)
         legacy_display = _checkout_confirmation_text({**base, "autorenew_enabled": False})
-        self.assertIn("<blockquote>Разовая оплата.</blockquote>", legacy_display)
+        self.assertIn("Разовая оплата.", legacy_display)
+        self.assertNotIn("<blockquote>", legacy_display)
 
     def test_promo_disclosure_shows_regular_future_billing_amount(self):
         from handlers.buy import _checkout_confirmation_text

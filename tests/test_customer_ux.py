@@ -467,13 +467,13 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
 
         text = send.call_args.args[2]
         self.assertIn("<b>Партнёрская программа</b>", text)
-        self.assertIn("+5 дней за первый запуск бота другом", text)
-        self.assertIn("50% с первой оплаты подписки в рублях", text)
+        self.assertIn("Друг впервые запустил бота — вам +5 дней.", text)
+        self.assertIn("50% от первой полноценной оплаты подписки друга — на баланс.", text)
+        self.assertIn("Пробный период не учитывается.", text)
         self.assertNotIn("+30 дней за первую оплату", text)
-        self.assertNotIn("Пробник", text)
         self.assertIn("Приглашено: 1", text)
         self.assertIn("оплатили: 1", text)
-        self.assertIn("Баланс можно потратить на продление или вывести от 200 ₽ через СБП или на карту.", text)
+        self.assertIn("Баланс можно использовать для продления или вывести от 200 ₽ через СБП или на карту.", text)
         self.assertIn("Баланс: <b>0 ₽</b>", text)
         self.assertIn("<b>Ваша ссылка</b>\n<code>https://t.me/ByMeVPNbot?start=123</code>", text)
         buttons = [b for row in send.call_args.args[3].inline_keyboard for b in row]
