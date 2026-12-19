@@ -261,6 +261,89 @@ body{background:var(--bg)}
 @media(max-width:350px){.garland-top{left:10px;right:10px}.garland-top .xbulb{width:6px;height:9px;margin-left:-3px}}
 @media(prefers-reduced-motion:reduce){.snow-layer{display:none}.garland-top .xbulb{animation:none}}
 
+
+/* Refined motion and New Year details */
+:root{--motion-smooth:cubic-bezier(.16,1,.3,1);--holiday-gold:#e7c58b;--holiday-green:#183b2c}
+html{scroll-behavior:smooth}
+.brand img{mix-blend-mode:lighten;background:transparent;border-radius:0;box-shadow:none;object-fit:contain}
+.brand-name{padding-right:20px}
+.santa-hat{position:absolute;top:-18px;right:-7px;width:29px;height:24px;overflow:visible;transform:rotate(8deg);transform-origin:75% 100%;filter:drop-shadow(0 2px 3px rgba(0,0,0,.24));animation:hat-sway 5.8s var(--motion-smooth) infinite}
+@keyframes hat-sway{0%,100%{transform:rotate(7deg)}50%{transform:rotate(11deg) translateY(-1px)}}
+.newyear-countdown{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 13px;padding:12px 13px;border:1px solid rgba(220,184,121,.32);border-radius:17px;background:linear-gradient(112deg,rgba(32,74,50,.72),rgba(22,39,48,.94) 56%,rgba(54,39,31,.7));box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 8px 24px rgba(0,0,0,.14)}
+.newyear-countdown[hidden]{display:none}
+.countdown-label{display:flex;flex-direction:column;gap:3px;min-width:110px}
+.countdown-kicker{color:#d9bd8b;font-size:9px;font-weight:800;letter-spacing:.13em}
+.countdown-label strong{font-size:13px;font-weight:760;color:#f5eee0;white-space:nowrap}
+.countdown-units{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;flex:1}
+.countdown-unit{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;padding:4px 2px;border-radius:9px;background:rgba(5,15,18,.28)}
+.countdown-unit b{font-size:17px;font-weight:780;font-variant-numeric:tabular-nums;line-height:1.05;color:#fff0d1;transition:color .45s var(--motion-smooth),transform .55s var(--motion-smooth)}
+.countdown-unit small{color:#aeb8ac;font-size:9px;line-height:1.3}
+.countdown-unit b.tick{color:#fff;transform:translateY(-1px)}
+.santa-flight{position:fixed;left:0;top:calc(88px + env(safe-area-inset-top));z-index:12;width:min(540px,112vw);height:auto;opacity:0;pointer-events:none;filter:drop-shadow(0 6px 9px rgba(0,0,0,.26));will-change:transform,opacity;animation:santa-fly-by 34s linear infinite;animation-delay:1.5s}
+.santa-flight svg{display:block;width:100%;height:auto;overflow:visible}
+@keyframes santa-fly-by{
+  0%,6%{opacity:0;transform:translate3d(-105%,8px,0) rotate(-1deg)}
+  7.5%{opacity:1}
+  21%{opacity:1;transform:translate3d(calc(100vw + 110%),-5px,0) rotate(1deg)}
+  22%,100%{opacity:0;transform:translate3d(calc(100vw + 110%),3px,0) rotate(1deg)}
+}
+.reindeer .deer-legs{transform-box:fill-box;transform-origin:50% 0;animation:deer-gallop .42s ease-in-out infinite alternate}
+.reindeer-middle .deer-legs{animation-delay:-.15s;animation-duration:.48s}
+.reindeer-back .deer-legs{animation-delay:-.28s;animation-duration:.45s}
+@keyframes deer-gallop{from{transform:rotate(-8deg) translateY(-1px)}to{transform:rotate(8deg) translateY(2px)}}
+.sleigh-scene{transform-box:fill-box;transform-origin:50% 50%;animation:sleigh-bob 2.8s ease-in-out infinite}
+@keyframes sleigh-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+.page.active{animation:page-arrive .82s var(--motion-smooth) both!important}
+.page.active .hero{animation:hero-arrive .96s var(--motion-smooth) both!important}
+.page.active .apps,.page.active #share-panel,.page.active #alternatives{animation:surface-arrive .82s var(--motion-smooth) both}
+.page.active .apps{animation-delay:.09s}
+.page.active #share-panel{animation-delay:.16s}
+@keyframes page-arrive{from{opacity:0;transform:translateY(12px);filter:blur(1px)}to{opacity:1;transform:translateY(0);filter:blur(0)}}
+@keyframes hero-arrive{from{opacity:0;transform:translateY(17px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes surface-arrive{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.sheet{animation:sheet-enter .46s var(--motion-smooth)!important}
+@keyframes sheet-enter{from{opacity:0;transform:translateY(32px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+:where(button,a,summary,.panel,.client-card,.platform,.device-row,.pay-option,.other-app,.tabs button){transition-duration:.38s!important;transition-timing-function:var(--motion-smooth)!important}
+.primary,.open-app,.secondary,.client-card,.platform,.icon-btn,.tabs button,.pay-option,.other-app{transition-property:transform,opacity,color,background-color,border-color,box-shadow!important}
+.primary:hover,.open-app:hover,.secondary:hover,.client-card:hover,.platform:hover,.other-app:hover{transform:translateY(-2px)}
+.primary:active,.open-app:active,.secondary:active,.client-card:active,.platform:active,.other-app:active{transform:scale(.985)}
+.garland-top .xbulb{animation-duration:5.8s;animation-timing-function:ease-in-out}
+.garland-top .xbulb:nth-of-type(3n){animation-duration:6.4s}
+.garland-top .xbulb:nth-of-type(3n + 1){animation-duration:5.1s}
+.link-copy-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 0 2px;border-top:1px solid var(--line)}
+.link-copy-row>span{color:var(--quiet);font-size:10px;line-height:1.35;text-align:right}
+.copy-link-button{min-height:37px;font-size:12px}
+.alternatives{margin-top:13px;padding-top:10px;border-top:1px solid var(--line)}
+.alternatives>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:30px;list-style:none;cursor:pointer;font-size:13px;font-weight:760;color:#dbe5ed}
+.alternatives>summary::-webkit-details-marker{display:none}
+.alternatives>summary:after{content:"";width:7px;height:7px;border-right:1.6px solid var(--muted);border-bottom:1.6px solid var(--muted);transform:rotate(45deg);transition:transform .42s var(--motion-smooth)}
+.alternatives[open]>summary:after{transform:rotate(225deg)}
+.alternatives>summary small{margin-left:auto;color:var(--quiet);font-size:10px;font-weight:600}
+.other-app-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.other-app{display:flex;flex-direction:column;gap:8px;min-width:0;padding:10px;border:1px solid var(--line);border-radius:13px;background:rgba(7,19,29,.54)}
+.other-app-main{display:flex;align-items:center;gap:8px;min-width:0;width:100%;padding:0;border:0;background:transparent;text-align:left}
+.other-app-main[aria-pressed=true] .other-app-copy strong{color:#f3d9a5}
+.other-app-icon{display:grid;place-items:center;flex:none;width:29px;height:29px;border-radius:9px;background:rgba(255,255,255,.055)}
+.other-app-icon img{width:24px;height:24px;object-fit:contain}
+.other-app-copy{display:block;min-width:0;flex:1}
+.other-app-copy strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:740}
+.other-app-copy small{display:block;margin-top:2px;color:var(--quiet);font-size:9px;line-height:1.25}
+.other-app-actions{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.other-app-actions button,.other-app-actions a{display:inline-flex;align-items:center;justify-content:center;min-height:29px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.04);font-size:10px;font-weight:680;white-space:nowrap}
+.other-app-actions a{color:#bdd8ed;border-color:rgba(112,165,203,.24)}
+.other-app-actions button{color:#e6d3ac;border-color:rgba(220,184,121,.24)}
+.support-footer{display:flex;justify-content:center;margin:15px 0 2px;padding:10px 0 5px}
+.support-footer a{color:#b6c8d6;font-size:12px;font-weight:650;transition:color .4s var(--motion-smooth),opacity .4s var(--motion-smooth)}
+.support-footer a:hover{color:#f2d5a0}
+@media(max-width:390px){.newyear-countdown{gap:7px;padding:10px}.countdown-label{min-width:94px}.countdown-label strong{font-size:12px}.countdown-unit b{font-size:15px}.countdown-unit small{font-size:8px}.santa-flight{width:118vw;top:calc(82px + env(safe-area-inset-top))}.other-app-grid{gap:6px}.other-app{padding:8px}}
+@media(max-width:340px){.newyear-countdown{align-items:flex-start;flex-direction:column}.countdown-units{width:100%}.other-app-copy strong{font-size:10px}.other-app-actions button,.other-app-actions a{padding:5px 6px;font-size:9px}}
+@media(prefers-reduced-motion:reduce){
+  .santa-flight{display:none!important}
+  .santa-hat,.reindeer .deer-legs,.sleigh-scene{animation:none!important}
+  .page.active,.page.active .hero,.page.active .apps,.page.active #share-panel,.sheet{animation:none!important}
+  *,*::before,*::after{transition:none!important;scroll-behavior:auto!important}
+}
+
 </style>
 </head>
 <body>
@@ -271,13 +354,122 @@ body{background:var(--bg)}
     <img src="/app/assets/bymevpn-logo.png?v=20261217" alt="ByMeVPN" width="38" height="38" fetchpriority="high">
     <div class="brand-name">
       ByMe<span>VPN</span>
+      <svg class="santa-hat" viewBox="0 0 64 48" aria-hidden="true">
+        <defs>
+          <linearGradient id="brand-hat-red" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7770"/><stop offset="1" stop-color="#b71f35"/></linearGradient>
+          <linearGradient id="brand-hat-fur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#dce8ee"/></linearGradient>
+        </defs>
+        <path d="M7 36 C12 18 27 5 45 6 C52 6 57 10 58 16 C50 13 47 17 42 23 C36 30 31 35 26 39 L8 40 Z" fill="url(#brand-hat-red)"/>
+        <path d="M8 36 C20 32 43 31 57 34 C62 35 62 42 57 44 C43 47 20 47 8 44 C2 42 3 37 8 36 Z" fill="url(#brand-hat-fur)"/>
+        <circle cx="58" cy="16" r="6" fill="url(#brand-hat-fur)"/>
+        <path d="M16 34 C26 31 42 31 52 33" fill="none" stroke="#fff" stroke-opacity=".48" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
     </div>
   </div>
 </header>
+<div class="santa-flight" id="santa-flight" aria-hidden="true">
+  <svg viewBox="0 0 540 132" role="presentation">
+    <defs>
+      <linearGradient id="sleigh-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9484c"/><stop offset="1" stop-color="#79222c"/></linearGradient>
+      <linearGradient id="sleigh-gold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9f6b2e"/><stop offset=".45" stop-color="#ffe2a0"/><stop offset="1" stop-color="#9f6b2e"/></linearGradient>
+      <linearGradient id="deer-coat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b98559"/><stop offset="1" stop-color="#68422e"/></linearGradient>
+      <linearGradient id="santa-coat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f45155"/><stop offset="1" stop-color="#9e1d30"/></linearGradient>
+      <filter id="santa-soft-shadow" x="-20%" y="-30%" width="140%" height="170%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    </defs>
+
+    <path d="M7 56 Q88 25 176 54" fill="none" stroke="#d7b16f" stroke-opacity=".65" stroke-width="1.7" stroke-dasharray="3 5"/>
+    <rect x="7" y="46" width="172" height="38" rx="13" fill="#10251f" fill-opacity=".92" stroke="#d8b576" stroke-opacity=".78"/>
+    <path d="M18 53 Q92 41 166 53" fill="none" stroke="#fff1c8" stroke-opacity=".2" stroke-width="1"/>
+    <text id="santa-message" x="93" y="69" fill="#ffe2a3" text-anchor="middle" font-size="12" font-weight="700" letter-spacing=".1" font-family="system-ui, sans-serif">Скоро Новый год!</text>
+
+    <path d="M177 66 C203 58 215 54 238 58" fill="none" stroke="#d9b36e" stroke-width="1.5" stroke-dasharray="3 3"/>
+    <path d="M229 69 C265 72 300 70 336 61" fill="none" stroke="#d2a35a" stroke-width="2.1" stroke-linecap="round"/>
+    <path d="M230 75 C270 82 304 78 341 67" fill="none" stroke="#e7c37d" stroke-opacity=".6" stroke-width="1.2"/>
+
+    <g class="reindeer reindeer-back" transform="translate(356 66) scale(.55)">
+      <g class="deer-legs" fill="none" stroke="#68442f" stroke-width="5.6" stroke-linecap="round">
+        <path d="M-17 16 L-22 39 L-27 46 M-5 17 L-2 39 L3 46 M17 13 L22 35 L27 43"/>
+      </g>
+      <path d="M-31 6 C-29 -10 -7 -16 13 -9 C27 -4 30 8 19 18 C2 25 -22 21 -31 6Z" fill="url(#deer-coat)" stroke="#523524" stroke-width="2"/>
+      <path d="M13 -7 C25 -14 28 -34 39 -38 C48 -40 54 -30 51 -23 C45 -17 40 -16 36 -11 L31 2" fill="none" stroke="#895c3c" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M27 -36 Q36 -49 48 -46 M35 -37 Q37 -53 31 -58 M43 -42 Q52 -54 61 -51" fill="none" stroke="#d3b17d" stroke-width="3.8" stroke-linecap="round"/>
+      <ellipse cx="46" cy="-24" rx="13" ry="9" fill="#ad7c55"/>
+      <circle cx="51" cy="-27" r="2" fill="#1e1a16"/>
+      <path d="M51 -16 Q61 -10 67 -16" fill="none" stroke="#4d3428" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M-27 2 Q-13 -6 3 -2" fill="none" stroke="#edd6a4" stroke-width="3" stroke-linecap="round"/>
+      <path d="M38 -15 L63 -5" fill="none" stroke="#a72b35" stroke-width="4" stroke-linecap="round"/>
+    </g>
+
+    <g class="reindeer reindeer-middle" transform="translate(411 61) scale(.66)">
+      <g class="deer-legs" fill="none" stroke="#68442f" stroke-width="5.6" stroke-linecap="round">
+        <path d="M-17 16 L-22 39 L-27 46 M-5 17 L-2 39 L3 46 M17 13 L22 35 L27 43"/>
+      </g>
+      <path d="M-31 6 C-29 -10 -7 -16 13 -9 C27 -4 30 8 19 18 C2 25 -22 21 -31 6Z" fill="url(#deer-coat)" stroke="#523524" stroke-width="2"/>
+      <path d="M13 -7 C25 -14 28 -34 39 -38 C48 -40 54 -30 51 -23 C45 -17 40 -16 36 -11 L31 2" fill="none" stroke="#895c3c" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M27 -36 Q36 -49 48 -46 M35 -37 Q37 -53 31 -58 M43 -42 Q52 -54 61 -51" fill="none" stroke="#d3b17d" stroke-width="3.8" stroke-linecap="round"/>
+      <ellipse cx="46" cy="-24" rx="13" ry="9" fill="#ad7c55"/>
+      <circle cx="51" cy="-27" r="2" fill="#1e1a16"/>
+      <path d="M51 -16 Q61 -10 67 -16" fill="none" stroke="#4d3428" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M-27 2 Q-13 -6 3 -2" fill="none" stroke="#edd6a4" stroke-width="3" stroke-linecap="round"/>
+      <path d="M38 -15 L63 -5" fill="none" stroke="#a72b35" stroke-width="4" stroke-linecap="round"/>
+    </g>
+
+    <g class="reindeer reindeer-lead" transform="translate(470 55) scale(.75)">
+      <g class="deer-legs" fill="none" stroke="#68442f" stroke-width="5.6" stroke-linecap="round">
+        <path d="M-17 16 L-22 39 L-27 46 M-5 17 L-2 39 L3 46 M17 13 L22 35 L27 43"/>
+      </g>
+      <path d="M-31 6 C-29 -10 -7 -16 13 -9 C27 -4 30 8 19 18 C2 25 -22 21 -31 6Z" fill="url(#deer-coat)" stroke="#523524" stroke-width="2"/>
+      <path d="M13 -7 C25 -14 28 -34 39 -38 C48 -40 54 -30 51 -23 C45 -17 40 -16 36 -11 L31 2" fill="none" stroke="#895c3c" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M27 -36 Q36 -49 48 -46 M35 -37 Q37 -53 31 -58 M43 -42 Q52 -54 61 -51" fill="none" stroke="#d3b17d" stroke-width="3.8" stroke-linecap="round"/>
+      <ellipse cx="46" cy="-24" rx="13" ry="9" fill="#ad7c55"/>
+      <circle cx="51" cy="-27" r="2" fill="#1e1a16"/>
+      <circle cx="58" cy="-17" r="4.3" fill="#c73a43" stroke="#f8b4a1" stroke-width="1"/>
+      <path d="M51 -16 Q61 -10 67 -16" fill="none" stroke="#4d3428" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M-27 2 Q-13 -6 3 -2" fill="none" stroke="#edd6a4" stroke-width="3" stroke-linecap="round"/>
+      <path d="M38 -15 L63 -5" fill="none" stroke="#a72b35" stroke-width="4" stroke-linecap="round"/>
+    </g>
+
+    <g class="sleigh-scene">
+      <path d="M204 84 Q248 103 306 85 Q322 80 325 68" fill="none" stroke="url(#sleigh-gold)" stroke-width="4.2" stroke-linecap="round"/>
+      <path d="M211 67 C234 82 283 82 311 60 L319 67 C296 93 237 95 207 76Z" fill="url(#sleigh-red)" stroke="#f3c878" stroke-width="2"/>
+      <path d="M215 68 C246 77 284 76 307 62" fill="none" stroke="#ffdf9a" stroke-opacity=".9" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M230 90 Q267 102 311 88" fill="none" stroke="#a8783c" stroke-width="3" stroke-linecap="round"/>
+      <path d="M237 60 L231 50 M293 63 L300 52" stroke="#e7bd77" stroke-width="3" stroke-linecap="round"/>
+
+      <path d="M267 60 C257 48 260 27 276 21 C291 18 304 30 301 44 L297 63Z" fill="url(#santa-coat)" stroke="#761a2b" stroke-width="1.5"/>
+      <path d="M264 51 Q279 47 301 54 L301 62 L266 62Z" fill="#f3e8d8"/>
+      <path d="M278 40 C273 49 267 52 266 60 Q278 69 291 59 L293 48Z" fill="#fff5df" stroke="#d6e0e2" stroke-width="1"/>
+      <circle cx="282" cy="27" r="15" fill="#e9b18d"/>
+      <path d="M269 25 C271 9 290 6 302 18 L307 24 C295 21 283 19 270 30Z" fill="#bd2738"/>
+      <path d="M270 25 Q286 18 303 24 L304 29 Q286 25 269 31Z" fill="#f4eee4"/>
+      <circle cx="305" cy="19" r="5.5" fill="#f4eee4"/>
+      <path d="M270 34 Q281 42 295 35 Q291 52 280 50 Q271 45 270 34Z" fill="#fff7e7"/>
+      <circle cx="277" cy="28" r="1.5" fill="#34251f"/>
+      <path d="M282 31 Q287 34 291 31" fill="none" stroke="#9e5f4c" stroke-width="1.2" stroke-linecap="round"/>
+      <path d="M258 39 Q247 47 247 58" fill="none" stroke="#f0c77e" stroke-width="3" stroke-linecap="round"/>
+      <path d="M247 58 L240 61" fill="none" stroke="#f4eee4" stroke-width="3" stroke-linecap="round"/>
+      <path d="M264 15 Q275 0 290 5 L301 17 Q285 12 269 20Z" fill="#c62b3e"/>
+      <path d="M267 16 Q282 11 298 17" fill="none" stroke="#f4eee4" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="301" cy="16" r="4.5" fill="#f4eee4"/>
+    </g>
+  </svg>
+</div>
 <h1 class="page-title" id="connection-title">Подключение VPN</h1>
 <p class="family-note" id="family-note" hidden></p>
 
 <section class="page active" id="page-connection" aria-labelledby="connection-title">
+  <div class="newyear-countdown" id="newyear-countdown" hidden aria-label="Обратный отсчёт до Нового года">
+    <div class="countdown-label">
+      <span class="countdown-kicker">НОВОГОДНИЙ ОТСЧЁТ</span>
+      <strong>До <span id="newyear-year">Нового года</span></strong>
+    </div>
+    <div class="countdown-units">
+      <span class="countdown-unit"><b id="newyear-days">—</b><small>дней</small></span>
+      <span class="countdown-unit"><b id="newyear-hours">—</b><small>часов</small></span>
+      <span class="countdown-unit"><b id="newyear-minutes">—</b><small>минут</small></span>
+      <span class="countdown-unit"><b id="newyear-seconds">—</b><small>секунд</small></span>
+    </div>
+  </div>
   <div class="hero-wrap">
     <div class="hero">
       <div class="garland garland-drape garland-top" aria-hidden="true">
@@ -333,9 +525,16 @@ body{background:var(--bg)}
             </ol>
           </div>
         </details>
+        <div class="link-copy-row">
+          <button class="secondary copy-link-button" id="copy-subscription" type="button">Скопировать ссылку подписки</button>
+          <span>Для ручного импорта в другие приложения</span>
+        </div>
+        <details class="alternatives" id="alternatives" hidden>
+          <summary><span>Другие приложения</span><small id="alternative-count"></small></summary>
+          <div class="other-app-grid" id="other-apps"></div>
+        </details>
         <div class="note" id="download-help" hidden>Приложение не установлено? <a class="text-link" id="external-download" target="_blank" rel="noopener noreferrer">Открыть страницу загрузки</a>.</div>
       </div>
-      <p class="support-line">Нужна помощь?<a href="https://t.me/ByMeVPNSupportBot?start=help_connection" target="_blank" rel="noopener noreferrer">Написать в поддержку</a></p>
     </section>
   </div>
 
@@ -346,10 +545,12 @@ body{background:var(--bg)}
     </div>
     <div class="share-actions">
       <button class="primary" id="share-subscription" type="button">Поделиться</button>
-      <button class="secondary" id="copy-subscription" type="button">Скопировать ссылку</button>
+      <button class="secondary" id="copy-family-link" type="button">Скопировать приглашение</button>
     </div>
   </section>
-
+  <footer class="support-footer">
+    <a href="https://t.me/ByMeVPNSupportBot?start=help_connection" target="_blank" rel="noopener noreferrer">Поддержка в Telegram</a>
+  </footer>
 
 </section>
 
