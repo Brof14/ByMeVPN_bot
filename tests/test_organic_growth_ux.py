@@ -15,19 +15,18 @@ class ConversionUXTests(unittest.TestCase):
         self.assertEqual([b.callback_data for b in rows[1]], ["my_keys", "partner"])
         self.assertEqual(rows[-1][0].callback_data, "back_to_menu")
 
-    def test_tariffs_show_real_payable_total_and_monthly_rate(self):
+    def test_every_subscription_tariff_has_a_nine_ending_total(self):
         for limit, totals in [(2, (119, 329, 599, 1079)), (5, (149, 419, 769, 1379)), (10, (249, 699, 1299, 2299))]:
             kb = tariff_selection_kb(devices=limit)
             actions = {b.callback_data: b.text for row in kb.inline_keyboard for b in row if b.callback_data}
+            period_labels = {1: "1 месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}
             for months, rubles in zip((1, 3, 6, 12), totals):
                 text = actions[f"tariff_{months}_{limit}"]
                 total = f"{rubles:,}".replace(",", " ")
-                if months > 1:
-                    self.assertIn(f"{ {1: '1 месяц', 3: '3 месяца', 6: '6 месяцев', 12: '12 месяцев'}[months] } · ", text)
-                    self.assertTrue(text.endswith(f"₽/мес · {total} ₽"))
-                    self.assertNotIn("%", text)
-                else:
-                    self.assertEqual(text, f"1 месяц · {total} ₽")
+                self.assertEqual(text, f"{period_labels[months]} · {total} ₽")
+                self.assertEqual(rubles % 10, 9)
+                self.assertNotIn("₽/мес", text)
+                self.assertNotIn("%", text)
 
 
 class OrganicGrowthMetricsTests(unittest.IsolatedAsyncioTestCase):

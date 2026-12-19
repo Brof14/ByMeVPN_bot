@@ -338,7 +338,7 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
     if active:
         text = (
             "<b>Подписка активна</b>\n"
-            f"🛡 Действует до: <b>{expiry}</b>\n"
+            f"🔄 Действует до: <b>{expiry}</b>\n"
             f"🕒 Осталось: {remaining_days} дн.\n"
             f"📱 Устройства: {device_label}\n"
             "Безлимитный трафик."

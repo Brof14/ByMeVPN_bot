@@ -60,18 +60,18 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
         notes.append(f"Начисление бонуса за {pending_rewards} приглашённого проверяется.")
     notes_block = ("\n\n" + "\n".join(notes)) if notes else ""
     text = (
-        "<b>Партнёрская программа</b>\n"
+        "🤝 <b>Партнёрская программа</b>\n"
         "<blockquote>"
-        f"Друг впервые запустил бота — вам +{REFERRAL_SIGNUP_BONUS_DAYS} дней.\n"
-        "50% от первой полноценной оплаты подписки друга — на баланс. "
+        f"🎁 Друг впервые запустил бота — вам +{REFERRAL_SIGNUP_BONUS_DAYS} дней.\n"
+        "💰 50% от первой полноценной оплаты подписки друга — на баланс. "
         "Пробный период не учитывается."
         "</blockquote>\n"
         "Баланс можно использовать для продления или вывести от 200 ₽ через СБП или на карту.\n\n"
-        "<b>Ваша ссылка</b>\n"
+        "🔗 <b>Ваша ссылка</b>\n"
         f"<code>{link}</code>\n\n"
-        "<b>Результаты</b>\n"
+        "📊 <b>Результаты</b>\n"
         f"Приглашено: {registrations} · оплатили: {paid_referrals}\n"
-        f"Баланс: <b>{balance_rub} ₽</b>"
+        f"💰 Баланс: <b>{balance_rub} ₽</b>"
         f"{notes_block}"
     )
     await send_with_photo(bot, callback, text, partner_main_kb(link), photo=REFERRALS)
@@ -280,8 +280,8 @@ async def cb_partner_withdraw(callback: CallbackQuery, bot: Bot):
         logger.warning("Could not load payout history for user %s", callback.from_user.id, exc_info=True)
         payout_history = []
     text = (
-        "<b>Баланс и выплаты</b>\n\n"
-        f"Доступно к выводу: <b>{max(0, available)} ₽</b>\n\n"
+        "💼 <b>Баланс и выплаты</b>\n\n"
+        f"💰 Доступно к выводу: <b>{max(0, available)} ₽</b>\n\n"
         "<blockquote>Минимальная сумма вывода — <b>200 ₽</b>."
     )
     rows = []

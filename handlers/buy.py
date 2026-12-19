@@ -110,10 +110,12 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
     """Show only what a customer needs before choosing a plan."""
     text = (
         "<b>Выберите срок подписки</b>\n"
-        f"Безлимитный трафик · до {validate_device_limit(devices)} устройств.\n"
-        "Белые списки — дополнительный трафик для выбранных сервисов.\n\n"
-        "Чем дольше срок, тем ниже цена за месяц.\n\n"
-        "Оплачивая заказ, вы принимаете "
+        "<blockquote>"
+        f"🔑 Безлимитный трафик · до {validate_device_limit(devices)} устройств.\n"
+        "🌐 Белые списки — дополнительный трафик для выбранных сервисов."
+        "</blockquote>\n"
+        "💎 Чем дольше срок, тем ниже цена за месяц.\n\n"
+        "🧾 Оплачивая заказ, вы принимаете "
         "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a> и "
         "<a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a>."
     )
@@ -156,7 +158,7 @@ def _payment_method_text(data: dict) -> str:
     device_word = "устройства" if devices == 2 else "устройств"
     lines = [
         f"<b>Подписка на {period} · {devices} {device_word}</b>",
-        "Безлимитный трафик.",
+        "<blockquote>🔑 Безлимитный трафик.",
         f"<b>К оплате: {price_label} ₽</b>",
     ]
     original = int(data.get("original_price") or price_rub)
@@ -167,11 +169,12 @@ def _payment_method_text(data: dict) -> str:
     if data.get("autorenew_enabled", True):
         recurring_label = f"{recurring_price:,}".replace(",", " ")
         lines.append(
-            f"Автопродление через ЮKassa: {recurring_label} ₽ раз в {recurring_interval}. "
+            f"🔄 Автопродление через ЮKassa: {recurring_label} ₽ раз в {recurring_interval}. "
             "Отключить можно в разделе «Подписка»."
         )
     else:
         lines.append("Разовая оплата.")
+    lines.append("</blockquote>")
     return "\n".join(lines)
 
 
@@ -2311,9 +2314,9 @@ async def receive_promo_code(message: Message, state: FSMContext):
 async def _show_whitelist_gate(bot: Bot, callback: CallbackQuery) -> None:
     await send_with_photo(
         bot, callback,
-        "<b>Белые списки</b>\n"
-        "Отдельный профиль для доступа к разрешённым сервисам при ограничениях мобильного интернета.\n"
-        "<blockquote>Лимит действует только на белые списки. Обычный VPN остаётся безлимитным.</blockquote>\n"
+        "🌐 <b>Белые списки</b>\n"
+        "<blockquote>Дополнительный трафик для выбранных сервисов при ограничениях мобильного интернета.\n"
+        "Основной VPN остаётся безлимитным.</blockquote>\n"
         "Для покупки нужна активная подписка ByMeVPN.",
         InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(
@@ -2389,9 +2392,9 @@ async def _show_whitelist_invoice(
 async def cb_whitelist_view(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
-        "<b>Белые списки</b>\n"
-        "Дополнительный трафик для выбранных сервисов при ограничениях мобильного интернета.\n"
-        "Основной VPN остаётся безлимитным.\n\n"
+        "🌐 <b>Белые списки</b>\n"
+        "<blockquote>Дополнительный трафик для выбранных сервисов при ограничениях мобильного интернета.\n"
+        "Основной VPN остаётся безлимитным.</blockquote>\n"
         "Выберите объём пакета. Покупка доступна при активной подписке."
     )
     await send_with_photo(bot, callback, text, whitelist_plans_kb(), photo=PLANS)
@@ -2429,10 +2432,10 @@ async def cb_whitelist_buy(callback: CallbackQuery, bot: Bot):
         return
 
     text = (
-        f"<b>Белые списки · {gb} ГБ</b>\n"
-        "Дополнительный трафик для выбранных сервисов.\n"
+        f"🌐 <b>Белые списки · {gb} ГБ</b>\n"
+        "<blockquote>Дополнительный трафик для выбранных сервисов.</blockquote>\n"
         f"<b>К оплате: {price} ₽</b>\n"
-        "Выберите способ оплаты."
+        "💳 Выберите способ оплаты."
     )
     from app_links import build_whitelist_checkout_url
     providers = (

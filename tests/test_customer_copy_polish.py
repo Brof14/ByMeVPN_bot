@@ -75,7 +75,7 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
         text = send.await_args.args[2]
         keyboard = send.await_args.args[3]
         self.assertIn("<b>Подписка на 3 месяца · 10 устройств</b>", text)
-        self.assertNotIn("<blockquote>", text)
+        self.assertIn("<blockquote>", text)
         self.assertIn("Безлимитный трафик.", text)
         self.assertNotIn("90 дней · безлимитный трафик", text)
         self.assertIn("Автопродление через ЮKassa: 699 ₽ раз в 3 месяца", text)
@@ -139,11 +139,11 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("VPN для телефона и компьютера", text)
         self.assertIn("Безлимитный трафик · до 10 устройств", text)
         self.assertIn("Белые списки", text)
-        self.assertIn("Дополнительный трафик для выбранных сервисов при ограничениях мобильного интернета.", text)
+        self.assertIn("при ограничениях мобильного интернета.", text)
         self.assertNotIn("своим лимитом ГБ", text)
         self.assertIn("<blockquote>", text)
-        self.assertIn("Конфиденциальность", text)
-        self.assertIn("ЮKassa, Telegram Stars и CryptoBot", text)
+        self.assertIn("Историю посещений не сохраняем.", text)
+        self.assertIn("ЮKassa · Telegram Stars · CryptoBot", text)
         self.assertIn("Happ", text)
         self.assertIn("INCY", text)
         self.assertIn("7 дней за 10 ₽", text)

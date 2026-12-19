@@ -282,11 +282,9 @@ async def _main_menu_account_summary(
     else:
         subscription_label = "доступ активен" if state == "active" else "не оформлена"
 
-    safe_name = escape(str(user_name or "Пользователь")[:64])
     limit_label = str(int(device_limit)) if int(device_limit or 0) > 0 else "—"
     return (
-        f"👤 <b>{safe_name}</b> · ID: <code>{int(user_id)}</code>\n"
-        f"🛡 Подписка: {subscription_label}\n"
+        f"🔑 Подписка: {subscription_label}\n"
         f"📱 Устройства: {device_count} из {limit_label}\n"
         f"💰 Баланс: {balance} ₽"
     )
@@ -853,20 +851,13 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "<b>ByMeVPN</b>\n"
-        "VPN для телефона и компьютера. Управление подпиской — в Telegram.\n\n"
-        "<blockquote>Безлимитный трафик · до 10 устройств</blockquote>\n\n"
-        "<b>Конфиденциальность</b>\n"
-        "Историю посещений не сохраняем.\n"
-        "Оплата: ЮKassa, Telegram Stars и CryptoBot.\n\n"
-        "<b>Белые списки</b>\n"
-        "Дополнительный трафик для выбранных сервисов при ограничениях мобильного интернета. "
-        "Основной VPN остаётся безлимитным.\n\n"
-        "<b>Приложения</b>\n"
-        "ByMeVPN — Android и Windows.\n"
-        "Happ — Android, iPhone и компьютеры.\n"
-        "INCY — Android, iPhone и macOS.\n\n"
-        "<b>Для новых пользователей</b>\n"
-        "7 дней за 10 ₽."
+        "VPN для телефона и компьютера.\n\n"
+        "<blockquote>🔑 Безлимитный трафик · до 10 устройств.</blockquote>\n"
+        "🔒 Конфиденциальность: историю посещений не сохраняем.\n"
+        "🌐 Белые списки — дополнительный трафик для выбранных сервисов при ограничениях мобильного интернета.\n"
+        "📱 Приложения: ByMeVPN · Happ · INCY.\n"
+        "💳 ЮKassa · Telegram Stars · CryptoBot\n"
+        "🎁 7 дней за 10 ₽ новым пользователям."
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -985,13 +976,13 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
 
     if channel_status == "awarded":
         reward_rows = []
-        channel_line = "Подписка на канал · получено +15 дней"
+        channel_line = "🎁 Подписка на канал · получено +15 дней"
     elif channel_status == "revoked":
         reward_rows = []
-        channel_line = "Подписка на канал · бонус не действует"
+        channel_line = "🎁 Подписка на канал · бонус не действует"
     elif channel_status == "reserved":
         reward_rows = []
-        channel_line = "Подписка на канал · начисление проверяется"
+        channel_line = "🎁 Подписка на канал · начисление проверяется"
     else:
         reward_rows = [[
             InlineKeyboardButton(
@@ -1000,12 +991,12 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
                 style="primary",
             ),
         ]]
-        channel_line = "Подписка на канал · +15 дней"
+        channel_line = "🎁 Подписка на канал · +15 дней"
 
     text = (
-        "<b>Бонусные дни</b>\n"
-        "<blockquote>Получайте дополнительные дни за приглашения друзей, публикации и подписку на канал. "
-        "Следите за розыгрышами в новостях.</blockquote>\n"
+        "🎁 <b>Бонусные дни</b>\n"
+        "<blockquote>Получайте дополнительные дни за приглашения друзей, публикации и подписку на канал.</blockquote>\n"
+        "🎉 Розыгрыши — в новостном канале.\n\n"
         f"{channel_line}"
     )
     rows = [

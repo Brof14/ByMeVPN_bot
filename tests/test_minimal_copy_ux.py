@@ -43,9 +43,9 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             ten_device_labels[:4],
             [
                 "1 месяц · 249 ₽",
-                "3 месяца · 233 ₽/мес · 699 ₽",
-                "6 месяцев · 216 ₽/мес · 1 299 ₽",
-                "12 месяцев · 192 ₽/мес · 2 299 ₽",
+                "3 месяца · 699 ₽",
+                "6 месяцев · 1 299 ₽",
+                "12 месяцев · 2 299 ₽",
             ],
         )
         checkout = checkout_device_kb(3, devices=5, price_rub=419)
@@ -95,7 +95,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Безлимитный трафик · до 10 устройств.", intro)
         self.assertIn("Белые списки — дополнительный трафик для выбранных сервисов.", intro)
         self.assertNotIn("отдельный профиль со своим лимитом ГБ", intro)
-        self.assertNotIn("<blockquote>", intro)
+        self.assertIn("<blockquote>", intro)
         self.assertNotIn("Остаток переносится", intro)
         self.assertIn(">оферту</a>", intro)
         self.assertIn(">политику конфиденциальности</a>", intro)
@@ -127,7 +127,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Безлимитный трафик.", message)
         self.assertIn("<b>К оплате: 419 ₽</b>", message)
         self.assertNotIn("комиссия", message.lower())
-        self.assertNotIn("<blockquote>", message)
+        self.assertIn("<blockquote>", message)
         self.assertIn("<b>Подписка на 3 месяца · 5 устройств</b>", message)
         self.assertIn("Автопродление через ЮKassa: 419 ₽ раз в 3 месяца.", message)
         self.assertIn("Отключить можно в разделе «Подписка».", message)
