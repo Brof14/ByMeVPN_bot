@@ -86,6 +86,7 @@ async def _ensure_schema(database_module: Any) -> None:
             await db.execute(
                 "ALTER TABLE app_users_passwordless_migration RENAME TO app_users"
             )
+        await db.commit()
         await db.executescript(GOOGLE_SCHEMA)
         await db.commit()
 
