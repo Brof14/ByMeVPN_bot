@@ -260,6 +260,14 @@ def validate_code_delivery() -> None:
     _code_mail_settings()
 
 
+class EmailCodeCooldownError(Exception):
+    """Raised when a new one-time code is requested before the 60-second cooldown."""
+
+    def __init__(self, retry_after: int):
+        self.retry_after = max(1, int(retry_after))
+        super().__init__("Email code resend cooldown is active")
+
+
 def _verification_code_digest(user_id: int, code: str) -> str:
     pepper = (os.getenv("EMAIL_CODE_PEPPER") or os.getenv("JWT_SECRET") or "").encode("utf-8")
     if len(pepper) < 32:
@@ -276,6 +284,15 @@ async def issue_verification_code(user_id: int) -> str:
     async with aiosqlite.connect(DB_FILE, timeout=30) as db:
         await _begin(db)
         try:
+            previous = await (await db.execute(
+                "SELECT created_at FROM email_verification_codes WHERE user_id=?",
+                (int(user_id),),
+            )).fetchone()
+            if previous:
+                retry_after = 60 - (now - int(previous[0]))
+                if retry_after > 0:
+                    await db.rollback()
+                    raise EmailCodeCooldownError(retry_after)
             await db.execute(
                 "DELETE FROM email_action_tokens WHERE user_id=? AND purpose='verify'",
                 (int(user_id),),
@@ -307,15 +324,11 @@ async def verify_verification_code(user_id: int, code: str) -> bool:
     async with aiosqlite.connect(DB_FILE, timeout=30) as db:
         await _begin(db)
         try:
-            pending = await (await db.execute(
-                "SELECT 1 FROM pending_email_verification WHERE user_id=?",
-                (int(user_id),),
-            )).fetchone()
             row = await (await db.execute(
                 "SELECT code_hash,expires_at,attempts FROM email_verification_codes WHERE user_id=?",
                 (int(user_id),),
             )).fetchone()
-            if not pending or not row:
+            if not row:
                 await db.rollback()
                 return False
             stored_hash, expires_at, attempts = str(row[0]), int(row[1]), int(row[2])
@@ -352,9 +365,9 @@ def _send_verification_code_email(address: str, code: str) -> None:
     message = EmailMessage()
     message["From"] = sender
     message["To"] = address
-    message["Subject"] = "Код подтверждения — ByMeVPN"
+    message["Subject"] = "Код входа — ByMeVPN"
     message.set_content(
-        f"Ваш код подтверждения ByMeVPN: {code}\n\n"
+        f"Ваш одноразовый код для входа в ByMeVPN: {code}\n\n"
         "Код действует 10 минут. Никому не сообщайте его. "
         "Если вы не создавали аккаунт, просто проигнорируйте письмо."
     )
