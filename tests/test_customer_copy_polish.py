@@ -173,7 +173,8 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
 
         text = send.await_args.args[2]
         self.assertIn("Друг впервые запустил бота — вам +5 дней.", text)
-        self.assertIn("С первой оплаты его подписки в рублях получите 50% на баланс.", text)
+        self.assertIn("50% от первой полноценной оплаты подписки друга — на баланс.", text)
+        self.assertIn("Пробный период не учитывается.", text)
         self.assertIn("от 200 ₽ через СБП или на карту", text)
         self.assertIn("Приглашено: 2 · оплатили: 1", text)
         self.assertIn("Баланс: <b>45 ₽</b>", text)
