@@ -14,7 +14,7 @@ from aiogram import Bot, F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message, CallbackQuery
 
-from config import SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SUPPORT_USERNAME
+from config import SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM, SUPPORT_USERNAME
 from database import (
     ensure_user, get_user_by_email, save_email_auth_code,
     verify_email_auth_code, link_telegram_to_user, has_active_subscription
@@ -42,14 +42,14 @@ def is_valid_email(email: str) -> bool:
 
 async def send_auth_email(to_email: str, code: str) -> bool:
     """Send authentication code via SMTP."""
-    if not all([SMTP_HOST, SMTP_USER, SMTP_PASSWORD]):
+    if not all([SMTP_HOST, SMTP_USER, SMTP_PASSWORD, SMTP_FROM]):
         logger.error("SMTP settings not configured")
         return False
 
     try:
         msg = MIMEMultipart('alternative')
         msg['Subject'] = 'ByMeVPN - Код для входа'
-        msg['From'] = SMTP_USER
+        msg['From'] = SMTP_FROM
         msg['To'] = to_email
 
         text_body = f"""Здравствуйте!
@@ -111,7 +111,7 @@ def _send_smtp_message(to_email: str, message: str) -> None:
     """Blocking SMTP transport, intentionally called via asyncio.to_thread."""
     with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=10) as server:
         server.login(SMTP_USER, SMTP_PASSWORD)
-        server.sendmail(SMTP_USER, to_email, message)
+        server.sendmail(SMTP_FROM, to_email, message)
 
 
 # ---------------------------------------------------------------------------
