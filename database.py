@@ -1843,12 +1843,12 @@ async def ensure_passwordless_email_account(email: str, name: str = "") -> tuple
                     )
 
             await db.execute(
-                "INSERT INTO app_users(user_id,email,password_hash,salt,name,created_at) "
-                "VALUES(?,?,?,?,?,?) "
+                "INSERT INTO app_users(user_id,email,name,created_at) "
+                "VALUES(?,?,?,?) "
                 "ON CONFLICT(user_id) DO UPDATE SET "
-                "email=excluded.email,password_hash='',salt='',"
+                "email=excluded.email,"
                 "name=COALESCE(NULLIF(app_users.name,''),excluded.name)",
-                (user_id, normalized_email, "", "", normalized_name, int(time.time())),
+                (user_id, normalized_email, normalized_name, int(time.time())),
             )
             await db.commit()
             return user_id, normalized_name
@@ -1906,12 +1906,9 @@ async def get_or_create_google_account(google_sub: str, email: str, name: str) -
                 "INSERT INTO users(user_id,username) VALUES(?,?)",
                 (user_id, normalized_name),
             )
-            # Legacy NOT NULL columns remain only for SQLite schema compatibility;
-            # passwordless accounts always store them empty.
             await db.execute(
-                "INSERT INTO app_users(user_id,email,password_hash,salt,name,created_at) "
-                "VALUES(?,?,?,?,?,?)",
-                (user_id, internal_email, "", "", normalized_name, now),
+                "INSERT INTO app_users(user_id,email,name,created_at) VALUES(?,?,?,?)",
+                (user_id, internal_email, normalized_name, now),
             )
             await db.execute(
                 "INSERT INTO google_accounts(google_sub,user_id,email,name,created_at) "
