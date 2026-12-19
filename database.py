@@ -1883,17 +1883,16 @@ async def get_or_create_google_account(google_sub: str, email: str, name: str) -
                 raise RuntimeError("Unable to allocate mobile account id")
 
             now = int(time.time())
-            salt = secrets.token_hex(16)
-            # Google accounts cannot use password login with this random verifier.
-            password_hash = secrets.token_hex(32)
             await db.execute(
                 "INSERT INTO users(user_id,username) VALUES(?,?)",
                 (user_id, normalized_name),
             )
+            # Legacy NOT NULL columns remain only for SQLite schema compatibility;
+            # passwordless accounts always store them empty.
             await db.execute(
                 "INSERT INTO app_users(user_id,email,password_hash,salt,name,created_at) "
                 "VALUES(?,?,?,?,?,?)",
-                (user_id, internal_email, password_hash, salt, normalized_name, now),
+                (user_id, internal_email, "", "", normalized_name, now),
             )
             await db.execute(
                 "INSERT INTO google_accounts(google_sub,user_id,email,name,created_at) "
