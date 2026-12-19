@@ -354,7 +354,7 @@ class TestAppOpenPage(unittest.TestCase):
 
     def test_connection_page_keeps_existing_renewal_prices_without_a_tariff_tab(self):
         page = render_connection_choice_page("https://sub.example/abc", user_id=123, device_limit=2)
-        encoded = re.search(r'const tariffs=JSON\\.parse\\(("(?:\\\\.|[^"\\\\])*")\\)', page)
+        encoded = re.search(r'const tariffs=JSON\.parse\(("(?:\\.|[^"\\])*")\)', page)
         self.assertIsNotNone(encoded)
         tariffs = json.loads(json.loads(encoded.group(1)))
         self.assertEqual(len(tariffs), 12)
@@ -370,7 +370,7 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertNotIn('id="tariff-tiers"', page)
         self.assertNotIn('id="tariff-periods"', page)
         self.assertNotIn('data-tab="traffic"', page)
-        encoded = re.search(r'const devices=JSON\\.parse\\(("(?:\\\\.|[^"\\\\])*")\\)', page)
+        encoded = re.search(r'const devices=JSON\.parse\(("(?:\\.|[^"\\])*")\)', page)
         devices = json.loads(json.loads(encoded.group(1)))
         self.assertEqual(devices, [])
 
