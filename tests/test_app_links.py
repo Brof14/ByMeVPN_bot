@@ -481,7 +481,7 @@ class TestConnectionPageHttp(unittest.TestCase):
         apps = json.loads(json.loads(encoded.group(1)))
         android = {a["name"]: a for a in apps["android"]}
         self.assertEqual(parse_qs(urlsplit(android["Hiddify"]["deep"]).query)["url"], ["https://sub.example/abc?x=1&y=2"])
-        self.assertIn("v2raytun://import/https://sub.example/abc?x=1&y=2", android["v2rayTun"]["deep"])
+        self.assertIn("v2raytun://import/https://sub.example/abc?x=1&y=2", android["v2RayTun"]["deep"])
         self.assertTrue(android["sing-box"]["manual"])
         self.assertIn("JSON", android["sing-box"]["note"])
 
