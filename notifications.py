@@ -82,7 +82,7 @@ async def _send_autorenew_upcoming(bot: Bot, item: dict, sub: dict) -> None:
         f"Дата: <b>{date_str}</b>\n"
         f"Сумма: <b>{charge_label}</b> за {sub.get('days') or 30} дней · до {devices} устройств\n"
         f"Способ оплаты: {pm_title}\n\n"
-        "Автопродление можно отключить в любой момент. "
+        "Отключить автопродление можно в любой момент в разделе «Подписка». "
         "Оплаченный доступ сохранится до конца периода."
     )
     key_id = int(sub.get("key_id") or item.get("key_id") or 0)
@@ -122,7 +122,8 @@ async def _send_urgent_notification(bot: Bot, item: dict) -> bool:
         text = (
             "<b>Пробный доступ заканчивается</b>\n\n"
             f"VPN будет работать до <b>{date_str}</b>. "
-            "Выберите подписку, чтобы продолжить пользоваться сервисом. Настройки сохранятся."
+            "Выберите подписку, чтобы продолжить пользоваться сервисом. Настройки и устройства сохранятся.\n\n"
+            "Подписка — от 119 ₽ за 30 дней. Автопродление можно отключить в любой момент в разделе «Подписка»."
         )
         action = "Выбрать подписку"
     else:
@@ -191,7 +192,8 @@ async def _send_winback_notification(bot: Bot, item: dict) -> bool:
         return False
     text = (
         "<b>Вернуться к ByMeVPN?</b>\n\n"
-        "Срок подписки закончился. Продлите её — повторно настраивать устройства не придётся.\n\n"
+        "Срок подписки закончился. Продлите её — ключ и настройки устройств сохранятся, "
+        "заново подключаться не придётся.\n\n"
         "От предложений можно отказаться кнопкой ниже."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -457,6 +459,12 @@ async def _checkout_recovery_pass(bot: Bot) -> int:
         months = int(item.get("months") or 1)
         devices = int(item.get("devices") or 2)
         period = {1: "1 месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}.get(months, f"{months} мес.")
+        try:
+            from constants import get_price_for_months
+            price_rub = get_price_for_months(months, devices)[0]
+        except Exception:
+            price_rub = 0
+        price_line = f"\n{price_rub} ₽" if price_rub else ""
         keyboard = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="Вернуться к заказу", callback_data="checkout_resume", style="primary")],
             [InlineKeyboardButton(text="Не присылать предложения", callback_data="marketing_optout")],
@@ -465,7 +473,7 @@ async def _checkout_recovery_pass(bot: Bot) -> int:
             await bot.send_message(
                 user_id,
                 "<b>Ваш заказ сохранён</b>\n\n"
-                f"<blockquote>{period} · {devices} устр.\nОплата ещё не завершена.</blockquote>\n"
+                f"<blockquote>{period} · {devices} устр.{price_line}\nОплата ещё не завершена.</blockquote>\n"
                 "Тариф уже выбран — можно продолжить оформление с этого шага.\n"
                 "Если вы уже оплатили заказ, ничего делать не нужно — доступ появится после подтверждения платежа.",
                 parse_mode="HTML",
@@ -521,7 +529,9 @@ async def _connection_reminder_pass(bot: Bot) -> None:
             await bot.send_message(
                 item["user_id"],
                 "<b>Продолжить подключение VPN?</b>\n\n"
-                "Откройте инструкцию, чтобы добавить подписку в приложение.",
+                "VPN ещё не подключён: мы не видим входа с устройства.\n"
+                "Откройте инструкцию, чтобы добавить подписку в приложение. "
+                "Если не получается — напишите в поддержку: @ByMeVPNSupportBot.",
                 parse_mode="HTML",
                 reply_markup=InlineKeyboardMarkup(inline_keyboard=[
                     [InlineKeyboardButton(text="Подключить VPN", callback_data=f"key_instructions:{key_id}")],

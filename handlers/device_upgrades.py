@@ -53,7 +53,7 @@ async def _upgrade_context(user_id: int, key_id: int) -> dict:
         raise ValueError("Срок подписки закончился")
     keys = await get_user_keys(user_id)
     if len([item for item in keys if int(item.get("expiry") or 0) > now]) != 1:
-        raise ValueError("Для изменения лимита выберите единственную активную подписку")
+        raise ValueError("Для изменения лимита нужна одна активная подписка. Откройте «Подписка» и выберите её.")
     from xui_client import get_xui_client_details
     panel = await get_xui_client_details(user_id, strict=True)
     if (
@@ -108,25 +108,34 @@ async def cb_upgrade_device_screen(callback: CallbackQuery, bot: Bot):
         return
 
     rows = []
+    quote_lines = []
+    remaining = context["expiry"] - int(time.time())
+    recurring = context["recurring"]
     for target in (5, 10):
         if target <= old:
             continue
-        # First choose only the new limit. The next, existing screen displays
-        # the exact surcharge and every unchanged payment provider.
+        quote = upgrade_price_stars(old, target, remaining)
+        line = f"До {target} устройств — {quote} ₽"
+        if recurring:
+            next_total = get_price_for_months(int(recurring["months"]), target)[0]
+            line += f", далее {next_total} ₽ за {int(recurring['days'])} дней"
+        quote_lines.append(line)
         rows.append([InlineKeyboardButton(
-            text=f"До {target} устройств",
+            text=f"До {target} устройств · {quote} ₽",
             callback_data=f"device_upgrade_methods:{key_id}:{target}",
         )])
     rows.append([InlineKeyboardButton(text="← К устройствам", callback_data=f"key_devices:{key_id}")])
     disclaimer = (
-        "\nАвтопродление будет пересчитано по новому лимиту."
-        if context["recurring"] else ""
+        "\nПосле оплаты автопродление пересчитается на новый лимит."
+        if recurring else ""
     )
     await send_with_photo(
         bot, callback,
         f"<b>Увеличить лимит устройств</b>\n"
-        f"<blockquote>Сейчас: до {old} устройств</blockquote>"
-        "Срок подписки не изменится. Доплата зависит от оставшегося срока."
+        f"<blockquote>Сейчас: до {old} устройств\n"
+        + "\n".join(quote_lines)
+        + "</blockquote>\n"
+        "Срок подписки не изменится. Доплата — за оставшийся срок."
         f"{disclaimer}\nВыберите новый лимит:",
         InlineKeyboardMarkup(inline_keyboard=rows),
         photo=DEVICES,
@@ -169,7 +178,7 @@ async def cb_device_upgrade_methods(callback: CallbackQuery, bot: Bot):
             callback_data=f"device_upgrade_provider:cryptobot:{key_id}:{target}",
         )],
         [InlineKeyboardButton(
-            text=f"Telegram Stars · {quote}",
+            text=f"Telegram Stars · {quote} ⭐",
             callback_data=f"device_upgrade_buy:{key_id}:{target}",
         )],
         [InlineKeyboardButton(text="← Назад", callback_data=f"device_upgrade:{key_id}")],
@@ -179,7 +188,7 @@ async def cb_device_upgrade_methods(callback: CallbackQuery, bot: Bot):
         "<b>Оплата</b>\n"
         "<blockquote>"
         f"Новый лимит: до {target} устройств\n"
-        f"К оплате: {quote} ₽ или {quote} в Telegram Stars\n"
+        f"К оплате: {quote} ₽\n"
         "Срок подписки не изменится."
         "</blockquote>"
         f"{upcoming}\nВыберите способ оплаты:",
@@ -722,7 +731,8 @@ async def process_provider_device_upgrade(
             await bot.send_message(
                 user_id,
                 f"<b>Лимит увеличен до {order['new_devices']} устройств</b>\n\n"
-                "Оплата подтверждена, срок подписки не изменился.",
+                "Оплата подтверждена, срок подписки не изменился. "
+                "Уже подключённые устройства перенастраивать не нужно — просто добавьте новое.",
                 reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons),
             )
         except Exception:
@@ -904,6 +914,6 @@ async def _process_device_upgrade_charge_locked(message, bot: Bot, payment, char
     await bot.send_message(
         user_id,
         f"<b>Лимит увеличен до {order['new_devices']} устройств</b>\n\n"
-        "Срок подписки не изменился. Теперь можно подключить новое устройство.",
+        "Срок подписки не изменился. Уже подключённые устройства перенастраивать не нужно — просто добавьте новое.",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
     )

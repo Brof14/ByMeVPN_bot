@@ -64,6 +64,16 @@ class AdProgramFlow(StatesGroup):
     waiting_rejection_reason = State()
 
 
+def _days_word(value: int) -> str:
+    last_two = value % 100
+    last = value % 10
+    if last == 1 and last_two != 11:
+        return "день"
+    if last in (2, 3, 4) and last_two not in (12, 13, 14):
+        return "дня"
+    return "дней"
+
+
 def _bonus_tier_lines() -> str:
     """Public reward description driven by the same tiers as actual grants."""
     def month_word(value: int) -> str:
@@ -177,7 +187,11 @@ async def cb_ad_program(callback: CallbackQuery, bot: Bot, state: FSMContext):
     text = (
         "<b>VPN за рекламу</b>\n"
         "Перешлите официальный пост из @ByMeVPN в свой канал без изменений.\n"
-        "После проверки начислим до года VPN. Пост должен оставаться в канале 30 дней."
+        "После проверки начислим до года VPN. Пост должен оставаться в канале 30 дней.\n"
+        f"<blockquote>{_bonus_tier_lines()}</blockquote>\n"
+        "Каналы меньше 50 и от 350 подписчиков проверяет администратор — обычно до 24 часов.\n"
+        "Реклама должна быть законной: без ставок, казино, алкоголя, табака и взрослого контента. "
+        "Маркировку рекламы оформляет владелец канала."
     )
     try:
         applications = await get_user_ad_applications(user_id)
@@ -265,7 +279,7 @@ def _parse_channel_input(channel_input: str) -> tuple[str | None, str | None]:
 async def _ask_subscriber_count(bot: Bot, message: Message, state: FSMContext, prompt: str) -> None:
     await state.set_state(AdProgramFlow.waiting_subscribers)
     kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="◀️ Отмена", callback_data="ad_program")]
+        [InlineKeyboardButton(text="← Отмена", callback_data="ad_program")]
     ])
     await message.answer(prompt, reply_markup=kb)
 
@@ -282,7 +296,7 @@ async def msg_ad_subscriber_count(message: Message, bot: Bot, state: FSMContext)
             "❌ Отправьте положительное число подписчиков, например: <code>1284</code>",
             parse_mode="HTML",
             reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="◀️ Отмена", callback_data="ad_program")]
+                [InlineKeyboardButton(text="← Отмена", callback_data="ad_program")]
             ])
         )
         return
@@ -324,8 +338,9 @@ async def _create_application_and_reply(
     # Duplicate channel guard (both running and historical approvals)
     if await channel_already_used(channel_id, channel_ref):
         text = (
-            "<b>Этот канал уже участвует в программе</b>\n\n"
-            "Один канал можно использовать только один раз.\n"
+                "<b>Этот канал уже участвует в программе</b>\n\n"
+            "Один канал можно использовать только один раз. Канал определяется по @username, ID и ссылке — "
+            "смена названия или ссылки не поможет.\n"
             "Укажите другой канал."
         )
         kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -357,7 +372,7 @@ async def _create_application_and_reply(
         if "unique" in str(error).lower():
             await message.answer(
                 "<b>По этому каналу уже есть заявка</b>\n\n"
-                "Продолжите текущую заявку или укажите другой канал.",
+                "Канал определяется по @username, ID и ссылке. Продолжите текущую заявку или укажите другой канал.",
                 reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
                     InlineKeyboardButton(text="Продолжить заявку", callback_data="ad_my_applications")
                 ]]),
@@ -387,7 +402,8 @@ async def _create_application_and_reply(
             f"Подписчиков: <b>{subscriber_count}</b>{' (указано вами)' if manual_count else ''}\n"
             f"Возможный бонус: <b>{bonus_months} мес.</b>"
             "</blockquote>\n"
-            "После проверки канала вы сможете опубликовать официальный пост ByMeVPN."
+            "Проверка обычно занимает до 24 часов. Когда канал проверят, бот пришлёт сообщение — "
+            "после этого можно будет опубликовать официальный пост ByMeVPN."
         )
         kb = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="Посмотреть статус", callback_data="ad_my_applications")],
@@ -427,7 +443,7 @@ async def msg_ad_channel_input(message: Message, bot: Bot, state: FSMContext):
             "Не удалось распознать ссылку. Пришлите @username публичного канала, "
             "ссылку вида https://t.me/mychannel или ссылку-приглашение https://t.me/+...",
             reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="◀️ Отмена", callback_data="ad_program")]
+                [InlineKeyboardButton(text="← Отмена", callback_data="ad_program")]
             ])
         )
         return
@@ -462,7 +478,7 @@ async def msg_ad_channel_input(message: Message, bot: Bot, state: FSMContext):
             "❌ Не удалось найти канал. Проверьте @username или ссылку и попробуйте снова.\n\n"
             "Если канал приватный — отправьте ссылку-приглашение (https://t.me/+...).",
             reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="◀️ Отмена", callback_data="ad_program")]
+                [InlineKeyboardButton(text="← Отмена", callback_data="ad_program")]
             ])
         )
         return
@@ -471,7 +487,7 @@ async def msg_ad_channel_input(message: Message, bot: Bot, state: FSMContext):
         await message.answer(
             "Эта ссылка ведёт не на канал. Отправьте ссылку на Telegram-канал.",
             reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="◀️ Отмена", callback_data="ad_program")]
+                [InlineKeyboardButton(text="← Отмена", callback_data="ad_program")]
             ]),
         )
         return
@@ -585,7 +601,7 @@ async def cb_ad_submit_post(callback: CallbackQuery, bot: Bot, state: FSMContext
     )
 
     kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="◀️ Отмена", callback_data=f"ad_get_post:{app_id}")]
+        [InlineKeyboardButton(text="← Отмена", callback_data=f"ad_get_post:{app_id}")]
     ])
 
     await send_with_photo(bot, callback, text, kb)
@@ -625,7 +641,7 @@ async def msg_ad_post_url(message: Message, bot: Bot, state: FSMContext):
             "Например: <code>https://t.me/channel/123</code> или <code>https://t.me/c/123456/5</code>",
             parse_mode="HTML",
             reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="◀️ Отмена", callback_data=f"ad_get_post:{app_id}")]
+                [InlineKeyboardButton(text="← Отмена", callback_data=f"ad_get_post:{app_id}")]
             ])
         )
         return
@@ -710,13 +726,18 @@ async def cb_ad_my_applications(callback: CallbackQuery, bot: Bot, state: FSMCon
                     retained_until = datetime.fromtimestamp(
                         due_at, timezone(timedelta(hours=3)),
                     ).strftime("%d.%m.%Y")
+                    days_left = max(1, (due_at - int(time.time()) + 86399) // 86400)
                     lines.append(
-                        f"Сохраните публикацию до <b>{retained_until}</b> (МСК)."
+                        f"Сохраните публикацию до <b>{retained_until}</b> (МСК) — осталось {days_left} {_days_word(days_left)}."
                     )
-            if application["status"] == "rejected" and application.get("rejection_reason"):
-                lines.append("Причина: " + escape(str(application["rejection_reason"])))
+            if application["status"] == "rejected":
+                if application.get("rejection_reason"):
+                    lines.append("Причина: " + escape(str(application["rejection_reason"])))
+                else:
+                    lines.append("Заявка не соответствует условиям программы.")
+                lines.append("Можно подать новую заявку на другой канал.")
             if application["status"] == "channel_pending":
-                lines.append("Пока ничего делать не нужно — канал проверяется.")
+                lines.append("Пока ничего делать не нужно — канал проверяется. Обычно это занимает до 24 часов.")
             if application["status"] == "waiting_for_post":
                 lines.append("Следующий шаг: перешлите официальный пост.")
             if application["status"] == "grant_pending":
@@ -772,8 +793,8 @@ async def cb_ad_cancel_confirm(callback: CallbackQuery, bot: Bot):
         "Если захотите участвовать снова, можно будет отправить новую заявку."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="🗑 Да, удалить заявку", callback_data=f"ad_cancel:{app_id}", style="danger")],
-        [InlineKeyboardButton(text="◀️ Оставить заявку", callback_data="ad_my_applications")],
+        [InlineKeyboardButton(text="Да, удалить заявку", callback_data=f"ad_cancel:{app_id}", style="danger")],
+        [InlineKeyboardButton(text="← Оставить заявку", callback_data="ad_my_applications")],
     ])
     await send_with_photo(bot, callback, text, kb)
 
@@ -797,7 +818,7 @@ async def cb_ad_cancel(callback: CallbackQuery, bot: Bot, state: FSMContext):
         await state.clear()
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="К списку заявок", callback_data="ad_my_applications")],
-        [InlineKeyboardButton(text="◀️ В раздел VPN за рекламу", callback_data="ad_program")],
+        [InlineKeyboardButton(text="← В раздел VPN за рекламу", callback_data="ad_program")],
     ])
     await send_with_photo(bot, callback, f"✅ Заявка #{app_id} удалена. Бонус за неё начисляться не будет.", kb)
 
@@ -823,7 +844,7 @@ async def cmd_ad_submit_post(message: Message, bot: Bot, state: FSMContext):
         "(например, <code>https://t.me/mychannel/123</code>):",
         parse_mode="HTML",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="◀️ Отмена", callback_data="ad_my_applications")]
+            [InlineKeyboardButton(text="← Отмена", callback_data="ad_my_applications")]
         ]),
     )
 
@@ -834,7 +855,7 @@ async def cmd_ad_submit_post(message: Message, bot: Bot, state: FSMContext):
 
 def _ad_admin_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="📥 Заявки на проверку", callback_data="ad_admin_list")],
+        [InlineKeyboardButton(text="Заявки на проверку", callback_data="ad_admin_list")],
         [InlineKeyboardButton(text="← Назад", callback_data="ad_program")],
     ])
 
@@ -923,23 +944,23 @@ async def cb_ad_admin_view(callback: CallbackQuery, bot: Bot):
         kb.row(
             InlineKeyboardButton(text="Подтвердить репост и выдать бонус", callback_data=f"ad_admin_approve:{app_id}"),
         )
-        kb.row(InlineKeyboardButton(text="❌ Отклонить", callback_data=f"ad_admin_reject:{app_id}"))
+        kb.row(InlineKeyboardButton(text="Отклонить", callback_data=f"ad_admin_reject:{app_id}"))
     elif app["status"] == "grant_pending":
-        kb.row(InlineKeyboardButton(text="↻ Повторить начисление", callback_data=f"ad_admin_approve:{app_id}"))
+        kb.row(InlineKeyboardButton(text="Повторить начисление", callback_data=f"ad_admin_approve:{app_id}"))
     elif app["status"] == "channel_pending":
         text += (
             "\n\n<b>Проверьте вручную:</b> принадлежность канала, число подписчиков "
             "и прошлое участие. Разные пригласительные ссылки могут вести в один канал."
         )
-        kb.row(InlineKeyboardButton(text="✓ Канал проверен · ждать пост", callback_data=f"ad_admin_channel_ok:{app_id}"))
-        kb.row(InlineKeyboardButton(text="❌ Отклонить", callback_data=f"ad_admin_reject:{app_id}"))
+        kb.row(InlineKeyboardButton(text="Канал проверен · ждать пост", callback_data=f"ad_admin_channel_ok:{app_id}"))
+        kb.row(InlineKeyboardButton(text="Отклонить", callback_data=f"ad_admin_reject:{app_id}"))
     elif app["status"] in ("approved", "retention_issue") and due and due <= now:
-        kb.row(InlineKeyboardButton(text="✓ Пост сохранён 30 дней", callback_data=f"ad_admin_retention_ok:{app_id}"))
+        kb.row(InlineKeyboardButton(text="Пост сохранён 30 дней", callback_data=f"ad_admin_retention_ok:{app_id}"))
         if app["status"] == "approved":
-            kb.row(InlineKeyboardButton(text="⚠️ Пост не найден · нужна связь", callback_data=f"ad_admin_retention_issue:{app_id}"))
+            kb.row(InlineKeyboardButton(text="Пост не найден · нужна связь", callback_data=f"ad_admin_retention_issue:{app_id}"))
     else:
         text += f"\n\nСтатус финальный — действие недоступно."
-    kb.row(InlineKeyboardButton(text="◀️ К списку", callback_data="ad_admin_list"))
+    kb.row(InlineKeyboardButton(text="← К списку", callback_data="ad_admin_list"))
     await send_or_edit_safe(bot, callback, text, kb.as_markup())
 
 
@@ -1087,7 +1108,7 @@ async def cb_ad_admin_approve(callback: CallbackQuery, bot: Bot):
         await send_or_edit_safe(
             bot, callback,
             f"⚠️ Пост подтверждён, но бонус по заявке #{app_id} пока не выдан. Заявка сохранена; можно безопасно повторить начисление.",
-            InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="↻ Повторить начисление", callback_data=f"ad_admin_approve:{app_id}")]]),
+            InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Повторить начисление", callback_data=f"ad_admin_approve:{app_id}")]]),
         )
         return
 
@@ -1118,7 +1139,7 @@ async def cb_ad_admin_approve(callback: CallbackQuery, bot: Bot):
     await send_or_edit_safe(
         bot, callback,
         f"✅ Заявка #{app_id} одобрена. Бонус {app['bonus_months']} мес. ({days} дн.) начислен.",
-        InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="◀️ К списку", callback_data="ad_admin_list")]]),
+        InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="← К списку", callback_data="ad_admin_list")]]),
     )
 
 
@@ -1166,7 +1187,7 @@ async def cb_ad_admin_reject(callback: CallbackQuery, bot: Bot, state: FSMContex
     await state.set_state(AdProgramFlow.waiting_rejection_reason)
     await state.update_data(reject_app_id=app_id)
     await callback.message.answer(
-        f"❌ Укажите причину отклонения заявки #{app_id} одним сообщением\n"
+        f"Укажите причину отклонения заявки #{app_id} одним сообщением\n"
         "(или отправьте «-» чтобы отклонить без причины):"
     )
 
@@ -1209,9 +1230,10 @@ async def msg_ad_rejection_reason(message: Message, bot: Bot, state: FSMContext)
     try:
         await bot.send_message(
             app["user_id"],
-            f"❌ <b>Заявка #{app_id} отклонена</b>\n\n"
+            f"<b>Заявка #{app_id} отклонена</b>\n\n"
             f"{('Причина: ' + escape(reason)) if reason else 'Заявка не соответствует условиям программы.'}\n\n"
-            f"Если считаете это ошибкой — напишите в поддержку.",
+            "Можно подать новую заявку на другой канал. "
+            "Если считаете это ошибкой — напишите в поддержку: @ByMeVPNSupportBot.",
             parse_mode="HTML",
         )
     except Exception as e:
