@@ -109,9 +109,20 @@ async def send_auth_email(to_email: str, code: str) -> bool:
 
 def _send_smtp_message(to_email: str, message: str) -> None:
     """Blocking SMTP transport, intentionally called via asyncio.to_thread."""
-    with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=10) as server:
-        server.login(SMTP_USER, SMTP_PASSWORD)
-        server.sendmail(SMTP_FROM, to_email, message)
+    if SMTP_PORT == 465:
+        with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=15) as server:
+            server.login(SMTP_USER, SMTP_PASSWORD)
+            server.sendmail(SMTP_FROM, to_email, message)
+        return
+    if SMTP_PORT == 587:
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15) as server:
+            server.ehlo()
+            server.starttls()
+            server.ehlo()
+            server.login(SMTP_USER, SMTP_PASSWORD)
+            server.sendmail(SMTP_FROM, to_email, message)
+        return
+    raise RuntimeError("Email SMTP port must be 465 or 587")
 
 
 # ---------------------------------------------------------------------------
