@@ -33,7 +33,7 @@ BURST_OBSERVATORY = {
     "pingConfig": {
         "destination": "https://www.gstatic.com/generate_204",
         "connectivity": "",
-        "interval": "5s",
+        "interval": "10s",
         "sampling": 2,
         "timeout": "2s",
         "httpMethod": "GET",
@@ -43,15 +43,22 @@ MOBILE_BURST_OBSERVATORY = {
     **BURST_OBSERVATORY,
     "pingConfig": {
         **BURST_OBSERVATORY["pingConfig"],
-        "interval": "15s",
-        "sampling": 1,
+        "interval": "10s",
+        "sampling": 2,
     },
 }
 BALANCER = {
     "tag": "least-ping",
     "selector": ["node-"],
     "fallbackTag": "node-0",
-    "strategy": {"type": "leastPing"},
+    "strategy": {
+        "type": "leastLoad",
+        "settings": {
+            "expected": 1,
+            "maxRTT": "1s",
+            "tolerance": 0.05,
+        },
+    },
 }
 BALANCER_RULE = {
     "type": "field",
@@ -300,7 +307,7 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
             auto["burstObservatory"]["pingConfig"]["timeout"], "2s"
         )
         self.assertEqual(
-            auto["burstObservatory"]["pingConfig"]["interval"], "5s"
+            auto["burstObservatory"]["pingConfig"]["interval"], "10s"
         )
         self.assertEqual(
             auto["burstObservatory"]["pingConfig"]["sampling"], 2
@@ -332,6 +339,11 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
         self.assertIn("domain:doubleclick.net", adblock["domain"])
         self.assertIn("domain:ads.youtube.com", adblock["domain"])
         self.assertIn("domain:youtube.112.2o7.net", adblock["domain"])
+        self.assertIn("domain:googleads.g.doubleclick.net", adblock["domain"])
+        self.assertIn("domain:pagead2.googlesyndication.com", adblock["domain"])
+        self.assertIn("domain:pubads.g.doubleclick.net", adblock["domain"])
+        # The video CDN also serves the content itself and must stay reachable.
+        self.assertNotIn("domain:googlevideo.com", adblock["domain"])
         self.assertNotIn("geosite:category-ads-all", adblock["domain"])
         ru_domain = next(
             rule for rule in rules
@@ -402,7 +414,7 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
         self.assertEqual(profiles[1]["remarks"], "🇵🇱Poland")
         self.assertEqual(profiles[2]["remarks"], "🇪🇸Spain")
 
-    def test_auto_fallback_rotates_across_mobile_nodes_without_country_bias(self):
+    def test_auto_fallback_is_sticky_per_subscription_and_spread_without_country_bias(self):
         nodes = json_subscription.parse_supported_nodes(
             _base64_body(
                 _link("es.example.com", "🇪🇸Spain", network="xhttp"),
@@ -412,18 +424,49 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
                 _link("nl.example.com", "🇳🇱Netherlands", network="xhttp"),
             )
         )
+        valid = {f"node-{index}" for index in range(len(nodes))}
+        # Re-fetching the same subscription must never move its fallback.
+        for seed in ("sub-abc", "sub-def", ""):
+            first = json_subscription._fallback_tag(nodes, seed)
+            self.assertIn(first, valid)
+            self.assertEqual(
+                first,
+                json_subscription._fallback_tag(nodes, seed),
+            )
+        # Different subscriptions still spread cold starts across the pool.
         fallbacks = {
-            json_subscription._fallback_tag(nodes)
-            for _ in range(len(nodes))
+            json_subscription._fallback_tag(nodes, f"subscription-{index:02d}")
+            for index in range(40)
         }
+        self.assertTrue(fallbacks.issubset(valid))
+        self.assertGreaterEqual(len(fallbacks), 3)
+        auto = json_subscription.build_least_ping_config(nodes, "sub-abc")
         self.assertEqual(
-            fallbacks,
-            {f"node-{index}" for index in range(len(nodes))},
-        )
-        auto = json_subscription.build_least_ping_config(nodes)
-        self.assertIn(
             auto["routing"]["balancers"][0]["fallbackTag"],
-            {f"node-{index}" for index in range(len(nodes))},
+            json_subscription._fallback_tag(nodes, "sub-abc"),
+        )
+        self.assertEqual(
+            auto,
+            json_subscription.build_least_ping_config(nodes, "sub-abc"),
+        )
+
+    def test_profiles_keep_fallback_stable_for_same_subscription(self):
+        first = json_subscription.build_profiles(self.nodes, "abcdef1234567890")
+        second = json_subscription.build_profiles(self.nodes, "abcdef1234567890")
+        self.assertEqual(first, second)
+        self.assertEqual(
+            first[0]["routing"]["balancers"][0]["fallbackTag"],
+            json_subscription._fallback_tag(
+                json_subscription.auto_nodes(self.nodes),
+                "abcdef1234567890",
+            ),
+        )
+        self.assertEqual(
+            first[1]["routing"]["balancers"][0]["fallbackTag"],
+            json_subscription._fallback_tag(
+                json_subscription.xhttp_nodes(self.nodes),
+                "abcdef1234567890",
+            ),
         )
 
     def test_grpc_inbound_is_exposed_as_standalone_profile(self):

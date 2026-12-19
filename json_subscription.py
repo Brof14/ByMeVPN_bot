@@ -5,7 +5,7 @@ from the raw 3x-ui feed:
 
 * ``GET /sub/{sub_id}`` fetches the raw panel feed from loopback, forwards the
   device headers required by the 3x-ui HWID gate, and returns Xray JSON
-  profiles (one least-ping balancer profile plus one profile per node).  If
+  profiles (one stable least-load balancer profile plus one profile per node).  If
   the client sends no HWID at all, the same links are read through the
   authenticated panel API so a first import never fails with a bare 404.
 * ``/api/v1/servers`` and ``/api/v1/vpn/session`` keep using the raw feed and
@@ -23,7 +23,7 @@ from __future__ import annotations
 import base64
 import binascii
 import copy
-import itertools
+import hashlib
 import logging
 import re
 from typing import Any, Dict, List, Optional
@@ -50,16 +50,30 @@ MOBILE_REMARKS = "🇪🇺Авто · Мобильный интернет"
 # Requested customer-facing country order after the two automatic profiles.
 COUNTRY_PROFILE_RANK = {"de": 0, "se": 1, "pl": 2, "es": 3}
 PROBE_URL = "https://www.gstatic.com/generate_204"
-# Probe often enough to fail over before a dead node stalls pages, with a tight
-# timeout so slow paths drop out of leastPing immediately. Mobile samples once
-# per round to keep radio wakeups modest while reacting twice as fast as before.
-PROBE_INTERVAL = "5s"
-MOBILE_PROBE_INTERVAL = "15s"
+# Xray clamps burstObservatory intervals below 10s, so 10s is the fastest real
+# cadence. Two samples give leastLoad enough data to measure jitter instead of
+# reacting to a single noisy ping. Desktop and mobile use the same cadence; the
+# mobile profile still contains only XHTTP nodes, which is what saves battery.
+PROBE_INTERVAL = "10s"
+MOBILE_PROBE_INTERVAL = "10s"
 PROBE_TIMEOUT = "2s"
 PROBE_SAMPLING = 2
-MOBILE_PROBE_SAMPLING = 1
+MOBILE_PROBE_SAMPLING = 2
 PROBE_METHOD = "GET"
 DOMAIN_STRATEGY = "IPIfNonMatch"
+# leastLoad chooses the node with the lowest RTT deviation (the most stable
+# path), not just the lowest single ping. leastPing used to hop between nodes
+# whenever jitter reordered two nearly equal results, which changed the exit
+# IP during a browsing session. `expected: 1` pins the balancer to one node
+# until that node genuinely becomes unstable or exceeds maxRTT.
+BALANCER_STRATEGY = {
+    "type": "leastLoad",
+    "settings": {
+        "expected": 1,
+        "maxRTT": "1s",
+        "tolerance": 0.05,
+    },
+}
 # Happ ships a trimmed ``geosite.dat`` with a few hundred brand sections only;
 # ``geosite:category-ads-all`` is absent there and a missing section aborts the
 # Xray core at startup.  The full category has ~205k domains, so it cannot be
@@ -76,9 +90,19 @@ ADBLOCK_DOMAINS = [
     "2mdn.net",
     "admob.com",
     "app-measurement.com",
-    # YouTube ad endpoints (video stream stays on googlevideo.com untouched)
+    # Google/YouTube ad decisioning and tracking endpoints. The video stream
+    # itself lives on googlevideo.com, the same CDN as the content, so it must
+    # stay reachable; guaranteed removal of in-stream YouTube ads requires a
+    # client-side content filter or YouTube Premium, not a VPN/DNS block.
     "ads.youtube.com",
     "youtube.112.2o7.net",
+    "googleads.g.doubleclick.net",
+    "static.doubleclick.net",
+    "securepubads.g.doubleclick.net",
+    "pubads.g.doubleclick.net",
+    "pagead2.googlesyndication.com",
+    "tpc.googlesyndication.com",
+    "www.googleadservices.com",
     # Amazon / Microsoft
     "amazon-adsystem.com",
     "assoc-amazon.com",
@@ -566,7 +590,7 @@ def auto_nodes(nodes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
     Measured on the production pool, XHTTP/CDN nodes answer in roughly half the
     time and deliver about 1.5x the throughput of TCP Reality, so they must
-    compete in the leastPing pool instead of being skipped. TCP Reality nodes
+    compete in the leastLoad pool instead of being skipped. TCP Reality nodes
     stay in the pool as a resilient fallback for networks where XHTTP is
     filtered. Other Reality transports such as the Sweden gRPC inbound also
     compete in the automatic pool; non-Reality transports are still left out.
@@ -685,27 +709,29 @@ def _edge_rules(*, use_balancer: bool) -> List[Dict[str, Any]]:
     ]
 
 
-_fallback_rotation = itertools.count()
+def _fallback_tag(nodes: List[Dict[str, Any]], seed: str = "") -> str:
+    """Pick one stable XHTTP/CDN fallback for a subscription, without country bias.
 
-
-def _fallback_tag(nodes: List[Dict[str, Any]]) -> str:
-    """Prefer an XHTTP/CDN node for the balancer fallback, without country bias.
-
-    XHTTP sessions survive network changes better than raw TCP Reality. Rotate
-    the fallback evenly across every XHTTP node so cold starts and all-failed
-    probe rounds do not concentrate users on one country; once the burst
-    observatory has results, leastPing selects the genuinely fastest reachable
-    node for each client's network.
+    The fallback is only used before probes exist or when every node fails. It
+    used to rotate on every subscription fetch, which made clients reconnect to
+    a different server after each refresh. Hashing the subscription id spreads
+    cold starts across all XHTTP nodes while keeping one subscription on the
+    same fallback every time. Once probes exist, leastLoad selects the most
+    stable reachable node for each client's network.
     """
     candidates = [
         index
         for index, node in enumerate(nodes)
         if str((node.get("config") or {}).get("network") or "").lower() == "xhttp"
     ]
-    if candidates:
-        index = candidates[next(_fallback_rotation) % len(candidates)]
-        return f"node-{index}"
-    return "node-0"
+    if not candidates:
+        return "node-0"
+    if seed:
+        digest = hashlib.sha256(seed.encode("utf-8")).digest()
+        offset = int.from_bytes(digest[:8], "big")
+    else:
+        offset = 0
+    return f"node-{candidates[offset % len(candidates)]}"
 
 
 def _balanced_config(
@@ -717,6 +743,7 @@ def _balanced_config(
     extra_outbounds: Optional[List[Dict[str, Any]]] = None,
     probe_interval: str = PROBE_INTERVAL,
     probe_sampling: int = PROBE_SAMPLING,
+    fallback_seed: str = "",
 ) -> Dict[str, Any]:
     """Shared builder for the automatic profiles."""
     config = _base_config(remarks)
@@ -733,8 +760,7 @@ def _balanced_config(
     config["outbounds"] = outbounds
     # Burst observatory supports a hard per-probe timeout (unlike the older
     # background observatory). The initial check runs immediately, so a client
-    # gets a usable leastPing result within one 2-second timeout. Mobile uses a
-    # slower interval and lower sampling to save battery.
+    # gets a usable leastLoad result within one 2-second timeout.
     config["burstObservatory"] = {
         "subjectSelector": ["node-"],
         "pingConfig": {
@@ -760,8 +786,8 @@ def _balanced_config(
             {
                 "tag": "least-ping",
                 "selector": ["node-"],
-                "fallbackTag": _fallback_tag(nodes),
-                "strategy": {"type": "leastPing"},
+                "fallbackTag": _fallback_tag(nodes, fallback_seed),
+                "strategy": copy.deepcopy(BALANCER_STRATEGY),
             }
         ],
         "rules": rules,
@@ -770,13 +796,19 @@ def _balanced_config(
     return config
 
 
-def build_least_ping_config(nodes: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """Full client config with every fast node behind a leastPing balancer."""
-    return _balanced_config(auto_nodes(nodes), AUTO_REMARKS)
+def build_least_ping_config(
+    nodes: List[Dict[str, Any]], fallback_seed: str = "",
+) -> Dict[str, Any]:
+    """Full client config with every fast node behind a leastLoad balancer."""
+    return _balanced_config(
+        auto_nodes(nodes), AUTO_REMARKS, fallback_seed=fallback_seed,
+    )
 
 
-def build_mobile_config(nodes: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-    """Mobile profile: XHTTP nodes behind the same leastPing balancer."""
+def build_mobile_config(
+    nodes: List[Dict[str, Any]], fallback_seed: str = "",
+) -> Optional[Dict[str, Any]]:
+    """Mobile profile: XHTTP nodes behind the same leastLoad balancer."""
     pool = xhttp_nodes(nodes)
     if not pool:
         return None
@@ -785,6 +817,7 @@ def build_mobile_config(nodes: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]
         MOBILE_REMARKS,
         probe_interval=MOBILE_PROBE_INTERVAL,
         probe_sampling=MOBILE_PROBE_SAMPLING,
+        fallback_seed=fallback_seed,
     )
 
 
@@ -811,7 +844,9 @@ def build_single_config(node: Dict[str, Any]) -> Dict[str, Any]:
     return config
 
 
-def build_profiles(nodes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def build_profiles(
+    nodes: List[Dict[str, Any]], fallback_seed: str = "",
+) -> List[Dict[str, Any]]:
     if not nodes:
         return []
     whitelist_nodes = [
@@ -820,8 +855,8 @@ def build_profiles(nodes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     regular = _regular_nodes(nodes)
     profiles = []
     if regular:
-        profiles.append(build_least_ping_config(nodes))
-        mobile = build_mobile_config(nodes)
+        profiles.append(build_least_ping_config(nodes, fallback_seed))
+        mobile = build_mobile_config(nodes, fallback_seed)
         if mobile is not None:
             profiles.append(mobile)
     # Country profiles mirror the fast TCP pool only: XHTTP lives in the
@@ -929,7 +964,7 @@ async def json_subscription(sub_id: str, request: Request):
         nodes = await _fallback_nodes(sub_id)
         if nodes:
             return JSONResponse(
-                content=build_profiles(nodes),
+                content=build_profiles(nodes, sub_id),
                 headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
             )
         if nodes is None:
@@ -953,4 +988,4 @@ async def json_subscription(sub_id: str, request: Request):
         return JSONResponse(
             {"error": "no_supported_nodes"}, status_code=502, headers=headers,
         )
-    return JSONResponse(content=build_profiles(nodes), headers=headers)
+    return JSONResponse(content=build_profiles(nodes, sub_id), headers=headers)
