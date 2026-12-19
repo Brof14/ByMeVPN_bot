@@ -17,7 +17,7 @@ class LegacyGoogleStorageTests(unittest.TestCase):
             db.executescript(
                 "CREATE TABLE users(user_id INTEGER PRIMARY KEY, username TEXT);"
                 "CREATE TABLE app_users(user_id INTEGER PRIMARY KEY,email TEXT UNIQUE," 
-                "password_hash TEXT,salt TEXT,name TEXT,created_at INTEGER);"
+                "name TEXT,created_at INTEGER);"
             )
             db.close()
             module = types.SimpleNamespace(DB_FILE=str(path))

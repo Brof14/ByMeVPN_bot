@@ -1741,64 +1741,107 @@ async def delete_mobile_device_bootstrap(user_id: int, device_hash: str) -> None
         await db.commit()
 
 
-async def create_email_account(
-    email: str,
-    password_hash: str,
-    salt: str,
-    name: str,
-    *,
-    require_email_verification: bool = False,
-) -> int:
-    """Create an email identity and, when requested, atomically mark it pending verification.
+async def ensure_passwordless_email_account(email: str, name: str = "") -> tuple[int, str]:
+    """Resolve or create an email identity without storing password material.
 
-    Existing identity IDs remain unchanged; they require a separately reviewed
-    migration which reconciles all subscriptions and payment history.
+    Existing email identities keep their current user_id. Google and email
+    identities are intentionally not merged by matching email text; account
+    linking must be an explicit, authenticated operation.
     """
-    normalized_name = str(name or email.split("@")[0]).strip()[:160]
+    normalized_email = str(email or "").strip().lower()
+    if not normalized_email or len(normalized_email) > 254:
+        raise ValueError("Некорректный email")
+    normalized_name = str(name or normalized_email.split("@")[0]).strip()[:160]
     async with aiosqlite.connect(DB_FILE, timeout=30) as db:
         await db.execute("PRAGMA busy_timeout=30000")
         await db.execute("BEGIN IMMEDIATE")
         try:
-            cur = await db.execute("SELECT 1 FROM app_users WHERE email=?", (email,))
-            if await cur.fetchone():
-                raise ValueError("Пользователь с таким email уже зарегистрирован")
-            user_id = 0
-            for _ in range(32):
-                candidate = secrets.randbelow(2**62 - 1) + 1
-                cur = await db.execute(
-                    "SELECT 1 FROM users WHERE user_id=? "
-                    "UNION ALL SELECT 1 FROM app_users WHERE user_id=? "
-                    "UNION ALL SELECT 1 FROM account_tombstones WHERE user_id=? LIMIT 1",
-                    (candidate, candidate, candidate),
+            candidates: set[int] = set()
+            existing_app = await (await db.execute(
+                "SELECT user_id,name FROM app_users WHERE lower(email)=?",
+                (normalized_email,),
+            )).fetchone()
+            if existing_app:
+                candidates.add(int(existing_app[0]))
+
+            existing_user = await (await db.execute(
+                "SELECT user_id,username FROM users WHERE lower(email)=?",
+                (normalized_email,),
+            )).fetchone()
+            if existing_user:
+                candidates.add(int(existing_user[0]))
+
+            if len(candidates) > 1:
+                raise ValueError(
+                    "Этот email связан с несколькими аккаунтами. Обратитесь в поддержку."
                 )
-                if not await cur.fetchone():
-                    user_id = candidate
-                    break
-            if not user_id:
-                raise RuntimeError("Could not allocate a unique account ID")
-            now = int(time.time())
-            await db.execute(
-                "INSERT INTO users(user_id,username) VALUES(?,?)",
-                (user_id, normalized_name),
-            )
-            await db.execute(
-                "INSERT INTO app_users(user_id,email,password_hash,salt,name,created_at) "
-                "VALUES(?,?,?,?,?,?)",
-                (user_id, email, password_hash, salt, normalized_name, now),
-            )
-            if require_email_verification:
+
+            if candidates:
+                user_id = next(iter(candidates))
+                deleted = await (await db.execute(
+                    "SELECT 1 FROM account_tombstones WHERE user_id=? LIMIT 1",
+                    (user_id,),
+                )).fetchone()
+                if deleted:
+                    raise ValueError(
+                        "Эта учётная запись была удалена. Обратитесь в поддержку."
+                    )
+            else:
+                user_id = 0
+                for _ in range(32):
+                    candidate = secrets.randbelow(2**62 - 1) + 1
+                    cur = await db.execute(
+                        "SELECT 1 FROM users WHERE user_id=? "
+                        "UNION ALL SELECT 1 FROM app_users WHERE user_id=? "
+                        "UNION ALL SELECT 1 FROM account_tombstones WHERE user_id=? LIMIT 1",
+                        (candidate, candidate, candidate),
+                    )
+                    if not await cur.fetchone():
+                        user_id = candidate
+                        break
+                if not user_id:
+                    raise RuntimeError("Could not allocate a unique account ID")
+
+            user_row = await (await db.execute(
+                "SELECT email,username FROM users WHERE user_id=?",
+                (user_id,),
+            )).fetchone()
+            if user_row is None:
                 await db.execute(
-                    """CREATE TABLE IF NOT EXISTS pending_email_verification (
-                        user_id INTEGER PRIMARY KEY,
-                        created_at INTEGER NOT NULL
-                    )"""
+                    "INSERT INTO users(user_id,email,username) VALUES(?,?,?)",
+                    (user_id, normalized_email, normalized_name),
                 )
+            else:
+                stored_email = str(user_row[0] or "").strip().lower()
+                if stored_email and stored_email != normalized_email:
+                    raise ValueError("Аккаунт уже связан с другим email")
                 await db.execute(
-                    "INSERT INTO pending_email_verification(user_id,created_at) VALUES(?,?)",
-                    (user_id, now),
+                    "UPDATE users SET email=COALESCE(NULLIF(email,''),?), "
+                    "username=COALESCE(NULLIF(username,''),?) WHERE user_id=?",
+                    (normalized_email, normalized_name, user_id),
                 )
+
+            existing_identity = await (await db.execute(
+                "SELECT email FROM app_users WHERE user_id=? LIMIT 1",
+                (user_id,),
+            )).fetchone()
+            if existing_identity:
+                stored_identity_email = str(existing_identity[0] or "").strip().lower()
+                if stored_identity_email and stored_identity_email != normalized_email:
+                    raise ValueError(
+                        "Этот аккаунт уже связан с другим email. Обратитесь в поддержку."
+                    )
+
+            await db.execute(
+                "INSERT INTO app_users(user_id,email,name,created_at) "
+                "VALUES(?,?,?,?) "
+                "ON CONFLICT(user_id) DO UPDATE SET "
+                "email=excluded.email,"
+                "name=COALESCE(NULLIF(app_users.name,''),excluded.name)",
+                (user_id, normalized_email, normalized_name, int(time.time())),
+            )
             await db.commit()
-            return user_id
+            return user_id, normalized_name
         except Exception:
             await db.rollback()
             raise
@@ -1849,17 +1892,13 @@ async def get_or_create_google_account(google_sub: str, email: str, name: str) -
                 raise RuntimeError("Unable to allocate mobile account id")
 
             now = int(time.time())
-            salt = secrets.token_hex(16)
-            # Google accounts cannot use password login with this random verifier.
-            password_hash = secrets.token_hex(32)
             await db.execute(
                 "INSERT INTO users(user_id,username) VALUES(?,?)",
                 (user_id, normalized_name),
             )
             await db.execute(
-                "INSERT INTO app_users(user_id,email,password_hash,salt,name,created_at) "
-                "VALUES(?,?,?,?,?,?)",
-                (user_id, internal_email, password_hash, salt, normalized_name, now),
+                "INSERT INTO app_users(user_id,email,name,created_at) VALUES(?,?,?,?)",
+                (user_id, internal_email, normalized_name, now),
             )
             await db.execute(
                 "INSERT INTO google_accounts(google_sub,user_id,email,name,created_at) "

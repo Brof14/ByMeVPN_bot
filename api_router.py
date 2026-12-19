@@ -3,13 +3,10 @@ ByMeVPN Mobile App Backend API Router
 FastAPI router mounted at /api/v1 in webhook.py
 
 Security & Architecture:
-1. Strict Password Authentication using PBKDF2-HMAC-SHA256 with cryptographically secure random salt.
-   Prevents unauthorized logins and password bypass vulnerabilities.
-2. 1-Tap Telegram Login (session-based token exchange, zero manual link copying).
-3. Real 3x-ui Subscriptions: Retrieves real subscription URLs (/yay/<sub_id>) and parses
-   actual VLESS Reality & Hysteria server nodes directly from 3x-ui.
-   Zero dummy / fake placeholder servers.
-4. Real VPN session delivery matching actual Xray server Reality inbounds.
+1. Passwordless email authentication using short-lived, single-use, HMAC-protected OTP codes.
+2. Telegram login preserves existing Telegram-linked subscriptions.
+3. Google identity login is verified server-side and never auto-links by unverified email.
+4. Real 3x-ui Subscriptions and VPN session delivery use production data only.
 """
 
 import asyncio
@@ -128,43 +125,68 @@ async def _servers_user_id(
 
 
 async def _ensure_auth_db():
-    """Ensure app_users table exists for secure mobile email authentication."""
+    """Migrate email identities to a schema with no password-related columns."""
     db = await database.get_db()
+    await db.execute("PRAGMA busy_timeout=30000")
     await db.execute("""
         CREATE TABLE IF NOT EXISTS app_users (
             user_id INTEGER PRIMARY KEY,
             email TEXT UNIQUE NOT NULL,
-            password_hash TEXT NOT NULL,
-            salt TEXT NOT NULL,
             name TEXT,
             created_at INTEGER NOT NULL
         )
     """)
+    await db.execute("""
+        CREATE TABLE IF NOT EXISTS auth_schema_migrations (
+            name TEXT PRIMARY KEY,
+            applied_at INTEGER NOT NULL
+        )
+    """)
+    # Tokens for the retired email-link verification/password-reset flow are no
+    # longer valid or consumed by any endpoint. Remove them with the migration.
+    await db.execute("DROP TABLE IF EXISTS email_action_tokens")
+    columns = {
+        str(row[1])
+        for row in await (await db.execute("PRAGMA table_info(app_users)")).fetchall()
+    }
+    legacy_password_columns = {"password_hash", "salt"} & columns
+    if legacy_password_columns:
+        # Preserve every existing account ID, verified email and display name.
+        # The old table is replaced atomically so no password hashes or salts
+        # survive in SQLite after this migration.
+        await db.execute("BEGIN IMMEDIATE")
+        await db.execute("""
+            CREATE TABLE app_users_passwordless_migration (
+                user_id INTEGER PRIMARY KEY,
+                email TEXT UNIQUE NOT NULL,
+                name TEXT,
+                created_at INTEGER NOT NULL
+            )
+        """)
+        if "name" in columns and "created_at" in columns:
+            await db.execute("""
+                INSERT INTO app_users_passwordless_migration(user_id,email,name,created_at)
+                SELECT user_id,email,name,created_at FROM app_users
+            """)
+        elif "name" in columns:
+            await db.execute("""
+                INSERT INTO app_users_passwordless_migration(user_id,email,name,created_at)
+                SELECT user_id,email,name,0 FROM app_users
+            """)
+        else:
+            await db.execute("""
+                INSERT INTO app_users_passwordless_migration(user_id,email,name,created_at)
+                SELECT user_id,email,NULL,0 FROM app_users
+            """)
+        await db.execute("DROP TABLE app_users")
+        await db.execute(
+            "ALTER TABLE app_users_passwordless_migration RENAME TO app_users"
+        )
+    await db.execute(
+        "INSERT OR IGNORE INTO auth_schema_migrations(name,applied_at) VALUES(?,?)",
+        ("passwordless_email_otp_drop_password_columns_v2", int(time.time())),
+    )
     await db.commit()
-
-
-def validate_registration_credentials(email: str, password: str) -> None:
-    """Reject malformed and excessively weak new identities without touching legacy logins."""
-    if (
-        len(email) > 254
-        or not re.fullmatch(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,63}", email)
-        or ".." in email
-        or email.startswith(".")
-        or email.split("@", 1)[1].startswith("-")
-    ):
-        raise HTTPException(status_code=400, detail="Некорректный формат email")
-    if not 10 <= len(password) <= 128 or "\x00" in password:
-        raise HTTPException(status_code=400, detail="Пароль должен содержать от 10 до 128 символов")
-
-
-def hash_password(password: str, salt: str) -> str:
-    """Generate salted PBKDF2-HMAC-SHA256 hash."""
-    return hashlib.pbkdf2_hmac(
-        "sha256",
-        password.encode("utf-8"),
-        salt.encode("utf-8"),
-        100_000,
-    ).hex()
 
 
 REFRESH_TOKEN_DAYS = 90
@@ -172,7 +194,7 @@ REFRESH_TOKEN_DAYS = 90
 
 async def issue_session_tokens(user_id: int, email: str = "") -> dict[str, str]:
     """Issue independently expiring access and one-time opaque refresh tokens."""
-    issued_at = max(int(time.time()), await email_identity.minimum_new_session_iat(user_id))
+    issued_at = int(time.time())
     expires_at = issued_at + 30 * 86400
     jti = secrets.token_urlsafe(18)
     access = create_simple_jwt(
@@ -188,27 +210,6 @@ async def issue_session_tokens(user_id: int, email: str = "") -> dict[str, str]:
         issued_at + REFRESH_TOKEN_DAYS * 86400,
     )
     return {"access": access, "refresh": refresh}
-
-
-def hash_password_scrypt(password: str, salt: str) -> str:
-    """Memory-hard password hash for *new* email accounts.
-
-    Existing PBKDF2 hashes are still accepted on sign-in to avoid locking out
-    clients with old passwords. No password or key material is logged.
-    """
-    derived = hashlib.scrypt(
-        password.encode("utf-8"), salt=bytes.fromhex(salt),
-        n=2**14, r=8, p=1, dklen=32,
-    )
-    return "scrypt$v1$" + derived.hex()
-
-
-def verify_stored_password(password: str, stored_hash: str, salt: str) -> bool:
-    if stored_hash.startswith("scrypt$v1$"):
-        actual = hash_password_scrypt(password, salt)
-    else:
-        actual = hash_password(password, salt)
-    return hmac.compare_digest(actual, stored_hash)
 
 
 async def confirm_telegram_session(token: str, user_id: int, username: str = "", full_name: str = "") -> bool:
@@ -395,8 +396,6 @@ async def get_current_user_id(authorization: Optional[str] = Header(None)) -> in
             headers={"WWW-Authenticate": "Bearer"},
         )
     try:
-        if await email_identity.session_invalidated_by_reset(claims["user_id"], claims["issued_at"]):
-            raise HTTPException(status_code=401, detail="Session invalidated by password reset", headers={"WWW-Authenticate": "Bearer"})
         if await database.is_mobile_jwt_revoked(claims["jti"]):
             raise HTTPException(
                 status_code=401, detail="Session has been logged out",
@@ -1513,20 +1512,6 @@ class TelegramSessionCancelRequest(BaseModel):
     token: str
 
 
-class RegisterRequest(BaseModel):
-    email: str
-    password: str
-    name: Optional[str] = "User"
-    install_id: Optional[str] = None
-    supports_email_code: bool = False
-
-
-class LoginRequest(BaseModel):
-    email: str
-    password: str
-    install_id: Optional[str] = None
-
-
 class GoogleLoginRequest(BaseModel):
     id_token: str
     nonce: str
@@ -1799,25 +1784,22 @@ async def cancel_telegram_session(req: TelegramSessionCancelRequest):
 
 
 # ---------------------------------------------------------------------------
-# 2. SECURE EMAIL REGISTRATION & LOGIN (Strict Password Verification)
+# 2. PASSWORDLESS EMAIL OTP AUTHENTICATION
 # ---------------------------------------------------------------------------
 
 class EmailActionRequest(BaseModel):
     email: str
 
 
+class EmailCodeStartRequest(BaseModel):
+    email: str
+    name: Optional[str] = None
+    install_id: Optional[str] = None
+
+
 class EmailCodeRequest(BaseModel):
     email: str
     code: str
-
-
-class EmailTokenRequest(BaseModel):
-    token: str
-
-
-class EmailResetConfirmRequest(BaseModel):
-    token: str
-    password: str
 
 
 def _email_action_failure(exc: Exception) -> HTTPException:
@@ -1826,66 +1808,77 @@ def _email_action_failure(exc: Exception) -> HTTPException:
     return HTTPException(status_code=503, detail="Отправка письма временно недоступна")
 
 
-@auth_api.get("/email/verify-page")
-async def email_verify_page(token: str = ""):
-    from email_account_pages import render_email_action_page
-    if token and not 32 <= len(token) <= 128:
-        raise HTTPException(status_code=400, detail="Ссылка недействительна")
-    return render_email_action_page(token, "verify")
-
-
-@auth_api.get("/password-reset/page")
-async def email_password_reset_page(token: str = ""):
-    from email_account_pages import render_email_action_page
-    if token and not 32 <= len(token) <= 128:
-        raise HTTPException(status_code=400, detail="Ссылка недействительна")
-    return render_email_action_page(token, "reset")
-
-
-@auth_api.post("/email/resend")
-async def resend_verification(req: EmailActionRequest, request: Request):
-    await require_auth_quota(request, "email_resend_ip", limit=8, window_seconds=3600)
+@auth_api.post("/email/request-code")
+async def request_email_login_code(req: EmailCodeStartRequest, request: Request):
+    """Send an OTP for either an existing account or a new email identity."""
+    await require_auth_quota(request, "email_code_start_ip", limit=12, window_seconds=600)
     email = req.email.strip().lower()
-    await require_auth_quota(request, "email_resend_account", limit=3, window_seconds=3600, subject=email)
+    if (
+        len(email) > 254
+        or not re.fullmatch(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,63}", email)
+        or ".." in email
+        or email.startswith(".")
+        or email.split("@", 1)[1].startswith("-")
+    ):
+        raise HTTPException(status_code=400, detail="Введите корректный email")
+    await require_auth_quota(
+        request, "email_code_start_account", limit=5, window_seconds=3600, subject=email,
+    )
     try:
-        email_identity._mail_settings("verify")
+        # Validate SMTP before creating an identity or persisting a challenge.
+        email_identity.validate_code_delivery()
         await _ensure_auth_db()
-        db = await database.get_db()
-        row = await (await db.execute("SELECT user_id FROM app_users WHERE email=?", (email,))).fetchone()
-        if row and await email_identity.is_email_pending(int(row[0])):
-            token = await email_identity.issue_action(int(row[0]), "verify")
-            await email_identity.send_action(email, "verify", token)
+        user_id, _name = await database.ensure_passwordless_email_account(
+            email, req.name or email.split("@")[0],
+        )
+        code = await email_identity.issue_verification_code(user_id)
+        await email_identity.send_verification_code(email, code)
+    except email_identity.EmailCodeCooldownError as exc:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Повторный код можно запросить через {exc.retry_after} сек.",
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from None
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
     except Exception as exc:
         raise _email_action_failure(exc) from None
-    return {"status": "accepted"}
-
+    return {"status": "accepted", "expires_in": 600}
 
 
 @auth_api.post("/email/resend-code")
 async def resend_email_verification_code(req: EmailActionRequest, request: Request):
     await require_auth_quota(request, "email_code_resend_ip", limit=8, window_seconds=3600)
     email = req.email.strip().lower()
+    if not email or len(email) > 254 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+        raise HTTPException(status_code=400, detail="Введите корректный email")
     await require_auth_quota(
-        request, "email_code_resend_account", limit=3, window_seconds=3600, subject=email,
+        request, "email_code_resend_account", limit=5, window_seconds=3600, subject=email,
     )
     try:
         email_identity.validate_code_delivery()
         await _ensure_auth_db()
         db = await database.get_db()
         row = await (await db.execute(
-            "SELECT user_id FROM app_users WHERE email=?", (email,),
+            "SELECT user_id FROM app_users WHERE lower(email)=?", (email,),
         )).fetchone()
-        if row and await email_identity.is_email_pending(int(row[0])):
-            code = await email_identity.issue_verification_code(int(row[0]))
-            await email_identity.send_verification_code(email, code)
+        if not row:
+            return {"status": "accepted"}
+        code = await email_identity.issue_verification_code(int(row[0]))
+        await email_identity.send_verification_code(email, code)
+    except email_identity.EmailCodeCooldownError as exc:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Повторный код можно запросить через {exc.retry_after} сек.",
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from None
     except Exception as exc:
         raise _email_action_failure(exc) from None
-    # Same response for unknown, verified and pending addresses.
     return {"status": "accepted"}
 
 
 @auth_api.post("/email/verify-code")
-async def verify_email_registration_code(req: EmailCodeRequest, request: Request):
+async def verify_email_login_code(req: EmailCodeRequest, request: Request):
     await require_auth_quota(request, "email_code_verify_ip", limit=30, window_seconds=3600)
     email = req.email.strip().lower()
     await require_auth_quota(
@@ -1903,13 +1896,16 @@ async def verify_email_registration_code(req: EmailCodeRequest, request: Request
             raise HTTPException(status_code=401, detail="Код недействителен или истёк")
         user_id, name = int(row[0]), str(row[1] or email.split("@")[0])
         tokens = await issue_session_tokens(user_id, email)
+        sub_url, servers, sub_dict = await _auth_subscription_snapshot(
+            user_id, _subscription_headers_from_request(request)
+        )
         return {
             "verified": True,
             "access": tokens["access"],
             "refresh": tokens["refresh"],
             "user": {"id": str(user_id), "email": email, "name": name, "is_google": False},
-            "subscription": _login_subscription_pending_snapshot(),
-            "servers": [],
+            "subscription": sub_dict,
+            "servers": servers,
         }
     except HTTPException:
         raise
@@ -1918,221 +1914,20 @@ async def verify_email_registration_code(req: EmailCodeRequest, request: Request
         raise HTTPException(status_code=503, detail="Проверка email временно недоступна") from None
 
 
-@auth_api.post("/email/verify")
-async def complete_email_verification(req: EmailTokenRequest, request: Request):
-    await require_auth_quota(request, "email_verify_ip", limit=20, window_seconds=3600)
-    try:
-        verified = await email_identity.verify_registration(req.token)
-    except Exception as exc:
-        logger.error("Email verification unavailable (%s)", type(exc).__name__)
-        raise HTTPException(status_code=503, detail="Проверка email временно недоступна") from None
-    if not verified:
-        raise HTTPException(status_code=401, detail="Ссылка подтверждения недействительна или истекла")
-    user_id, email = verified
-    tokens = await issue_session_tokens(user_id, email)
-    return {
-        "verified": True,
-        "access": tokens["access"],
-        "refresh": tokens["refresh"],
-        "user": {"id": str(user_id), "email": email, "is_google": False},
-        "subscription": _login_subscription_pending_snapshot(),
-        "servers": [],
-    }
-
-
-@auth_api.post("/password-reset/request")
-async def request_password_reset(req: EmailActionRequest, request: Request):
-    await require_auth_quota(request, "reset_request_ip", limit=8, window_seconds=3600)
-    email = req.email.strip().lower()
-    await require_auth_quota(request, "reset_request_account", limit=3, window_seconds=3600, subject=email)
-    try:
-        email_identity._mail_settings("reset")
-        await _ensure_auth_db()
-        db = await database.get_db()
-        row = await (await db.execute(
-            "SELECT user_id FROM app_users WHERE email=?",
-            (email,),
-        )).fetchone()
-        if row:
-            token = await email_identity.issue_action(int(row[0]), "reset")
-            await email_identity.send_action(email, "reset", token)
-    except Exception as exc:
-        raise _email_action_failure(exc) from None
-    # Identical response for unknown, Google-only, and existing identities.
-    return {"status": "accepted"}
-
-
-@auth_api.post("/password-reset/confirm")
-async def confirm_password_reset(req: EmailResetConfirmRequest, request: Request):
-    await require_auth_quota(request, "reset_confirm_ip", limit=20, window_seconds=3600)
-    try:
-        user_id = await email_identity.action_owner(req.token, "reset")
-    except Exception:
-        raise HTTPException(status_code=401, detail="Ссылка недействительна или истекла") from None
-    if not user_id:
-        raise HTTPException(status_code=401, detail="Ссылка недействительна или истекла")
-    await _ensure_auth_db()
-    db = await database.get_db()
-    row = await (await db.execute(
-        "SELECT email FROM app_users WHERE user_id=?", (user_id,),
-    )).fetchone()
-    if not row:
-        raise HTTPException(status_code=401, detail="Ссылка недействительна или истекла")
-    validate_registration_credentials(str(row[0]), req.password)
-    salt = secrets.token_hex(16)
-    encoded = hash_password_scrypt(req.password, salt)
-    if not await email_identity.reset_password(req.token, encoded, salt):
-        raise HTTPException(status_code=401, detail="Ссылка недействительна или истекла")
-    return {"status": "password_updated", "sessions_revoked": True}
-
-
 @auth_api.post("/register")
-async def register(req: RegisterRequest, request: Request):
-    await require_auth_quota(request, "register_ip", limit=12, window_seconds=3600)
-    await _ensure_auth_db()
-    email = req.email.strip().lower()
-    await require_auth_quota(
-        request, "register_account", limit=4, window_seconds=3600, subject=email,
+async def legacy_register_disabled():
+    raise HTTPException(
+        status_code=410,
+        detail="Обновите приложение и войдите по одноразовому коду из email.",
     )
-    validate_registration_credentials(email, req.password)
-    if email_identity.verification_enabled():
-        try:
-            if req.supports_email_code:
-                # New native Android versions explicitly opt into the OTP response contract.
-                email_identity.validate_code_delivery()
-            elif req.install_id:
-                # Older native clients expect an immediate session and cannot consume
-                # verification_required responses. Do not silently break their parser.
-                raise HTTPException(
-                    status_code=426,
-                    detail="Обновите приложение для регистрации по email",
-                )
-            else:
-                email_identity._mail_settings("verify")
-        except HTTPException:
-            raise
-        except Exception as exc:
-            raise _email_action_failure(exc) from None
-
-    db = await database.get_db()
-    cur = await db.execute("SELECT user_id FROM app_users WHERE email = ?", (email,))
-    existing = await cur.fetchone()
-    if existing:
-        existing_user_id = int(existing[0])
-        if (
-            email_identity.verification_enabled()
-            and req.supports_email_code
-            and await email_identity.is_email_pending(existing_user_id)
-        ):
-            try:
-                # A previous delivery attempt may have failed after account creation.
-                # Let the same native registration screen recover by requesting a
-                # fresh code instead of trapping the user behind a duplicate-email error.
-                code = await email_identity.issue_verification_code(existing_user_id)
-                await email_identity.send_verification_code(email, code)
-                return {
-                    "verification_required": True,
-                    "verification_method": "code",
-                    "email": email,
-                    "expires_in": 600,
-                }
-            except Exception as exc:
-                raise _email_action_failure(exc) from None
-        raise HTTPException(status_code=400, detail="Пользователь с таким email уже зарегистрирован")
-
-    salt = secrets.token_hex(16)
-    pw_hash = hash_password_scrypt(req.password, salt)
-    # Do not derive the internal identity from a 32-bit email hash.
-    # Allocate and persist an unpredictable ID atomically in the same DB.
-    try:
-        user_id = await database.create_email_account(
-            email,
-            pw_hash,
-            salt,
-            req.name or email.split("@")[0],
-            require_email_verification=email_identity.verification_enabled(),
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-    if email_identity.verification_enabled():
-        try:
-            await email_identity.mark_registration_pending(user_id)
-            if req.supports_email_code:
-                code = await email_identity.issue_verification_code(user_id)
-                await email_identity.send_verification_code(email, code)
-                return {
-                    "verification_required": True,
-                    "verification_method": "code",
-                    "email": email,
-                    "expires_in": 600,
-                }
-            token = await email_identity.issue_action(user_id, "verify")
-            await email_identity.send_action(email, "verify", token)
-        except Exception as exc:
-            raise _email_action_failure(exc) from None
-        return {"verification_required": True, "email": email, "expires_in": 1800}
-
-    session_tokens = await issue_session_tokens(user_id, email)
-    sub_url, servers, sub_dict = await _auth_subscription_snapshot(
-        user_id, _subscription_headers_from_request(request)
-    )
-
-    return {
-        "access": session_tokens["access"],
-        "refresh": session_tokens["refresh"],
-        "user": {
-            "id": str(user_id),
-            "email": email,
-            "name": req.name or email.split("@")[0],
-            "is_google": False,
-        },
-        "subscription": sub_dict,
-        "servers": servers,
-    }
 
 
 @auth_api.post("/login")
-async def login(req: LoginRequest, request: Request):
-    await require_auth_quota(request, "login_ip", limit=80, window_seconds=600)
-    await _ensure_auth_db()
-    email = req.email.strip().lower()
-    await require_auth_quota(request, "login_account", limit=12, window_seconds=600, subject=email)
-    if not email or "@" not in email:
-        raise HTTPException(status_code=400, detail="Введите корректный email")
-
-    db = await database.get_db()
-    cur = await db.execute(
-        "SELECT user_id, password_hash, salt, name FROM app_users WHERE email = ?",
-        (email,),
+async def legacy_login_disabled():
+    raise HTTPException(
+        status_code=410,
+        detail="Используйте одноразовый код из email.",
     )
-    row = await cur.fetchone()
-    if not row:
-        raise HTTPException(status_code=401, detail="Неверный email или пароль")
-
-    user_id, stored_hash, salt, name = row
-    if not verify_stored_password(req.password, stored_hash, salt):
-        raise HTTPException(status_code=401, detail="Неверный email или пароль")
-    if await email_identity.is_email_pending(int(user_id)):
-        raise HTTPException(status_code=403, detail="Подтвердите email, чтобы завершить регистрацию")
-
-    session_tokens = await issue_session_tokens(user_id, email)
-    sub_url, servers, sub_dict = await _auth_subscription_snapshot(
-        user_id, _subscription_headers_from_request(request)
-    )
-
-    return {
-        "access": session_tokens["access"],
-        "refresh": session_tokens["refresh"],
-        "user": {
-            "id": str(user_id),
-            "email": email,
-            "name": name or email.split("@")[0],
-            "is_google": False,
-        },
-        "subscription": sub_dict,
-        "servers": servers,
-    }
 
 
 def _google_signin_configured() -> bool:
@@ -2362,8 +2157,6 @@ async def refresh_token(req: RefreshRequest):
     claims = _verified_token_claims(req.refresh.removeprefix("ref_"))
     if not claims:
         raise HTTPException(status_code=401, detail="Сессия истекла")
-    if await email_identity.session_invalidated_by_reset(claims["user_id"], claims["issued_at"]):
-        raise HTTPException(status_code=401, detail="Сессия завершена после изменения пароля")
     try:
         # The tombstone check belongs INSIDE the atomic upgrade transaction:
         # independent DB reads on the shared SQLite connection can interleave
@@ -3816,19 +3609,21 @@ async def miniapp_email_login_request(req: MiniAppEmailLoginRequest, request: Re
     if user:
         user_id = int(user.get("user_id") or 0)
         if user_id > 0:
-            code = f"{secrets.randbelow(1_000_000):06d}"
             try:
-                await database.save_email_auth_code(user_id, email, code, int(time.time()) + 300)
-                from handlers.auth import send_auth_email
-                if not await send_auth_email(email, code):
-                    raise HTTPException(status_code=503, detail="Не удалось отправить письмо. Попробуйте позже")
-            except HTTPException:
-                raise
+                email_identity.validate_code_delivery()
+                code = await email_identity.issue_verification_code(user_id)
+                await email_identity.send_verification_code(email, code)
+            except email_identity.EmailCodeCooldownError as exc:
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"Повторный код можно запросить через {exc.retry_after} сек.",
+                    headers={"Retry-After": str(exc.retry_after)},
+                ) from None
             except Exception as exc:
                 logger.error("Mini App email login send failed (%s)", type(exc).__name__)
-                raise HTTPException(status_code=503, detail="Не удалось отправить письмо. Попробуйте позже") from None
+                raise _email_action_failure(exc) from None
     # Keep account existence private; an unknown email receives the same response.
-    return {"status": "sent", "expires_in": 300}
+    return {"status": "sent", "expires_in": 600}
 
 
 @miniapp_api.post("/email/login/verify")
@@ -3842,22 +3637,13 @@ async def miniapp_email_login_verify(req: MiniAppEmailLoginVerifyRequest, reques
     user_id = int((user or {}).get("user_id") or 0)
     if user_id <= 0:
         raise HTTPException(status_code=401, detail="Неверный код или email не привязан к аккаунту")
-    db = await database.get_db()
     try:
-        async with database._db_semaphore:
-            cursor = await db.execute(
-                "SELECT id FROM email_auth WHERE user_id=? AND lower(email)=? AND code=? AND expires_at>? AND used=0 ORDER BY created_at DESC LIMIT 1",
-                (user_id, email, code, int(time.time())),
-            )
-            row = await cursor.fetchone()
-            if not row:
-                raise HTTPException(status_code=401, detail="Неверный код или срок его действия истёк")
-            await db.execute("UPDATE email_auth SET used=1 WHERE id=?", (row[0],))
-            await db.commit()
+        valid = await email_identity.verify_verification_code(user_id, code)
+        if not valid:
+            raise HTTPException(status_code=401, detail="Неверный код или срок его действия истёк")
     except HTTPException:
         raise
     except Exception as exc:
-        await db.rollback()
         logger.error("Mini App email login verification failed (%s)", type(exc).__name__)
         raise HTTPException(status_code=503, detail="Не удалось выполнить вход. Попробуйте позже") from None
 

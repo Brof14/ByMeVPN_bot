@@ -53,8 +53,40 @@ def _database_path(database_module: Any) -> str:
 
 
 async def _ensure_schema(database_module: Any) -> None:
+    """Create Google tables and migrate account identities without password columns."""
     async with aiosqlite.connect(_database_path(database_module), timeout=15) as db:
         await db.execute("PRAGMA busy_timeout=15000")
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS app_users (
+                user_id INTEGER PRIMARY KEY,
+                email TEXT UNIQUE NOT NULL,
+                name TEXT,
+                created_at INTEGER NOT NULL
+            )
+        """)
+        columns = {
+            str(row[1])
+            for row in await (await db.execute("PRAGMA table_info(app_users)")).fetchall()
+        }
+        if {"password_hash", "salt"} & columns:
+            await db.execute("BEGIN IMMEDIATE")
+            await db.execute("""
+                CREATE TABLE app_users_passwordless_migration (
+                    user_id INTEGER PRIMARY KEY,
+                    email TEXT UNIQUE NOT NULL,
+                    name TEXT,
+                    created_at INTEGER NOT NULL
+                )
+            """)
+            await db.execute("""
+                INSERT INTO app_users_passwordless_migration(user_id,email,name,created_at)
+                SELECT user_id,email,name,created_at FROM app_users
+            """)
+            await db.execute("DROP TABLE app_users")
+            await db.execute(
+                "ALTER TABLE app_users_passwordless_migration RENAME TO app_users"
+            )
+        await db.commit()
         await db.executescript(GOOGLE_SCHEMA)
         await db.commit()
 
@@ -124,12 +156,10 @@ async def _get_or_create_google_account(database_module: Any, sub: str, email: s
             raise RuntimeError("Unable to allocate mobile account id")
 
         now = int(time.time())
-        salt = secrets.token_hex(16)
-        password_hash = secrets.token_hex(32)
         await db.execute("INSERT INTO users(user_id,username) VALUES(?,?)", (user_id, normalized_name))
         await db.execute(
-            "INSERT INTO app_users(user_id,email,password_hash,salt,name,created_at) VALUES(?,?,?,?,?,?)",
-            (user_id, internal_email, password_hash, salt, normalized_name, now),
+            "INSERT INTO app_users(user_id,email,name,created_at) VALUES(?,?,?,?)",
+            (user_id, internal_email, normalized_name, now),
         )
         await db.execute(
             "INSERT INTO google_accounts(google_sub,user_id,email,name,created_at) VALUES(?,?,?,?,?)",

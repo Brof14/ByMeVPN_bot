@@ -466,71 +466,10 @@ class TestSubscriptionEntitlementHttpIntegration(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertNotIn("entitlement", response.json())
 
-    def test_new_email_login_returns_signed_entitlement_only_for_opted_in_device(self):
-        class Cursor:
-            async def fetchone(self):
-                return (7654321, "stored-hash", "stored-salt", "Test User")
-
-        class DB:
-            async def execute(self, *_args):
-                return Cursor()
-
-        with patch.object(api_router, "_ensure_auth_db", new=AsyncMock()), \
-                patch.object(api_router.database, "get_db", new=AsyncMock(return_value=DB())), \
-                patch.object(api_router, "hash_password", return_value="stored-hash"), \
-                patch.object(api_router, "create_simple_jwt", return_value="test-access-token"):
-            response = self.client.post(
-                "/api/v1/auth/login", json={"email": "test@example.invalid", "password": "test-password"},
-                headers={"X-HWID": self.hwid, "X-Entitlement-Version": "es256-v1"},
-            )
-        self.assertEqual(response.status_code, 200, response.text)
-        body = response.json()["subscription"]
-        self.assertIsNotNone(verify_entitlement(
-            body["entitlement"], self.public_key, expected_user_id=7654321,
-            expected_hwid=self.hwid,
-        ))
-
-    def test_new_email_login_succeeds_without_access_when_signer_is_unavailable(self):
-        class Cursor:
-            async def fetchone(self):
-                return (7654321, "stored-hash", "stored-salt", "Test User")
-
-        class DB:
-            async def execute(self, *_args):
-                return Cursor()
-
-        with patch.object(api_router, "_ensure_auth_db", new=AsyncMock()), \
-                patch.object(api_router.database, "get_db", new=AsyncMock(return_value=DB())), \
-                patch.object(api_router, "hash_password", return_value="stored-hash"), \
-                patch.object(api_router, "create_simple_jwt", return_value="test-access-token"), \
-                patch("entitlements.load_private_key", side_effect=EntitlementSigningError("not configured")):
-            response = self.client.post(
-                "/api/v1/auth/login", json={"email": "test@example.invalid", "password": "test-password"},
-                headers={"X-HWID": self.hwid, "X-Entitlement-Version": "es256-v1"},
-            )
-        self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json()["subscription"]["status"], "unknown")
-        self.assertNotIn("entitlement", response.json()["subscription"])
-
-    def test_legacy_email_login_has_no_entitlement_or_panel_lookup(self):
-        class Cursor:
-            async def fetchone(self):
-                return (7654321, "stored-hash", "stored-salt", "Test User")
-
-        class DB:
-            async def execute(self, *_args):
-                return Cursor()
-
-        with patch.object(api_router, "_ensure_auth_db", new=AsyncMock()), \
-                patch.object(api_router.database, "get_db", new=AsyncMock(return_value=DB())), \
-                patch.object(api_router, "hash_password", return_value="stored-hash"), \
-                patch.object(api_router, "create_simple_jwt", return_value="test-access-token"):
-            response = self.client.post(
-                "/api/v1/auth/login", json={"email": "test@example.invalid", "password": "test-password"},
-                headers={"X-HWID": self.hwid},
-            )
-        self.assertEqual(response.status_code, 200, response.text)
-        self.assertNotIn("entitlement", response.json()["subscription"])
+    def test_legacy_email_login_and_registration_routes_are_retired(self):
+        for path in ("/api/v1/auth/login", "/api/v1/auth/register"):
+            response = self.client.post(path, json={})
+            self.assertEqual(response.status_code, 410, response.text)
         self.devices_mock.assert_not_awaited()
 
     def test_new_telegram_login_defers_active_status_without_credentials_when_device_is_unregistered(self):

@@ -119,18 +119,37 @@ def _safe_auth_result(result: dict, response: Response) -> dict:
 
 
 @router.post("/auth/login")
-async def web_login(req: core.LoginRequest, request: Request, response: Response):
+async def web_login(
+    req: core.EmailCodeStartRequest, request: Request, response: Response,
+):
     response.headers["Cache-Control"] = "no-store"
     _assert_same_origin(request)
-    result = await core.login(req, request)
-    return _safe_auth_result(result, response)
+    return await core.request_email_login_code(req, request)
 
 
 @router.post("/auth/register")
-async def web_register(req: core.RegisterRequest, request: Request, response: Response):
-    response.headers["Cache-Control"] = "no-store"
+async def web_register(req: core.EmailCodeStartRequest, request: Request):
     _assert_same_origin(request)
-    result = await core.register(req, request)
+    return await core.request_email_login_code(req, request)
+
+
+@router.post("/auth/email/request-code")
+async def web_email_request_code(req: core.EmailCodeStartRequest, request: Request):
+    _assert_same_origin(request)
+    return await core.request_email_login_code(req, request)
+
+
+@router.post("/auth/email/resend-code")
+async def web_email_resend_code(req: core.EmailActionRequest, request: Request):
+    _assert_same_origin(request)
+    return await core.resend_email_verification_code(req, request)
+
+
+@router.post("/auth/email/verify-code")
+async def web_email_verify_code(req: core.EmailCodeRequest, request: Request, response: Response):
+    _assert_same_origin(request)
+    response.headers["Cache-Control"] = "no-store"
+    result = await core.verify_email_login_code(req, request)
     return _safe_auth_result(result, response)
 
 
@@ -231,27 +250,6 @@ async def web_logout(
     return {"status": "ok"}
 
 
-@router.post("/auth/password-reset/request")
-async def web_password_reset_request(req: core.EmailActionRequest, request: Request):
-    _assert_same_origin(request)
-    return await core.request_password_reset(req, request)
-
-
-@router.post("/auth/password-reset/confirm")
-async def web_password_reset_confirm(req: core.EmailResetConfirmRequest, request: Request):
-    _assert_same_origin(request)
-    return await core.confirm_password_reset(req, request)
-
-
-@router.post("/auth/email/verify")
-async def web_email_verify(
-    req: core.EmailTokenRequest, request: Request, response: Response,
-):
-    _assert_same_origin(request)
-    result = await core.complete_email_verification(req, request)
-    return _safe_auth_result(result, response)
-
-
 @router.get("/me")
 async def web_me(user_id: int = Depends(get_web_user_id)):
     return await core.get_me(user_id)
@@ -262,7 +260,6 @@ async def web_profile(user_id: int = Depends(get_web_user_id)):
     """Legacy cabinet profile fields, sourced only from real account records."""
     db = await core.database.get_db()
     email = ""
-    has_password = False
     for table in ("app_users", "google_accounts"):
         try:
             row = await (await db.execute(
@@ -272,7 +269,6 @@ async def web_profile(user_id: int = Depends(get_web_user_id)):
             row = None
         if row:
             email = str(row[0] or "")
-            has_password = table == "app_users"
             break
     telegram_user = await core.database.find_user_by_id(user_id)
     telegram = None
@@ -284,7 +280,7 @@ async def web_profile(user_id: int = Depends(get_web_user_id)):
             "username": str(telegram_user.get("username") or ""),
             "first_name": str(telegram_user.get("first_name") or telegram_user.get("full_name") or ""),
         }
-    return {"email": email, "telegram": telegram, "password": has_password}
+    return {"email": email, "telegram": telegram}
 
 
 @router.get("/bootstrap")

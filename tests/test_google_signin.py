@@ -345,9 +345,8 @@ class TestGoogleSignInHttp(unittest.IsolatedAsyncioTestCase):
             "INSERT INTO users(user_id,username) VALUES(?,?)", (credential_id, "credential user"),
         )
         await db.execute(
-            "INSERT INTO app_users(user_id,email,password_hash,salt,name,created_at) "
-            "VALUES(?,?,?,?,?,?)",
-            (credential_id, "same@example.test", "stored-hash", "stored-salt", "Existing", int(time.time())),
+            "INSERT INTO app_users(user_id,email,name,created_at) VALUES(?,?,?,?)",
+            (credential_id, "same@example.test", "Existing", int(time.time())),
         )
         await db.commit()
         nonce = (await self.client.post("/api/v1/auth/google/nonce", json={})).json()["nonce"]
