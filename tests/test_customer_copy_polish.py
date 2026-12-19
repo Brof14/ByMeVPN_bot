@@ -38,7 +38,7 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(any("⭐" in button.text for button in buttons(kb)))
         self.assertEqual(
             [button.text for button in buttons(kb) if (button.callback_data or "").startswith("tariff_")],
-            ["2", "5 устройств", "10"],
+            ["2 устройства", "5 устройств", "10 устройств"],
         )
 
     def test_device_chooser_has_no_checkmarks_and_stars_has_no_duplicate_star(self):

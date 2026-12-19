@@ -25,14 +25,10 @@ h3{font-size:14px}
 .shell{position:relative;z-index:1;width:min(100%,540px);margin:0 auto;padding:calc(26px + env(safe-area-inset-top)) 16px 30px}
 
 /* Garland: wire + real-time twinkling bulbs */
-
-
-
-
-
-
-
-
+.garland{position:relative}
+.garland .wire{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.garland .wire path{fill:none;stroke:#ad8950;stroke-width:1.55;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.xbulb{position:absolute;width:9px;height:12px;margin-left:-4.5px;border-radius:48% 48% 42% 42%;background:radial-gradient(circle at 34% 26%,#fff 0,#fff2c7 15%,var(--b) 54%,var(--c) 100%);box-shadow:0 0 6px var(--g);filter:drop-shadow(0 0 5px var(--g));animation:bulbPulse 2.4s ease-in-out infinite}
 .xbulb::before{content:"";position:absolute;left:50%;top:-4px;width:4px;height:5px;margin-left:-2px;border-radius:1.5px;background:#1c2c3b}
 .xbulb::after{content:"";position:absolute;left:50%;top:50%;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%;background:radial-gradient(circle,var(--g) 0,transparent 68%);opacity:calc(.2 + .8 * var(--lit,1));z-index:-1}
 .xbulb.warm{--a:#ffe6a8;--b:#ffc05c;--c:#e2861e;--g:rgba(255,190,90,.55)}
@@ -275,6 +271,10 @@ body{background:var(--bg)}
 
 /* Full New Year treatment: lively lights and a Santa fly-by every 12 seconds. */
 .shell{padding-top:calc(64px + env(safe-area-inset-top))}
+.snow-layer{position:fixed;inset:0;z-index:6;overflow:hidden;pointer-events:none}
+.snow-layer i{position:absolute;top:-14px;width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 0 6px rgba(255,255,255,.45);opacity:0;animation:snowfall linear infinite}
+@keyframes snowfall{0%{transform:translate3d(0,-10vh,0);opacity:0}12%{opacity:.9}100%{transform:translate3d(var(--drift,16px),108vh,0);opacity:.35}}
+@media(prefers-reduced-motion:reduce){.snow-layer{display:none}}
 .holiday-garland{position:absolute;top:2px;left:-8px;right:-8px;height:42px;z-index:7;pointer-events:none;filter:drop-shadow(0 3px 8px rgba(0,0,0,.4))}
 .holiday-wire{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .holiday-wire path{fill:none;stroke:#8b6a3b;stroke-width:2;stroke-linecap:round;vector-effect:non-scaling-stroke}
@@ -309,11 +309,25 @@ body{background:var(--bg)}
 .package,.period{border-color:rgba(223,177,96,.25);background:linear-gradient(120deg,rgba(39,77,59,.34),rgba(19,31,45,.92))}
 .package:hover,.period:hover{border-color:rgba(240,198,116,.58)}
 @media(max-width:350px){.santa-hat{left:10px;right:auto;top:-20px;width:27px;height:20px}.holiday-garland{left:-3px;right:-3px}.holiday-bulb{width:8px;height:11px}}
-@media(prefers-reduced-motion:reduce){.holiday-bulb,.garland-top .xbulb{animation:none}.santa-flight{animation:none;opacity:1;transform:translateX(10px)}}
+@media(prefers-reduced-motion:reduce){.holiday-bulb,.garland-top .xbulb{animation:none}.santa-flight{animation:none;opacity:1;transform:translateX(10px)}.snow-layer{display:none}}
 
 </style>
 </head>
 <body>
+<div class="snow-layer" aria-hidden="true">
+  <i style="left:4%;animation-duration:11s;animation-delay:-2s;--drift:22px"></i>
+  <i style="left:12%;animation-duration:15s;animation-delay:-7s;width:4px;height:4px;--drift:-14px"></i>
+  <i style="left:21%;animation-duration:13s;animation-delay:-1s;--drift:18px"></i>
+  <i style="left:30%;animation-duration:17s;animation-delay:-9s;width:5px;height:5px;--drift:-20px"></i>
+  <i style="left:39%;animation-duration:12s;animation-delay:-4s;--drift:12px"></i>
+  <i style="left:48%;animation-duration:16s;animation-delay:-11s;width:4px;height:4px;--drift:24px"></i>
+  <i style="left:57%;animation-duration:14s;animation-delay:-6s;--drift:-16px"></i>
+  <i style="left:66%;animation-duration:19s;animation-delay:-3s;width:5px;height:5px;--drift:20px"></i>
+  <i style="left:75%;animation-duration:12s;animation-delay:-8s;--drift:-12px"></i>
+  <i style="left:84%;animation-duration:18s;animation-delay:-5s;width:4px;height:4px;--drift:14px"></i>
+  <i style="left:92%;animation-duration:13s;animation-delay:-10s;--drift:-18px"></i>
+  <i style="left:97%;animation-duration:15s;animation-delay:-12s;width:5px;height:5px;--drift:-22px"></i>
+</div>
 <main id="app" class="shell">
 <div class="holiday-garland" aria-hidden="true">
   <svg class="holiday-wire" viewBox="0 0 540 40" preserveAspectRatio="none"><path d="M0 5 C45 35 82 4 128 18 S212 36 270 17 S365 1 410 18 S495 36 540 4"/></svg>
@@ -395,22 +409,6 @@ body{background:var(--bg)}
       </div>
     </div>
 
-  <section class="panel year-report" aria-label="Итоги ByMeVPN за 2026 год">
-    <div class="year-report-head"><h2>Итоги 2026 года</h2><span>2026 → 2027</span></div>
-    <p>Разделили две функции: обычный VPN — безлимитный, белые списки — отдельный профиль со своим лимитом. Добавили статистику расхода и продление пакета без смены профиля.</p>
-  </section>
-
-  <section class="panel share" id="share-panel" aria-labelledby="share-title">
-    <div>
-      <h2 id="share-title">Поделиться с близкими</h2>
-      <p>Отправьте приглашение: близкий откроет страницу с инструкцией для своего устройства. Адрес вашей подписки в ссылке не раскрывается.</p>
-    </div>
-    <div class="share-actions">
-      <button class="primary" id="share-subscription" type="button">Поделиться</button>
-      <button class="secondary" id="copy-subscription" type="button">Скопировать страницу</button>
-    </div>
-  </section>
-
   <div id="apps">
     <section class="section panel apps">
       <div class="section-head"><h2>Подключение</h2><span class="quiet small" id="detected-platform">Выберите устройство</span></div>
@@ -446,7 +444,7 @@ body{background:var(--bg)}
           <h2 id="qr-title">Другое устройство</h2>
           <details class="qr-help">
             <summary>Как подключить второй телефон?</summary>
-            <p>Откройте Happ на втором телефоне и отсканируйте QR-код. Или скопируйте ссылку и вставьте её в Happ.</p>
+            <p>Откройте приложение для VPN на втором телефоне и отсканируйте QR-код. Или скопируйте ссылку и вставьте её в приложение.</p>
           </details>
           <div class="qr-actions">
             <button class="secondary" id="copy-qr" type="button">Скопировать</button>
@@ -457,6 +455,22 @@ body{background:var(--bg)}
       <p class="support-line">Не получается подключиться?<a href="https://t.me/ByMeVPNSupportBot?start=help_connection" target="_blank" rel="noopener noreferrer">Поможем в Telegram</a></p>
     </section>
   </div>
+
+  <section class="panel share" id="share-panel" aria-labelledby="share-title">
+    <div>
+      <h2 id="share-title">Поделиться с близкими</h2>
+      <p>Отправьте близкому ссылку: он откроет страницу с инструкцией для своего устройства. Адрес вашей подписки в ссылке скрыт.</p>
+    </div>
+    <div class="share-actions">
+      <button class="primary" id="share-subscription" type="button">Поделиться</button>
+      <button class="secondary" id="copy-subscription" type="button">Скопировать ссылку</button>
+    </div>
+  </section>
+
+  <section class="panel year-report" aria-label="Итоги ByMeVPN за 2026 год">
+    <div class="year-report-head"><h2>Итоги 2026 года</h2><span>2026 → 2027</span></div>
+    <p>В этом году появились белые списки, статистика расхода и продление пакета без смены профиля. Спасибо, что были с нами. В 2027 году будет ещё быстрее и стабильнее.</p>
+  </section>
 </section>
 
 <section class="page" id="page-traffic" aria-labelledby="traffic-title">
@@ -609,7 +623,7 @@ function openPlanModal(plan){
   if(!plan)return;
   const devicesLabel=plan.devices+" "+plural(plan.devices,"устройство","устройства","устройств");
   const summary=devicesLabel+" · "+plan.days+" "+plural(plan.days,"день","дня","дней")+" · "+plan.price+" ₽";
-  if(!plan.url){openPayModal("Обычный VPN · "+plan.label,summary,[],"Оплата доступна при открытии страницы из подписки.");return}
+  if(!plan.url){openPayModal("Обычный VPN · "+plan.label,summary,[],"Оформление доступно владельцу подписки в Telegram.",!familyMode);return}
   openPayModal("Обычный VPN · "+plan.label,summary,regularOptions(plan));
 }
 function openWhitelistModal(pkg){
@@ -618,7 +632,7 @@ function openWhitelistModal(pkg){
   const title="Белые списки · "+Number(pkg.gb)+" ГБ";
   const summary=Number(pkg.price)+" ₽ · +"+Number(pkg.gb)+" ГБ к текущему лимиту";
   if(!options.length){
-    openPayModal(title,summary,[],"Оформление доступно при активной подписке ByMeVPN. Сначала выберите обычный тариф.",true);
+    openPayModal(title,summary,[],"Оформление доступно при активной подписке ByMeVPN. Сначала выберите обычный тариф.",!familyMode);
     return;
   }
   openPayModal(title,summary,options);
@@ -626,10 +640,16 @@ function openWhitelistModal(pkg){
 
 /* ---------- Subscription card ---------- */
 function renewPlan(){const dev=(deviceLimit===5||deviceLimit===10)?deviceLimit:2;return tariffs.find(t=>t.devices===dev&&t.months===1)||null}
+function setConnectVisible(visible){
+  const apps=$("apps"),share=$("share-panel");
+  if(apps)apps.classList.toggle("hidden",!visible);
+  if(share)share.classList.toggle("hidden",!visible);
+}
 function renderExpiry(){
   const pill=$("status-pill"),label=$("status-label"),remaining=$("expiry-remaining"),date=$("expiry-date"),head=$("status-headline"),btn=$("connect-primary"),opt=$("renew-options");
   pill.classList.remove("expired","soon");
-  btn.onclick=null;
+  btn.onclick=null;btn.classList.remove("hidden");
+  setConnectVisible(true);
   if(!expiresAt){
     label.textContent="Доступ по ссылке";head.textContent="Подписка ByMeVPN";remaining.textContent="—";date.textContent="Срок не указан";$("remaining-caption").textContent="СТАТУС ДОСТУПА";
     btn.href="#apps";btn.textContent="Подключить VPN";if(opt)opt.hidden=true;
@@ -649,7 +669,13 @@ function renderExpiry(){
   };
   if(delta<=0){
     label.textContent="Завершена";pill.classList.add("expired");head.textContent="Подписка закончилась";remaining.textContent="Истекла";date.textContent=fmtDate(expiresAt);$("remaining-caption").textContent="ПОДПИСКА ЗАВЕРШЕНА";
+    setConnectVisible(false);
     bindRenew();
+    if(familyMode){
+      btn.classList.add("hidden");if(opt)opt.hidden=true;
+      const note=$("family-note");
+      if(note){note.hidden=false;note.textContent="Подписка закончилась. Попросите пригласившего продлить её."}
+    }
     return;
   }
   const days=Math.ceil(delta/86400);

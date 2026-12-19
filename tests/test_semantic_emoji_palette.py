@@ -84,7 +84,7 @@ class SemanticPremiumEmojiTests(unittest.TestCase):
                 self.assertEqual(icons, [ICON_IDS["plans"]] * 4)
                 self.assertEqual(
                     [marked[f"tariff_{m}_{devices}"].style for m in (1, 3, 6, 12)],
-                    ["primary", "primary", "primary", "primary"],
+                    [None, None, None, None],
                 )
                 self.assertIn("₽", marked[f"tariff_3_{devices}"].text)
                 self.assertNotIn("🎁", marked[f"tariff_3_{devices}"].text)
@@ -111,7 +111,7 @@ class SemanticPremiumEmojiTests(unittest.TestCase):
 
     def test_secondary_action_keeps_neutral_style(self):
         button = themed_button(text="Тарифы", callback_data="buy_vpn", style=None)
-        self.assertEqual(button.style, "primary")
+        self.assertIsNone(button.style)
 
     def test_delivery_and_platform_guide_prioritize_connection(self):
         with (patch("app_links.APP_CONNECT_PAGE_URL", "https://example.test"),

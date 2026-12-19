@@ -234,7 +234,8 @@ class PaidTrialReservationRecoveryTests(unittest.IsolatedAsyncioTestCase):
         create_link.assert_not_awaited()
         text = send.await_args.args[2]
         self.assertIn("7 дней за 10 ₽", text)
-        self.assertNotIn("автопродление", text.lower())
+        self.assertIn("119 ₽", text)
+        self.assertIn("автопродление", text.lower())
         self.assertEqual([button.text for button in _buttons(send.await_args.args[3])], [
             "ЮKassa · 10 ₽", "Telegram Stars · 10 ⭐", "CryptoBot · 10 ₽", "← Назад",
         ])
