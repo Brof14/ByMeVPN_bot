@@ -334,7 +334,7 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertIn("Happ", page)
         self.assertIn("Удалить устройство", page)
         self.assertNotIn("Добавьте подписку", page)
-        self.assertNotIn("t.me/ByMeVPNbot", page)
+        self.assertIn("https://t.me/ByMeVPNbot", page)
         self.assertNotIn("Управлять устройствами", page)
         self.assertIn("navigator.share", page)
         self.assertIn('id="copy-subscription"', page)
@@ -352,9 +352,9 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertIn(".client-card:only-child{grid-column:1/-1;justify-self:stretch;width:100%;max-width:none}", page)
         self.assertLess(page.index('id="download-action"'), page.index('id="connect-action"'))
 
-    def test_connection_page_lists_all_tariffs_and_white_list_packages(self):
+    def test_connection_page_keeps_existing_renewal_prices_without_a_tariff_tab(self):
         page = render_connection_choice_page("https://sub.example/abc", user_id=123, device_limit=2)
-        encoded = re.search(r'const tariffs=JSON\.parse\(("(?:\\.|[^"\\])*")\)', page)
+        encoded = re.search(r'const tariffs=JSON\\.parse\\(("(?:\\\\.|[^"\\\\])*")\\)', page)
         self.assertIsNotNone(encoded)
         tariffs = json.loads(json.loads(encoded.group(1)))
         self.assertEqual(len(tariffs), 12)
@@ -366,16 +366,15 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertEqual(prices[(10, 1)], 249)
         self.assertEqual(prices[(10, 12)], 2299)
         self.assertTrue(all(t["url"].startswith("/connect/checkout?ticket=") for t in tariffs))
-        encoded = re.search(r'const whitelist=JSON\.parse\(("(?:\\.|[^"\\])*")\)', page)
-        packages = json.loads(json.loads(encoded.group(1)))
-        self.assertEqual([(p["gb"], p["price"]) for p in packages], [(10, 39), (20, 69), (50, 139), (100, 249)])
         self.assertTrue(all(str(t["price"]).endswith("9") for t in tariffs))
-        self.assertTrue(all(p["urls"] == [] for p in packages))
-        encoded = re.search(r'const devices=JSON\.parse\(("(?:\\.|[^"\\])*")\)', page)
+        self.assertNotIn('id="tariff-tiers"', page)
+        self.assertNotIn('id="tariff-periods"', page)
+        self.assertNotIn('data-tab="traffic"', page)
+        encoded = re.search(r'const devices=JSON\\.parse\\(("(?:\\\\.|[^"\\\\])*")\\)', page)
         devices = json.loads(json.loads(encoded.group(1)))
         self.assertEqual(devices, [])
 
-    def test_connection_page_renders_separate_white_list_usage_and_renewal(self):
+    def test_connection_page_does_not_render_the_separate_whitelist_section(self):
         page = render_connection_choice_page(
             "https://sub.example/abc",
             user_id=123,
@@ -389,15 +388,11 @@ class TestAppOpenPage(unittest.TestCase):
                 "enabled": True,
             }],
         )
-        encoded = re.search(r'const whitelistUsage=JSON\.parse\(("(?:\\.|[^"\\])*")\)', page)
-        self.assertIsNotNone(encoded)
-        usage = json.loads(json.loads(encoded.group(1)))
-        self.assertEqual(usage[0]["gb"], 20)
-        self.assertEqual(usage[0]["renew_gb"], 10)
-        self.assertEqual(usage[0]["remaining_gb"], 12.5)
-        self.assertIn("whitelist-usage", page)
-        self.assertIn("Продлить текущий пакет", page)
-        self.assertIn("обычный VPN остаётся безлимитным", page)
+        self.assertNotIn("Белые списки", page)
+        self.assertNotIn("whitelist-usage", page)
+        self.assertNotIn("Продлить текущий пакет", page)
+        self.assertNotIn("const whitelist=JSON.parse", page)
+        self.assertNotIn("const whitelistUsage=JSON.parse", page)
 
     def test_connection_page_device_rows_carry_client_and_delete_ticket(self):
         page = render_connection_choice_page(
