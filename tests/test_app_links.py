@@ -282,7 +282,10 @@ class TestAppOpenPage(unittest.TestCase):
             urlsplit(app["download"]).hostname == "apps.apple.com"
             for app in apps["ios"] if app["name"] != "v2RayTun"
         ))
-        self.assertIn("v2raytun.com", {app["download"] for app in apps["ios"] if app["name"] == "v2RayTun"})
+        self.assertTrue(all(
+            urlsplit(app["download"]).hostname == "v2raytun.com"
+            for app in apps["ios"] if app["name"] == "v2RayTun"
+        ))
         self.assertIn("id6450534064", {app["download"] for app in apps["ios"] if app["name"] == "Streisand"})
         ios = {a["name"]: a for a in apps["ios"]}
         self.assertIn("v2box://install-sub?url=", ios["V2Box"]["deep"])
