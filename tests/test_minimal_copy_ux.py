@@ -91,11 +91,11 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
     def test_renewal_intro_is_one_instruction(self):
         intro = _tariff_intro(10, renewal=True)
         self.assertIn("<b>Выберите срок подписки</b>", intro)
-        self.assertIn("Дольше срок — ниже цена за месяц.", intro)
-        self.assertIn("До 10 устройств · безлимитный трафик.", intro)
-        self.assertIn("Белые списки доступны отдельно, со своим лимитом.", intro)
-        self.assertIn("Обычный VPN остаётся безлимитным.", intro)
-        self.assertNotIn("<blockquote>", intro)
+        self.assertIn("Чем дольше срок, тем ниже цена за месяц.", intro)
+        self.assertIn("📱 До 10 устройств", intro)
+        self.assertIn("📦 Белые списки — отдельный профиль со своим лимитом ГБ", intro)
+        self.assertIn("⚡ Обычный VPN — безлимитный трафик", intro)
+        self.assertIn("<blockquote>", intro)
         self.assertNotIn("Остаток переносится", intro)
         self.assertIn(">оферту</a>", intro)
         self.assertIn(">политику конфиденциальности</a>", intro)
@@ -112,23 +112,26 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn(f"<b>К оплате: {formatted} ₽</b>", message)
                 self.assertNotIn("комиссия", message.lower())
                 self.assertNotIn("К оплате через", message)
-                self.assertIn("ЮKassa: ", message)
-                self.assertIn("затем ", message)
-                self.assertIn("Автопродление можно отключить в разделе «Подписка»", message)
+                self.assertIn("ЮKassa: подписка будет продлеваться автоматически", message)
+                self.assertIn("раз в", message)
+                self.assertIn("Отключить автопродление можно в любой момент в разделе «Подписка»", message)
+                self.assertNotIn("каждые", message)
+                self.assertNotIn("Telegram Stars и CryptoBot", message)
 
     def test_payment_provider_screen_shows_compact_order_and_exact_fees(self):
         message = _payment_method_text({
             "months": 3, "devices": 5, "price_rub": 419, "days": 90,
         })
-        self.assertIn("90 дней · безлимитный трафик", message)
+        self.assertNotIn("90 дней", message)
         self.assertIn("до 5 устройств", message)
-        self.assertIn("безлимитный трафик", message)
+        self.assertIn("⚡ Безлимитный трафик", message)
         self.assertIn("<b>К оплате: 419 ₽</b>", message)
         self.assertNotIn("комиссия", message.lower())
         self.assertIn("<blockquote>", message)
         self.assertIn("<b>3 месяца · до 5 устройств</b>", message)
-        self.assertIn("ЮKassa: 419 ₽ сейчас, затем 419 ₽ каждые 90 дней", message)
-        self.assertIn("Автопродление можно отключить в разделе «Подписка»", message)
+        self.assertIn("ЮKassa: подписка будет продлеваться автоматически — 419 ₽ раз в 3 месяца", message)
+        self.assertIn("Отключить автопродление можно в любой момент в разделе «Подписка»", message)
+        self.assertNotIn("Telegram Stars и CryptoBot", message)
 
     def test_promo_discount_does_not_change_future_billing_disclosure(self):
         message = _checkout_confirmation_text({
@@ -137,7 +140,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         })
         self.assertIn("<b>К оплате: 230 ₽</b>", message)
         self.assertIn("Промокод: −99 ₽", message)
-        self.assertIn("затем 329 ₽ каждые 90 дней", message)
+        self.assertIn("329 ₽ раз в 3 месяца", message)
 
     def test_provider_link_cache_key_changes_with_order(self):
         from handlers.buy import _provider_link_cache_key
@@ -201,7 +204,8 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIs(send.await_args.args[1], callback)
         self.assertEqual(send.await_args.kwargs["photo"], PAYMENT)
         self.assertIn("<b>1 месяц · до 2 устройств</b>", send.await_args.args[2])
-        self.assertIn("30 дней · безлимитный трафик", send.await_args.args[2])
+        self.assertIn("⚡ Безлимитный трафик", send.await_args.args[2])
+        self.assertNotIn("30 дней", send.await_args.args[2])
         self.assertNotIn("ограничений по объёму", send.await_args.args[2])
         self.assertIn("К оплате: 119 ₽", send.await_args.args[2])
         provider_buttons = [button for row in send.await_args.args[3].inline_keyboard for button in row]

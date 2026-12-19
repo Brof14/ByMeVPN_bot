@@ -207,7 +207,6 @@ h3{font-size:14px}
 
 
 
-50%{opacity:1}}
 
 
 .client-card:only-child{grid-column:1/-1}
@@ -242,7 +241,7 @@ body{background:var(--bg)}
 .platform{flex:1 1 0}
 .platform svg{width:20px;height:20px}
 .client-ico{background:transparent}
-.client-card:only-child{grid-column:1/-1;justify-self:center;width:min(100%,260px)}
+.client-card:only-child{grid-column:1/-1;justify-self:stretch;width:100%;max-width:none}
 .client-card{min-width:0}
 .client-card:only-child .client-meta{min-width:0}
 .year-report{margin-top:14px;padding:13px 15px}
@@ -273,16 +272,90 @@ body{background:var(--bg)}
 .page.active .apps{animation-delay:.12s}
 .sheet{animation:sheetIn .24s cubic-bezier(.22,1,.36,1)}
 @media(prefers-reduced-motion:reduce){.page.active,.sheet,.hero,.year-report,.share,.apps{animation:none!important}*,*::before,*::after{transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* Full New Year treatment: lively lights and a Santa fly-by every 12 seconds. */
+.shell{padding-top:calc(64px + env(safe-area-inset-top))}
+.holiday-garland{position:absolute;top:2px;left:-8px;right:-8px;height:42px;z-index:7;pointer-events:none;filter:drop-shadow(0 3px 8px rgba(0,0,0,.4))}
+.holiday-wire{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.holiday-wire path{fill:none;stroke:#8b6a3b;stroke-width:2;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.holiday-bulb{--glow:rgba(255,210,120,.7);position:absolute;width:10px;height:13px;margin-left:-5px;border-radius:48% 48% 44% 44%;background:radial-gradient(circle at 34% 26%,#fff 0,#fff2c7 15%,var(--bulb) 54%,var(--shade) 100%);box-shadow:0 0 7px var(--glow),0 0 16px var(--glow);animation:holidayTwinkle 2.7s ease-in-out infinite}
+.holiday-bulb:before{content:"";position:absolute;left:50%;top:-4px;width:4px;height:5px;margin-left:-2px;border-radius:2px;background:#d1b77f}
+.holiday-bulb.warm{--bulb:#ffd06a;--shade:#b86c1e;--glow:rgba(255,194,88,.78)}
+.holiday-bulb.red{--bulb:#ff7777;--shade:#a51f32;--glow:rgba(255,87,104,.68)}
+.holiday-bulb.mint{--bulb:#66efb4;--shade:#16835d;--glow:rgba(74,240,172,.68)}
+.holiday-bulb.blue{--bulb:#71caff;--shade:#176ca8;--glow:rgba(91,188,255,.7)}
+.holiday-bulb:nth-of-type(3n){animation-delay:-.8s}
+.holiday-bulb:nth-of-type(3n + 1){animation-delay:-1.7s}
+@keyframes holidayTwinkle{0%,100%{filter:brightness(.76);transform:scale(.92)}50%{filter:brightness(1.3);transform:scale(1.12)}}
+.santa-flight{position:absolute;z-index:8;top:10px;left:0;width:148px;height:58px;opacity:0;pointer-events:none;filter:drop-shadow(0 4px 5px rgba(0,0,0,.45));animation:santaFlight 12s linear infinite;will-change:transform,opacity}
+.santa-flight svg{display:block;width:100%;height:100%;overflow:visible}
+@keyframes santaFlight{
+  0%,5%{opacity:0;transform:translateX(-165px) translateY(7px) rotate(-2deg)}
+  7%{opacity:1}
+  21%{opacity:1;transform:translateX(calc(100vw + 170px)) translateY(-2px) rotate(1deg)}
+  23%,100%{opacity:0;transform:translateX(calc(100vw + 170px)) translateY(4px) rotate(2deg)}
+}
+.hero{padding-top:38px!important;background:radial-gradient(90% 80% at 0% 0%,rgba(38,161,99,.23),transparent 70%),radial-gradient(90% 85% at 100% 0%,rgba(222,161,72,.19),transparent 70%),linear-gradient(145deg,#102b27,#142332 62%,#2a1b25)!important;border-color:rgba(234,190,106,.48)!important;box-shadow:0 12px 30px rgba(0,0,0,.28),0 0 0 1px rgba(71,181,125,.12),inset 0 1px 0 rgba(255,255,255,.07)!important}
+.garland-top{position:absolute;top:0;left:18px;right:18px;height:26px;z-index:3;pointer-events:none}
+.garland-top .wire path{stroke:#ad8950;stroke-width:1.55}
+.garland-top .xbulb{width:9px;height:12px;margin-left:-4.5px;border-radius:48% 48% 42% 42%;filter:drop-shadow(0 0 5px var(--g));animation:bulbPulse 2.4s ease-in-out infinite}
+.garland-top .xbulb::before{top:-3px;width:3px;height:4px;margin-left:-1.5px;background:#b89a67}
+.garland-top .xbulb::after{width:24px;height:24px;margin:-12px 0 0 -12px;opacity:.62}
+.garland-top .xbulb:nth-of-type(3n){animation-delay:-.9s}
+.garland-top .xbulb:nth-of-type(3n + 1){animation-delay:-1.6s}
+@keyframes bulbPulse{0%,100%{opacity:.78;filter:brightness(.82)}50%{opacity:1;filter:brightness(1.28)}}
+.santa-hat{left:12px;right:auto;top:-22px;width:30px;height:22px;transform:rotate(-15deg);transform-origin:20% 85%}
+.year-report{border-color:rgba(223,177,96,.28);background:linear-gradient(120deg,rgba(37,94,64,.28),rgba(25,39,55,.94))}
+.package,.period{border-color:rgba(223,177,96,.25);background:linear-gradient(120deg,rgba(39,77,59,.34),rgba(19,31,45,.92))}
+.package:hover,.period:hover{border-color:rgba(240,198,116,.58)}
+@media(max-width:350px){.santa-hat{left:10px;right:auto;top:-20px;width:27px;height:20px}.holiday-garland{left:-3px;right:-3px}.holiday-bulb{width:8px;height:11px}}
+@media(prefers-reduced-motion:reduce){.holiday-bulb,.garland-top .xbulb{animation:none}.santa-flight{animation:none;opacity:1;transform:translateX(10px)}}
+
 </style>
 </head>
 <body>
 <main id="app" class="shell">
+<div class="holiday-garland" aria-hidden="true">
+  <svg class="holiday-wire" viewBox="0 0 540 40" preserveAspectRatio="none"><path d="M0 5 C45 35 82 4 128 18 S212 36 270 17 S365 1 410 18 S495 36 540 4"/></svg>
+  <i class="holiday-bulb warm" style="left:4%;top:7px"></i><i class="holiday-bulb red" style="left:13%;top:16px"></i>
+  <i class="holiday-bulb mint" style="left:23%;top:20px"></i><i class="holiday-bulb blue" style="left:33%;top:21px"></i>
+  <i class="holiday-bulb warm" style="left:43%;top:24px"></i><i class="holiday-bulb red" style="left:53%;top:22px"></i>
+  <i class="holiday-bulb mint" style="left:63%;top:18px"></i><i class="holiday-bulb blue" style="left:73%;top:13px"></i>
+  <i class="holiday-bulb warm" style="left:83%;top:16px"></i><i class="holiday-bulb red" style="left:93%;top:7px"></i>
+</div>
+<div class="santa-flight" aria-hidden="true">
+  <svg viewBox="0 0 148 58" role="presentation">
+    <path d="M9 35 C34 28 54 28 78 34" fill="none" stroke="#d8b36b" stroke-width="1.5" stroke-dasharray="2 3"/>
+    <path d="M67 39 C78 41 96 39 111 36 L122 39 L116 46 C102 49 85 48 73 45 Z" fill="#b92836" stroke="#f4c66d" stroke-width="1.5"/>
+    <path d="M76 45 C91 50 111 50 123 44 M84 49 L82 52 M115 48 L119 52" fill="none" stroke="#f1d48a" stroke-width="2" stroke-linecap="round"/>
+    <path d="M111 34 C119 27 130 27 137 32 L143 35 L137 39 L120 39 Z" fill="#9a6447"/>
+    <path d="M125 29 L128 22 L132 29 M135 30 L141 24 L141 33" fill="none" stroke="#9a6447" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="137" cy="33" r="1.2" fill="#17212b"/><path d="M68 35 C75 29 81 25 90 24" fill="none" stroke="#f0c86c" stroke-width="1.2"/>
+    <path d="M32 43 C36 34 45 30 55 31 C64 32 71 39 71 48 L39 48 Z" fill="#b92836" stroke="#7d1825" stroke-width="1"/>
+    <path d="M37 45 C47 48 60 48 69 44 L72 49 C61 54 45 54 35 49 Z" fill="#f3f5f4"/>
+    <circle cx="52" cy="23" r="11" fill="#f0c49f"/><path d="M42 25 C44 34 48 38 53 39 C61 37 64 32 64 25 C60 30 56 31 52 31 C48 30 45 28 42 25 Z" fill="#f4f4ee"/>
+    <path d="M41 20 C43 10 55 6 63 13 L68 20 C61 18 55 17 49 19 L43 23 Z" fill="#c52d3a"/>
+    <path d="M43 19 C50 16 60 16 66 19 L65 23 C58 20 50 21 43 24 Z" fill="#f5f4ef"/>
+    <circle cx="67" cy="18" r="4" fill="#f5f4ef"/><circle cx="56" cy="25" r="1.1" fill="#26313b"/>
+    <path d="M55 29 Q59 31 62 28" fill="none" stroke="#a9574d" stroke-width="1.1" stroke-linecap="round"/>
+    <path d="M37 48 L76 48" stroke="#f4d184" stroke-width="1.6" stroke-linecap="round"/><path d="M77 36 L82 33 L87 36" fill="none" stroke="#f4d184" stroke-width="1.2"/>
+    <rect x="17" y="34" width="11" height="10" rx="2" fill="#2f9a68" stroke="#f2d18a" stroke-width="1"/><path d="M22.5 34 V44 M17 39 H28" stroke="#f8e4ae" stroke-width="1.2"/>
+  </svg>
+</div>
 <header>
   <div class="brand">
     <img src="/app/assets/bymevpn-logo.png?v=20261217" alt="ByMeVPN" width="38" height="38" fetchpriority="high">
     <div class="brand-name">
       ByMe<span>VPN</span>
-      
+      <svg class="santa-hat" viewBox="0 0 64 48" aria-hidden="true">
+        <defs><linearGradient id="hatRed" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff6666"/><stop offset="1" stop-color="#bd1e2c"/></linearGradient><linearGradient id="hatFur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d7e9f7"/></linearGradient></defs>
+        <path d="M9 34 C13 17 27 6 45 6 C52 6 58 9 57 14 C53 12 49 13 46 17 C39 26 34 32 30 38 L10 38 Z" fill="url(#hatRed)"/>
+        <path d="M45 6 C52 6 58 9 57 14" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M19 30 C25 22 33 14 42 11" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="1.5" stroke-linecap="round"/>
+        <circle cx="57" cy="15" r="6.2" fill="url(#hatFur)"/>
+        <path d="M6 33 C17 29 43 29 57 33 C61 34 61 41 56 42 C41 45 20 45 9 42 C4 41 3 35 6 33 Z" fill="url(#hatFur)"/>
+        <path d="M11 36 C22 34 44 34 55 36 M14 40 C26 42 42 42 52 40" fill="none" stroke="#c7dcec" stroke-width="1" stroke-linecap="round" opacity=".7"/>
+      </svg>
     </div>
   </div>
 </header>
@@ -292,7 +365,16 @@ body{background:var(--bg)}
 <section class="page active" id="page-subscription" aria-labelledby="subscription-title">
   <div class="hero-wrap">
     <div class="hero">
-      
+      <div class="garland garland-drape garland-top" aria-hidden="true">
+        <svg class="wire" viewBox="0 0 100 24" preserveAspectRatio="none"><path d="M0 2 Q12 22 25 7 Q37 22 50 7 Q62 22 75 7 Q87 22 100 2"/></svg>
+        <i class="xbulb warm" style="left:7%;top:3px"></i>
+        <i class="xbulb red" style="left:21%;top:10px"></i>
+        <i class="xbulb mint" style="left:35%;top:12px"></i>
+        <i class="xbulb blue" style="left:50%;top:11px"></i>
+        <i class="xbulb warm" style="left:65%;top:12px"></i>
+        <i class="xbulb red" style="left:79%;top:10px"></i>
+        <i class="xbulb mint" style="left:93%;top:3px"></i>
+      </div>
       <div class="hero-top">
         <div class="hero-headline" id="status-headline">Подписка ByMeVPN</div>
         <span class="pill" id="status-pill"><i class="dot"></i><span id="status-label">Проверяем</span></span>
@@ -443,7 +525,7 @@ const platformShort={ios:"iOS",android:"Android",windows:"Windows",macos:"macOS"
 const platformIcons={ios:"apple",android:"android",windows:"windows",macos:"monitor",linux:"terminal"};
 const osSvg={
   apple:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.6 12.7c0-2.1 1.7-3.1 1.8-3.2-1-1.4-2.5-1.6-3-1.7-1.3-.1-2.5.8-3.2.8-.7 0-1.7-.8-2.8-.7-1.4 0-2.8.8-3.5 2.1-1.5 2.6-.4 6.5 1.1 8.6.7 1 1.5 2.2 2.6 2.2 1 0 1.4-.7 2.7-.7s1.6.7 2.7.7c1.1 0 1.9-1 2.6-2.1.8-1.2 1.1-2.4 1.2-2.4-.1-.1-2.2-.9-2.2-3.6zM12.6 6.2c.8-.1 1.6-.5 2.1-1.1.6-.7 1-1.7.9-2.6-.9 0-1.9.6-2.5 1.3-.5.6-1 1.6-.9 2.6.1 0 .3-.2.4-.2z"/></svg>',
-  android:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 9.5h9a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-1v2a1 1 0 0 1-2 0v-2h-4v2a1 1 0 0 1-2 0v-2h-1a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m8 7 1.5-2M16 7l-1.5-2M8 12v2M16 12v2M5.5 12v4M18.5 12v4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  android:'<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><path d="M7.1 7.7 5.7 5.3a.8.8 0 0 1 1.4-.8l1.5 2.6a7.5 7.5 0 0 1 6.8 0l1.5-2.6a.8.8 0 1 1 1.4.8l-1.4 2.4a7 7 0 0 1 2.2 5.1v.4H4.9v-.4a7 7 0 0 1 2.2-5.1Z"/><rect x="5" y="13.8" width="14" height="5.1" rx="1.5"/><rect x="2.4" y="13.4" width="2.3" height="5.6" rx="1.15"/><rect x="19.3" y="13.4" width="2.3" height="5.6" rx="1.15"/><rect x="7.5" y="18" width="2.8" height="4.3" rx="1.3"/><rect x="13.7" y="18" width="2.8" height="4.3" rx="1.3"/></g><g fill="#0b1118"><circle cx="9" cy="10" r=".8"/><circle cx="15" cy="10" r=".8"/></g></svg>',
   windows:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 6.2 11 5.3v6H4zM12 5.1l8-1.1v7.3h-8zM4 12.6h7v6.1l-7-.9zM12 12.6h8v7.3l-8-1.1z"/></svg>',
   monitor:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="11.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9 20h6M12 16v4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
   terminal:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m8 9.5 3 2.5-3 2.5M13 15h3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',

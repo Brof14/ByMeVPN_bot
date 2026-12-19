@@ -196,10 +196,11 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         ):
             await cb_whitelist_view(callback, object())
         text = send.await_args.args[2]
-        self.assertIn("10 ГБ", text)
-        self.assertIn("39 ₽", text)
-        self.assertIn("100 ГБ", text)
-        self.assertIn("249 ₽", text)
+        self.assertIn("Собственный лимит ГБ", text)
+        self.assertNotIn("10 ГБ", text)
+        self.assertNotIn("39 ₽", text)
+        self.assertNotIn("100 ГБ", text)
+        self.assertNotIn("249 ₽", text)
         self.assertIn("Покупка доступна при активной подписке ByMeVPN.", text)
         self.assertIn("whitelist_buy:100", _button_callbacks(send.await_args.args[3]))
 
@@ -247,9 +248,9 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertTrue(all(button.url.startswith("https://connect.example/whitelist/checkout?ticket=") for button in buttons[:3]))
         self.assertTrue(all(button.callback_data is None for button in buttons[:3]))
-        self.assertIsNone(buttons[0].icon_custom_emoji_id)
+        self.assertTrue(buttons[0].icon_custom_emoji_id)
         self.assertTrue(buttons[1].icon_custom_emoji_id)
-        self.assertIsNone(buttons[2].icon_custom_emoji_id)
+        self.assertTrue(buttons[2].icon_custom_emoji_id)
 
     async def test_yookassa_whitelist_checkout_exposes_only_payment_and_back(self):
         from handlers.buy import cb_whitelist_pay

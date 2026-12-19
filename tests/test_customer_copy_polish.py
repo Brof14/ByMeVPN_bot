@@ -73,9 +73,10 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
         keyboard = send.await_args.args[3]
         self.assertIn("<b>3 месяца · до 10 устройств</b>", text)
         self.assertIn("<blockquote>", text)
-        self.assertIn("90 дней · безлимитный трафик", text)
-        self.assertIn("90 дней · безлимитный трафик", text)
-        self.assertIn("ЮKassa: 357 ₽ сейчас, затем 699 ₽ каждые 90 дней", text)
+        self.assertIn("⚡ Безлимитный трафик", text)
+        self.assertNotIn("90 дней · безлимитный трафик", text)
+        self.assertIn("ЮKassa: подписка будет продлеваться автоматически — 699 ₽ раз в 3 месяца", text)
+        self.assertNotIn("Telegram Stars и CryptoBot:", text)
         urls = {button.text: button.url for button in buttons(keyboard)}
         self.assertEqual(urls["ЮKassa · 357 ₽"], "https://pay.example/yk")
         self.assertEqual(urls["CryptoBot · 357 ₽"], "https://pay.example/crypto")
@@ -87,6 +88,8 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
     def test_subscription_screen_has_no_payment_history_button(self):
         kb = key_detail_kb(42, is_active=True)
         self.assertNotIn("payment_history", callbacks(kb))
+        self.assertNotIn("whitelist_shop", callbacks(kb))
+        self.assertFalse(any("Белые списки" in button.text for button in buttons(kb)))
         self.assertFalse(any("История оплат" in button.text for button in buttons(kb)))
 
     def test_free_days_uses_present_icon_instead_of_calendar(self):
@@ -130,15 +133,20 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
             await cb_about(callback, object())
         text = send.await_args.args[2]
         self.assertIn("VPN для телефона и компьютера", text)
-        self.assertIn("Обычный VPN — безлимитный", text)
-        self.assertIn("Белые списки доступны отдельно", text)
+        self.assertIn("Обычный VPN — безлимитный трафик", text)
+        self.assertIn("Белые списки", text)
+        self.assertIn("своим лимитом ГБ", text)
         self.assertIn("До 10 устройств", text)
+        self.assertIn("<blockquote>", text)
         self.assertIn("Telegram Stars", text)
         self.assertIn("CryptoBot", text)
         self.assertIn("Happ", text)
         self.assertIn("INCY", text)
         self.assertIn("7 дней за 10 ₽", text)
         self.assertIn("7 дней за 10 ₽ для новых пользователей", text)
+        markup = send.await_args.args[3]
+        self.assertEqual(markup.inline_keyboard[0][0].callback_data, "buy_vpn")
+        self.assertEqual(markup.inline_keyboard[0][0].icon_custom_emoji_id, ICON_IDS["plans"])
         self.assertNotIn("@ByMeVPNSupportBot", text)
         self.assertNotIn("Без автосписаний", text)
         self.assertNotIn("∞", text)

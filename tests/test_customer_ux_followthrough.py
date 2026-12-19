@@ -75,10 +75,11 @@ class CustomerUxFollowthroughTests(unittest.IsolatedAsyncioTestCase):
     def test_plan_intro_separates_devices_and_duration(self):
         copy = _tariff_intro(2)
         self.assertIn("<b>Выберите срок подписки</b>", copy)
-        self.assertIn("Дольше срок — ниже цена за месяц.", copy)
-        self.assertIn("До 2 устройств · безлимитный трафик.", copy)
-        self.assertIn("Белые списки доступны отдельно, со своим лимитом.", copy)
-        self.assertIn("Обычный VPN остаётся безлимитным.", copy)
+        self.assertIn("Чем дольше срок, тем ниже цена за месяц.", copy)
+        self.assertIn("📱 До 2 устройств", copy)
+        self.assertIn("📦 Белые списки — отдельный профиль со своим лимитом ГБ", copy)
+        self.assertIn("⚡ Обычный VPN — безлимитный трафик", copy)
+        self.assertIn("<blockquote>", copy)
         self.assertNotIn("автопродления", copy.lower())
         self.assertNotIn("Полная сумма", copy)
 
@@ -127,7 +128,7 @@ class CustomerUxFollowthroughTests(unittest.IsolatedAsyncioTestCase):
             await _render_free_vpn(self.callback(), object())
         text = sent.await_args.args[2]
         buttons = [button for row in sent.await_args.args[3].inline_keyboard for button in row]
-        self.assertIn("Подписка на канал · бонус получен", text)
+        self.assertIn("Подписка на канал · получено +15 дней", text)
         self.assertFalse(any(button.text == "Подписаться на канал" for button in buttons))
         self.assertNotIn("channel_bonus_check", button_actions(sent.await_args.args[3]))
 

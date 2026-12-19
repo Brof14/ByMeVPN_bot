@@ -224,7 +224,10 @@ def checkout_device_kb(
     }
     kb.row(device_buttons[2], device_buttons[5])
     kb.row(device_buttons[10])
-    kb.row(InlineKeyboardButton(text="Промокод", callback_data="promo_enter"))
+    kb.row(InlineKeyboardButton(
+        text="Промокод", callback_data="promo_enter",
+        icon_custom_emoji_id=ICON_IDS["coupon"],
+    ))
     if price_rub is not None:
         amount = f"{int(price_rub):,}".replace(",", " ")
         kb.row(InlineKeyboardButton(
@@ -273,7 +276,10 @@ def payment_provider_kb(
         icon_id=ICON_IDS["crypto"],
     ))
     kb.row(
-        InlineKeyboardButton(text="Промокод", callback_data="promo_enter"),
+        InlineKeyboardButton(
+        text="Промокод", callback_data="promo_enter",
+        icon_custom_emoji_id=ICON_IDS["coupon"],
+    ),
         InlineKeyboardButton(text="← Назад", callback_data="buy_vpn"),
     )
     return kb.as_markup()
@@ -395,7 +401,6 @@ def key_detail_kb(
             InlineKeyboardButton(text="Продлить", callback_data=f"key_renew:{key_id}"),
             InlineKeyboardButton(text="Мои устройства", callback_data=f"key_devices:{key_id}"),
         )
-        kb.row(InlineKeyboardButton(text="Белые списки", callback_data="whitelist_shop"))
         kb.row(InlineKeyboardButton(
             text="TikTok на iPhone",
             callback_data=f"key_tiktok:{key_id}",

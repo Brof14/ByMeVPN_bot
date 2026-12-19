@@ -340,7 +340,7 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
             f"<blockquote>Осталось: {remaining_days} дн.\n"
             f"До: {expiry}\n"
             f"{device_label}</blockquote>"
-            "\nБелые списки доступны отдельно, со своим лимитом. Обычный VPN остаётся безлимитным."
+            "\nОбычный VPN — безлимитный."
         )
         if subscription_url:
             text += (
