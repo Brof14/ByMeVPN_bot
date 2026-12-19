@@ -127,8 +127,6 @@ h3{font-size:14px}
 .qr-help p{margin-top:5px;color:var(--muted);font-size:12px;line-height:1.42}
 .qr-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}
 .qr-actions .secondary{min-height:38px;font-size:12px;border-radius:11px}
-.support-line{margin-top:13px;text-align:center;color:var(--quiet);font-size:12px;line-height:1.5}
-.support-line a{display:block;margin-top:2px;color:#ffcf7a;font-weight:720}
 .package b{font-size:15px;color:var(--mint);white-space:nowrap}
 .chev{flex:none;color:var(--quiet);font-size:17px;line-height:1}
 .lock-note{padding:9px 11px;border:1px dashed rgba(130,200,255,.24);border-radius:11px;color:var(--muted);font-size:12px;line-height:1.45}
@@ -525,15 +523,15 @@ html{scroll-behavior:smooth}
             </ol>
           </div>
         </details>
-        <div class="link-copy-row">
-          <button class="secondary copy-link-button" id="copy-subscription" type="button">Скопировать ссылку подписки</button>
-          <span>Для ручного импорта в другие приложения</span>
-        </div>
         <details class="alternatives" id="alternatives" hidden>
           <summary><span>Другие приложения</span><small id="alternative-count"></small></summary>
           <div class="other-app-grid" id="other-apps"></div>
         </details>
         <div class="note" id="download-help" hidden>Приложение не установлено? <a class="text-link" id="external-download" target="_blank" rel="noopener noreferrer">Открыть страницу загрузки</a>.</div>
+      </div>
+      <div class="link-copy-row">
+        <button class="secondary copy-link-button" id="copy-subscription" type="button">Скопировать ссылку подписки</button>
+        <span>Для ручного импорта в другие приложения</span>
       </div>
     </section>
   </div>
