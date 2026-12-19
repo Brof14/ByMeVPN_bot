@@ -30,6 +30,17 @@ class PasswordlessSchemaMigrationTests(unittest.IsolatedAsyncioTestCase):
                         created_at INTEGER NOT NULL
                     )
                 """)
+                await db.execute("""
+                    CREATE TABLE email_action_tokens (
+                        token_hash TEXT PRIMARY KEY,
+                        user_id INTEGER NOT NULL,
+                        purpose TEXT NOT NULL,
+                        expires_at INTEGER NOT NULL
+                    )
+                """)
+                await db.execute(
+                    "INSERT INTO email_action_tokens VALUES('old-token',42,'reset',9999999999)"
+                )
                 await db.execute(
                     "INSERT INTO app_users VALUES(42,?,?,?,'Existing',100)",
                     ("legacy@example.test", "old-hash", "old-salt"),
@@ -49,6 +60,11 @@ class PasswordlessSchemaMigrationTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(account, (42, "legacy@example.test", "Existing", 100))
             self.assertNotIn("password_hash", columns)
             self.assertNotIn("salt", columns)
+            async with aiosqlite.connect(path) as check_db:
+                action_table = await (await check_db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='email_action_tokens'"
+                )).fetchone()
+            self.assertIsNone(action_table)
 
 
 class EmailOtpStorageTests(unittest.IsolatedAsyncioTestCase):
