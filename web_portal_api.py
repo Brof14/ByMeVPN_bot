@@ -119,18 +119,35 @@ def _safe_auth_result(result: dict, response: Response) -> dict:
 
 
 @router.post("/auth/login")
-async def web_login(req: core.LoginRequest, request: Request, response: Response):
+async def web_login(req: core.EmailCodeStartRequest, request: Request):
     response.headers["Cache-Control"] = "no-store"
     _assert_same_origin(request)
-    result = await core.login(req, request)
-    return _safe_auth_result(result, response)
+    return await core.request_email_login_code(req, request)
 
 
 @router.post("/auth/register")
-async def web_register(req: core.RegisterRequest, request: Request, response: Response):
-    response.headers["Cache-Control"] = "no-store"
+async def web_register(req: core.EmailCodeStartRequest, request: Request):
     _assert_same_origin(request)
-    result = await core.register(req, request)
+    return await core.request_email_login_code(req, request)
+
+
+@router.post("/auth/email/request-code")
+async def web_email_request_code(req: core.EmailCodeStartRequest, request: Request):
+    _assert_same_origin(request)
+    return await core.request_email_login_code(req, request)
+
+
+@router.post("/auth/email/resend-code")
+async def web_email_resend_code(req: core.EmailActionRequest, request: Request):
+    _assert_same_origin(request)
+    return await core.resend_email_verification_code(req, request)
+
+
+@router.post("/auth/email/verify-code")
+async def web_email_verify_code(req: core.EmailCodeRequest, request: Request, response: Response):
+    _assert_same_origin(request)
+    response.headers["Cache-Control"] = "no-store"
+    result = await core.verify_email_login_code(req, request)
     return _safe_auth_result(result, response)
 
 
@@ -229,27 +246,6 @@ async def web_logout(
     await core.logout(f"Bearer {token}", user_id)
     _clear_session_cookies(response)
     return {"status": "ok"}
-
-
-@router.post("/auth/password-reset/request")
-async def web_password_reset_request(req: core.EmailActionRequest, request: Request):
-    _assert_same_origin(request)
-    return await core.request_password_reset(req, request)
-
-
-@router.post("/auth/password-reset/confirm")
-async def web_password_reset_confirm(req: core.EmailResetConfirmRequest, request: Request):
-    _assert_same_origin(request)
-    return await core.confirm_password_reset(req, request)
-
-
-@router.post("/auth/email/verify")
-async def web_email_verify(
-    req: core.EmailTokenRequest, request: Request, response: Response,
-):
-    _assert_same_origin(request)
-    result = await core.complete_email_verification(req, request)
-    return _safe_auth_result(result, response)
 
 
 @router.get("/me")
