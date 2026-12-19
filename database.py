@@ -1788,6 +1788,14 @@ async def ensure_passwordless_email_account(email: str, name: str = "") -> tuple
 
             if candidates:
                 user_id = next(iter(candidates))
+                deleted = await (await db.execute(
+                    "SELECT 1 FROM account_tombstones WHERE user_id=? LIMIT 1",
+                    (user_id,),
+                )).fetchone()
+                if deleted:
+                    raise ValueError(
+                        "Эта учётная запись была удалена. Обратитесь в поддержку."
+                    )
             else:
                 user_id = 0
                 for _ in range(32):
@@ -1822,6 +1830,17 @@ async def ensure_passwordless_email_account(email: str, name: str = "") -> tuple
                     "username=COALESCE(NULLIF(username,''),?) WHERE user_id=?",
                     (normalized_email, normalized_name, user_id),
                 )
+
+            existing_identity = await (await db.execute(
+                "SELECT email FROM app_users WHERE user_id=? LIMIT 1",
+                (user_id,),
+            )).fetchone()
+            if existing_identity:
+                stored_identity_email = str(existing_identity[0] or "").strip().lower()
+                if stored_identity_email and stored_identity_email != normalized_email:
+                    raise ValueError(
+                        "Этот аккаунт уже связан с другим email. Обратитесь в поддержку."
+                    )
 
             await db.execute(
                 "INSERT INTO app_users(user_id,email,password_hash,salt,name,created_at) "
