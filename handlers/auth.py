@@ -1,23 +1,17 @@
 """
 Email authentication handler for existing ByMeVPN clients.
 """
-import asyncio
 import logging
-import secrets
 import re
-import smtplib
-import time
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
 
 from aiogram import Bot, F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message, CallbackQuery
 
-from config import SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM, SUPPORT_USERNAME
+import email_identity
+from config import SUPPORT_USERNAME
 from database import (
-    ensure_user, get_user_by_email, save_email_auth_code,
-    verify_email_auth_code, link_telegram_to_user, has_active_subscription
+    ensure_user, get_user_by_email, link_telegram_to_user, has_active_subscription
 )
 from keyboards import authorized_user_menu, back_to_menu
 from states import EmailAuth
@@ -38,91 +32,6 @@ def generate_auth_code() -> str:
 def is_valid_email(email: str) -> bool:
     """Validate email format."""
     return bool(EMAIL_REGEX.match(email.strip()))
-
-
-async def send_auth_email(to_email: str, code: str) -> bool:
-    """Send authentication code via SMTP."""
-    if not all([SMTP_HOST, SMTP_USER, SMTP_PASSWORD, SMTP_FROM]):
-        logger.error("SMTP settings not configured")
-        return False
-
-    try:
-        msg = MIMEMultipart('alternative')
-        msg['Subject'] = 'ByMeVPN - Код для входа'
-        msg['From'] = SMTP_FROM
-        msg['To'] = to_email
-
-        text_body = f"""Здравствуйте!
-
-Ваш одноразовый код для входа в ByMeVPN: {code}
-
-Код действителен в течение 5 минут.
-Если вы не запрашивали этот код, просто проигнорируйте это письмо.
-
-С уважением,
-Команда ByMeVPN
-"""
-
-        html_body = f"""<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <style>
-        body {{ font-family: Arial, sans-serif; line-height: 1.6; color: #333; }}
-        .container {{ max-width: 600px; margin: 0 auto; padding: 20px; }}
-        .code {{ font-size: 32px; font-weight: bold; color: #2c5aa0; letter-spacing: 8px; padding: 20px; background: #f5f5f5; border-radius: 8px; text-align: center; margin: 20px 0; }}
-        .footer {{ margin-top: 30px; font-size: 12px; color: #666; }}
-    </style>
-</head>
-<body>
-    <div class="container">
-        <h2>Здравствуйте!</h2>
-        <p>Ваш одноразовый код для входа в ByMeVPN:</p>
-        <div class="code">{code}</div>
-        <p>Код действителен в течение <strong>5 минут</strong>.</p>
-        <p>Если вы не запрашивали этот код, просто проигнорируйте это письмо.</p>
-        <div class="footer">
-            С уважением,<br>
-            Команда ByMeVPN
-        </div>
-    </div>
-</body>
-</html>"""
-
-        part1 = MIMEText(text_body, 'plain', 'utf-8')
-        part2 = MIMEText(html_body, 'html', 'utf-8')
-
-        msg.attach(part1)
-        msg.attach(part2)
-
-        # SMTP is blocking; run it in a worker thread so it cannot stall
-        # Telegram update processing while DNS/TLS/authentication is in progress.
-        await asyncio.to_thread(_send_smtp_message, to_email, msg.as_string())
-
-        logger.info("Auth email sent to %s", to_email)
-        return True
-
-    except Exception as e:
-        logger.error("Failed to send auth email to %s: %s", to_email, e)
-        return False
-
-
-def _send_smtp_message(to_email: str, message: str) -> None:
-    """Blocking SMTP transport, intentionally called via asyncio.to_thread."""
-    if SMTP_PORT == 465:
-        with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=15) as server:
-            server.login(SMTP_USER, SMTP_PASSWORD)
-            server.sendmail(SMTP_FROM, to_email, message)
-        return
-    if SMTP_PORT == 587:
-        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15) as server:
-            server.ehlo()
-            server.starttls()
-            server.ehlo()
-            server.login(SMTP_USER, SMTP_PASSWORD)
-            server.sendmail(SMTP_FROM, to_email, message)
-        return
-    raise RuntimeError("Email SMTP port must be 465 or 587")
 
 
 # ---------------------------------------------------------------------------
@@ -189,19 +98,20 @@ async def process_email(message: Message, state: FSMContext):
         await state.clear()
         return
 
-    # Generate and send code
-    code = generate_auth_code()
-    expires_at = int(time.time()) + 300  # 5 minutes
-
-    # Save code to database
-    await save_email_auth_code(existing_user["user_id"], email, code, expires_at)
-
-    # Send email
-    email_sent = await send_auth_email(email, code)
-
-    if not email_sent:
+    # Issue the same one-time, HMAC-stored code used by the native apps.
+    try:
+        code = await email_identity.issue_verification_code(int(existing_user["user_id"]))
+        await email_identity.send_verification_code(email, code)
+    except email_identity.EmailCodeCooldownError as exc:
         await message.answer(
-            "Не удалось отправить письмо. Попробуйте ещё раз позже или напишите в поддержку.",
+            f"Новый код можно запросить через {exc.retry_after} сек.",
+            reply_markup=back_to_menu()
+        )
+        return
+    except Exception:
+        logger.exception("Could not issue email sign-in code")
+        await message.answer(
+            "Не удалось отправить письмо. Попробуйте позже или обратитесь в поддержку.",
             reply_markup=back_to_menu()
         )
         await state.clear()
@@ -220,7 +130,7 @@ async def process_email(message: Message, state: FSMContext):
     await message.answer(
         "<b>Код отправлен</b>\n\n"
         f"Письмо пришло на {email}. Отправьте код из письма следующим сообщением.\n"
-        "Код действует 5 минут. Для отмены отправьте /cancel."
+        "Код действует 10 минут. Для отмены отправьте /cancel."
     )
 
 
@@ -255,9 +165,10 @@ async def process_code(message: Message, state: FSMContext):
         await state.clear()
         return
 
-    # Verify code
-    # Use existing_user_id for verification since that's where we saved the code
-    is_valid = await verify_email_auth_code(existing_user_id, code_input)
+    # Verify and consume the same HMAC-protected one-time code used by the apps.
+    is_valid = await email_identity.verify_verification_code(
+        int(existing_user_id), code_input,
+    )
 
     if not is_valid:
         await message.answer(
