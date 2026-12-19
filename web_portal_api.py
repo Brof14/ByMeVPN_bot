@@ -260,7 +260,6 @@ async def web_profile(user_id: int = Depends(get_web_user_id)):
     """Legacy cabinet profile fields, sourced only from real account records."""
     db = await core.database.get_db()
     email = ""
-    has_password = False
     for table in ("app_users", "google_accounts"):
         try:
             row = await (await db.execute(
@@ -270,7 +269,6 @@ async def web_profile(user_id: int = Depends(get_web_user_id)):
             row = None
         if row:
             email = str(row[0] or "")
-            has_password = table == "app_users"
             break
     telegram_user = await core.database.find_user_by_id(user_id)
     telegram = None
@@ -282,7 +280,7 @@ async def web_profile(user_id: int = Depends(get_web_user_id)):
             "username": str(telegram_user.get("username") or ""),
             "first_name": str(telegram_user.get("first_name") or telegram_user.get("full_name") or ""),
         }
-    return {"email": email, "telegram": telegram, "password": has_password}
+    return {"email": email, "telegram": telegram}
 
 
 @router.get("/bootstrap")
