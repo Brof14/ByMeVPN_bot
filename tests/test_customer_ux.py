@@ -36,10 +36,10 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
                     text = _tariff_intro(devices, renewal=renewal)
                     self.assertIn("<b>Выберите срок подписки</b>", text)
                     self.assertIn("Чем дольше срок, тем ниже цена за месяц.", text)
-                    self.assertIn(f"📱 До {devices} устройств", text)
-                    self.assertIn("📦 Белые списки — отдельный профиль со своим лимитом ГБ", text)
-                    self.assertIn("⚡ Обычный VPN — безлимитный трафик", text)
-                    self.assertIn("<blockquote>", text)
+                    self.assertIn(f"Безлимитный трафик · до {devices} устройств.", text)
+                    self.assertIn("Белые списки — дополнительный трафик для выбранных сервисов.", text)
+                    self.assertNotIn("отдельный профиль со своим лимитом ГБ", text)
+                    self.assertNotIn("<blockquote>", text)
                     self.assertNotIn("условия автопродления", text.lower())
                     self.assertNotIn("Полная сумма указана", text)
 
@@ -328,7 +328,8 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         markup = send.call_args.args[3]
         buttons = [button for row in markup.inline_keyboard for button in row]
         self.assertIn("<b>Бонусные дни</b>", text)
-        self.assertIn("Бонусные дни — за приглашения, публикации, подписку на канал и розыгрыши.", text)
+        self.assertIn("<blockquote>", text)
+        self.assertIn("Получайте дополнительные дни за приглашения друзей", text)
         self.assertIn("Подписка на канал · +15 дней", text)
         self.assertNotIn("+5 дней за друга", text)
         self.assertNotIn("до 1 года VPN", text)
