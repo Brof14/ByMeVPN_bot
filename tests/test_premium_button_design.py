@@ -30,7 +30,7 @@ class PremiumButtonDesignTests(unittest.IsolatedAsyncioTestCase):
         menu = main_menu_with_keys()
         by_callback = {button.callback_data: button for button in buttons(menu) if button.callback_data}
         self.assertIn("about", by_callback)
-        self.assertIsNone(by_callback["about"].style)
+        self.assertEqual(by_callback["about"].style, "primary")
         self.assertEqual(menu.inline_keyboard[-1][0].text, "О сервисе")
         self.assertEqual(menu.inline_keyboard[-1][1].text, "Поддержка")
         self.assertIsNone(menu.inline_keyboard[-1][1].callback_data)
@@ -51,13 +51,13 @@ class PremiumButtonDesignTests(unittest.IsolatedAsyncioTestCase):
         delete = themed_button(text="Удалить", callback_data="key_device_delete:5:10")
         back = themed_button(text="Назад", callback_data="back_to_menu")
         self.assertEqual(delete.style, "danger")
-        self.assertIsNone(back.style)
+        self.assertEqual(back.style, "primary")
 
     def test_legacy_back_buttons_use_blue_navigation_style(self):
         with patch.dict(os.environ, {"BOT_PREMIUM_BUTTON_ICONS": "1"}):
             for title in ("🔙 Главное меню", "🏠 Главное меню", "← Назад", "◀️ Назад"):
                 button = themed_button(text=title, callback_data="admin_menu")
-                self.assertIsNone(button.style)
+                self.assertEqual(button.style, "primary")
                 self.assertEqual(button.icon_custom_emoji_id, "5875082500023258804")
                 self.assertNotIn("Главное менюГлавное меню", button.text)
 
