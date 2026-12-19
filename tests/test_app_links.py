@@ -330,6 +330,7 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertIn("Подключить VPN", page)
         self.assertIn("CryptoBot", page)
         self.assertIn("Пригласить близких", page)
+        self.assertLess(page.index('id="apps"'), page.index('id="share-panel"'))
         self.assertIn("Pixel 9", page)
         self.assertIn("Happ", page)
         self.assertIn("Удалить устройство", page)
