@@ -24,22 +24,49 @@ class WebPortalSessionTests(unittest.TestCase):
         app.include_router(web_portal_api.router, prefix="/api/v1")
         self.client = TestClient(app, base_url="https://cabinet.example.test")
 
-    def test_login_sets_secure_httponly_cookies_and_never_returns_tokens(self):
+    def test_login_requests_email_code_without_creating_a_session(self):
+        accepted = {"status": "accepted", "expires_in": 600}
+        with patch.object(api_router, "request_email_login_code", new=AsyncMock(return_value=accepted)) as request_code:
+            response = self.client.post(
+                "/api/v1/web/auth/login",
+                headers={"Origin": "https://cabinet.example.test"},
+                json={"email": "user@example.test"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), accepted)
+        self.assertEqual(response.headers.get_list("set-cookie"), [])
+        request_code.assert_awaited_once()
+
+    def test_cross_origin_login_is_rejected_before_email_code_send(self):
+        request_code = AsyncMock(return_value={"status": "accepted"})
+        with patch.object(api_router, "request_email_login_code", new=request_code):
+            response = self.client.post(
+                "/api/v1/web/auth/login",
+                headers={"Origin": "https://attacker.example"},
+                json={"email": "user@example.test"},
+            )
+        self.assertEqual(response.status_code, 403)
+        request_code.assert_not_awaited()
+
+    def test_verified_email_code_sets_secure_httponly_cookies(self):
         result = {
             "access": "opaque-access-value",
             "refresh": "opaque-refresh-value",
             "user": {"id": "42", "email": "user@example.test"},
+            "subscription": {"status": "active"},
         }
-        with patch.object(api_router, "login", new=AsyncMock(return_value=result)):
+        with patch.object(api_router, "verify_email_login_code", new=AsyncMock(return_value=result)):
             response = self.client.post(
-                "/api/v1/web/auth/login",
+                "/api/v1/web/auth/email/verify-code",
                 headers={"Origin": "https://cabinet.example.test"},
-                json={"email": "user@example.test", "password": "valid-password"},
+                json={"email": "user@example.test", "code": "012345"},
             )
 
         self.assertEqual(response.status_code, 200)
         self.assertNotIn("access", response.json())
         self.assertNotIn("refresh", response.json())
+        self.assertEqual(response.json()["user"]["id"], "42")
         cookies = response.headers.get_list("set-cookie")
         self.assertEqual(len(cookies), 2)
         for cookie in cookies:
@@ -49,17 +76,6 @@ class WebPortalSessionTests(unittest.TestCase):
             self.assertIn("Path=/api/v1/web", cookie)
         self.assertTrue(any(cookie.startswith("bymevpn_web_access=") for cookie in cookies))
         self.assertTrue(any(cookie.startswith("bymevpn_web_refresh=") for cookie in cookies))
-
-    def test_cross_origin_login_is_rejected_before_authentication(self):
-        authenticate = AsyncMock(return_value={})
-        with patch.object(api_router, "login", new=authenticate):
-            response = self.client.post(
-                "/api/v1/web/auth/login",
-                headers={"Origin": "https://attacker.example"},
-                json={"email": "user@example.test", "password": "valid-password"},
-            )
-        self.assertEqual(response.status_code, 403)
-        authenticate.assert_not_awaited()
 
     def test_authenticated_cookie_is_used_without_exposing_bearer_to_javascript(self):
         with (
