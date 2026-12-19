@@ -217,8 +217,8 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertTrue(optimized.is_file())
         self.assertGreater(optimized.stat().st_size, 1024)
         self.assertEqual(optimized.read_bytes(), logo.read_bytes())
-        self.assertEqual(struct.unpack(">II", logo.read_bytes()[16:24]), (72, 72))
-        self.assertEqual(struct.unpack(">II", optimized.read_bytes()[16:24]), (72, 72))
+        self.assertEqual(struct.unpack(">II", logo.read_bytes()[16:24]), (128, 128))
+        self.assertEqual(struct.unpack(">II", optimized.read_bytes()[16:24]), (128, 128))
 
     def test_untrusted_values_cannot_break_out_of_script(self):
         page = render_app_open_page(
