@@ -84,7 +84,6 @@ def test_connection(browser, *, name, width, height, ua, selected):
         page.locator('[data-platform="android"]').click()
         assert page.locator("#recommendation-panel").is_visible()
     assert page.locator("#installation-guide").get_attribute("open") is None
-    assert page.locator("#alternatives").get_attribute("open") is None
     assert page.locator("#download-action").is_visible()
     assert page.locator("#connect-action").is_visible()
     assert "happ://add/" in page.locator("#connect-action").get_attribute("href")
@@ -99,8 +98,6 @@ def test_connection(browser, *, name, width, height, ua, selected):
     if name == "ios":
         page.locator("#installation-guide summary").click()
         assert page.locator("#guide-body li").count() == 3
-        page.locator("#alternatives summary").click()
-        assert page.locator("#other-apps .other").count() >= 3
         no_horizontal_overflow(page, "ios-expanded")
         page.screenshot(path=str(ARTIFACTS / "connect-ios-expanded-390.png"), full_page=True)
     context.close()

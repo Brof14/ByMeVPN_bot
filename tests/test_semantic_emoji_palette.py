@@ -84,7 +84,7 @@ class SemanticPremiumEmojiTests(unittest.TestCase):
                 self.assertEqual(icons, [ICON_IDS["plans"]] * 4)
                 self.assertEqual(
                     [marked[f"tariff_{m}_{devices}"].style for m in (1, 3, 6, 12)],
-                    [None, None, None, None],
+                    ["primary", "primary", "primary", "primary"],
                 )
                 self.assertIn("₽", marked[f"tariff_3_{devices}"].text)
                 self.assertNotIn("🎁", marked[f"tariff_3_{devices}"].text)

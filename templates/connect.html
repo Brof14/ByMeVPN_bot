@@ -314,20 +314,6 @@ body{background:var(--bg)}
 </style>
 </head>
 <body>
-<div class="snow-layer" aria-hidden="true">
-  <i style="left:4%;animation-duration:11s;animation-delay:-2s;--drift:22px"></i>
-  <i style="left:12%;animation-duration:15s;animation-delay:-7s;width:4px;height:4px;--drift:-14px"></i>
-  <i style="left:21%;animation-duration:13s;animation-delay:-1s;--drift:18px"></i>
-  <i style="left:30%;animation-duration:17s;animation-delay:-9s;width:5px;height:5px;--drift:-20px"></i>
-  <i style="left:39%;animation-duration:12s;animation-delay:-4s;--drift:12px"></i>
-  <i style="left:48%;animation-duration:16s;animation-delay:-11s;width:4px;height:4px;--drift:24px"></i>
-  <i style="left:57%;animation-duration:14s;animation-delay:-6s;--drift:-16px"></i>
-  <i style="left:66%;animation-duration:19s;animation-delay:-3s;width:5px;height:5px;--drift:20px"></i>
-  <i style="left:75%;animation-duration:12s;animation-delay:-8s;--drift:-12px"></i>
-  <i style="left:84%;animation-duration:18s;animation-delay:-5s;width:4px;height:4px;--drift:14px"></i>
-  <i style="left:92%;animation-duration:13s;animation-delay:-10s;--drift:-18px"></i>
-  <i style="left:97%;animation-duration:15s;animation-delay:-12s;width:5px;height:5px;--drift:-22px"></i>
-</div>
 <main id="app" class="shell">
 <div class="holiday-garland" aria-hidden="true">
   <svg class="holiday-wire" viewBox="0 0 540 40" preserveAspectRatio="none"><path d="M0 5 C45 35 82 4 128 18 S212 36 270 17 S365 1 410 18 S495 36 540 4"/></svg>
@@ -337,7 +323,7 @@ body{background:var(--bg)}
   <i class="holiday-bulb mint" style="left:63%;top:18px"></i><i class="holiday-bulb blue" style="left:73%;top:13px"></i>
   <i class="holiday-bulb warm" style="left:83%;top:16px"></i><i class="holiday-bulb red" style="left:93%;top:7px"></i>
 </div>
-<div class="santa-flight" aria-hidden="true">
+<div class="santa-flight" aria-hidden="true" hidden>
   <svg viewBox="0 0 148 58" role="presentation">
     <path d="M9 35 C34 28 54 28 78 34" fill="none" stroke="#d8b36b" stroke-width="1.5" stroke-dasharray="2 3"/>
     <path d="M67 39 C78 41 96 39 111 36 L122 39 L116 46 C102 49 85 48 73 45 Z" fill="#b92836" stroke="#f4c66d" stroke-width="1.5"/>
@@ -409,6 +395,17 @@ body{background:var(--bg)}
       </div>
     </div>
 
+  <section class="panel share" id="share-panel" aria-labelledby="share-title">
+    <div>
+      <h2 id="share-title">Поделиться с близкими</h2>
+      <p>Отправьте близкому ссылку: он откроет страницу с инструкцией для своего устройства. Адрес вашей подписки в ссылке скрыт.</p>
+    </div>
+    <div class="share-actions">
+      <button class="primary" id="share-subscription" type="button">Поделиться</button>
+      <button class="secondary" id="copy-subscription" type="button">Скопировать ссылку</button>
+    </div>
+  </section>
+
   <div id="apps">
     <section class="section panel apps">
       <div class="section-head"><h2>Подключение</h2><span class="quiet small" id="detected-platform">Выберите устройство</span></div>
@@ -433,44 +430,12 @@ body{background:var(--bg)}
           </div>
         </details>
         <div class="note" id="download-help" hidden>Приложение не установлено? <a class="text-link" id="external-download" target="_blank" rel="noopener noreferrer">Открыть страницу загрузки</a>.</div>
-        <details class="details" id="alternatives">
-          <summary>Другие приложения</summary>
-          <div class="details-body" id="other-apps"></div>
-        </details>
-      </div>
-      <div class="qr-panel" aria-labelledby="qr-title">
-        <div class="qr-image" id="subscription-qr">__QR_SVG__<img class="qr-logo" src="/app/assets/bymevpn-logo.png?v=20261217" alt="" width="28" height="28"></div>
-        <div class="qr-copy">
-          <h2 id="qr-title">Другое устройство</h2>
-          <details class="qr-help">
-            <summary>Как подключить второй телефон?</summary>
-            <p>Откройте приложение для VPN на втором телефоне и отсканируйте QR-код. Или скопируйте ссылку и вставьте её в приложение.</p>
-          </details>
-          <div class="qr-actions">
-            <button class="secondary" id="copy-qr" type="button">Скопировать</button>
-            <button class="secondary" id="share-qr" type="button">Поделиться</button>
-          </div>
-        </div>
       </div>
       <p class="support-line">Не получается подключиться?<a href="https://t.me/ByMeVPNSupportBot?start=help_connection" target="_blank" rel="noopener noreferrer">Поможем в Telegram</a></p>
     </section>
   </div>
 
-  <section class="panel share" id="share-panel" aria-labelledby="share-title">
-    <div>
-      <h2 id="share-title">Поделиться с близкими</h2>
-      <p>Отправьте близкому ссылку: он откроет страницу с инструкцией для своего устройства. Адрес вашей подписки в ссылке скрыт.</p>
-    </div>
-    <div class="share-actions">
-      <button class="primary" id="share-subscription" type="button">Поделиться</button>
-      <button class="secondary" id="copy-subscription" type="button">Скопировать ссылку</button>
-    </div>
-  </section>
 
-  <section class="panel year-report" aria-label="Итоги ByMeVPN за 2026 год">
-    <div class="year-report-head"><h2>Итоги 2026 года</h2><span>2026 → 2027</span></div>
-    <p>В этом году появились белые списки, статистика расхода и продление пакета без смены профиля. Спасибо, что были с нами. В 2027 году будет ещё быстрее и стабильнее.</p>
-  </section>
 </section>
 
 <section class="page" id="page-traffic" aria-labelledby="traffic-title">
@@ -843,12 +808,11 @@ function renderClients(){
   downloadHelp.hidden=true;
   const connect=$("connect-action");
   if(app.deep){connect.href=app.deep;connect.textContent="Подключиться в "+app.name;connect.onclick=null}
-  else{connect.href="#qr-title";connect.textContent="Как подключить";connect.onclick=e=>{e.preventDefault();const q=$("qr-title");if(q)q.scrollIntoView({behavior:"smooth",block:"center"})}}
+  else{connect.href="#apps";connect.textContent="Как подключить";connect.onclick=e=>{e.preventDefault();const q=$("apps");if(q)q.scrollIntoView({behavior:"smooth",block:"center"})}}
   $("client-note").textContent=app.note||("Нажмите «Подключиться в "+app.name+"» — приложение откроется и добавит подписку. Потом включите VPN.");
   const others=list.filter(a=>!shown.some(s=>s.name===a.name));
   const host=$("other-apps"),wrap=$("alternatives");
-  wrap.hidden=!others.length;
-  host.innerHTML=others.map(a=>'<div class="other other-app"><span class="other-app-icon">'+appIconMarkup(a)+'</span><span class="other-app-copy"><strong>'+esc(a.name)+'</strong>'+(a.note?'<small>'+esc(a.note)+'</small>':'')+'</span><span class="other-app-actions"><a href="'+esc(a.download||"#")+'" target="_blank" rel="noopener noreferrer">'+(platform==="android"||platform==="ios"?"Открыть магазин":"Скачать")+'</a>'+(a.deep?'<a href="'+esc(a.deep)+'" rel="noopener">Добавить</a>':'')+'</span></div>').join("");
+  if(host&&wrap){wrap.hidden=!others.length;host.innerHTML=others.map(a=>'<div class="other other-app"><span class="other-app-icon">'+appIconMarkup(a)+'</span><span class="other-app-copy"><strong>'+esc(a.name)+'</strong>'+(a.note?'<small>'+esc(a.note)+'</small>':'')+'</span><span class="other-app-actions"><a href="'+esc(a.download||"#")+'" target="_blank" rel="noopener noreferrer">'+(platform==="android"||platform==="ios"?"Открыть магазин":"Скачать")+'</a>'+(a.deep?'<a href="'+esc(a.deep)+'" rel="noopener">Добавить</a>':'')+'</span></div>').join("");}
 }
 
 /* ---------- Tabs & actions ---------- */
@@ -871,9 +835,7 @@ function shareSubscription(){
   else window.open(link,"_blank","noopener");
 }
 $("share-subscription").addEventListener("click",shareSubscription);
-$("share-qr").addEventListener("click",shareSubscription);
 $("copy-subscription").addEventListener("click",()=>{if(familyUrl&&copy(familyUrl))toast("Страница приглашения скопирована");else toast("Ссылка недоступна",true)});
-$("copy-qr").addEventListener("click",()=>{if(copy(subscriptionUrl))toast("Ссылка скопирована")});
 $("download-action").addEventListener("click",()=>{if(platform==="android"){$("external-download").href=$("download-action").href;$("download-help").hidden=false}});
 $("pay-close").addEventListener("click",closePayModal);
 $("pay-modal").addEventListener("click",e=>{if(e.target===$("pay-modal"))closePayModal()});
