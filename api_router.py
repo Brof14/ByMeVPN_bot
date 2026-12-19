@@ -125,14 +125,13 @@ async def _servers_user_id(
 
 
 async def _ensure_auth_db():
-    """Ensure the legacy email table exists and permanently clear password material."""
+    """Migrate email identities to a schema with no password-related columns."""
     db = await database.get_db()
+    await db.execute("PRAGMA busy_timeout=30000")
     await db.execute("""
         CREATE TABLE IF NOT EXISTS app_users (
             user_id INTEGER PRIMARY KEY,
             email TEXT UNIQUE NOT NULL,
-            password_hash TEXT NOT NULL DEFAULT '',
-            salt TEXT NOT NULL DEFAULT '',
             name TEXT,
             created_at INTEGER NOT NULL
         )
@@ -143,15 +142,47 @@ async def _ensure_auth_db():
             applied_at INTEGER NOT NULL
         )
     """)
-    migration = await (await db.execute(
-        "SELECT 1 FROM auth_schema_migrations WHERE name='passwordless_email_otp_v1'"
-    )).fetchone()
-    if not migration:
-        await db.execute("UPDATE app_users SET password_hash='', salt=''")
+    columns = {
+        str(row[1])
+        for row in await (await db.execute("PRAGMA table_info(app_users)")).fetchall()
+    }
+    legacy_password_columns = {"password_hash", "salt"} & columns
+    if legacy_password_columns:
+        # Preserve every existing account ID, verified email and display name.
+        # The old table is replaced atomically so no password hashes or salts
+        # survive in SQLite after this migration.
+        await db.execute("BEGIN IMMEDIATE")
+        await db.execute("""
+            CREATE TABLE app_users_passwordless_migration (
+                user_id INTEGER PRIMARY KEY,
+                email TEXT UNIQUE NOT NULL,
+                name TEXT,
+                created_at INTEGER NOT NULL
+            )
+        """)
+        if "name" in columns and "created_at" in columns:
+            await db.execute("""
+                INSERT INTO app_users_passwordless_migration(user_id,email,name,created_at)
+                SELECT user_id,email,name,created_at FROM app_users
+            """)
+        elif "name" in columns:
+            await db.execute("""
+                INSERT INTO app_users_passwordless_migration(user_id,email,name,created_at)
+                SELECT user_id,email,name,0 FROM app_users
+            """)
+        else:
+            await db.execute("""
+                INSERT INTO app_users_passwordless_migration(user_id,email,name,created_at)
+                SELECT user_id,email,NULL,0 FROM app_users
+            """)
+        await db.execute("DROP TABLE app_users")
         await db.execute(
-            "INSERT INTO auth_schema_migrations(name,applied_at) VALUES(?,?)",
-            ("passwordless_email_otp_v1", int(time.time())),
+            "ALTER TABLE app_users_passwordless_migration RENAME TO app_users"
         )
+    await db.execute(
+        "INSERT OR IGNORE INTO auth_schema_migrations(name,applied_at) VALUES(?,?)",
+        ("passwordless_email_otp_drop_password_columns_v2", int(time.time())),
+    )
     await db.commit()
 
 
