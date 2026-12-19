@@ -142,6 +142,9 @@ async def _ensure_auth_db():
             applied_at INTEGER NOT NULL
         )
     """)
+    # Tokens for the retired email-link verification/password-reset flow are no
+    # longer valid or consumed by any endpoint. Remove them with the migration.
+    await db.execute("DROP TABLE IF EXISTS email_action_tokens")
     columns = {
         str(row[1])
         for row in await (await db.execute("PRAGMA table_info(app_users)")).fetchall()
