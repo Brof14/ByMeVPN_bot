@@ -181,8 +181,8 @@ class TestFamilyConnectionLinks(unittest.TestCase):
         self.assertNotIn("Private Owner Device", page)
         # The deliberately empty family devices payload protects owner-only IDs.
         self.assertIn('const tariffs=JSON.parse("[]")', page)
-        self.assertIn('const whitelist=JSON.parse("[]")', page)
-        self.assertIn("const userId=0", page)
+        self.assertNotIn("const whitelist=JSON.parse", page)
+        self.assertNotIn("const userId=", page)
         self.assertNotIn("/connect/checkout?ticket=", page)
 
 
