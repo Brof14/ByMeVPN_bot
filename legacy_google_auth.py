@@ -126,8 +126,8 @@ async def _get_or_create_google_account(database_module: Any, sub: str, email: s
         now = int(time.time())
         await db.execute("INSERT INTO users(user_id,username) VALUES(?,?)", (user_id, normalized_name))
         await db.execute(
-            "INSERT INTO app_users(user_id,email,password_hash,salt,name,created_at) VALUES(?,?,?,?,?,?)",
-            (user_id, internal_email, "", "", normalized_name, now),
+            "INSERT INTO app_users(user_id,email,name,created_at) VALUES(?,?,?,?)",
+            (user_id, internal_email, normalized_name, now),
         )
         await db.execute(
             "INSERT INTO google_accounts(google_sub,user_id,email,name,created_at) VALUES(?,?,?,?,?)",
