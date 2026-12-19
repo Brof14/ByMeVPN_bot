@@ -39,7 +39,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
                     self.assertIn(f"Безлимитный трафик · до {devices} устройств.", text)
                     self.assertIn("Белые списки — дополнительный трафик для выбранных сервисов.", text)
                     self.assertNotIn("отдельный профиль со своим лимитом ГБ", text)
-                    self.assertNotIn("<blockquote>", text)
+                    self.assertIn("<blockquote>", text)
                     self.assertNotIn("условия автопродления", text.lower())
                     self.assertNotIn("Полная сумма указана", text)
 
@@ -216,8 +216,9 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
 
         home_text = send.await_args.args[2]
         self.assertIn("<b>ByMeVPN</b>", home_text)
-        self.assertIn("ID: <code>123</code>", home_text)
-        self.assertIn("Подписка: активна до", home_text)
+        self.assertNotIn("ID:", home_text)
+        self.assertNotIn("<b>User</b>", home_text)
+        self.assertIn("🔑 Подписка: активна до", home_text)
         self.assertIn("Устройства: 0 из 2", home_text)
         self.assertIn("Баланс: 0 ₽", home_text)
         first_button = send.await_args.args[3].inline_keyboard[0][0]
@@ -500,7 +501,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             if button.callback_data and button.callback_data.startswith("tariff_")
         ]
         three_months = next(button for button in tariff_buttons if button.callback_data == "tariff_3_2")
-        self.assertEqual("3 месяца · 110 ₽/мес · 329 ₽", three_months.text)
+        self.assertEqual("3 месяца · 329 ₽", three_months.text)
         self.assertNotIn("%", three_months.text)
         self.assertEqual(three_months.icon_custom_emoji_id, "5983399041197675256")
         self.assertEqual(three_months.style, "primary")

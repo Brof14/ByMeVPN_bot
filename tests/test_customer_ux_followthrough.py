@@ -79,7 +79,7 @@ class CustomerUxFollowthroughTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Безлимитный трафик · до 2 устройств.", copy)
         self.assertIn("Белые списки — дополнительный трафик для выбранных сервисов.", copy)
         self.assertNotIn("отдельный профиль со своим лимитом ГБ", copy)
-        self.assertNotIn("<blockquote>", copy)
+        self.assertIn("<blockquote>", copy)
         self.assertNotIn("автопродления", copy.lower())
         self.assertNotIn("Полная сумма", copy)
 
