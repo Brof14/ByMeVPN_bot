@@ -198,6 +198,8 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         markup = send.await_args.args[3]
         self.assertIn("<b>VPN за рекламу</b>", text)
         self.assertIn("Перешлите официальный пост @ByMeVPN", text)
+        self.assertIn("Каналы &lt;50 и ≥350", text)
+        self.assertNotIn("Каналы <50", text)
         self.assertIn("ad_check_channel", callbacks(markup))
         state.clear.assert_awaited_once()
 
