@@ -119,7 +119,9 @@ def _safe_auth_result(result: dict, response: Response) -> dict:
 
 
 @router.post("/auth/login")
-async def web_login(req: core.EmailCodeStartRequest, request: Request):
+async def web_login(
+    req: core.EmailCodeStartRequest, request: Request, response: Response,
+):
     response.headers["Cache-Control"] = "no-store"
     _assert_same_origin(request)
     return await core.request_email_login_code(req, request)
