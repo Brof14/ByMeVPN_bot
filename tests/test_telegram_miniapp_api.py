@@ -56,29 +56,28 @@ class TestTelegramMiniAppEmailLoginRequest(unittest.IsolatedAsyncioTestCase):
         payload = api_router.MiniAppEmailLoginRequest(email="unknown@example.com")
         with (
             patch.object(api_router, "require_auth_quota", new=AsyncMock()),
-            patch.object(api_router.database, "get_user_by_email", new=AsyncMock(return_value=None)),
-            patch.object(api_router.database, "get_db", new=AsyncMock(return_value=_FakeDatabaseConnection())),
+            patch.object(api_router, "_miniapp_find_user_by_email", new=AsyncMock(return_value=None)),
+            patch.object(api_router.email_identity, "issue_verification_code", new=AsyncMock()) as issue,
+            patch.object(api_router.email_identity, "send_verification_code", new=AsyncMock()) as send,
         ):
             result = await api_router.miniapp_email_login_request(payload, _request())
-        self.assertEqual(result, {"status": "sent", "expires_in": 300})
+        self.assertEqual(result, {"status": "sent", "expires_in": 600})
+        issue.assert_not_awaited()
+        send.assert_not_awaited()
 
-    async def test_known_email_request_sends_one_time_code(self):
-        from handlers import auth as auth_handler
-
+    async def test_known_email_request_sends_hashed_one_time_code(self):
         payload = api_router.MiniAppEmailLoginRequest(email="user@example.com")
         with (
             patch.object(api_router, "require_auth_quota", new=AsyncMock()),
-            patch.object(api_router.database, "get_user_by_email", new=AsyncMock(return_value={"user_id": 321})),
-            patch.object(api_router.database, "get_db", new=AsyncMock(return_value=_FakeDatabaseConnection())),
-            patch.object(api_router.database, "save_email_auth_code", new=AsyncMock()) as save_code,
-            patch.object(auth_handler, "send_auth_email", new=AsyncMock(return_value=True)) as send_email,
+            patch.object(api_router, "_miniapp_find_user_by_email", new=AsyncMock(return_value={"user_id": 321})),
+            patch.object(api_router.email_identity, "validate_code_delivery"),
+            patch.object(api_router.email_identity, "issue_verification_code", new=AsyncMock(return_value="012345")) as issue,
+            patch.object(api_router.email_identity, "send_verification_code", new=AsyncMock()) as send,
         ):
             result = await api_router.miniapp_email_login_request(payload, _request())
-        self.assertEqual(result["status"], "sent")
-        save_code.assert_awaited_once()
-        send_email.assert_awaited_once()
-        self.assertEqual(send_email.await_args.args[0], "user@example.com")
-        self.assertRegex(send_email.await_args.args[1], r"^\d{6}$")
+        self.assertEqual(result, {"status": "sent", "expires_in": 600})
+        issue.assert_awaited_once_with(321)
+        send.assert_awaited_once_with("user@example.com", "012345")
 
 
 class _FakeCursor:
@@ -107,18 +106,16 @@ class _FakeDatabaseConnection:
 class TestTelegramMiniAppEmailLoginVerify(unittest.IsolatedAsyncioTestCase):
     async def test_valid_email_code_issues_existing_account_session(self):
         payload = api_router.MiniAppEmailLoginVerifyRequest(email="user@example.com", code="123456")
-        db = _FakeDatabaseConnection()
         with (
             patch.object(api_router, "require_auth_quota", new=AsyncMock()),
-            patch.object(api_router.database, "get_user_by_email", new=AsyncMock(return_value={"user_id": 321})),
-            patch.object(api_router.database, "get_db", new=AsyncMock(return_value=db)),
+            patch.object(api_router, "_miniapp_find_user_by_email", new=AsyncMock(return_value={"user_id": 321})),
+            patch.object(api_router.email_identity, "verify_verification_code", new=AsyncMock(return_value=True)) as verify,
             patch.object(api_router, "issue_session_tokens", new=AsyncMock(return_value={"access": "a", "refresh": "r"})) as issue,
             patch.object(api_router.database, "find_user_by_id", new=AsyncMock(return_value={"username": "ars"})),
         ):
             result = await api_router.miniapp_email_login_verify(payload, _request())
 
-        self.assertTrue(db.committed)
-        self.assertTrue(any("UPDATE email_auth SET used=1" in query for query, _ in db.statements))
+        verify.assert_awaited_once_with(321, "123456")
         issue.assert_awaited_once_with(321, "user@example.com")
         self.assertEqual(result["access_token"], "a")
         self.assertEqual(result["refresh_token"], "r")
