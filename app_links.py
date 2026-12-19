@@ -725,7 +725,7 @@ def render_connection_choice_page(
     }
     hiddify = {
         "name": "Hiddify", "icon": "hiddify",
-        "deep": "hiddify://import/" + subscription_url + "#ByMeVPN",
+        "deep": "hiddify://install-sub?url=" + encoded_sub + "#ByMeVPN",
         "download": "https://github.com/hiddify/hiddify-app/releases/latest",
         "note": "Откройте ссылку и подтвердите добавление профиля.",
     }
