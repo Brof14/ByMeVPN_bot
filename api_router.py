@@ -3575,19 +3575,21 @@ async def miniapp_email_login_request(req: MiniAppEmailLoginRequest, request: Re
     if user:
         user_id = int(user.get("user_id") or 0)
         if user_id > 0:
-            code = f"{secrets.randbelow(1_000_000):06d}"
             try:
-                await database.save_email_auth_code(user_id, email, code, int(time.time()) + 300)
-                from handlers.auth import send_auth_email
-                if not await send_auth_email(email, code):
-                    raise HTTPException(status_code=503, detail="Не удалось отправить письмо. Попробуйте позже")
-            except HTTPException:
-                raise
+                email_identity.validate_code_delivery()
+                code = await email_identity.issue_verification_code(user_id)
+                await email_identity.send_verification_code(email, code)
+            except email_identity.EmailCodeCooldownError as exc:
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"Повторный код можно запросить через {exc.retry_after} сек.",
+                    headers={"Retry-After": str(exc.retry_after)},
+                ) from None
             except Exception as exc:
                 logger.error("Mini App email login send failed (%s)", type(exc).__name__)
-                raise HTTPException(status_code=503, detail="Не удалось отправить письмо. Попробуйте позже") from None
+                raise _email_action_failure(exc) from None
     # Keep account existence private; an unknown email receives the same response.
-    return {"status": "sent", "expires_in": 300}
+    return {"status": "sent", "expires_in": 600}
 
 
 @miniapp_api.post("/email/login/verify")
@@ -3601,22 +3603,13 @@ async def miniapp_email_login_verify(req: MiniAppEmailLoginVerifyRequest, reques
     user_id = int((user or {}).get("user_id") or 0)
     if user_id <= 0:
         raise HTTPException(status_code=401, detail="Неверный код или email не привязан к аккаунту")
-    db = await database.get_db()
     try:
-        async with database._db_semaphore:
-            cursor = await db.execute(
-                "SELECT id FROM email_auth WHERE user_id=? AND lower(email)=? AND code=? AND expires_at>? AND used=0 ORDER BY created_at DESC LIMIT 1",
-                (user_id, email, code, int(time.time())),
-            )
-            row = await cursor.fetchone()
-            if not row:
-                raise HTTPException(status_code=401, detail="Неверный код или срок его действия истёк")
-            await db.execute("UPDATE email_auth SET used=1 WHERE id=?", (row[0],))
-            await db.commit()
+        valid = await email_identity.verify_verification_code(user_id, code)
+        if not valid:
+            raise HTTPException(status_code=401, detail="Неверный код или срок его действия истёк")
     except HTTPException:
         raise
     except Exception as exc:
-        await db.rollback()
         logger.error("Mini App email login verification failed (%s)", type(exc).__name__)
         raise HTTPException(status_code=503, detail="Не удалось выполнить вход. Попробуйте позже") from None
 
