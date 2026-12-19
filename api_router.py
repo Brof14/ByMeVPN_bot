@@ -1884,7 +1884,7 @@ async def verify_email_login_code(req: EmailCodeRequest, request: Request):
 async def legacy_register_disabled():
     raise HTTPException(
         status_code=410,
-        detail="Вход по паролю отключён. Обновите приложение и войдите по коду из email.",
+        detail="Обновите приложение и войдите по одноразовому коду из email.",
     )
 
 
@@ -1892,7 +1892,7 @@ async def legacy_register_disabled():
 async def legacy_login_disabled():
     raise HTTPException(
         status_code=410,
-        detail="Вход по паролю отключён. Используйте одноразовый код из email.",
+        detail="Используйте одноразовый код из email.",
     )
 
 
