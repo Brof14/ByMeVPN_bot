@@ -1741,8 +1741,15 @@ async def delete_mobile_device_bootstrap(user_id: int, device_hash: str) -> None
         await db.commit()
 
 
-async def create_email_account(email: str, password_hash: str, salt: str, name: str) -> int:
-    """Create an email identity without collisions with Telegram or deleted users.
+async def create_email_account(
+    email: str,
+    password_hash: str,
+    salt: str,
+    name: str,
+    *,
+    require_email_verification: bool = False,
+) -> int:
+    """Create an email identity and, when requested, atomically mark it pending verification.
 
     Existing identity IDs remain unchanged; they require a separately reviewed
     migration which reconciles all subscriptions and payment history.
@@ -1779,6 +1786,17 @@ async def create_email_account(email: str, password_hash: str, salt: str, name: 
                 "VALUES(?,?,?,?,?,?)",
                 (user_id, email, password_hash, salt, normalized_name, now),
             )
+            if require_email_verification:
+                await db.execute(
+                    """CREATE TABLE IF NOT EXISTS pending_email_verification (
+                        user_id INTEGER PRIMARY KEY,
+                        created_at INTEGER NOT NULL
+                    )"""
+                )
+                await db.execute(
+                    "INSERT INTO pending_email_verification(user_id,created_at) VALUES(?,?)",
+                    (user_id, now),
+                )
             await db.commit()
             return user_id
         except Exception:

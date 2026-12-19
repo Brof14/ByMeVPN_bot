@@ -1518,6 +1518,7 @@ class RegisterRequest(BaseModel):
     password: str
     name: Optional[str] = "User"
     install_id: Optional[str] = None
+    supports_email_code: bool = False
 
 
 class LoginRequest(BaseModel):
@@ -1805,6 +1806,11 @@ class EmailActionRequest(BaseModel):
     email: str
 
 
+class EmailCodeRequest(BaseModel):
+    email: str
+    code: str
+
+
 class EmailTokenRequest(BaseModel):
     token: str
 
@@ -1852,6 +1858,64 @@ async def resend_verification(req: EmailActionRequest, request: Request):
     except Exception as exc:
         raise _email_action_failure(exc) from None
     return {"status": "accepted"}
+
+
+
+@auth_api.post("/email/resend-code")
+async def resend_email_verification_code(req: EmailActionRequest, request: Request):
+    await require_auth_quota(request, "email_code_resend_ip", limit=8, window_seconds=3600)
+    email = req.email.strip().lower()
+    await require_auth_quota(
+        request, "email_code_resend_account", limit=3, window_seconds=3600, subject=email,
+    )
+    try:
+        email_identity.validate_code_delivery()
+        await _ensure_auth_db()
+        db = await database.get_db()
+        row = await (await db.execute(
+            "SELECT user_id FROM app_users WHERE email=?", (email,),
+        )).fetchone()
+        if row and await email_identity.is_email_pending(int(row[0])):
+            code = await email_identity.issue_verification_code(int(row[0]))
+            await email_identity.send_verification_code(email, code)
+    except Exception as exc:
+        raise _email_action_failure(exc) from None
+    # Same response for unknown, verified and pending addresses.
+    return {"status": "accepted"}
+
+
+@auth_api.post("/email/verify-code")
+async def verify_email_registration_code(req: EmailCodeRequest, request: Request):
+    await require_auth_quota(request, "email_code_verify_ip", limit=30, window_seconds=3600)
+    email = req.email.strip().lower()
+    await require_auth_quota(
+        request, "email_code_verify_account", limit=20, window_seconds=3600, subject=email,
+    )
+    if not re.fullmatch(r"[0-9]{6}", req.code or ""):
+        raise HTTPException(status_code=400, detail="Введите шестизначный код")
+    try:
+        await _ensure_auth_db()
+        db = await database.get_db()
+        row = await (await db.execute(
+            "SELECT user_id,name FROM app_users WHERE email=?", (email,),
+        )).fetchone()
+        if not row or not await email_identity.verify_verification_code(int(row[0]), req.code):
+            raise HTTPException(status_code=401, detail="Код недействителен или истёк")
+        user_id, name = int(row[0]), str(row[1] or email.split("@")[0])
+        tokens = await issue_session_tokens(user_id, email)
+        return {
+            "verified": True,
+            "access": tokens["access"],
+            "refresh": tokens["refresh"],
+            "user": {"id": str(user_id), "email": email, "name": name, "is_google": False},
+            "subscription": _login_subscription_pending_snapshot(),
+            "servers": [],
+        }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("Email code verification unavailable (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Проверка email временно недоступна") from None
 
 
 @auth_api.post("/email/verify")
@@ -1927,16 +1991,53 @@ async def register(req: RegisterRequest, request: Request):
     await require_auth_quota(request, "register_ip", limit=12, window_seconds=3600)
     await _ensure_auth_db()
     email = req.email.strip().lower()
+    await require_auth_quota(
+        request, "register_account", limit=4, window_seconds=3600, subject=email,
+    )
     validate_registration_credentials(email, req.password)
     if email_identity.verification_enabled():
         try:
-            email_identity._mail_settings("verify")
+            if req.supports_email_code:
+                # New native Android versions explicitly opt into the OTP response contract.
+                email_identity.validate_code_delivery()
+            elif req.install_id:
+                # Older native clients expect an immediate session and cannot consume
+                # verification_required responses. Do not silently break their parser.
+                raise HTTPException(
+                    status_code=426,
+                    detail="Обновите приложение для регистрации по email",
+                )
+            else:
+                email_identity._mail_settings("verify")
+        except HTTPException:
+            raise
         except Exception as exc:
             raise _email_action_failure(exc) from None
 
     db = await database.get_db()
     cur = await db.execute("SELECT user_id FROM app_users WHERE email = ?", (email,))
-    if await cur.fetchone():
+    existing = await cur.fetchone()
+    if existing:
+        existing_user_id = int(existing[0])
+        if (
+            email_identity.verification_enabled()
+            and req.supports_email_code
+            and await email_identity.is_email_pending(existing_user_id)
+        ):
+            try:
+                # A previous delivery attempt may have failed after account creation.
+                # Let the same native registration screen recover by requesting a
+                # fresh code instead of trapping the user behind a duplicate-email error.
+                code = await email_identity.issue_verification_code(existing_user_id)
+                await email_identity.send_verification_code(email, code)
+                return {
+                    "verification_required": True,
+                    "verification_method": "code",
+                    "email": email,
+                    "expires_in": 600,
+                }
+            except Exception as exc:
+                raise _email_action_failure(exc) from None
         raise HTTPException(status_code=400, detail="Пользователь с таким email уже зарегистрирован")
 
     salt = secrets.token_hex(16)
@@ -1945,7 +2046,11 @@ async def register(req: RegisterRequest, request: Request):
     # Allocate and persist an unpredictable ID atomically in the same DB.
     try:
         user_id = await database.create_email_account(
-            email, pw_hash, salt, req.name or email.split("@")[0],
+            email,
+            pw_hash,
+            salt,
+            req.name or email.split("@")[0],
+            require_email_verification=email_identity.verification_enabled(),
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -1953,6 +2058,15 @@ async def register(req: RegisterRequest, request: Request):
     if email_identity.verification_enabled():
         try:
             await email_identity.mark_registration_pending(user_id)
+            if req.supports_email_code:
+                code = await email_identity.issue_verification_code(user_id)
+                await email_identity.send_verification_code(email, code)
+                return {
+                    "verification_required": True,
+                    "verification_method": "code",
+                    "email": email,
+                    "expires_in": 600,
+                }
             token = await email_identity.issue_action(user_id, "verify")
             await email_identity.send_action(email, "verify", token)
         except Exception as exc:
@@ -3060,9 +3174,6 @@ async def create_mobile_paid_trial_payment(
         raise HTTPException(status_code=400, detail="Создайте новый запрос на оплату")
     if req.provider != "yookassa":
         raise HTTPException(status_code=400, detail="В приложении доступна прямая оплата через ЮKassa")
-    if not req.auto_renew_consent:
-        raise HTTPException(status_code=400, detail="Подтвердите автопродление 119 ₽ за 30 дней")
-
     try:
         if await database.is_account_tombstoned(user_id):
             raise HTTPException(status_code=403, detail="Аккаунт закрыт")
@@ -3109,7 +3220,7 @@ async def create_mobile_paid_trial_payment(
             params = {
                 "price_rub": 10, "days": 7, "months": 1, "devices": 2,
                 "promo_code": "", "renew_key_id": None,
-                "autorenew_enabled": True, "paid_trial": True,
+                "autorenew_enabled": bool(req.auto_renew_consent), "paid_trial": True,
                 "trial_claim_id": claim_id,
                 "return_url": "bymevpn://payment?plan=paid_trial&days=7",
             }

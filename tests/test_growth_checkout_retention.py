@@ -98,6 +98,40 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         ))
         self.assertEqual(_recurring_terms_for_saved_method({}, 230, 90, 2), (230, 90))
 
+    def test_paid_trial_allows_no_auto_renewal_when_consent_is_absent(self):
+        from webhook import _paid_trial_renewal_terms_valid
+        metadata = {
+            "paid_trial": "1",
+            "trial_claim_id": "claim_123",
+            "months": "1",
+        }
+        self.assertTrue(_paid_trial_renewal_terms_valid(metadata, 10, 7, 2))
+
+    def test_paid_trial_rejects_recurring_quote_without_consent(self):
+        from webhook import _paid_trial_renewal_terms_valid
+        metadata = {
+            "paid_trial": "1",
+            "trial_claim_id": "claim_123",
+            "months": "1",
+            "auto_renew_recurring_price_rub": "119",
+            "auto_renew_recurring_days": "30",
+        }
+        self.assertFalse(_paid_trial_renewal_terms_valid(metadata, 10, 7, 2))
+
+    def test_paid_trial_requires_canonical_quote_when_auto_renew_is_consented(self):
+        from webhook import _paid_trial_renewal_terms_valid
+        metadata = {
+            "paid_trial": "1",
+            "trial_claim_id": "claim_123",
+            "months": "1",
+            "auto_renew_consent": "1",
+            "auto_renew_recurring_price_rub": "119",
+            "auto_renew_recurring_days": "30",
+        }
+        self.assertTrue(_paid_trial_renewal_terms_valid(metadata, 10, 7, 2))
+        metadata["auto_renew_recurring_price_rub"] = "1"
+        self.assertFalse(_paid_trial_renewal_terms_valid(metadata, 10, 7, 2))
+
     async def test_legacy_checkout_never_converts_one_time_into_recurring(self):
         from handlers.buy import _get_checkout_params
         state = SimpleNamespace(get_data=AsyncMock(return_value={

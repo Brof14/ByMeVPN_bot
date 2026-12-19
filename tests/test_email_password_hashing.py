@@ -63,6 +63,22 @@ class EmailIdentityAllocationTests(unittest.IsolatedAsyncioTestCase):
         count = (await (await db.execute("SELECT COUNT(*) FROM app_users")).fetchone())[0]
         self.assertEqual(count, 2)
 
+    async def test_pending_email_verification_is_inserted_with_account(self):
+        user_id = await self.database.create_email_account(
+            "pending@example.invalid",
+            "scrypt$v1$hash",
+            "salt",
+            "Pending",
+            require_email_verification=True,
+        )
+        db = await self.database.get_db()
+        pending = await (await db.execute(
+            "SELECT user_id FROM pending_email_verification WHERE user_id=?",
+            (user_id,),
+        )).fetchone()
+        self.assertEqual(pending, (user_id,))
+        self.assertIsNotNone(await self.database.find_user_by_id(user_id))
+
     async def test_same_email_is_cannot_be_created_twice(self):
         await self.database.create_email_account("only@example.invalid", "hash", "salt", "Only")
         with self.assertRaises(ValueError):

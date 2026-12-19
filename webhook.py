@@ -1298,6 +1298,28 @@ def _recurring_terms_for_saved_method(metadata: dict, paid_amount: int, paid_day
         return None
 
 
+def _paid_trial_renewal_terms_valid(
+    metadata: dict, paid_amount: int, paid_days: int, devices: int,
+) -> bool:
+    """Accept a trial with or without explicit auto-renew consent.
+
+    A consented order must carry the canonical recurring quote. An order
+    without consent must not carry any recurring quote metadata at all.
+    """
+    from constants import get_price_for_months
+
+    has_renewal_consent = metadata.get("auto_renew_consent") == "1"
+    recurring_quote = _recurring_terms_for_saved_method(
+        metadata, paid_amount, paid_days, devices,
+    )
+    if has_renewal_consent:
+        return recurring_quote == get_price_for_months(1, 2)
+    return (
+        metadata.get("auto_renew_recurring_price_rub") is None
+        and metadata.get("auto_renew_recurring_days") is None
+    )
+
+
 def _is_bymevpn_payment_metadata(metadata) -> bool:
     """Return True only for invoices created by this bot.
 
@@ -1538,14 +1560,14 @@ async def _process_payment(bot: Bot, payment_id: str, verified_payment: Optional
             return
         amount_rub = int(amount_decimal)
         if metadata.get("paid_trial") == "1":
-            from constants import get_price_for_months
             claim_id = str(metadata.get("trial_claim_id") or "")
-            recurring_quote = _recurring_terms_for_saved_method(metadata, amount_rub, days, devices)
+            renewal_terms_valid = _paid_trial_renewal_terms_valid(
+                metadata, amount_rub, days, devices,
+            )
             if (
                 amount_rub != 10 or days != 7 or devices != 2
                 or int(metadata.get("months") or 0) != 1
-                or metadata.get("auto_renew_consent") != "1"
-                or recurring_quote != get_price_for_months(1, 2)
+                or not renewal_terms_valid
                 or not claim_id or len(claim_id) > 128
             ):
                 logger.error("Paid trial invoice %s has invalid immutable terms", payment_id)
