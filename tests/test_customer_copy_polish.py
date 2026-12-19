@@ -48,6 +48,7 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(any("✓" in button.text for button in buttons(kb)))
         by_label = {button.text: button for button in buttons(kb)}
         self.assertEqual([by_label[x].style for x in ("2", "5 устройств", "10")], ["primary"] * 3)
+        self.assertTrue(all(button.style == "primary" for button in buttons(kb)))
 
     async def test_checkout_prefetches_provider_urls_into_same_screen(self):
         from handlers.buy import _show_checkout

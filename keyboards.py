@@ -209,7 +209,7 @@ def whitelist_plans_kb() -> InlineKeyboardMarkup:
             callback_data=f"whitelist_buy:{gb}",
             icon_custom_emoji_id=ICON_IDS["device_tier"],
         ))
-    kb.row(InlineKeyboardButton(text="← К тарифам", callback_data="buy_vpn"))
+    kb.row(InlineKeyboardButton(text="← К тарифам", callback_data="buy_vpn", style="primary"))
     return kb.as_markup()
 
 
@@ -227,7 +227,7 @@ def checkout_device_kb(
     kb.row(device_buttons[10])
     kb.row(InlineKeyboardButton(
         text="Промокод", callback_data="promo_enter",
-        icon_custom_emoji_id=ICON_IDS["coupon"],
+        style="primary", icon_custom_emoji_id=ICON_IDS["coupon"],
     ))
     if price_rub is not None:
         amount = f"{int(price_rub):,}".replace(",", " ")
@@ -236,7 +236,7 @@ def checkout_device_kb(
             callback_data="checkout_payment",
             style="primary",
         ))
-    kb.row(InlineKeyboardButton(text="← К тарифам", callback_data="buy_vpn"))
+    kb.row(InlineKeyboardButton(text="← К тарифам", callback_data="buy_vpn", style="primary"))
     return kb.as_markup()
 
 
@@ -279,9 +279,9 @@ def payment_provider_kb(
     kb.row(
         InlineKeyboardButton(
         text="Промокод", callback_data="promo_enter",
-        icon_custom_emoji_id=ICON_IDS["coupon"],
+        style="primary", icon_custom_emoji_id=ICON_IDS["coupon"],
     ),
-        InlineKeyboardButton(text="← Назад", callback_data="buy_vpn"),
+        InlineKeyboardButton(text="← Назад", callback_data="buy_vpn", style="primary"),
     )
     return kb.as_markup()
 
