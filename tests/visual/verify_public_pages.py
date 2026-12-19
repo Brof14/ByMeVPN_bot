@@ -68,6 +68,17 @@ def test_connection(browser, *, name, width, height, ua, selected):
     page.goto("http://bymevpn.local/connect", wait_until="load")
     page.wait_for_selector("#app:not([hidden])")
     assert page.locator("h1").inner_text() == "Подключение VPN"
+    assert page.locator("#snow-canvas").count() == 1
+    assert page.locator("#page-traffic").count() == 0
+    assert page.locator('[data-tab="traffic"]').count() == 0
+    assert page.locator('[data-tab="connection"]').is_visible()
+    page.wait_for_function(
+        """() => {
+          const canvas = document.querySelector('#snow-canvas');
+          return canvas && canvas.width > 0 && canvas.height > 0 &&
+            canvas.getContext('2d') !== null;
+        }"""
+    )
     if selected:
         platform_button = page.locator(f'[data-platform="{selected}"]')
         assert platform_button.count() == 1, {
@@ -87,6 +98,10 @@ def test_connection(browser, *, name, width, height, ua, selected):
     assert page.locator("#download-action").is_visible()
     assert page.locator("#connect-action").is_visible()
     assert "happ://add/" in page.locator("#connect-action").get_attribute("href")
+    page.locator('[data-tab="devices"]').click()
+    assert page.locator("#page-devices").is_visible()
+    page.locator('[data-tab="connection"]').click()
+    assert page.locator("#page-connection").is_visible()
     if width <= 430:
         download_top = page.locator("#download-action").bounding_box()["y"]
         connect_top = page.locator("#connect-action").bounding_box()["y"]
