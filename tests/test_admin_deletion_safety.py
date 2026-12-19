@@ -171,8 +171,8 @@ class CancelAllMethodsTests(unittest.IsolatedAsyncioTestCase):
         db = await database.get_db()
         await db.execute("UPDATE users SET username='Original' WHERE user_id=123")
         await db.execute(
-            "INSERT INTO app_users(user_id,email,password_hash,salt,name,created_at) "
-            "VALUES (123,'test@example.invalid','','','Name',1)"
+            "INSERT INTO app_users(user_id,email,name,created_at) "
+            "VALUES (123,'test@example.invalid','Name',1)"
         )
         await db.execute(
             "INSERT INTO payments(user_id,amount,currency,method,days,created,payload) "
