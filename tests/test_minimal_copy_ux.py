@@ -376,7 +376,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         ):
             text, keyboard = await _key_devices_view(123, key)
 
-        self.assertIn("Устройств в списке: 2 из 5", text)
+        self.assertIn("Устройств в списке: 2\nЛимит подписки: до 5 устройств", text)
         self.assertIn("Сбросить ссылку подписки", [button.text for row in keyboard.inline_keyboard for button in row])
         self.assertNotIn("Занято мест", text)
         self.assertIn("key_reissue_confirm:42", actions(keyboard))

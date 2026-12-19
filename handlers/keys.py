@@ -3,6 +3,7 @@ import asyncio
 import time
 import logging
 import secrets
+from datetime import datetime, timedelta, timezone
 from html import escape
 
 from aiogram import Bot, F, Router
@@ -385,6 +386,12 @@ def _time_ago(timestamp: int) -> str:
     return f"{days} {word} назад"
 
 
+def _exact_time_msk(timestamp: int) -> str:
+    return datetime.fromtimestamp(
+        int(timestamp), timezone(timedelta(hours=3)),
+    ).strftime("%d.%m.%Y в %H:%M МСК")
+
+
 def _device_system_label(device: dict) -> str:
     """Return a readable OS name without contradicting the device name."""
     system = " ".join(
@@ -416,7 +423,10 @@ async def _key_devices_view(user_id: int, key: dict, page: int = 0) -> tuple[str
     limit = int(info.get("limit_hwid") or 0)
     lines = ["<b>Мои устройства</b>"]
     if limit:
-        lines.append(f"<blockquote>Устройств в списке: {len(devices)} из {limit}</blockquote>")
+        lines.append(
+            f"<blockquote>Устройств в списке: {len(devices)}\n"
+            f"Лимит подписки: до {limit} устройств</blockquote>"
+        )
     if not devices:
         lines.append("Пока ни одно устройство не подключено.")
 
@@ -482,7 +492,10 @@ async def cb_key_device(callback: CallbackQuery, bot: Bot):
         raw_name = str(device.get("model") or device.get("user_agent") or "Устройство")
         name = escape(raw_name)
         system = _device_system_label(device)
-        last_seen = _time_ago(device["last_seen"]) if device["last_seen"] else "неизвестно"
+        last_seen = (
+            f"{_time_ago(device['last_seen'])} ({_exact_time_msk(device['last_seen'])})"
+            if device["last_seen"] else "неизвестно"
+        )
         details = []
         if system:
             details.append(f"Система: {escape(system)}")
