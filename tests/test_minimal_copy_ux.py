@@ -203,7 +203,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         provider_links.assert_awaited_once()
         self.assertIs(send.await_args.args[1], callback)
         self.assertEqual(send.await_args.kwargs["photo"], PAYMENT)
-        self.assertIn("<b>Подписка на 1 месяц · 2 устройств</b>", send.await_args.args[2])
+        self.assertIn("<b>Подписка на 1 месяц · 2 устройства</b>", send.await_args.args[2])
         self.assertIn("Безлимитный трафик.", send.await_args.args[2])
         self.assertNotIn("30 дней", send.await_args.args[2])
         self.assertNotIn("ограничений по объёму", send.await_args.args[2])

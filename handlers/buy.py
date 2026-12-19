@@ -153,8 +153,9 @@ def _payment_method_text(data: dict) -> str:
     price_label = f"{price_rub:,}".replace(",", " ")
     recurring_interval = {1: "месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}.get(months, period)
     bonus_days = max(0, actual_days - months * 30)
+    device_word = "устройства" if devices == 2 else "устройств"
     lines = [
-        f"<b>Подписка на {period} · {devices} устройств</b>",
+        f"<b>Подписка на {period} · {devices} {device_word}</b>",
         "Безлимитный трафик.",
         f"<b>К оплате: {price_label} ₽</b>",
     ]
