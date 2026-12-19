@@ -3,6 +3,7 @@
 All URLs are synthetic. No real subscription, user or payment data is used.
 Run: python -m playwright install chromium && python tests/visual/verify_public_pages.py
 """
+import os
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -12,7 +13,16 @@ from app_links import render_connection_choice_page
 ROOT = Path(__file__).resolve().parents[2]
 ARTIFACTS = ROOT / "artifacts" / "public-ui"
 ARTIFACTS.mkdir(parents=True, exist_ok=True)
-CONNECT_HTML = render_connection_choice_page("https://sub.example.invalid/test-account")
+os.environ.setdefault("APP_HANDOFF_SECRET", "public-ui-visual-test-secret")
+CONNECT_HTML = render_connection_choice_page(
+    "https://sub.example.invalid/test-account",
+    user_id=4242,
+    device_limit=2,
+    devices=[{
+        "id": 7007, "model": "Visual Test Device", "os": "Android",
+        "user_agent": "Happ/1.2 (Android)", "last_seen": 1_900_000_000,
+    }],
+)
 LANDING_HTML = (ROOT / "static" / "app" / "index.html").read_text("utf-8")
 
 ANDROID_UA = (
@@ -71,7 +81,9 @@ def test_connection(browser, *, name, width, height, ua, selected):
     assert page.locator("#snow-canvas").count() == 1
     assert page.locator("#santa-flight").count() == 1
     assert page.locator("#newyear-countdown").count() == 1
-    assert page.locator(".brand .santa-hat").count() == 1
+    assert page.locator(".brand-vpn .santa-hat").count() == 1
+    assert page.locator(".brand-vpn").inner_text() == "VPN"
+    assert page.locator("#santa-flight").evaluate("(el) => getComputedStyle(el).animationDuration") == "78s"
     assert page.locator("#support-footer").count() == 1
     assert page.locator("#page-traffic").count() == 0
     assert page.locator('[data-tab="traffic"]').count() == 0
@@ -103,11 +115,22 @@ def test_connection(browser, *, name, width, height, ua, selected):
     assert page.locator("#connect-action").is_visible()
     assert "happ://add/" in page.locator("#connect-action").get_attribute("href")
     assert page.locator("#copy-subscription").is_visible()
-    assert "Скопировать ссылку подписки" in page.locator("#copy-subscription").inner_text()
+    assert page.locator("#copy-subscription").inner_text() == "Скопировать ссылку"
     alternatives = page.locator("#alternatives")
     assert alternatives.is_visible()
     alternatives.locator("summary").click()
     assert page.locator("#other-apps .other-app").count() >= 2
+    assert page.locator("#alternative-count").count() == 0
+    first_app = page.locator("#other-apps .other-app").first
+    assert first_app.locator(".other-app-actions button").is_visible()
+    assert first_app.locator(".other-app-actions a").is_visible()
+    assert first_app.locator(".other-app-actions").evaluate("(el) => getComputedStyle(el).display") == "flex"
+    assert first_app.locator(".other-app-actions").evaluate("(el) => getComputedStyle(el).flexDirection") == "row"
+    if selected == "android":
+        first_app_name = first_app.locator(".other-app-copy strong").inner_text()
+        first_app.locator(".other-app-actions button").click()
+        assert page.locator("#recommend-tag").inner_text() == "Выбрано: " + first_app_name
+        assert first_app.locator(".other-app-actions button").inner_text() == "Выбрано"
     if selected == "android" or (selected is None and name == "unknown"):
         assert page.get_by_text("v2rayNG", exact=True).is_visible()
     if selected == "ios":
@@ -118,6 +141,16 @@ def test_connection(browser, *, name, width, height, ua, selected):
         assert page.get_by_text("Koala Clash", exact=True).is_visible()
     page.locator('[data-tab="devices"]').click()
     assert page.locator("#page-devices").is_visible()
+    device_row = page.locator("#device-list .device-row").first
+    assert device_row.is_visible()
+    page.route("**/connect/device/delete", lambda route: route.fulfill(
+        status=200, content_type="application/json", body='{"ok":true}',
+    ))
+    device_row.locator('[data-act="ask"]').click()
+    device_row.locator('[data-act="delete"]').click()
+    page.wait_for_function(
+        "() => document.querySelectorAll('#device-list .device-row').length === 0"
+    )
     page.locator('[data-tab="connection"]').click()
     assert page.locator("#page-connection").is_visible()
     footer_top = page.locator("#support-footer").bounding_box()["y"]

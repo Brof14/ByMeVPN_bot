@@ -246,6 +246,52 @@ def _remaining_days_label(expiry: int) -> str:
     return f"Осталось <b>{days} {word}</b>\n"
 
 
+async def _main_menu_account_summary(
+    user_id: int, user_name: str, *, state: str, expiry: int = 0, device_limit: int = 0,
+) -> str:
+    """Build the live, compact account summary shown above the home keyboard."""
+    device_count = "—"
+    try:
+        from xui_client import get_xui_devices
+        report = await asyncio.wait_for(get_xui_devices(int(user_id)), timeout=1.5)
+        rows = report.get("devices", []) if isinstance(report, dict) else []
+        if isinstance(rows, list):
+            device_count = str(len(rows))
+        if isinstance(report, dict):
+            actual_limit = int(report.get("limit_hwid") or report.get("limit_ip") or device_limit)
+            if actual_limit > 0:
+                device_limit = actual_limit
+    except Exception as exc:
+        logger.debug("Home screen device summary unavailable (%s)", type(exc).__name__)
+
+    balance = "—"
+    try:
+        from database import get_referral_stats_enhanced
+        stats = await get_referral_stats_enhanced(int(user_id))
+        balance = str(int(stats.get("balance_rub") or 0))
+    except Exception as exc:
+        logger.debug("Home screen referral balance unavailable (%s)", type(exc).__name__)
+
+    from constants import format_expiry_msk
+    if expiry > 0:
+        expiry_label = format_expiry_msk(int(expiry))
+        subscription_label = (
+            f"активна до {expiry_label}" if state == "active"
+            else f"закончилась {expiry_label}"
+        )
+    else:
+        subscription_label = "доступ активен" if state == "active" else "не оформлена"
+
+    safe_name = escape(str(user_name or "Пользователь")[:64])
+    limit_label = str(int(device_limit)) if int(device_limit or 0) > 0 else "—"
+    return (
+        f"👤 <b>{safe_name}</b> · ID: <code>{int(user_id)}</code>\n"
+        f"🛡 Подписка: {subscription_label}\n"
+        f"📱 Устройства: {device_count} из {limit_label}\n"
+        f"💰 Баланс: {balance} ₽"
+    )
+
+
 async def _send_main_menu(
     bot: Bot,
     target: "Message | CallbackQuery",
@@ -294,25 +340,33 @@ async def _send_main_menu(
         )
         kb = main_menu_existing(trial_used=True)
     elif state == "expired":
-        text = (
-            "<b>Подписка завершилась</b>\n\n"
-            "Продлите доступ или выберите новый тариф — настройки и устройства сохранятся."
-        )
         # Keep existing subscribers on their subscription details; renewal is
         # available there and is not a separate action in the main menu.
         user_keys = await get_user_keys(user_id)
+        latest_key = max(user_keys, key=lambda item: int(item.get("expiry") or 0), default={})
+        text = (
+            "<b>ByMeVPN</b>\nVPN для телефона и компьютера.\n\n"
+            + await _main_menu_account_summary(
+                user_id, user_name, state="expired",
+                expiry=int(latest_key.get("expiry") or 0),
+                device_limit=int(latest_key.get("limit_ip") or 0),
+            )
+            + "\n\nПродлите подписку, чтобы снова подключиться."
+        )
         kb = main_menu_expired(key_ids=[int(k["id"]) for k in user_keys])
     else:  # active
         # Check if user has keys to show appropriate menu (use direct DB check, not cache)
         user_keys = await get_user_keys(user_id)
         active_keys = [k for k in user_keys if k.get("expiry", 0) > int(time.time())]
         if active_keys:
-            remaining = max(1, (int(active_keys[0]["expiry"]) - int(time.time()) + 86399) // 86400) if len(active_keys) == 1 else None
-            status = f"Осталось {remaining} дн." if remaining is not None else "Подписка активна"
+            first_key = active_keys[0]
             text = (
-                "<b>ByMeVPN</b>\n"
-                "VPN для телефона и компьютера.\n"
-                f"<blockquote>{status}</blockquote>"
+                "<b>ByMeVPN</b>\nVPN для телефона и компьютера.\n\n"
+                + await _main_menu_account_summary(
+                    user_id, user_name, state="active",
+                    expiry=int(first_key.get("expiry") or 0),
+                    device_limit=int(first_key.get("limit_ip") or 0),
+                )
             )
         else:
             panel_client = None
@@ -321,10 +375,15 @@ async def _send_main_menu(
                 panel_client = await get_xui_client_details(user_id, strict=True)
             except Exception as exc:
                 logger.warning("Could not read active panel subscription (%s)", type(exc).__name__)
+            expiry_ms = int((panel_client or {}).get("expiry_time") or 0)
+            expiry_seconds = expiry_ms // 1000 if expiry_ms > 10_000_000_000 else expiry_ms
             text = (
-                "<b>ByMeVPN</b>\n"
-                "VPN для телефона и компьютера.\n"
-                "<blockquote>Подписка активна</blockquote>"
+                "<b>ByMeVPN</b>\nVPN для телефона и компьютера.\n\n"
+                + await _main_menu_account_summary(
+                    user_id, user_name, state="active",
+                    expiry=expiry_seconds,
+                    device_limit=int((panel_client or {}).get("limit_hwid") or (panel_client or {}).get("limit_ip") or 0),
+                )
             )
         # Sign the HOME URL before rendering the keyboard. Telegram cannot
         # open an arbitrary HTTPS site through answerCallbackQuery.url; a real
@@ -793,26 +852,24 @@ async def cb_back_to_menu(callback: CallbackQuery, bot: Bot, state: FSMContext):
 async def cb_about(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
-        "<b>ByMeVPN — VPN для телефона и компьютера</b>\n"
-        "Подключение и управление подпиской — прямо в Telegram.\n\n"
-        "<blockquote>⚡ Обычный VPN — безлимитный трафик\n"
-        "📱 До 10 устройств по тарифу\n"
-        "🔒 Историю посещений не сохраняем\n"
-        "💳 Карта, Telegram Stars и CryptoBot</blockquote>\n\n"
+        "<b>ByMeVPN</b>\n"
+        "VPN для телефона и компьютера. Управление подпиской — в Telegram.\n\n"
+        "<blockquote>Безлимитный трафик · до 10 устройств</blockquote>\n\n"
+        "<b>Конфиденциальность</b>\n"
+        "Историю посещений не сохраняем.\n"
+        "Оплата: ЮKassa, Telegram Stars и CryptoBot.\n\n"
         "<b>Белые списки</b>\n"
-        "Отдельный профиль со своим лимитом ГБ. На обычный VPN он не влияет.\n\n"
+        "Дополнительный трафик для выбранных сервисов при ограничениях мобильного интернета. "
+        "Основной VPN остаётся безлимитным.\n\n"
         "<b>Приложения</b>\n"
-        "ByMeVPN — Android.\n"
-        "Happ — iPhone, Android, Windows, macOS и Linux.\n"
+        "ByMeVPN — Android и Windows.\n"
+        "Happ — Android, iPhone и компьютеры.\n"
         "INCY — Android, iPhone и macOS.\n\n"
-        "<blockquote>🎁 7 дней за 10 ₽ для новых пользователей.</blockquote>"
+        "<b>Для новых пользователей</b>\n"
+        "7 дней за 10 ₽."
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(
-            text="Тарифы и цены", callback_data="buy_vpn",
-            style="primary", icon_custom_emoji_id=ICON_IDS["plans"],
-        )],
         [InlineKeyboardButton(text="Документы", callback_data="legal")],
         [
             InlineKeyboardButton(text="Новости", url="https://t.me/ByMeVPN", icon_custom_emoji_id=ICON_IDS["ads"]),
@@ -947,7 +1004,8 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
 
     text = (
         "<b>Бонусные дни</b>\n"
-        "Бонусные дни — за приглашения, публикации, подписку на канал и розыгрыши.\n"
+        "<blockquote>Получайте дополнительные дни за приглашения друзей, публикации и подписку на канал. "
+        "Следите за розыгрышами в новостях.</blockquote>\n"
         f"{channel_line}"
     )
     rows = [

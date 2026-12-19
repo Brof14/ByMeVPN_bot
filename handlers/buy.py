@@ -110,9 +110,8 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
     """Show only what a customer needs before choosing a plan."""
     text = (
         "<b>Выберите срок подписки</b>\n"
-        "<blockquote>⚡ Обычный VPN — безлимитный трафик\n"
-        f"📱 До {validate_device_limit(devices)} устройств\n"
-        "📦 Белые списки — отдельный профиль со своим лимитом ГБ</blockquote>\n"
+        f"Безлимитный трафик · до {validate_device_limit(devices)} устройств.\n"
+        "Белые списки — дополнительный трафик для выбранных сервисов.\n\n"
         "Чем дольше срок, тем ниже цена за месяц.\n\n"
         "Оплачивая заказ, вы принимаете "
         "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a> и "
@@ -155,9 +154,8 @@ def _payment_method_text(data: dict) -> str:
     recurring_interval = {1: "месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}.get(months, period)
     bonus_days = max(0, actual_days - months * 30)
     lines = [
-        f"<b>{period} · до {devices} устройств</b>",
-        "<blockquote>⚡ Безлимитный трафик</blockquote>",
-        "",
+        f"<b>Подписка на {period} · {devices} устройств</b>",
+        "Безлимитный трафик.",
         f"<b>К оплате: {price_label} ₽</b>",
     ]
     original = int(data.get("original_price") or price_rub)
@@ -167,13 +165,12 @@ def _payment_method_text(data: dict) -> str:
         lines.append(f"🎁 +{bonus_days} бонусных дней")
     if data.get("autorenew_enabled", True):
         recurring_label = f"{recurring_price:,}".replace(",", " ")
-        lines.extend([
-            "",
-            f"<blockquote>💳 ЮKassa: подписка будет продлеваться автоматически — {recurring_label} ₽ раз в {recurring_interval}.\n"
-            "Не придётся оплачивать вручную. Отключить автопродление можно в любой момент в разделе «Подписка».</blockquote>",
-        ])
+        lines.append(
+            f"Автопродление через ЮKassa: {recurring_label} ₽ раз в {recurring_interval}. "
+            "Отключить можно в разделе «Подписка»."
+        )
     else:
-        lines.extend(["", "<blockquote>Разовая оплата.</blockquote>"])
+        lines.append("Разовая оплата.")
     return "\n".join(lines)
 
 
@@ -2392,9 +2389,9 @@ async def cb_whitelist_view(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "<b>Белые списки</b>\n"
-        "<blockquote>Доступ к разрешённым сервисам при ограничениях мобильного интернета.\n"
-        "Собственный лимит ГБ. Обычный VPN остаётся безлимитным.</blockquote>\n"
-        "Выберите пакет ниже. Покупка доступна при активной подписке ByMeVPN."
+        "Дополнительный трафик для выбранных сервисов при ограничениях мобильного интернета.\n"
+        "Основной VPN остаётся безлимитным.\n\n"
+        "Выберите объём пакета. Покупка доступна при активной подписке."
     )
     await send_with_photo(bot, callback, text, whitelist_plans_kb(), photo=PLANS)
 
@@ -2431,15 +2428,16 @@ async def cb_whitelist_buy(callback: CallbackQuery, bot: Bot):
         return
 
     text = (
-        f"<b>Белые списки · +{gb} ГБ</b>\n"
-        f"<blockquote>{price} ₽ · к текущему лимиту. Обычный VPN не затрагивается.</blockquote>\n"
+        f"<b>Белые списки · {gb} ГБ</b>\n"
+        "Дополнительный трафик для выбранных сервисов.\n"
+        f"<b>К оплате: {price} ₽</b>\n"
         "Выберите способ оплаты."
     )
     from app_links import build_whitelist_checkout_url
     providers = (
         ("yookassa", f"ЮKassa · {price} ₽", ICON_IDS["card"], "primary"),
-        ("stars", f"Telegram Stars · {price}", ICON_IDS["stars"], None),
-        ("cryptobot", f"CryptoBot · {price} ₽", ICON_IDS["crypto"], None),
+        ("stars", f"Telegram Stars · {price}", ICON_IDS["stars"], "primary"),
+        ("cryptobot", f"CryptoBot · {price} ₽", ICON_IDS["crypto"], "primary"),
     )
     rows = []
     for provider, label, icon_id, style in providers:

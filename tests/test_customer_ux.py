@@ -205,15 +205,21 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             patch("handlers.start.get_user_keys", new=AsyncMock(return_value=[])),
             patch("handlers.start.time.time", return_value=now),
             patch("xui_client.get_xui_client_details", new=AsyncMock(return_value=panel_client)),
+            patch("xui_client.get_xui_devices", new=AsyncMock(return_value={
+                "devices": [], "limit_hwid": 2, "limit_ip": 0,
+            })),
+            patch("database.get_referral_stats_enhanced", new=AsyncMock(return_value={"balance_rub": 0})),
             patch("constants.format_timestamp", return_value="09.03.2027"),
             patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
         ):
             await _send_main_menu(object(), target, 123, "User")
 
-        self.assertEqual(
-            send.await_args.args[2],
-            "<b>ByMeVPN</b>\nVPN для телефона и компьютера.\n<blockquote>Подписка активна</blockquote>",
-        )
+        home_text = send.await_args.args[2]
+        self.assertIn("<b>ByMeVPN</b>", home_text)
+        self.assertIn("ID: <code>123</code>", home_text)
+        self.assertIn("Подписка: активна до", home_text)
+        self.assertIn("Устройства: 0 из 2", home_text)
+        self.assertIn("Баланс: 0 ₽", home_text)
         first_button = send.await_args.args[3].inline_keyboard[0][0]
         self.assertEqual(first_button.text, "Подписка")
         self.assertEqual(first_button.callback_data, "my_keys")

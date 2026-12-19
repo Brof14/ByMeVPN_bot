@@ -120,7 +120,7 @@ PREMIUM_EMOJI_IDS = {
     "📥": ICON_IDS["share"], "📦": ICON_IDS["list"],
     "📬": ICON_IDS["support"], "📭": ICON_IDS["support"],
     "🔌": ICON_IDS["settings"], "🔍": ICON_IDS["search"],
-    "🔐": ICON_IDS["settings"], "🔒": ICON_IDS["settings"],
+    "🔐": ICON_IDS["security"], "🔒": ICON_IDS["security"], "🛡": ICON_IDS["security"],
     "🔛": ICON_IDS["settings"], "🔢": ICON_IDS["list"],
     "🔴": ICON_IDS["warning"], "🔵": ICON_IDS["connect"],
     "🗄": ICON_IDS["history"], "🗝": ICON_IDS["subscription"],

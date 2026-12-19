@@ -33,6 +33,7 @@ class SemanticPremiumEmojiTests(unittest.TestCase):
         self.assertEqual(ICON_IDS["subscription"], "6005570495603282482")
         self.assertEqual(ICON_IDS["about"], "5879785854284599288")
         self.assertEqual(ICON_IDS["plans"], "5983399041197675256")
+        self.assertEqual(ICON_IDS["security"], "5361948635317680832")
 
     def test_buttons_remain_readable_with_premium_icons_disabled(self):
         for enabled in ("0", "1"):

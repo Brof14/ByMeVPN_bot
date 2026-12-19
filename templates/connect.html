@@ -37,7 +37,7 @@ h3{font-size:14px}
 .xbulb.blue{--a:#d9f2ff;--b:#6cc9ff;--c:#1b80c2;--g:rgba(100,200,255,.5)}
 
 .brand{position:relative;display:flex;align-items:center;gap:9px;margin:0 0 10px}
-.brand img{width:38px;height:38px;flex:none;border-radius:11px;object-fit:contain;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.brand img{width:38px;height:38px;flex:none;border-radius:0;background:transparent;object-fit:contain;box-shadow:none}
 .brand-name{position:relative;display:inline-block;font-weight:820;letter-spacing:-.045em;font-size:20px;line-height:1.05}
 .brand-name span{color:var(--mint)}
 
@@ -263,8 +263,9 @@ body{background:var(--bg)}
 /* Refined motion and New Year details */
 :root{--motion-smooth:cubic-bezier(.16,1,.3,1);--holiday-gold:#e7c58b;--holiday-green:#183b2c}
 html{scroll-behavior:smooth}
-.brand img{mix-blend-mode:lighten;background:transparent;border-radius:0;box-shadow:none;object-fit:contain}
-.brand-name{padding-right:20px}
+.brand img{mix-blend-mode:normal;background:transparent;border-radius:0;box-shadow:none;object-fit:contain}
+.brand-name{padding-right:0}
+.brand-vpn{position:relative;display:inline-block}
 .santa-hat{position:absolute;top:-18px;right:-7px;width:29px;height:24px;overflow:visible;transform:rotate(8deg);transform-origin:75% 100%;filter:drop-shadow(0 2px 3px rgba(0,0,0,.24));animation:hat-sway 5.8s var(--motion-smooth) infinite}
 @keyframes hat-sway{0%,100%{transform:rotate(7deg)}50%{transform:rotate(11deg) translateY(-1px)}}
 .newyear-countdown{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 13px;padding:12px 13px;border:1px solid rgba(220,184,121,.32);border-radius:17px;background:linear-gradient(112deg,rgba(32,74,50,.72),rgba(22,39,48,.94) 56%,rgba(54,39,31,.7));box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 8px 24px rgba(0,0,0,.14)}
@@ -277,15 +278,17 @@ html{scroll-behavior:smooth}
 .countdown-unit b{font-size:17px;font-weight:780;font-variant-numeric:tabular-nums;line-height:1.05;color:#fff0d1;transition:color .45s var(--motion-smooth),transform .55s var(--motion-smooth)}
 .countdown-unit small{color:#aeb8ac;font-size:9px;line-height:1.3}
 .countdown-unit b.tick{color:#fff;transform:translateY(-1px)}
-.santa-flight{position:fixed;left:0;top:calc(88px + env(safe-area-inset-top));z-index:12;width:min(540px,112vw);height:auto;opacity:0;pointer-events:none;filter:drop-shadow(0 6px 9px rgba(0,0,0,.26));will-change:transform,opacity;animation:santa-fly-by 34s linear infinite;animation-delay:1.5s}
+.santa-flight{position:fixed;left:0;top:calc(88px + env(safe-area-inset-top));z-index:12;width:min(680px,128vw);height:auto;opacity:0;pointer-events:none;filter:drop-shadow(0 8px 13px rgba(0,0,0,.3));will-change:transform,opacity;animation:santa-fly-by 78s linear infinite;animation-delay:1.5s}
 .santa-flight svg{display:block;width:100%;height:auto;overflow:visible}
 @keyframes santa-fly-by{
-  0%,6%{opacity:0;transform:translate3d(-105%,8px,0) rotate(-1deg)}
-  7.5%{opacity:1}
-  21%{opacity:1;transform:translate3d(calc(100vw + 110%),-5px,0) rotate(1deg)}
-  22%,100%{opacity:0;transform:translate3d(calc(100vw + 110%),3px,0) rotate(1deg)}
+  0%,7%{opacity:0;transform:translate3d(-110%,8px,0) rotate(-1deg)}
+  8%{opacity:1}
+  24%{opacity:1;transform:translate3d(calc(100vw + 135%),-5px,0) rotate(1deg)}
+  25%,100%{opacity:0;transform:translate3d(calc(100vw + 135%),3px,0) rotate(1deg)}
 }
-.reindeer .deer-legs{transform-box:fill-box;transform-origin:50% 0;animation:deer-gallop .42s ease-in-out infinite alternate}
+.reindeer{transform-box:fill-box;transform-origin:50% 50%;animation:deer-bob 1.7s ease-in-out infinite}
+.reindeer .deer-legs{transform-box:fill-box;transform-origin:50% 0;animation:deer-gallop .56s cubic-bezier(.45,0,.55,1) infinite alternate}
+@keyframes deer-bob{0%,100%{translate:0 0}50%{translate:0 -1.5px}}
 .reindeer-middle .deer-legs{animation-delay:-.15s;animation-duration:.48s}
 .reindeer-back .deer-legs{animation-delay:-.28s;animation-duration:.45s}
 @keyframes deer-gallop{from{transform:rotate(-8deg) translateY(-1px)}to{transform:rotate(8deg) translateY(2px)}}
@@ -317,8 +320,8 @@ html{scroll-behavior:smooth}
 .alternatives>summary:after{content:"";width:7px;height:7px;border-right:1.6px solid var(--muted);border-bottom:1.6px solid var(--muted);transform:rotate(45deg);transition:transform .42s var(--motion-smooth)}
 .alternatives[open]>summary:after{transform:rotate(225deg)}
 .alternatives>summary small{margin-left:auto;color:var(--quiet);font-size:10px;font-weight:600}
-.other-app-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
-.other-app{display:flex;flex-direction:column;gap:8px;min-width:0;padding:10px;border:1px solid var(--line);border-radius:13px;background:rgba(7,19,29,.54)}
+.other-app-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;margin-top:10px}
+.other-app{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:13px;background:rgba(7,19,29,.54)}
 .other-app-main{display:flex;align-items:center;gap:8px;min-width:0;width:100%;padding:0;border:0;background:transparent;text-align:left}
 .other-app-main[aria-pressed=true] .other-app-copy strong{color:#f3d9a5}
 .other-app-icon{display:grid;place-items:center;flex:none;width:29px;height:29px;border-radius:9px;background:rgba(255,255,255,.055)}
@@ -326,18 +329,18 @@ html{scroll-behavior:smooth}
 .other-app-copy{display:block;min-width:0;flex:1}
 .other-app-copy strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:740}
 .other-app-copy small{display:block;margin-top:2px;color:var(--quiet);font-size:9px;line-height:1.25}
-.other-app-actions{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.other-app-actions button,.other-app-actions a{display:inline-flex;align-items:center;justify-content:center;min-height:29px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.04);font-size:10px;font-weight:680;white-space:nowrap}
+.other-app-actions{display:flex;flex-direction:row;align-items:center;justify-content:flex-end;gap:6px;flex:none}
+.other-app-actions button,.other-app-actions a{display:inline-flex;align-items:center;justify-content:center;min-height:31px;min-width:58px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.04);font-size:10px;font-weight:700;white-space:nowrap}
 .other-app-actions a{color:#bdd8ed;border-color:rgba(112,165,203,.24)}
 .other-app-actions button{color:#e6d3ac;border-color:rgba(220,184,121,.24)}
 .support-footer{display:flex;justify-content:center;margin:15px 0 2px;padding:10px 0 5px}
 .support-footer a{color:#b6c8d6;font-size:12px;font-weight:650;transition:color .4s var(--motion-smooth),opacity .4s var(--motion-smooth)}
 .support-footer a:hover{color:#f2d5a0}
-@media(max-width:390px){.newyear-countdown{gap:7px;padding:10px}.countdown-label{min-width:94px}.countdown-label strong{font-size:12px}.countdown-unit b{font-size:15px}.countdown-unit small{font-size:8px}.santa-flight{width:118vw;top:calc(82px + env(safe-area-inset-top))}.other-app-grid{gap:6px}.other-app{padding:8px}}
+@media(max-width:390px){.newyear-countdown{gap:7px;padding:10px}.countdown-label{min-width:94px}.countdown-label strong{font-size:12px}.countdown-unit b{font-size:15px}.countdown-unit small{font-size:8px}.santa-flight{width:138vw;top:calc(82px + env(safe-area-inset-top))}.other-app-grid{gap:6px}.other-app{column-gap:6px;padding:8px}.other-app-actions{gap:4px}.other-app-actions button,.other-app-actions a{min-width:52px;padding:5px 6px;font-size:9px}}
 @media(max-width:340px){.newyear-countdown{align-items:flex-start;flex-direction:column}.countdown-units{width:100%}.other-app-copy strong{font-size:10px}.other-app-actions button,.other-app-actions a{padding:5px 6px;font-size:9px}}
 @media(prefers-reduced-motion:reduce){
   .santa-flight{display:none!important}
-  .santa-hat,.reindeer .deer-legs,.sleigh-scene{animation:none!important}
+  .santa-hat,.reindeer,.reindeer .deer-legs,.sleigh-scene{animation:none!important}
   .page.active,.page.active .hero,.page.active .apps,.page.active #share-panel,.sheet{animation:none!important}
   *,*::before,*::after{transition:none!important;scroll-behavior:auto!important}
 }
@@ -349,9 +352,9 @@ html{scroll-behavior:smooth}
 <main id="app" class="shell">
 <header>
   <div class="brand">
-    <img src="/app/assets/bymevpn-logo.png?v=20261217" alt="ByMeVPN" width="38" height="38" fetchpriority="high">
+    <img src="/app/assets/bymevpn-logo.png?v=20261219" alt="ByMeVPN" width="38" height="38" fetchpriority="high">
     <div class="brand-name">
-      ByMe<span>VPN</span>
+      ByMe<span class="brand-vpn">VPN
       <svg class="santa-hat" viewBox="0 0 64 48" aria-hidden="true">
         <defs>
           <linearGradient id="brand-hat-red" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7770"/><stop offset="1" stop-color="#b71f35"/></linearGradient>
@@ -362,6 +365,7 @@ html{scroll-behavior:smooth}
         <circle cx="58" cy="16" r="6" fill="url(#brand-hat-fur)"/>
         <path d="M16 34 C26 31 42 31 52 33" fill="none" stroke="#fff" stroke-opacity=".48" stroke-width="1.5" stroke-linecap="round"/>
       </svg>
+      </span>
     </div>
   </div>
 </header>
@@ -386,13 +390,16 @@ html{scroll-behavior:smooth}
 
     <g class="reindeer reindeer-back" transform="translate(356 66) scale(.55)">
       <g class="deer-legs" fill="none" stroke="#68442f" stroke-width="5.6" stroke-linecap="round">
-        <path d="M-17 16 L-22 39 L-27 46 M-5 17 L-2 39 L3 46 M17 13 L22 35 L27 43"/>
+        <path d="M-23 13 L-29 36 L-33 45 M-11 17 L-8 39 L-3 46 M7 17 L5 40 L10 47 M19 13 L24 35 L29 43"/>
       </g>
       <path d="M-31 6 C-29 -10 -7 -16 13 -9 C27 -4 30 8 19 18 C2 25 -22 21 -31 6Z" fill="url(#deer-coat)" stroke="#523524" stroke-width="2"/>
       <path d="M13 -7 C25 -14 28 -34 39 -38 C48 -40 54 -30 51 -23 C45 -17 40 -16 36 -11 L31 2" fill="none" stroke="#895c3c" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
       <path d="M27 -36 Q36 -49 48 -46 M35 -37 Q37 -53 31 -58 M43 -42 Q52 -54 61 -51" fill="none" stroke="#d3b17d" stroke-width="3.8" stroke-linecap="round"/>
       <ellipse cx="46" cy="-24" rx="13" ry="9" fill="#ad7c55"/>
-      <circle cx="51" cy="-27" r="2" fill="#1e1a16"/>
+      <circle cx="51" cy="-27" r="2.1" fill="#1e1a16"/>
+      <circle cx="51.6" cy="-27.8" r=".65" fill="#fff4e8"/>
+      <path d="M45 -34 Q51 -40 57 -35" fill="none" stroke="#67452f" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M54 -17 Q61 -15 66 -19" fill="none" stroke="#68422e" stroke-width="1.5" stroke-linecap="round"/>
       <path d="M51 -16 Q61 -10 67 -16" fill="none" stroke="#4d3428" stroke-width="2.5" stroke-linecap="round"/>
       <path d="M-27 2 Q-13 -6 3 -2" fill="none" stroke="#edd6a4" stroke-width="3" stroke-linecap="round"/>
       <path d="M38 -15 L63 -5" fill="none" stroke="#a72b35" stroke-width="4" stroke-linecap="round"/>
@@ -400,13 +407,16 @@ html{scroll-behavior:smooth}
 
     <g class="reindeer reindeer-middle" transform="translate(411 61) scale(.66)">
       <g class="deer-legs" fill="none" stroke="#68442f" stroke-width="5.6" stroke-linecap="round">
-        <path d="M-17 16 L-22 39 L-27 46 M-5 17 L-2 39 L3 46 M17 13 L22 35 L27 43"/>
+        <path d="M-23 13 L-29 36 L-33 45 M-11 17 L-8 39 L-3 46 M7 17 L5 40 L10 47 M19 13 L24 35 L29 43"/>
       </g>
       <path d="M-31 6 C-29 -10 -7 -16 13 -9 C27 -4 30 8 19 18 C2 25 -22 21 -31 6Z" fill="url(#deer-coat)" stroke="#523524" stroke-width="2"/>
       <path d="M13 -7 C25 -14 28 -34 39 -38 C48 -40 54 -30 51 -23 C45 -17 40 -16 36 -11 L31 2" fill="none" stroke="#895c3c" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
       <path d="M27 -36 Q36 -49 48 -46 M35 -37 Q37 -53 31 -58 M43 -42 Q52 -54 61 -51" fill="none" stroke="#d3b17d" stroke-width="3.8" stroke-linecap="round"/>
       <ellipse cx="46" cy="-24" rx="13" ry="9" fill="#ad7c55"/>
-      <circle cx="51" cy="-27" r="2" fill="#1e1a16"/>
+      <circle cx="51" cy="-27" r="2.1" fill="#1e1a16"/>
+      <circle cx="51.6" cy="-27.8" r=".65" fill="#fff4e8"/>
+      <path d="M45 -34 Q51 -40 57 -35" fill="none" stroke="#67452f" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M54 -17 Q61 -15 66 -19" fill="none" stroke="#68422e" stroke-width="1.5" stroke-linecap="round"/>
       <path d="M51 -16 Q61 -10 67 -16" fill="none" stroke="#4d3428" stroke-width="2.5" stroke-linecap="round"/>
       <path d="M-27 2 Q-13 -6 3 -2" fill="none" stroke="#edd6a4" stroke-width="3" stroke-linecap="round"/>
       <path d="M38 -15 L63 -5" fill="none" stroke="#a72b35" stroke-width="4" stroke-linecap="round"/>
@@ -414,13 +424,16 @@ html{scroll-behavior:smooth}
 
     <g class="reindeer reindeer-lead" transform="translate(470 55) scale(.75)">
       <g class="deer-legs" fill="none" stroke="#68442f" stroke-width="5.6" stroke-linecap="round">
-        <path d="M-17 16 L-22 39 L-27 46 M-5 17 L-2 39 L3 46 M17 13 L22 35 L27 43"/>
+        <path d="M-23 13 L-29 36 L-33 45 M-11 17 L-8 39 L-3 46 M7 17 L5 40 L10 47 M19 13 L24 35 L29 43"/>
       </g>
       <path d="M-31 6 C-29 -10 -7 -16 13 -9 C27 -4 30 8 19 18 C2 25 -22 21 -31 6Z" fill="url(#deer-coat)" stroke="#523524" stroke-width="2"/>
       <path d="M13 -7 C25 -14 28 -34 39 -38 C48 -40 54 -30 51 -23 C45 -17 40 -16 36 -11 L31 2" fill="none" stroke="#895c3c" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
       <path d="M27 -36 Q36 -49 48 -46 M35 -37 Q37 -53 31 -58 M43 -42 Q52 -54 61 -51" fill="none" stroke="#d3b17d" stroke-width="3.8" stroke-linecap="round"/>
       <ellipse cx="46" cy="-24" rx="13" ry="9" fill="#ad7c55"/>
-      <circle cx="51" cy="-27" r="2" fill="#1e1a16"/>
+      <circle cx="51" cy="-27" r="2.1" fill="#1e1a16"/>
+      <circle cx="51.6" cy="-27.8" r=".65" fill="#fff4e8"/>
+      <path d="M45 -34 Q51 -40 57 -35" fill="none" stroke="#67452f" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M54 -17 Q61 -15 66 -19" fill="none" stroke="#68422e" stroke-width="1.5" stroke-linecap="round"/>
       <circle cx="58" cy="-17" r="4.3" fill="#c73a43" stroke="#f8b4a1" stroke-width="1"/>
       <path d="M51 -16 Q61 -10 67 -16" fill="none" stroke="#4d3428" stroke-width="2.5" stroke-linecap="round"/>
       <path d="M-27 2 Q-13 -6 3 -2" fill="none" stroke="#edd6a4" stroke-width="3" stroke-linecap="round"/>
@@ -524,13 +537,13 @@ html{scroll-behavior:smooth}
           </div>
         </details>
         <details class="alternatives" id="alternatives" hidden>
-          <summary><span>Другие приложения</span><small id="alternative-count"></small></summary>
+          <summary><span>Другие приложения</span></summary>
           <div class="other-app-grid" id="other-apps"></div>
         </details>
         <div class="note" id="download-help" hidden>Приложение не установлено? <a class="text-link" id="external-download" target="_blank" rel="noopener noreferrer">Открыть страницу загрузки</a>.</div>
       </div>
       <div class="link-copy-row">
-        <button class="secondary copy-link-button" id="copy-subscription" type="button">Скопировать ссылку подписки</button>
+        <button class="primary copy-link-button" id="copy-subscription" type="button" aria-label="Скопировать ссылку подписки">Скопировать ссылку</button>
         <span>Для ручного импорта в другие приложения</span>
       </div>
     </section>
@@ -637,7 +650,7 @@ function appIconMarkup(app){
   };
   if(generic[app.icon])return generic[app.icon].replace("<svg","<svg fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"");
   const suffix=app.icon==="hiddify"||app.icon==="singbox"?".svg":".png";
-  const source=app.icon==="bymevpn"?"/app/assets/bymevpn-logo.png?v=20261217":"/app/assets/"+app.icon+suffix;
+  const source=app.icon==="bymevpn"?"/app/assets/bymevpn-logo.png?v=20261219":"/app/assets/"+app.icon+suffix;
   return '<img src="'+esc(source)+'" alt="" width="24" height="24" loading="lazy" decoding="async">';
 }
 
@@ -797,7 +810,7 @@ function renderDevices(){
       if(!d.delete_ticket)return;
       del.disabled=true;del.textContent="Удаляем…";
       try{
-        const res=await fetch("/connect/device/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ticket:d.delete_ticket})});
+        const res=await fetch("/connect/device/delete",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({ticket:d.delete_ticket})});
         const data=await res.json().catch(()=>({}));
         if(!res.ok||!data.ok)throw new Error(data.error||"Не удалось удалить устройство");
         devices.splice(idx,1);renderDevices();toast("Устройство удалено");
@@ -817,18 +830,6 @@ function renderPlatforms(){
   $("platform-hint").hidden=Boolean(platform);
   $("platforms").innerHTML=Object.keys(platformLabels).map(k=>'<button class="platform" type="button" data-platform="'+k+'" aria-pressed="'+(k===platform)+'" aria-label="'+esc(platformLabels[k])+'">'+osSvg[platformIcons[k]]+'<span class="platform-label">'+esc(platformShort[k])+'</span></button>').join("");
   $("platforms").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{platform=b.dataset.platform;platformManual=true;selectedClient="happ";renderPlatforms();renderClients()}));
-}
-function resolveReleaseDownload(app,anchor){
-  if(!app.release_api||!app.release_pattern)return;
-  fetch(app.release_api,{headers:{"Accept":"application/vnd.github+json"}})
-    .then(response=>response.ok?response.json():null)
-    .then(release=>{
-      if(!release)return;
-      const pattern=new RegExp(app.release_pattern,"i");
-      const asset=(release.assets||[]).find(item=>pattern.test(item.name||""));
-      if(asset&&asset.browser_download_url)anchor.href=asset.browser_download_url;
-    })
-    .catch(()=>{});
 }
 function renderClients(){
   const panel=$("recommendation-panel");
@@ -865,7 +866,6 @@ function renderClients(){
   const downloadSource=downloadUrl.includes("play.google.com")?"Google Play":
     downloadUrl.includes("apps.apple.com")?"App Store":"Скачать";
   download.textContent=downloadSource+" · "+app.name;
-  resolveReleaseDownload(app,download);
   external.href=download.href;
   downloadHelp.hidden=true;
 
@@ -907,11 +907,10 @@ function renderClients(){
     }
   }
 
-  const alternatives=$("alternatives"),host=$("other-apps"),count=$("alternative-count");
+  const alternatives=$("alternatives"),host=$("other-apps");
   const others=list.filter(item=>!shown.some(primary=>primary.name===item.name));
   if(alternatives&&host){
     alternatives.hidden=!others.length;
-    if(count)count.textContent=others.length+" "+plural(others.length,"приложение","приложения","приложений");
     host.innerHTML=others.map(item=>{
       const id=item.name.toLowerCase(),chosen=id===selectedClient;
       const downloadHref=esc(item.download||"#");

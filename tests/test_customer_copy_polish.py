@@ -38,7 +38,7 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(any("⭐" in button.text for button in buttons(kb)))
         self.assertEqual(
             [button.text for button in buttons(kb) if (button.callback_data or "").startswith("tariff_")],
-            ["2 устройства", "5 устройств", "10 устройств"],
+            ["2", "5 устройств", "10"],
         )
 
     def test_device_chooser_has_no_checkmarks_and_stars_has_no_duplicate_star(self):
@@ -46,6 +46,8 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("⭐", label)
         kb = payment_provider_kb(357, months=3, devices=10)
         self.assertFalse(any("✓" in button.text for button in buttons(kb)))
+        by_label = {button.text: button for button in buttons(kb)}
+        self.assertEqual([by_label[x].style for x in ("2", "5 устройств", "10")], ["primary"] * 3)
 
     async def test_checkout_prefetches_provider_urls_into_same_screen(self):
         from handlers.buy import _show_checkout
@@ -71,11 +73,11 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
             await _show_checkout(object(), callback, state, data)
         text = send.await_args.args[2]
         keyboard = send.await_args.args[3]
-        self.assertIn("<b>3 месяца · до 10 устройств</b>", text)
-        self.assertIn("<blockquote>", text)
-        self.assertIn("⚡ Безлимитный трафик", text)
+        self.assertIn("<b>3 месяца · 10 устройств</b>", text)
+        self.assertNotIn("<blockquote>", text)
+        self.assertIn("Безлимитный трафик.", text)
         self.assertNotIn("90 дней · безлимитный трафик", text)
-        self.assertIn("ЮKassa: подписка будет продлеваться автоматически — 699 ₽ раз в 3 месяца", text)
+        self.assertIn("Автопродление через ЮKassa: 699 ₽ раз в 3 месяца", text)
         self.assertNotIn("Telegram Stars и CryptoBot:", text)
         urls = {button.text: button.url for button in buttons(keyboard)}
         self.assertEqual(urls["ЮKassa · 357 ₽"], "https://pay.example/yk")
@@ -114,7 +116,8 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
             await _render_free_vpn(callback, object())
         text = send.await_args.args[2]
         self.assertIn("<b>Бонусные дни</b>", text)
-        self.assertIn("Бонусные дни — за приглашения, публикации, подписку на канал и розыгрыши.", text)
+        self.assertIn("<blockquote>", text)
+        self.assertIn("Получайте дополнительные дни за приглашения друзей", text)
         self.assertIn("Подписка на канал · +15 дней", text)
         self.assertNotIn("Приглашения ·", text)
         self.assertNotIn("Реклама ·", text)
@@ -133,24 +136,68 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
             await cb_about(callback, object())
         text = send.await_args.args[2]
         self.assertIn("VPN для телефона и компьютера", text)
-        self.assertIn("Обычный VPN — безлимитный трафик", text)
+        self.assertIn("Безлимитный трафик · до 10 устройств", text)
         self.assertIn("Белые списки", text)
-        self.assertIn("своим лимитом ГБ", text)
-        self.assertIn("До 10 устройств", text)
+        self.assertIn("дополнительный трафик для выбранных сервисов", text)
+        self.assertNotIn("своим лимитом ГБ", text)
         self.assertIn("<blockquote>", text)
-        self.assertIn("Telegram Stars", text)
-        self.assertIn("CryptoBot", text)
+        self.assertIn("Конфиденциальность", text)
+        self.assertIn("ЮKassa, Telegram Stars и CryptoBot", text)
         self.assertIn("Happ", text)
         self.assertIn("INCY", text)
         self.assertIn("7 дней за 10 ₽", text)
-        self.assertIn("7 дней за 10 ₽ для новых пользователей", text)
         markup = send.await_args.args[3]
-        self.assertEqual(markup.inline_keyboard[0][0].callback_data, "buy_vpn")
-        self.assertEqual(markup.inline_keyboard[0][0].icon_custom_emoji_id, ICON_IDS["plans"])
+        self.assertNotIn("buy_vpn", callbacks(markup))
+        self.assertEqual(markup.inline_keyboard[0][0].text, "Документы")
         self.assertNotIn("@ByMeVPNSupportBot", text)
         self.assertNotIn("Без автосписаний", text)
         self.assertNotIn("∞", text)
         self.assertNotIn("3 дня бесплатно", text)
+
+    async def test_partner_screen_explains_rewards_and_next_step(self):
+        from handlers.partner import cb_partner
+
+        callback = SimpleNamespace(from_user=SimpleNamespace(id=123))
+        bot_info = SimpleNamespace(username="ByMeVPNbot")
+        with (
+            patch("handlers.partner.safe_answer", new=AsyncMock()),
+            patch("handlers.partner.get_cached_bot_info", new=AsyncMock(return_value=bot_info)),
+            patch("referral_system_new.retry_pending_signup_bonuses", new=AsyncMock(return_value=0)),
+            patch("handlers.partner.get_referral_stats_enhanced", new=AsyncMock(return_value={
+                "total_registrations": 2, "paid_clients": 1, "balance_rub": 45,
+            })),
+            patch("handlers.partner.send_with_photo", new=AsyncMock()) as send,
+        ):
+            await cb_partner(callback, object())
+
+        text = send.await_args.args[2]
+        self.assertIn("Друг впервые запустил бота — вам +5 дней.", text)
+        self.assertIn("С первой оплаты его подписки в рублях получите 50% на баланс.", text)
+        self.assertIn("от 200 ₽ через СБП или на карту", text)
+        self.assertIn("Приглашено: 2 · оплатили: 1", text)
+        self.assertIn("Баланс: <b>45 ₽</b>", text)
+
+    async def test_ad_program_button_remains_available_when_analytics_is_down(self):
+        from handlers.ad_program import cb_ad_program
+
+        callback = SimpleNamespace(from_user=SimpleNamespace(id=123))
+        state = SimpleNamespace(clear=AsyncMock())
+        with (
+            patch("handlers.ad_program.safe_answer", new=AsyncMock()),
+            patch("handlers.ad_program.get_active_ad_campaign", new=AsyncMock(return_value=None)),
+            patch("handlers.ad_program.log_ad_notification", new=AsyncMock()),
+            patch("handlers.ad_program.log_ad_analytics_event", new=AsyncMock(side_effect=RuntimeError("analytics unavailable"))),
+            patch("handlers.ad_program.get_user_ad_applications", new=AsyncMock(return_value=[])),
+            patch("handlers.ad_program.send_with_photo", new=AsyncMock()) as send,
+        ):
+            await cb_ad_program(callback, object(), state)
+
+        text = send.await_args.args[2]
+        markup = send.await_args.args[3]
+        self.assertIn("<b>VPN за рекламу</b>", text)
+        self.assertIn("Перешлите официальный пост @ByMeVPN", text)
+        self.assertIn("ad_check_channel", callbacks(markup))
+        state.clear.assert_awaited_once()
 
     async def test_balance_screen_hides_payout_history_until_first_payout(self):
         from handlers.partner import cb_partner_withdraw
