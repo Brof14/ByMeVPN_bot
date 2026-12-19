@@ -15,6 +15,42 @@ import api_router
 import email_identity
 
 
+class PasswordlessSchemaMigrationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_legacy_password_columns_are_dropped_without_losing_accounts(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = str(Path(temp_dir) / "legacy.sqlite")
+            async with aiosqlite.connect(path) as db:
+                await db.execute("""
+                    CREATE TABLE app_users (
+                        user_id INTEGER PRIMARY KEY,
+                        email TEXT UNIQUE NOT NULL,
+                        password_hash TEXT NOT NULL,
+                        salt TEXT NOT NULL,
+                        name TEXT,
+                        created_at INTEGER NOT NULL
+                    )
+                """)
+                await db.execute(
+                    "INSERT INTO app_users VALUES(42,?,?,?,'Existing',100)",
+                    ("legacy@example.test", "old-hash", "old-salt"),
+                )
+                await db.commit()
+                with patch("api_router.database.get_db", new=AsyncMock(return_value=db)):
+                    await api_router._ensure_auth_db()
+                    await api_router._ensure_auth_db()
+                columns = {
+                    row[1] for row in await (await db.execute(
+                        "PRAGMA table_info(app_users)"
+                    )).fetchall()
+                }
+                account = await (await db.execute(
+                    "SELECT user_id,email,name,created_at FROM app_users"
+                )).fetchone()
+            self.assertEqual(account, (42, "legacy@example.test", "Existing", 100))
+            self.assertNotIn("password_hash", columns)
+            self.assertNotIn("salt", columns)
+
+
 class EmailOtpStorageTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -26,15 +62,13 @@ class EmailOtpStorageTests(unittest.IsolatedAsyncioTestCase):
                 CREATE TABLE app_users (
                     user_id INTEGER PRIMARY KEY,
                     email TEXT UNIQUE NOT NULL,
-                    password_hash TEXT NOT NULL DEFAULT '',
-                    salt TEXT NOT NULL DEFAULT '',
                     name TEXT,
                     created_at INTEGER NOT NULL
                 )
             """)
             await db.execute(
-                "INSERT INTO app_users(user_id,email,password_hash,salt,name,created_at) "
-                "VALUES(42,'email@example.test','','','Test',100)"
+                "INSERT INTO app_users(user_id,email,name,created_at) "
+                "VALUES(42,'email@example.test','Test',100)"
             )
             await db.commit()
 
