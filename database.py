@@ -1744,9 +1744,9 @@ async def delete_mobile_device_bootstrap(user_id: int, device_hash: str) -> None
 async def ensure_passwordless_email_account(email: str, name: str = "") -> tuple[int, str]:
     """Resolve or create an email identity without storing password material.
 
-    Existing Telegram users and Google users keep their current user_id so
-    subscriptions, payment history and device limits stay attached to the same
-    account. A new identity is created only when the email has no known owner.
+    Existing email identities keep their current user_id. Google and email
+    identities are intentionally not merged by matching email text; account
+    linking must be an explicit, authenticated operation.
     """
     normalized_email = str(email or "").strip().lower()
     if not normalized_email or len(normalized_email) > 254:
@@ -1770,16 +1770,6 @@ async def ensure_passwordless_email_account(email: str, name: str = "") -> tuple
             )).fetchone()
             if existing_user:
                 candidates.add(int(existing_user[0]))
-
-            google_table = await (await db.execute(
-                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='google_accounts'"
-            )).fetchone()
-            if google_table:
-                google_rows = await (await db.execute(
-                    "SELECT user_id FROM google_accounts WHERE lower(email)=? LIMIT 3",
-                    (normalized_email,),
-                )).fetchall()
-                candidates.update(int(row[0]) for row in google_rows)
 
             if len(candidates) > 1:
                 raise ValueError(
