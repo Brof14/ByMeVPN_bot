@@ -717,6 +717,12 @@ def render_connection_choice_page(
         "download": "https://v2raytun.com/",
         "note": "Импортируйте ссылку подписки — v2RayTun поддерживает VLESS и другие протоколы Xray.",
     }
+    tun_android = {
+        "name": tun["name"], "icon": tun["icon"],
+        "deep": tun["deep"],
+        "download": "https://play.google.com/store/apps/details?id=com.v2raytun.android",
+        "note": "Импортируйте ссылку подписки — v2RayTun поддерживает VLESS и другие протоколы Xray.",
+    }
     hiddify = {
         "name": "Hiddify", "icon": "hiddify",
         "deep": "hiddify://import/" + subscription_url + "#ByMeVPN",
@@ -767,7 +773,7 @@ def render_connection_choice_page(
         "android": [
             {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://play.google.com/store/apps/details?id=com.happproxy"},
             {"name": "INCY", "icon": "incy", "deep": "incy://import/" + subscription_url, "download": "https://play.google.com/store/apps/details?id=llc.itdev.incy"},
-            tun,
+            tun_android,
             v2rayng,
             hiddify_android,
             singbox,
