@@ -20,10 +20,10 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         with patch.dict("os.environ", {"BOT_PREMIUM_BUTTON_ICONS": "0"}):
             kb = tariff_selection_kb(devices=10)
         expected = [
-            ("tariff_1_10", "1 месяц · 249 ₽"),
-            ("tariff_3_10", "3 месяца · 699 ₽"),
-            ("tariff_6_10", "6 месяцев · 1 299 ₽"),
-            ("tariff_12_10", "12 месяцев · 2 299 ₽"),
+            ("tariff_1_10", "1 месяц · 249 ₽/мес. · 249 ₽"),
+            ("tariff_3_10", "3 месяца · 233 ₽/мес. · 699 ₽"),
+            ("tariff_6_10", "6 месяцев · 216 ₽/мес. · 1 299 ₽"),
+            ("tariff_12_10", "12 месяцев · 191 ₽/мес. · 2 299 ₽"),
             ("whitelist_shop", "Белые списки"),
             ("back_to_menu", "← Назад"),
         ]
