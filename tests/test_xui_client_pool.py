@@ -401,6 +401,150 @@ class TestXuiClientPool(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(options["verify"], "/etc/ssl/test-ca.pem")
         self.assertEqual(options["timeout"], 15.0)
 
+    async def test_hwid_delete_unblocks_selected_device_before_removing_it(self):
+        device = {"id": 42, "blocked": True}
+
+        class Response:
+            def raise_for_status(self): return None
+            def json(self): return {"success": True}
+
+        class HttpClient:
+            calls = []
+            def __init__(self, **kwargs): self.kwargs = kwargs
+            async def __aenter__(self): return self
+            async def __aexit__(self, *args): return None
+            async def post(self, url, *, headers, json):
+                self.__class__.calls.append(("POST", url, json))
+                return Response()
+            async def delete(self, url, *, headers):
+                self.__class__.calls.append(("DELETE", url, None))
+                return Response()
+
+        client_api = SimpleNamespace(
+            _url=lambda path: f"https://panel.invalid/{path}",
+            cookies={"session": "cookie"}, use_tls_verify=True,
+            custom_certificate_path=None,
+            _generate_headers=lambda headers: {**headers, "Authorization": "Bearer mock"},
+        )
+        api = SimpleNamespace(client=client_api)
+
+        async def passthrough(func, *args, **kwargs):
+            return await func(*args, **kwargs)
+
+        with (
+            patch("xui_client.get_xui_devices", new=AsyncMock(side_effect=[
+                {"devices": [device], "limit_hwid": 2, "limit_ip": 0},
+                {"devices": [], "limit_hwid": 2, "limit_ip": 0},
+            ])),
+            patch("xui_client._get_api", new=AsyncMock(return_value=api)),
+            patch("xui_client._api_call_with_retry", new=passthrough),
+            patch("xui_client.httpx.AsyncClient", HttpClient),
+        ):
+            self.assertTrue(await xui_client.delete_xui_hwid_device(123, 42))
+
+        self.assertEqual(len(HttpClient.calls), 2)
+        self.assertEqual(HttpClient.calls[0][0], "POST")
+        self.assertTrue(HttpClient.calls[0][1].endswith("/panel/api/clients/hwids/123/42/block"))
+        self.assertEqual(HttpClient.calls[0][2], {"blocked": False})
+        self.assertEqual(HttpClient.calls[1][0], "DELETE")
+        self.assertTrue(HttpClient.calls[1][1].endswith("/panel/api/clients/hwids/123/42"))
+
+    async def test_hwid_delete_uses_legacy_clear_only_for_the_sole_device(self):
+        device = {"id": 42, "blocked": False}
+
+        class Response:
+            def __init__(self, url, status=200):
+                self.request = xui_client.httpx.Request("DELETE", url)
+                self.response = xui_client.httpx.Response(status, request=self.request)
+            def raise_for_status(self): self.response.raise_for_status()
+            def json(self): return {"success": True}
+
+        class HttpClient:
+            calls = []
+            def __init__(self, **kwargs): pass
+            async def __aenter__(self): return self
+            async def __aexit__(self, *args): return None
+            async def delete(self, url, *, headers):
+                self.__class__.calls.append(url)
+                return Response(url, 404 if url.endswith("/42") else 200)
+
+        client_api = SimpleNamespace(
+            _url=lambda path: f"https://panel.invalid/{path}",
+            cookies={}, use_tls_verify=True, custom_certificate_path=None,
+            _generate_headers=lambda headers: headers,
+        )
+        api = SimpleNamespace(client=client_api)
+
+        async def passthrough(func, *args, **kwargs):
+            return await func(*args, **kwargs)
+
+        with (
+            patch("xui_client.get_xui_devices", new=AsyncMock(side_effect=[
+                {"devices": [device], "limit_hwid": 2, "limit_ip": 0},
+                {"devices": [device], "limit_hwid": 2, "limit_ip": 0},
+                {"devices": [], "limit_hwid": 2, "limit_ip": 0},
+            ])),
+            patch("xui_client._get_api", new=AsyncMock(return_value=api)),
+            patch("xui_client._api_call_with_retry", new=passthrough),
+            patch("xui_client.httpx.AsyncClient", HttpClient),
+        ):
+            self.assertTrue(await xui_client.delete_xui_hwid_device(123, 42))
+
+        self.assertEqual(
+            HttpClient.calls,
+            [
+                "https://panel.invalid/panel/api/clients/hwids/123/42",
+                "https://panel.invalid/panel/api/clients/hwids/123",
+            ],
+        )
+
+    async def test_hwid_delete_never_clears_multiple_devices_on_an_older_panel(self):
+        devices = [
+            {"id": 42, "blocked": False},
+            {"id": 43, "blocked": False},
+        ]
+
+        class Response:
+            def __init__(self, url):
+                self.request = xui_client.httpx.Request("DELETE", url)
+                self.response = xui_client.httpx.Response(404, request=self.request)
+            def raise_for_status(self): self.response.raise_for_status()
+            def json(self): return {"success": True}
+
+        class HttpClient:
+            calls = []
+            def __init__(self, **kwargs): pass
+            async def __aenter__(self): return self
+            async def __aexit__(self, *args): return None
+            async def delete(self, url, *, headers):
+                self.__class__.calls.append(url)
+                return Response(url)
+
+        client_api = SimpleNamespace(
+            _url=lambda path: f"https://panel.invalid/{path}",
+            cookies={}, use_tls_verify=True, custom_certificate_path=None,
+            _generate_headers=lambda headers: headers,
+        )
+        api = SimpleNamespace(client=client_api)
+
+        async def passthrough(func, *args, **kwargs):
+            return await func(*args, **kwargs)
+
+        with (
+            patch("xui_client.get_xui_devices", new=AsyncMock(side_effect=[
+                {"devices": devices, "limit_hwid": 5, "limit_ip": 0},
+                {"devices": devices, "limit_hwid": 5, "limit_ip": 0},
+            ])),
+            patch("xui_client._get_api", new=AsyncMock(return_value=api)),
+            patch("xui_client._api_call_with_retry", new=passthrough),
+            patch("xui_client.httpx.AsyncClient", HttpClient),
+        ):
+            with self.assertRaises(xui_client.XuiHwidDeleteUnsupported):
+                await xui_client.delete_xui_hwid_device(123, 42)
+
+        self.assertEqual(len(HttpClient.calls), 1)
+        self.assertTrue(HttpClient.calls[0].endswith("/panel/api/clients/hwids/123/42"))
+
     async def test_new_device_notice_explains_full_limit_but_not_unlimited(self):
         user_id = 123
         key = {"id": 7, "expiry": int(time.time()) + 3600}
