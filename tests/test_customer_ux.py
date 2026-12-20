@@ -139,6 +139,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("автопродление", welcome.lower())
         self.assertNotIn("бот пришлёт ссылку", welcome.lower())
         trial_button = next(b for row in send.await_args.args[3].inline_keyboard for b in row if b.callback_data == "paid_trial")
+        self.assertEqual(trial_button.text, "7 дней + 1 ГБ белых списков · 10 ₽")
         from bot_style import ICON_IDS
         self.assertEqual(trial_button.icon_custom_emoji_id, ICON_IDS["coupon"])
 
