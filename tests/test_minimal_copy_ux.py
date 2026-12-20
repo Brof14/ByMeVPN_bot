@@ -125,6 +125,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("90 дней", message)
         self.assertIn("<b>Подписка на 3 месяца · 5 устройств</b>", message)
         self.assertIn("Безлимитный трафик.", message)
+        self.assertIn("Белые списки · +10 ГБ в подарок.", message)
         self.assertIn("<b>К оплате: 419 ₽</b>", message)
         self.assertNotIn("комиссия", message.lower())
         self.assertNotIn("<blockquote>", message)
