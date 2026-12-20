@@ -299,6 +299,67 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("+1 ГБ в подарок", bot.send_message.await_args_list[0].args[1])
         self.assertIn("+3 ГБ в подарок", bot.send_message.await_args_list[1].args[1])
 
+    async def test_scheduler_recovers_pending_bonus_notification_after_restart(self):
+        grant_id = "wlbonus_notification_recovery"
+        self.assertTrue(await whitelist_packages.create_free_bonus_grant(
+            grant_id, 777, 3, "subscription", "yookassa:monthly-recovery",
+        ))
+        self.assertTrue(await whitelist_packages.claim_bonus_grant(grant_id))
+        await whitelist_packages.finish_bonus_grant(
+            grant_id, status="fulfilled",
+            panel_email="wl_777_notification_recovery",
+            subscription_url="https://sub.example/sub/notification-recovery",
+        )
+        due = await whitelist_packages.get_due_bonus_grants()
+        self.assertEqual([item["grant_id"] for item in due], [grant_id])
+
+        bot = SimpleNamespace(send_message=AsyncMock())
+        with patch("xui_client.create_xui_data_package", new=AsyncMock()) as create:
+            self.assertEqual(await whitelist_packages.retry_pending_bonus_grants(bot), 1)
+        create.assert_not_awaited()
+        bot.send_message.assert_awaited_once()
+        self.assertIn("+3 ГБ в подарок", bot.send_message.await_args.args[1])
+        self.assertEqual(
+            (await whitelist_packages.get_bonus_grant(grant_id))["notification_status"],
+            "sent",
+        )
+        self.assertEqual(await whitelist_packages.get_due_bonus_grants(), [])
+
+    async def test_stale_sending_bonus_notification_becomes_uncertain_without_duplicate(self):
+        grant_id = "wlbonus_stale_notification"
+        self.assertTrue(await whitelist_packages.create_free_bonus_grant(
+            grant_id, 777, 1, "trial", "yookassa:stale-trial",
+        ))
+        self.assertTrue(await whitelist_packages.claim_bonus_grant(grant_id))
+        await whitelist_packages.finish_bonus_grant(
+            grant_id, status="fulfilled",
+            panel_email="wl_777_stale_notification",
+            subscription_url="https://sub.example/sub/stale-notification",
+        )
+        self.assertTrue(await whitelist_packages.claim_bonus_notification(grant_id, now=1_000))
+        self.assertFalse(await whitelist_packages.claim_bonus_notification(grant_id, now=2_000))
+        current = await whitelist_packages.get_bonus_grant(grant_id)
+        self.assertEqual(current["notification_status"], "uncertain")
+
+    async def test_stale_traffic_notification_claim_is_not_replayed(self):
+        email = "wl_777_stale_traffic"
+        self.assertEqual(
+            await whitelist_packages.claim_next_traffic_notification(
+                email, 10, 20, now=1_000,
+            ),
+            30,
+        )
+        self.assertIsNone(await whitelist_packages.claim_next_traffic_notification(
+            email, 10, 20, now=2_000,
+        ))
+        db = await database.get_db()
+        row = await (await db.execute(
+            "SELECT status FROM whitelist_traffic_notifications "
+            "WHERE panel_email=? AND quota_gb=10 AND threshold=30",
+            (email,),
+        )).fetchone()
+        self.assertEqual(row[0], "uncertain")
+
     async def test_free_bonus_is_not_granted_for_unpaid_or_unsupported_access(self):
         bot = SimpleNamespace(send_message=AsyncMock())
         with patch("xui_client.create_xui_data_package", new=AsyncMock()) as create:
