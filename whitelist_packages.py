@@ -400,6 +400,15 @@ async def claim_bonus_notification(grant_id: str, *, now: int | None = None) -> 
     db = await get_db()
     async with _db_semaphore:
         await _ensure_schema(db)
+        # A worker may have died after claiming but before it could record the
+        # Telegram result. Do not retry an ambiguous send and risk duplicates.
+        await db.execute(
+            "UPDATE whitelist_bonus_grants SET notification_status='uncertain',"
+            "notification_updated_at=?,updated_at=? WHERE grant_id=? "
+            "AND status='fulfilled' AND notification_status='sending' "
+            "AND notification_updated_at<?",
+            (clock, clock, identity, clock - 900),
+        )
         cursor = await db.execute(
             "UPDATE whitelist_bonus_grants SET notification_status='sending',"
             "notification_updated_at=?,updated_at=? WHERE grant_id=? "
@@ -686,6 +695,15 @@ async def claim_next_traffic_notification(
             await db.commit()
             return None
 
+        # Expired "sending" leases are ambiguous: the message may have
+        # reached Telegram before the worker died. Mark them uncertain,
+        # never blindly replay them.
+        await db.execute(
+            "UPDATE whitelist_traffic_notifications SET status='uncertain',updated_at=? "
+            "WHERE panel_email=? AND quota_gb=? AND threshold=? "
+            "AND status='sending' AND updated_at<?",
+            (clock, email, quota, threshold, clock - 900),
+        )
         cursor = await db.execute(
             "INSERT OR IGNORE INTO whitelist_traffic_notifications "
             "(panel_email,quota_gb,threshold,status,updated_at) "
