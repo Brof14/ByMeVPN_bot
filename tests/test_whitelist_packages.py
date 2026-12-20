@@ -203,7 +203,7 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("39 ₽", text)
         self.assertNotIn("100 ГБ", text)
         self.assertNotIn("249 ₽", text)
-        self.assertIn("Покупка доступна при активной подписке.", text)
+        self.assertIn("Выберите объём пакета. Нужна активная подписка.", text)
         self.assertIn("whitelist_buy:100", _button_callbacks(send.await_args.args[3]))
 
     async def test_buy_requires_active_subscription_and_never_starts_invoice(self):
