@@ -20,10 +20,10 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         with patch.dict("os.environ", {"BOT_PREMIUM_BUTTON_ICONS": "0"}):
             kb = tariff_selection_kb(devices=10)
         expected = [
-            ("tariff_1_10", "1 месяц · 249 ₽"),
-            ("tariff_3_10", "3 месяца · 233 ₽/мес. · 699 ₽"),
-            ("tariff_6_10", "6 месяцев · 216 ₽/мес. · 1 299 ₽"),
-            ("tariff_12_10", "12 месяцев · 191 ₽/мес. · 2 299 ₽"),
+            ("tariff_1_10", "1 месяц · 249 ₽ · +10 ГБ БС"),
+            ("tariff_3_10", "3 месяца · 239 ₽/мес. · 717 ₽ · +35 ГБ БС"),
+            ("tariff_6_10", "6 месяцев · 219 ₽/мес. · 1 314 ₽ · +75 ГБ БС"),
+            ("tariff_12_10", "12 месяцев · 199 ₽/мес. · 2 388 ₽ · +160 ГБ БС"),
             ("whitelist_shop", "Белые списки"),
             ("back_to_menu", "← Назад"),
         ]
@@ -33,7 +33,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         ]
         self.assertEqual(actual, expected)
         self.assertEqual(len(kb.inline_keyboard), 6)
-        checkout = __import__("keyboards").payment_kb(2299, 360, devices=10, months=12)
+        checkout = __import__("keyboards").payment_kb(2388, 360, devices=10, months=12)
         self.assertEqual(
             [button.callback_data for button in checkout.inline_keyboard[0]],
             ["tariff_12_2", "tariff_12_5", "tariff_12_10"],
@@ -51,16 +51,16 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
     def test_checkout_uses_bundles_and_discloses_future_charge(self):
         from handlers.buy import _checkout_confirmation_text
         base = {
-            "months": 3, "devices": 2, "price_rub": 329, "days": 90,
+            "months": 3, "devices": 2, "price_rub": 327, "days": 90,
             "checkout_autorenew_disclosed": True, "autorenew_enabled": True,
         }
         text = _checkout_confirmation_text(base)
         self.assertNotIn("90 дней · безлимитный трафик", text)
         self.assertIn("Подписка на 3 месяца · 2 устройства", text)
         self.assertIn("Безлимитный трафик.", text)
-        self.assertIn("329 ₽", text)
+        self.assertIn("327 ₽", text)
         self.assertNotIn("90 дней", text)
-        self.assertIn("Автопродление через ЮKassa: 329 ₽ раз в 3 месяца.", text)
+        self.assertIn("Автопродление через ЮKassa: 327 ₽ раз в 3 месяца.", text)
         self.assertIn("Отключить можно в разделе «Подписка».", text)
         self.assertNotIn("Telegram Stars и CryptoBot", text)
         self.assertNotIn("условия автоматического продления", text)
@@ -72,13 +72,13 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
     def test_promo_disclosure_shows_regular_future_billing_amount(self):
         from handlers.buy import _checkout_confirmation_text
         text = _checkout_confirmation_text({
-            "months": 3, "days": 90, "devices": 2, "price_rub": 230,
-            "original_price": 329,
+            "months": 3, "days": 90, "devices": 2, "price_rub": 229,
+            "original_price": 327,
             "checkout_autorenew_disclosed": True, "autorenew_enabled": True,
         })
-        self.assertIn("<b>К оплате: 230 ₽</b>", text)
-        self.assertIn("Промокод: −99 ₽", text)
-        self.assertIn("329 ₽ раз в 3 месяца", text)
+        self.assertIn("<b>К оплате: 229 ₽</b>", text)
+        self.assertIn("Промокод: −98 ₽", text)
+        self.assertIn("327 ₽ раз в 3 месяца", text)
         self.assertNotIn("каждые 90 дней", text)
 
     def test_recurring_quote_is_validated_and_legacy_terms_preserved(self):
