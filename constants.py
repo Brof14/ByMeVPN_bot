@@ -177,12 +177,23 @@ def get_tariff_days(months: int) -> int:
 
 LEGACY_TARIFF_BONUS_MONTHS = {1: 0, 3: 1, 6: 2, 12: 3}
 LEGACY_TARIFF_DAYS = {1: 30, 3: 120, 6: 240, 12: 450}
+# Frozen monthly equivalents from the previous catalogue. Webhook validation
+# still accepts these exact quotes for invoices created before the price update.
+LEGACY_MONTHLY_PRICE_MATRIX = {
+    2: {1: 119, 3: 110, 6: 100, 12: 90},
+    5: {1: 149, 3: 140, 6: 128, 12: 115},
+    10: {1: 249, 3: 233, 6: 216, 12: 192},
+}
 
 
 def get_legacy_price_for_months(months: int, devices: int = DEFAULT_DEVICE_LIMIT) -> tuple[int, int]:
     """Return the original quote for already-created orders and existing consent."""
-    m = months if months in BASE_MONTHLY_PRICES else 1
-    return get_monthly_price(m, devices) * (m + LEGACY_TARIFF_BONUS_MONTHS[m]), LEGACY_TARIFF_DAYS[m]
+    m = months if months in LEGACY_TARIFF_BONUS_MONTHS else 1
+    dev = validate_device_limit(devices)
+    return (
+        LEGACY_MONTHLY_PRICE_MATRIX[dev][m] * (m + LEGACY_TARIFF_BONUS_MONTHS[m]),
+        LEGACY_TARIFF_DAYS[m],
+    )
 
 
 def get_price_for_months(months: int, devices: int = DEFAULT_DEVICE_LIMIT) -> tuple[int, int]:
