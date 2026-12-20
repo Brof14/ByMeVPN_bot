@@ -1277,7 +1277,11 @@ async def delete_xui_hwid_device(user_id: int, device_id: int) -> bool:
         remaining_devices = remaining.get("devices") or []
         if not any(int(device.get("id", 0)) == device_id for device in remaining_devices):
             return True
-        if target.get("blocked") is True:
+        latest_target = next(
+            (device for device in remaining_devices if int(device.get("id", 0)) == device_id),
+            None,
+        )
+        if latest_target is not None and latest_target.get("blocked") is True:
             raise XuiHwidDeleteUnsupported(
                 "Панель не поддерживает снятие блокировки и удаление одного устройства."
             ) from None
