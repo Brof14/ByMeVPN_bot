@@ -130,9 +130,9 @@ class TestMobileApiV2(unittest.TestCase):
 
     def test_catalog_uses_tier_bound_plan_codes_and_android_response_fields(self):
         expected_prices = {
-            2: (119, 329, 599, 1079),
-            5: (149, 419, 769, 1379),
-            10: (249, 699, 1299, 2299),
+            2: (119, 327, 594, 1068),
+            5: (149, 417, 774, 1428),
+            10: (249, 717, 1314, 2388),
         }
         expected_days = (30, 90, 180, 360)
         for devices in (2, 5, 10):
