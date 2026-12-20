@@ -43,6 +43,15 @@ CREATE TABLE IF NOT EXISTS whitelist_traffic_notifications (
     PRIMARY KEY(panel_email, quota_gb, threshold)
 );
 
+CREATE TABLE IF NOT EXISTS whitelist_traffic_notification_state (
+    panel_email TEXT NOT NULL,
+    quota_gb INTEGER NOT NULL CHECK(quota_gb > 0),
+    last_notified_threshold INTEGER NOT NULL DEFAULT 101
+        CHECK(last_notified_threshold IN (101,30,15,5,0)),
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY(panel_email, quota_gb)
+);
+
 CREATE TABLE IF NOT EXISTS whitelist_bonus_grants (
     grant_id TEXT PRIMARY KEY,
     user_id INTEGER NOT NULL,
@@ -73,6 +82,15 @@ CREATE INDEX IF NOT EXISTS idx_whitelist_bonus_due
 
 async def _ensure_schema(db) -> None:
     await db.executescript(_SCHEMA)
+    # Backfill progress from legacy sent alerts so the improved scheduler
+    # never repeats a threshold that was already delivered before this upgrade.
+    await db.execute(
+        "INSERT OR IGNORE INTO whitelist_traffic_notification_state "
+        "(panel_email,quota_gb,last_notified_threshold,updated_at) "
+        "SELECT panel_email,quota_gb,MIN(threshold),MAX(updated_at) "
+        "FROM whitelist_traffic_notifications WHERE status='sent' "
+        "GROUP BY panel_email,quota_gb"
+    )
     cursor = await db.execute("PRAGMA table_info(whitelist_package_orders)")
     columns = {str(row[1]) for row in await cursor.fetchall()}
     migrations = {
