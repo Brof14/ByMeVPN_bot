@@ -569,8 +569,9 @@ async def grant_subscription_whitelist_bonus(
     ):
         return False
     source = "trial" if int(days) == 7 else "subscription"
-    source_ref = str(source_ref or "").strip()
-    if not source_ref or len(source_ref) > 128:
+    raw_source_ref = str(source_ref or "").strip()
+    source_ref = f"{payment_method}:{raw_source_ref}" if raw_source_ref else ""
+    if not raw_source_ref or len(source_ref) > 128:
         logger.warning(
             "Skipping complimentary white-list grant without stable payment identity for user %s",
             user_id,
