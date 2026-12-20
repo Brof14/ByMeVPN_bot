@@ -35,15 +35,23 @@ class NewYearConnectionSceneTests(unittest.TestCase):
         cls.page = (ROOT / "templates" / "connect.html").read_text(encoding="utf-8")
 
     def test_santa_message_changes_only_after_the_sleigh_animation_cycle(self):
-        self.assertIn("animation:santa-fly-by 60s linear infinite", self.page)
+        self.assertIn("animation:santa-fly-by 40s linear infinite", self.page)
         self.assertIn("0%,5%{opacity:0;transform:translate3d(-120%,0,0)}", self.page)
         self.assertIn("66%{opacity:1;transform:translate3d(calc(100vw + 140%),0,0)}", self.page)
         self.assertIn('scene.addEventListener("animationiteration",event=>{', self.page)
         self.assertIn('if(event.target!==scene||event.animationName!=="santa-fly-by")return;', self.page)
         self.assertIn('id="santa-message"', self.page)
+        self.assertIn('<text id="santa-message"', self.page)
+        self.assertIn("M326 72 C347 66 354 39 374 31", self.page)
 
     def test_sleigh_and_animals_use_articulated_illustration_and_motion(self):
         self.assertIn('viewBox="0 0 640 160"', self.page)
+        self.assertEqual(self.page.count('class="reindeer reindeer-'), 4)
+        self.assertIn("translate(378 47) scale(.55)", self.page)
+        self.assertIn("translate(452 47) scale(.55)", self.page)
+        self.assertIn("translate(378 116) scale(.55)", self.page)
+        self.assertIn("translate(452 116) scale(.55)", self.page)
+        self.assertIn("santa-wave .95s", self.page)
         self.assertIn('id="character-shadow"', self.page)
         self.assertIn('class="reindeer-head"', self.page)
         self.assertIn('class="deer-front-legs"', self.page)
