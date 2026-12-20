@@ -43,6 +43,13 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
+        bonus_patcher = patch(
+            "whitelist_packages.grant_subscription_whitelist_bonus",
+            new=AsyncMock(return_value=True),
+        )
+        bonus_patcher.start()
+        self.addCleanup(bonus_patcher.stop)
+
     async def test_cannot_provision_when_lease_acquisition_fails(self):
         subscription.database.try_acquire_delivery_lease.side_effect = OSError("SQLite unavailable")
         with patch("subscription._deliver_key_unlocked", new=AsyncMock()) as provision:
