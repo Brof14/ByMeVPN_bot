@@ -198,6 +198,7 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         await whitelist_packages.create_free_bonus_grant(
             "wlbonus_trial_only", 777, 1, "trial", "trial-payment-777",
         )
+        self.assertTrue(await whitelist_packages.claim_bonus_grant("wlbonus_trial_only"))
         await whitelist_packages.finish_bonus_grant(
             "wlbonus_trial_only", status="fulfilled",
             panel_email="wl_777_trial_only",
@@ -225,6 +226,7 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         await whitelist_packages.create_free_bonus_grant(
             "wlbonus_zero_first_seen", 777, 1, "trial", "trial-payment-zero",
         )
+        self.assertTrue(await whitelist_packages.claim_bonus_grant("wlbonus_zero_first_seen"))
         await whitelist_packages.finish_bonus_grant(
             "wlbonus_zero_first_seen", status="fulfilled",
             panel_email=email, subscription_url="https://sub.example/sub/zero-first-seen",
