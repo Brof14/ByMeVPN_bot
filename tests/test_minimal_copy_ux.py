@@ -131,7 +131,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
 
     def test_payment_provider_screen_shows_compact_order_and_exact_fees(self):
         message = _payment_method_text({
-            "months": 3, "devices": 5, "price_rub": 419, "days": 90,
+            "months": 3, "devices": 5, "price_rub": 417, "days": 90,
         })
         self.assertNotIn("90 дней", message)
         self.assertIn("<b>Подписка на 3 месяца · 5 устройств</b>", message)
@@ -149,10 +149,10 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
     def test_promo_discount_does_not_change_future_billing_disclosure(self):
         message = _checkout_confirmation_text({
             "months": 3, "devices": 2, "price_rub": 230, "days": 90,
-            "original_price": 329,
+            "original_price": 327,
         })
         self.assertIn("<b>К оплате: 230 ₽</b>", message)
-        self.assertIn("Промокод: −99 ₽", message)
+        self.assertIn("Промокод: −97 ₽", message)
         self.assertIn("327 ₽ раз в 3 месяца", message)
 
     def test_provider_link_cache_key_changes_with_order(self):
