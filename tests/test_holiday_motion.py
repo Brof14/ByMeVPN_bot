@@ -62,6 +62,16 @@ class NewYearConnectionSceneTests(unittest.TestCase):
         self.assertIn("@keyframes sleigh-bob", self.page)
         self.assertIn("@keyframes santa-wave", self.page)
 
+    def test_selecting_an_alternative_app_promotes_it_to_the_main_card(self):
+        self.assertIn("const shown=[app,...preferred.filter(item=>item.name.toLowerCase()!==selectedClient)].slice(0,2);", self.page)
+        self.assertIn("selectedClient=button.dataset.client;", self.page)
+        self.assertIn("renderClients();", self.page)
+        self.assertIn("appIconMarkup(item)", self.page)
+        self.assertIn('download.href=app.download||"#"', self.page)
+        self.assertIn("connect.href=app.deep", self.page)
+        self.assertIn('$(\"client-note\").textContent=app.note||(', self.page)
+        self.assertIn('guide.innerHTML=', self.page)
+
     def test_reduced_motion_disables_the_holiday_scene(self):
         self.assertIn(".santa-flight{display:none!important}", self.page)
         self.assertIn(".reindeer .deer-front-legs", self.page)
