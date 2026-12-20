@@ -349,9 +349,11 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
             ),
             30,
         )
-        self.assertIsNone(await whitelist_packages.claim_next_traffic_notification(
+        # The ambiguous 30% attempt is never replayed, but later warnings
+        # must still progress instead of remaining blocked behind that row.
+        self.assertEqual(await whitelist_packages.claim_next_traffic_notification(
             email, 10, 20, now=2_000,
-        ))
+        ), 15)
         db = await database.get_db()
         row = await (await db.execute(
             "SELECT status FROM whitelist_traffic_notifications "
