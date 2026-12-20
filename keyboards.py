@@ -167,7 +167,7 @@ def tariff_selection_kb(
     devices: int = DEFAULT_DEVICE_LIMIT, discount_percent: int = 0,
     promo_tariff_months: int | None = None,
 ) -> InlineKeyboardMarkup:
-    """Show total prices; device allowance is adjustable on the payment screen."""
+    """Show monthly-equivalent and total prices; device allowance is adjustable at checkout."""
     devices = validate_device_limit(devices)
     kb = InlineKeyboardBuilder()
     for months in (1, 3, 6, 12):
