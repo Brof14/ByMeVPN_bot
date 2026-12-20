@@ -151,7 +151,7 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(markup.inline_keyboard[0][0].text, "Документы")
         self.assertNotIn("@ByMeVPNSupportBot", text)
         self.assertNotIn("Без автосписаний", text)
-        self.assertNotIn("∞", text)
+        self.assertIn("∞ Безлимитный трафик", text)
         self.assertNotIn("3 дня бесплатно", text)
 
     async def test_partner_screen_explains_rewards_and_next_step(self):
