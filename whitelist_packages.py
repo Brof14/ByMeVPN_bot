@@ -700,12 +700,22 @@ async def claim_next_traffic_notification(
         # Expired "sending" leases are ambiguous: the message may have
         # reached Telegram before the worker died. Mark them uncertain,
         # never blindly replay them.
-        await db.execute(
+        stale = await db.execute(
             "UPDATE whitelist_traffic_notifications SET status='uncertain',updated_at=? "
             "WHERE panel_email=? AND quota_gb=? AND threshold=? "
             "AND status='sending' AND updated_at<?",
             (clock, email, quota, threshold, clock - 900),
         )
+        if stale.rowcount:
+            # The worker may have died after Telegram accepted the message.
+            # Do not replay it; count the ambiguous attempt so later, more
+            # urgent thresholds can still be delivered on subsequent polls.
+            await db.execute(
+                "UPDATE whitelist_traffic_notification_state "
+                "SET last_notified_threshold=MIN(last_notified_threshold,?),updated_at=? "
+                "WHERE panel_email=? AND quota_gb=?",
+                (threshold, clock, email, quota),
+            )
         cursor = await db.execute(
             "INSERT OR IGNORE INTO whitelist_traffic_notifications "
             "(panel_email,quota_gb,threshold,status,updated_at) "
