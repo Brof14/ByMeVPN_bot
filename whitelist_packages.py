@@ -42,6 +42,32 @@ CREATE TABLE IF NOT EXISTS whitelist_traffic_notifications (
     updated_at INTEGER NOT NULL,
     PRIMARY KEY(panel_email, quota_gb, threshold)
 );
+
+CREATE TABLE IF NOT EXISTS whitelist_bonus_grants (
+    grant_id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    bonus_gb INTEGER NOT NULL CHECK(bonus_gb IN (1,3,10,20,50)),
+    source TEXT NOT NULL CHECK(source IN ('trial','subscription')),
+    source_ref TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK(status IN ('pending','processing','fulfilled','reconciliation_required')),
+    panel_email TEXT,
+    subscription_url TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    fulfilled_at INTEGER,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_retry_at INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT NOT NULL DEFAULT '',
+    notification_status TEXT NOT NULL DEFAULT 'pending'
+        CHECK(notification_status IN ('pending','sending','sent','failed','blocked','uncertain')),
+    notification_updated_at INTEGER NOT NULL DEFAULT 0,
+    UNIQUE(source, source_ref)
+);
+CREATE INDEX IF NOT EXISTS idx_whitelist_bonus_user
+    ON whitelist_bonus_grants(user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_whitelist_bonus_due
+    ON whitelist_bonus_grants(status, next_retry_at);
 """
 
 
