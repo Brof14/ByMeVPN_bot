@@ -107,13 +107,22 @@ def _promo_purchase_keyboard(months: int | None = None, devices: int = DEFAULT_D
 
 
 def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | None = None) -> str:
-    """Show only what a customer needs before choosing a plan."""
+    """Show subscription benefits and free white-list traffic for each period."""
+    from constants import WHITELIST_SUBSCRIPTION_BONUS_GB_BY_DEVICES
+
+    devices = validate_device_limit(devices)
+    bonus_by_months = WHITELIST_SUBSCRIPTION_BONUS_GB_BY_DEVICES[devices]
+    bonus_line = "🎁 Бесплатно для белых списков: " + " · ".join(
+        f"{months} мес. — {bonus_by_months[months]} ГБ"
+        for months in (1, 3, 6, 12)
+    ) + "."
     text = (
         "<b>Выберите срок подписки</b>\n"
         "<blockquote>"
-        f"🔑 Безлимитный трафик · до {validate_device_limit(devices)} устройств.\n"
+        f"🔑 Безлимитный трафик · до {devices} устройств.\n"
         "🌐 Белые списки — доступ к нужным сервисам при ограничениях мобильного интернета."
         "</blockquote>\n"
+        f"{bonus_line}\n"
         "💎 Чем дольше срок, тем ниже цена за месяц.\n\n"
         "🧾 Оплачивая заказ, вы принимаете "
         "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a> и "
@@ -123,7 +132,6 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
         text += f"\nПромокод: тариф {promo_binding} мес."
     return text
 
-
 def _checkout_summary_text(data: dict) -> str:
     """Compact order summary shown before any payment invoice is created."""
     months = int(data["months"])
@@ -131,12 +139,20 @@ def _checkout_summary_text(data: dict) -> str:
     price_rub = int(data["price_rub"])
     actual_days = int(data.get("days") or months * 30)
     original = int(data.get("original_price") or price_rub)
+    from constants import WHITELIST_BONUS_GB_BY_DAYS, WHITELIST_BONUS_GB_BY_DAYS_AND_DEVICES
+    whitelist_bonus_gb = int(
+        WHITELIST_BONUS_GB_BY_DAYS_AND_DEVICES.get(actual_days, {}).get(
+            devices, WHITELIST_BONUS_GB_BY_DAYS.get(actual_days, 0),
+        )
+    )
     lines = [
         "<b>Подписка</b>",
         "",
         f"{actual_days} дней · до {devices} устройств · безлимитный трафик",
-        f"<b>Итого: {price_rub:,} ₽</b>".replace(",", " "),
     ]
+    if whitelist_bonus_gb:
+        lines.append(f"🎁 Белые списки · +{whitelist_bonus_gb} ГБ бесплатно")
+    lines.append(f"<b>Итого: {price_rub:,} ₽</b>".replace(",", " "))
     if original > price_rub:
         lines.append(f"Скидка: <s>{original} ₽</s> → {price_rub} ₽")
     if data.get("promo_mismatch"):
