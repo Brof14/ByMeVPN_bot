@@ -133,6 +133,8 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertIn("paid_trial", callbacks(send.await_args.args[3]))
         welcome = send.await_args.args[2]
         self.assertIn("Безлимитный трафик · до 2 устройств", welcome)
+        self.assertIn("Пробник: 7 дней за 10 ₽ + 1 ГБ белых списков бесплатно.", welcome)
+        self.assertIn("В платных тарифах — от 5 до 160 ГБ белых списков в подарок.", welcome)
         self.assertIn("<blockquote>Попробуйте 7 дней за 10 ₽ · для новых пользователей</blockquote>", welcome)
         self.assertNotIn("автопродление", welcome.lower())
         self.assertNotIn("бот пришлёт ссылку", welcome.lower())
