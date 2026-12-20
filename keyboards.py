@@ -5,7 +5,7 @@ from bot_style import ICON_IDS, themed_button as InlineKeyboardButton
 
 from constants import (
     VALID_DEVICE_LIMITS, DEFAULT_DEVICE_LIMIT, WHITELIST_PACKAGES,
-    get_price_for_months, get_monthly_display, validate_device_limit,
+    get_price_for_months, validate_device_limit,
 )
 from config import APP_PUBLIC_URL
 
@@ -178,9 +178,7 @@ def tariff_selection_kb(
         if applies:
             total_price = round(total_price * (100 - discount_percent) / 100)
         total_label = f"{total_price:,}".replace(",", " ")
-        monthly_price = get_monthly_display(months, devices)
-        if applies:
-            monthly_price = round(total_price / months)
+        monthly_price = total_price // months
         monthly_label = f"{monthly_price:,}".replace(",", " ")
         period_label = {1: "1 месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}[months]
         suffix = " по промокоду" if applies else ""
