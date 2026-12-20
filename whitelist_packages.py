@@ -716,6 +716,17 @@ async def claim_next_traffic_notification(
                 "WHERE panel_email=? AND quota_gb=?",
                 (threshold, clock, email, quota),
             )
+            # Recalculate against the advanced state. The old threshold is
+            # intentionally not resent; claim the next more urgent warning.
+            last = min(last, threshold)
+            if remaining <= 0:
+                threshold = 0 if last > 0 else None
+            else:
+                due = [mark for mark in (30, 15, 5) if remaining <= mark and mark < last]
+                threshold = min(due) if due else None
+            if threshold is None:
+                await db.commit()
+                return None
         cursor = await db.execute(
             "INSERT OR IGNORE INTO whitelist_traffic_notifications "
             "(panel_email,quota_gb,threshold,status,updated_at) "
