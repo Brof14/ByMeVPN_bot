@@ -196,8 +196,9 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         ):
             await cb_whitelist_view(callback, object())
         text = send.await_args.args[2]
-        self.assertIn("Дополнительный трафик для выбранных сервисов при ограничениях мобильного интернета.", text)
+        self.assertIn("Доступ к выбранным сервисам при глушении мобильного интернета — через отдельный пакет трафика.", text)
         self.assertIn("Основной VPN остаётся безлимитным.", text)
+        self.assertIn("<blockquote>", text)
         self.assertNotIn("10 ГБ", text)
         self.assertNotIn("39 ₽", text)
         self.assertNotIn("100 ГБ", text)
