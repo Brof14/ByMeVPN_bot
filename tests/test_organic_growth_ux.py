@@ -5,7 +5,6 @@ from unittest.mock import AsyncMock, patch
 from types import SimpleNamespace
 
 from keyboards import after_key_kb, tariff_selection_kb
-from constants import get_monthly_display
 
 
 class ConversionUXTests(unittest.TestCase):
@@ -24,7 +23,7 @@ class ConversionUXTests(unittest.TestCase):
             for months, rubles in zip((1, 3, 6, 12), totals):
                 text = actions[f"tariff_{months}_{limit}"]
                 total = f"{rubles:,}".replace(",", " ")
-                monthly = get_monthly_display(months, limit)
+                monthly = rubles // months
                 monthly_label = f"{monthly:,}".replace(",", " ")
                 self.assertEqual(
                     text,
