@@ -757,6 +757,17 @@ class TestXuiTrafficQuotaUnits(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(update["totalGB"], 20 * (1024 ** 3))
         self.assertEqual(stored["totalGB"], 20 * (1024 ** 3))
 
+    async def test_complimentary_one_and_three_gb_quotas_are_accepted(self):
+        for quota_gb in (1, 3):
+            with self.subTest(quota_gb=quota_gb):
+                api_lookup = AsyncMock(side_effect=RuntimeError("test panel offline"))
+                with patch("xui_client._get_api", new=api_lookup):
+                    result = await xui_client.create_xui_data_package(
+                        123, f"free-white-list-{quota_gb}", quota_gb,
+                    )
+                self.assertIsNone(result)
+                api_lookup.assert_awaited_once()
+
     async def test_new_white_list_profile_is_created_with_byte_quota(self):
         import uuid
         import hashlib
