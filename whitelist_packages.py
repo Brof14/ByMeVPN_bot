@@ -611,6 +611,63 @@ async def claim_traffic_notification(
     return claimed
 
 
+async def claim_next_traffic_notification(
+    panel_email: str, quota_gb: int, remaining_percent: float, *,
+    now: int | None = None,
+) -> int | None:
+    """Claim only the next relevant warning, avoiding batches of stale alerts."""
+    email = str(panel_email or "").strip()
+    quota = int(quota_gb)
+    remaining = max(0.0, min(100.0, float(remaining_percent)))
+    clock = int(time.time() if now is None else now)
+    if not email or len(email) > 64 or quota <= 0:
+        raise ValueError("Invalid white-list notification identity")
+
+    db = await get_db()
+    async with _db_semaphore:
+        await _ensure_schema(db)
+        await db.execute("BEGIN IMMEDIATE")
+        await db.execute(
+            "INSERT OR IGNORE INTO whitelist_traffic_notification_state "
+            "(panel_email,quota_gb,last_notified_threshold,updated_at) VALUES(?,?,101,?)",
+            (email, quota, clock),
+        )
+        row = await (await db.execute(
+            "SELECT last_notified_threshold FROM whitelist_traffic_notification_state "
+            "WHERE panel_email=? AND quota_gb=?",
+            (email, quota),
+        )).fetchone()
+        last = int((row or [101])[0] or 101)
+
+        if remaining <= 0:
+            threshold = 0 if last > 0 else None
+        else:
+            due = [mark for mark in (30, 15, 5) if remaining <= mark and mark < last]
+            threshold = min(due) if due else None
+
+        if threshold is None:
+            await db.commit()
+            return None
+
+        cursor = await db.execute(
+            "INSERT OR IGNORE INTO whitelist_traffic_notifications "
+            "(panel_email,quota_gb,threshold,status,updated_at) "
+            "VALUES(?,?,?,'sending',?)",
+            (email, quota, threshold, clock),
+        )
+        claimed = cursor.rowcount == 1
+        if not claimed:
+            cursor = await db.execute(
+                "UPDATE whitelist_traffic_notifications SET status='sending',updated_at=? "
+                "WHERE panel_email=? AND quota_gb=? AND threshold=? "
+                "AND status='failed' AND updated_at<?",
+                (clock, email, quota, threshold, clock - 900),
+            )
+            claimed = cursor.rowcount == 1
+        await db.commit()
+    return threshold if claimed else None
+
+
 async def finish_traffic_notification(
     panel_email: str, quota_gb: int, threshold: int, status: str,
 ) -> None:
@@ -621,11 +678,23 @@ async def finish_traffic_notification(
     db = await get_db()
     async with _db_semaphore:
         await _ensure_schema(db)
+        clock = int(time.time())
         await db.execute(
             "UPDATE whitelist_traffic_notifications SET status=?,updated_at=? "
             "WHERE panel_email=? AND quota_gb=? AND threshold=? AND status='sending'",
-            (state, int(time.time()), str(panel_email).strip(), int(quota_gb), int(threshold)),
+            (state, clock, str(panel_email).strip(), int(quota_gb), int(threshold)),
         )
+        if state == "sent":
+            # Remember the smallest threshold reached. Later polls can only
+            # send a more urgent notice (15 -> 5 -> exhausted), never a backlog.
+            await db.execute(
+                "INSERT INTO whitelist_traffic_notification_state "
+                "(panel_email,quota_gb,last_notified_threshold,updated_at) VALUES(?,?,?,?) "
+                "ON CONFLICT(panel_email,quota_gb) DO UPDATE SET "
+                "last_notified_threshold=MIN(last_notified_threshold,excluded.last_notified_threshold),"
+                "updated_at=excluded.updated_at",
+                (str(panel_email).strip(), int(quota_gb), int(threshold), clock),
+            )
         await db.commit()
 
 
