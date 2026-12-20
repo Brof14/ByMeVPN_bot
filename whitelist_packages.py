@@ -223,6 +223,343 @@ async def get_fulfilled_orders_for_monitor(limit: int = 100) -> list[dict]:
     return output
 
 
+async def create_free_bonus_grant(
+    grant_id: str, user_id: int, bonus_gb: int, source: str, source_ref: str,
+) -> bool:
+    """Persist one complimentary allowance; (source, source_ref) is idempotent."""
+    grant_id = str(grant_id or "").strip()
+    source = str(source or "").strip().lower()
+    source_ref = str(source_ref or "").strip()
+    try:
+        user_id, bonus_gb = int(user_id), int(bonus_gb)
+    except (TypeError, ValueError):
+        return False
+    if (
+        not grant_id or len(grant_id) > 128 or user_id <= 0
+        or bonus_gb not in {1, 3, 10, 20, 50}
+        or source not in {"trial", "subscription"}
+        or not source_ref or len(source_ref) > 128
+    ):
+        return False
+
+    clock = int(time.time())
+    db = await get_db()
+    async with _db_semaphore:
+        await _ensure_schema(db)
+        await db.execute("BEGIN IMMEDIATE")
+        row = await (await db.execute(
+            "SELECT grant_id,user_id,bonus_gb,source,source_ref "
+            "FROM whitelist_bonus_grants WHERE grant_id=? OR (source=? AND source_ref=?) LIMIT 1",
+            (grant_id, source, source_ref),
+        )).fetchone()
+        if row:
+            await db.commit()
+            return (
+                str(row[0]) == grant_id and int(row[1]) == user_id
+                and int(row[2]) == bonus_gb and str(row[3]) == source
+                and str(row[4]) == source_ref
+            )
+        await db.execute(
+            "INSERT INTO whitelist_bonus_grants "
+            "(grant_id,user_id,bonus_gb,source,source_ref,created_at,updated_at,next_retry_at) "
+            "VALUES(?,?,?,?,?,?,?,?)",
+            (grant_id, user_id, bonus_gb, source, source_ref, clock, clock, clock),
+        )
+        await db.commit()
+    return True
+
+
+async def get_bonus_grant(grant_id: str) -> dict | None:
+    identity = str(grant_id or "").strip()
+    if not identity or len(identity) > 128:
+        return None
+    db = await get_db()
+    async with _db_semaphore:
+        await _ensure_schema(db)
+        row = await (await db.execute(
+            "SELECT grant_id,user_id,bonus_gb,source,source_ref,status,panel_email,"
+            "subscription_url,created_at,updated_at,fulfilled_at,attempts,next_retry_at,"
+            "last_error,notification_status,notification_updated_at "
+            "FROM whitelist_bonus_grants WHERE grant_id=?",
+            (identity,),
+        )).fetchone()
+    if not row:
+        return None
+    names = (
+        "grant_id", "user_id", "bonus_gb", "source", "source_ref", "status",
+        "panel_email", "subscription_url", "created_at", "updated_at",
+        "fulfilled_at", "attempts", "next_retry_at", "last_error",
+        "notification_status", "notification_updated_at",
+    )
+    return dict(zip(names, row))
+
+
+async def claim_bonus_grant(grant_id: str, *, now: int | None = None) -> bool:
+    """Claim provisioning safely, reclaiming only stale in-progress attempts."""
+    identity = str(grant_id or "").strip()
+    clock = int(time.time() if now is None else now)
+    if not identity or len(identity) > 128:
+        return False
+    db = await get_db()
+    async with _db_semaphore:
+        await _ensure_schema(db)
+        await db.execute("BEGIN IMMEDIATE")
+        cursor = await db.execute(
+            "UPDATE whitelist_bonus_grants SET status='processing',attempts=attempts+1,"
+            "updated_at=? WHERE grant_id=? AND "
+            "((status='pending' AND next_retry_at<=?) OR "
+            "(status='processing' AND updated_at<?))",
+            (clock, identity, clock, clock - 900),
+        )
+        await db.commit()
+    return cursor.rowcount == 1
+
+
+async def finish_bonus_grant(
+    grant_id: str, *, status: str, panel_email: str = "",
+    subscription_url: str = "", error: str = "", now: int | None = None,
+) -> None:
+    """Commit a verified profile or schedule a transient provisioning retry."""
+    identity = str(grant_id or "").strip()
+    state = str(status or "").strip().lower()
+    if state not in {"fulfilled", "pending", "reconciliation_required"}:
+        raise ValueError("Invalid white-list bonus grant state")
+    clock = int(time.time() if now is None else now)
+    db = await get_db()
+    async with _db_semaphore:
+        await _ensure_schema(db)
+        if state == "fulfilled":
+            if (
+                not str(panel_email or "").startswith("wl_")
+                or not str(subscription_url or "").startswith("https://")
+            ):
+                raise ValueError("Invalid white-list bonus profile")
+            await db.execute(
+                "UPDATE whitelist_bonus_grants SET status='fulfilled',panel_email=?,"
+                "subscription_url=?,fulfilled_at=COALESCE(fulfilled_at,?),updated_at=?,"
+                "next_retry_at=0,last_error='' WHERE grant_id=? "
+                "AND status IN ('processing','fulfilled')",
+                (str(panel_email), str(subscription_url), clock, clock, identity),
+            )
+        else:
+            await db.execute(
+                "UPDATE whitelist_bonus_grants SET status=?,updated_at=?,"
+                "next_retry_at=?,last_error=? WHERE grant_id=? AND status='processing'",
+                (state, clock, clock + 300, str(error or "")[:160], identity),
+            )
+        await db.commit()
+
+
+async def get_due_bonus_grants(*, now: int | None = None, limit: int = 50) -> list[dict]:
+    clock = int(time.time() if now is None else now)
+    db = await get_db()
+    async with _db_semaphore:
+        await _ensure_schema(db)
+        cursor = await db.execute(
+            "SELECT grant_id FROM whitelist_bonus_grants WHERE "
+            "(status='pending' AND next_retry_at<=?) OR "
+            "(status='processing' AND updated_at<?) "
+            "ORDER BY next_retry_at,created_at LIMIT ?",
+            (clock, clock - 900, max(1, min(int(limit), 200))),
+        )
+        rows = await cursor.fetchall()
+    output = []
+    for row in rows:
+        item = await get_bonus_grant(str(row[0]))
+        if item:
+            output.append(item)
+    return output
+
+
+async def claim_bonus_notification(grant_id: str, *, now: int | None = None) -> bool:
+    """Claim the one-time bonus-ready customer message after profile verification."""
+    identity = str(grant_id or "").strip()
+    clock = int(time.time() if now is None else now)
+    if not identity or len(identity) > 128:
+        return False
+    db = await get_db()
+    async with _db_semaphore:
+        await _ensure_schema(db)
+        cursor = await db.execute(
+            "UPDATE whitelist_bonus_grants SET notification_status='sending',"
+            "notification_updated_at=?,updated_at=? WHERE grant_id=? "
+            "AND status='fulfilled' AND (notification_status='pending' OR "
+            "(notification_status='failed' AND notification_updated_at<?))",
+            (clock, clock, identity, clock - 900),
+        )
+        await db.commit()
+    return cursor.rowcount == 1
+
+
+async def finish_bonus_notification(grant_id: str, status: str, *, now: int | None = None) -> None:
+    state = str(status or "").strip().lower()
+    if state not in {"sent", "failed", "blocked", "uncertain"}:
+        raise ValueError("Invalid white-list bonus notification status")
+    clock = int(time.time() if now is None else now)
+    db = await get_db()
+    async with _db_semaphore:
+        await _ensure_schema(db)
+        await db.execute(
+            "UPDATE whitelist_bonus_grants SET notification_status=?,"
+            "notification_updated_at=?,updated_at=? WHERE grant_id=? "
+            "AND notification_status='sending'",
+            (state, clock, clock, str(grant_id)),
+        )
+        await db.commit()
+
+
+async def _notify_bonus_grant(bot, grant: dict) -> bool:
+    """Tell the customer the free traffic is active, once per durable grant."""
+    from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
+    from aiogram.types import InlineKeyboardMarkup
+    from bot_style import themed_button as InlineKeyboardButton
+
+    grant_id = str(grant.get("grant_id") or "")
+    if not await claim_bonus_notification(grant_id):
+        return False
+    try:
+        bonus_gb = int(grant.get("bonus_gb") or 0)
+        url = str(grant.get("subscription_url") or "")
+        if bonus_gb <= 0 or not url.startswith("https://"):
+            raise ValueError("Invalid fulfilled white-list bonus")
+        await bot.send_message(
+            int(grant["user_id"]),
+            f"<b>Белые списки · +{bonus_gb} ГБ в подарок</b>\n\n"
+            "Трафик подключён к отдельному профилю. Основной VPN остаётся безлимитным.",
+            parse_mode="HTML",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="Открыть профиль белых списков", url=url, style="primary")],
+                [InlineKeyboardButton(text="Моя подписка", callback_data="my_keys")],
+            ]),
+        )
+    except TelegramForbiddenError:
+        await finish_bonus_notification(grant_id, "blocked")
+        return False
+    except TelegramRetryAfter:
+        await finish_bonus_notification(grant_id, "failed")
+        return False
+    except Exception:
+        # A timeout can follow Telegram accepting the message; do not duplicate it.
+        await finish_bonus_notification(grant_id, "uncertain")
+        logger.warning(
+            "White-list bonus notification uncertain for user %s",
+            grant.get("user_id"), exc_info=True,
+        )
+        return False
+    await finish_bonus_notification(grant_id, "sent")
+    return True
+
+
+async def _fulfill_bonus_grant(bot, grant: dict) -> bool:
+    """Provision or safely recover one free allowance on the shared profile."""
+    from xui_client import create_xui_data_package
+
+    grant_id = str(grant.get("grant_id") or "")
+    if not await claim_bonus_grant(grant_id):
+        current = await get_bonus_grant(grant_id)
+        if current and current.get("status") == "fulfilled":
+            await _notify_bonus_grant(bot, current)
+            return True
+        return False
+
+    try:
+        user_id = int(grant["user_id"])
+        bonus_gb = int(grant["bonus_gb"])
+        previous = await get_latest_fulfilled_order_for_user(user_id)
+        previous_email = str((previous or {}).get("panel_email") or "")
+        previous_quota = (
+            await get_fulfilled_package_quota_for_profile(previous_email)
+            if previous_email else 0
+        )
+        package = await create_xui_data_package(user_id, grant_id, bonus_gb)
+        if not isinstance(package, dict):
+            raise RuntimeError("3x-ui did not confirm the complimentary white-list allowance")
+        email = str(package.get("email") or "")
+        subscription_url = str(package.get("subscription_url") or "")
+        expected_total = previous_quota + bonus_gb
+        if (
+            not email.startswith(f"wl_{user_id}_")
+            or not subscription_url.startswith("https://")
+            or int(package.get("inbound_id") or 0) != WHITELIST_INBOUND_ID
+            or int(package.get("data_limit_gb") or 0) != expected_total
+        ):
+            raise RuntimeError("Complimentary white-list profile readback mismatch")
+        await finish_bonus_grant(
+            grant_id, status="fulfilled",
+            panel_email=email, subscription_url=subscription_url,
+        )
+        current = await get_bonus_grant(grant_id)
+        if current:
+            await _notify_bonus_grant(bot, current)
+        return True
+    except Exception as exc:
+        try:
+            await finish_bonus_grant(
+                grant_id, status="pending", error=type(exc).__name__,
+            )
+        except Exception:
+            logger.exception("Could not persist white-list bonus retry for %s", grant_id)
+        logger.warning(
+            "White-list bonus provisioning deferred for user %s (%s)",
+            grant.get("user_id"), type(exc).__name__, exc_info=True,
+        )
+        return False
+
+
+async def grant_subscription_whitelist_bonus(
+    bot, user_id: int, *, days: int, method: str, amount: int,
+    is_paid: bool, source_ref: str,
+) -> bool:
+    """Grant complimentary white-list GB only for a confirmed paid subscription."""
+    import hashlib
+    from constants import WHITELIST_BONUS_GB_BY_DAYS
+
+    payment_method = str(method or "").strip().lower()
+    allowed_methods = {"yookassa", "cryptobot", "stars", "card", "autorenew"}
+    try:
+        bonus_gb = int(WHITELIST_BONUS_GB_BY_DAYS.get(int(days), 0))
+        paid_amount = int(amount)
+        owner_id = int(user_id)
+    except (TypeError, ValueError):
+        return False
+    if (
+        owner_id <= 0 or not is_paid or paid_amount <= 0
+        or payment_method not in allowed_methods or not bonus_gb
+    ):
+        return False
+    source = "trial" if int(days) == 7 else "subscription"
+    source_ref = str(source_ref or "").strip()
+    if not source_ref or len(source_ref) > 128:
+        logger.warning(
+            "Skipping complimentary white-list grant without stable payment identity for user %s",
+            user_id,
+        )
+        return False
+    digest = hashlib.sha256(
+        f"bymevpn-whitelist-bonus:{owner_id}:{source}:{source_ref}".encode("utf-8")
+    ).hexdigest()[:32]
+    grant_id = f"wlbonus_{digest}"
+    if not await create_free_bonus_grant(grant_id, owner_id, bonus_gb, source, source_ref):
+        logger.error("Could not persist complimentary white-list grant for user %s", owner_id)
+        return False
+    grant = await get_bonus_grant(grant_id)
+    if not grant:
+        return False
+    if grant.get("status") == "fulfilled":
+        await _notify_bonus_grant(bot, grant)
+        return True
+    return await _fulfill_bonus_grant(bot, grant)
+
+
+async def retry_pending_bonus_grants(bot, *, limit: int = 50) -> int:
+    """Retry pending free grants after 3x-ui outages or interrupted workers."""
+    processed = 0
+    for grant in await get_due_bonus_grants(limit=limit):
+        if await _fulfill_bonus_grant(bot, grant):
+            processed += 1
+    return processed
+
+
 async def claim_traffic_notification(
     panel_email: str, quota_gb: int, threshold: int, *, now: int | None = None,
 ) -> bool:
