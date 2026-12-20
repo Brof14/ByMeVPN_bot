@@ -344,21 +344,21 @@ class TestBillingProvisioning(unittest.IsolatedAsyncioTestCase):
         expected_matrix = {
             2: {
                 1:  {"monthly": 119, "total": 119,  "days": 30},
-                3:  {"monthly": 110, "total": 329,  "days": 90},
-                6:  {"monthly": 100, "total": 599,  "days": 180},
-                12: {"monthly": 90,  "total": 1079, "days": 360},
+                3:  {"monthly": 109, "total": 327,  "days": 90},
+                6:  {"monthly": 99,  "total": 594,  "days": 180},
+                12: {"monthly": 89,  "total": 1068, "days": 360},
             },
             5: {
                 1:  {"monthly": 149, "total": 149,  "days": 30},
-                3:  {"monthly": 140, "total": 419,  "days": 90},
-                6:  {"monthly": 128, "total": 769,  "days": 180},
-                12: {"monthly": 115, "total": 1379, "days": 360},
+                3:  {"monthly": 139, "total": 417,  "days": 90},
+                6:  {"monthly": 129, "total": 774,  "days": 180},
+                12: {"monthly": 119, "total": 1428, "days": 360},
             },
             10: {
                 1:  {"monthly": 249, "total": 249,  "days": 30},
-                3:  {"monthly": 233, "total": 699,  "days": 90},
-                6:  {"monthly": 216, "total": 1299, "days": 180},
-                12: {"monthly": 192, "total": 2299, "days": 360},
+                3:  {"monthly": 239, "total": 717,  "days": 90},
+                6:  {"monthly": 219, "total": 1314, "days": 180},
+                12: {"monthly": 199, "total": 2388, "days": 360},
             },
         }
 
