@@ -470,8 +470,10 @@ async def _notify_bonus_grant(bot, grant: dict) -> bool:
     return True
 
 
-async def _fulfill_bonus_grant(bot, grant: dict) -> bool:
-    """Provision or safely recover one free allowance on the shared profile."""
+async def _fulfill_bonus_grant(
+    bot, grant: dict, *, delivery_lease_owned: bool = False,
+) -> bool:
+    """Provision one grant under the same per-account lease as VPN and paid top-ups."""
     from xui_client import create_xui_data_package
 
     grant_id = str(grant.get("grant_id") or "")
@@ -481,6 +483,18 @@ async def _fulfill_bonus_grant(bot, grant: dict) -> bool:
             await _notify_bonus_grant(bot, current)
             return True
         return False
+
+    user_id = int(grant.get("user_id") or 0)
+    lease_token = ""
+    if not delivery_lease_owned:
+        import secrets
+        from database import try_acquire_delivery_lease
+        lease_token = secrets.token_urlsafe(24)
+        if not await try_acquire_delivery_lease(user_id, lease_token, ttl_seconds=300):
+            await finish_bonus_grant(
+                grant_id, status="pending", error="account_delivery_busy",
+            )
+            return False
 
     try:
         user_id = int(grant["user_id"])
@@ -524,11 +538,18 @@ async def _fulfill_bonus_grant(bot, grant: dict) -> bool:
             grant.get("user_id"), type(exc).__name__, exc_info=True,
         )
         return False
+    finally:
+        if lease_token:
+            try:
+                from database import release_delivery_lease
+                await release_delivery_lease(user_id, lease_token)
+            except Exception:
+                logger.exception("Could not release white-list bonus lease for user %s", user_id)
 
 
 async def grant_subscription_whitelist_bonus(
     bot, user_id: int, *, days: int, method: str, amount: int,
-    is_paid: bool, source_ref: str,
+    is_paid: bool, source_ref: str, delivery_lease_owned: bool = False,
 ) -> bool:
     """Grant complimentary white-list GB only for a confirmed paid subscription."""
     import hashlib
@@ -568,7 +589,9 @@ async def grant_subscription_whitelist_bonus(
     if grant.get("status") == "fulfilled":
         await _notify_bonus_grant(bot, grant)
         return True
-    return await _fulfill_bonus_grant(bot, grant)
+    return await _fulfill_bonus_grant(
+        bot, grant, delivery_lease_owned=delivery_lease_owned,
+    )
 
 
 async def retry_pending_bonus_grants(bot, *, limit: int = 50) -> int:
