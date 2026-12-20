@@ -20,6 +20,11 @@ class ConversionUXTests(unittest.TestCase):
             kb = tariff_selection_kb(devices=limit)
             actions = {b.callback_data: b.text for row in kb.inline_keyboard for b in row if b.callback_data}
             period_labels = {1: "1 месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}
+            bonuses = {
+                2: {1: 5, 3: 20, 6: 45, 12: 100},
+                5: {1: 7, 3: 25, 6: 55, 12: 125},
+                10: {1: 10, 3: 35, 6: 75, 12: 160},
+            }[limit]
             for months, rubles in zip((1, 3, 6, 12), totals):
                 text = actions[f"tariff_{months}_{limit}"]
                 total = f"{rubles:,}".replace(",", " ")
@@ -30,6 +35,7 @@ class ConversionUXTests(unittest.TestCase):
                     if months == 1
                     else f"{period_labels[months]} · {monthly_label} ₽/мес. · {total} ₽"
                 )
+                expected += f" · +{bonuses[months]} ГБ БС"
                 self.assertEqual(text, expected)
                 self.assertEqual(rubles % 10, 9)
                 if months == 1:
