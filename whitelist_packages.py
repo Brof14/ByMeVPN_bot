@@ -1165,6 +1165,14 @@ async def _fulfill_paid_order(
                 return False
             await update_payment_status(ledger_id, "processing")
 
+        previous_profile = await get_latest_fulfilled_order_for_user(user_id)
+        previous_email = str((previous_profile or {}).get("panel_email") or "")
+        previous_quota = (
+            await get_fulfilled_package_quota_for_profile(previous_email)
+            if previous_email else 0
+        )
+        expected_total_quota = previous_quota + package_gb
+
         from xui_client import create_xui_data_package
         package = await create_xui_data_package(user_id, order_ref, package_gb)
         if not isinstance(package, dict):
@@ -1176,7 +1184,7 @@ async def _fulfill_paid_order(
             not email.startswith(f"wl_{user_id}_")
             or not subscription_url.startswith("https://")
             or int(package.get("inbound_id") or 0) != WHITELIST_INBOUND_ID
-            or int(package.get("data_limit_gb") or 0) != package_gb
+            or int(package.get("data_limit_gb") or 0) != expected_total_quota
         ):
             raise RuntimeError("white-list panel readback mismatch")
 
