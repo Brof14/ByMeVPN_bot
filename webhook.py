@@ -563,14 +563,21 @@ async def connection_choice_page(request: Request, ticket: str = "", u: int = 0,
                     logger.warning("Connection page could not prepare white-list packages", exc_info=True)
         if resolved_user_id and not family_mode:
             try:
-                from whitelist_packages import get_latest_fulfilled_order_for_user
+                from whitelist_packages import (
+                    get_latest_fulfilled_order_for_user,
+                    get_latest_paid_package_for_user,
+                )
                 from xui_client import get_xui_client_traffic_by_email
+                # The latest fulfilled row identifies the current profile and
+                # may be a free bonus; the paid row supplies the correct renewal
+                # package size for the connection-page action.
                 latest_package = await get_latest_fulfilled_order_for_user(resolved_user_id)
+                latest_paid_package = await get_latest_paid_package_for_user(resolved_user_id)
                 panel_email = str((latest_package or {}).get("panel_email") or "")
                 if panel_email:
                     traffic = await get_xui_client_traffic_by_email(panel_email)
                     quota_gb = int((traffic or {}).get("limit_gb") or 0)
-                    renewal_gb = int((latest_package or {}).get("package_gb") or 0)
+                    renewal_gb = int((latest_paid_package or {}).get("package_gb") or 0)
                     if quota_gb > 0 and renewal_gb in {10, 20, 50, 100}:
                         used_bytes = max(0, int(traffic.get("used_bytes") or 0))
                         total_bytes = quota_gb * (1024 ** 3)
