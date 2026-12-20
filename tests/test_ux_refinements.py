@@ -179,7 +179,7 @@ class AdForwardingTests(unittest.IsolatedAsyncioTestCase):
         ):
             await cb_ad_program(callback, object(), state)
         text = send.await_args.args[2]
-        self.assertIn("После проверки — до года VPN.", text)
+        self.assertIn("После проверки начислим от 1 месяца до года VPN.", text)
         self.assertIn("официальный пост @ByMeVPN", text)
         self.assertIn("30 дней", text)
         actions = [b.callback_data for b in buttons(send.await_args.args[3])]
