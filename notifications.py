@@ -587,6 +587,21 @@ async def _whitelist_traffic_pass(bot: Bot) -> int:
             remaining_percent = (remaining_bytes / total_bytes) * 100
             remaining_gb = remaining_bytes / (1024 ** 3)
 
+            exhausted = remaining_bytes <= 0
+            if exhausted and traffic.get("enable") is not False:
+                # Disable the dedicated profile independently of the notification
+                # lease. A stale/ambiguous Telegram claim must never leave the
+                # exhausted white-list profile active. The regular VPN is untouched.
+                disabled = await update_xui_client_settings(email, enable=False)
+                if not disabled:
+                    logger.error("Could not disable exhausted white-list profile %s", email)
+                    continue
+                verified = await get_xui_client_traffic_by_email(email)
+                if not verified or bool(verified.get("enable")):
+                    logger.error("White-list profile disable readback failed for %s", email)
+                    continue
+                traffic = verified
+
             # A user first seen at 4% gets one 5% warning, not three stale
             # warnings in a burst. The next poll can only send a lower threshold.
             threshold = await claim_next_traffic_notification(
@@ -596,18 +611,6 @@ async def _whitelist_traffic_pass(bot: Bot) -> int:
                 continue
 
             if threshold == 0:
-                # The cap applies only to the dedicated white-list profile.
-                # Explicitly disable and verify it; the ordinary VPN is untouched.
-                disabled = await update_xui_client_settings(email, enable=False)
-                if not disabled:
-                    await finish_traffic_notification(email, quota_gb, threshold, "failed")
-                    logger.error("Could not disable exhausted white-list profile %s", email)
-                    continue
-                verified = await get_xui_client_traffic_by_email(email)
-                if not verified or bool(verified.get("enable")):
-                    await finish_traffic_notification(email, quota_gb, threshold, "failed")
-                    logger.error("White-list profile disable readback failed for %s", email)
-                    continue
                 message = (
                     "<b>Пакет белых списков исчерпан</b>\n"
                     "<blockquote>Белые списки отключены. Обычный VPN продолжает работать без ограничений.</blockquote>"
