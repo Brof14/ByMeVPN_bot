@@ -378,9 +378,10 @@ async def get_due_bonus_grants(*, now: int | None = None, limit: int = 50) -> li
             "(status='pending' AND next_retry_at<=?) OR "
             "(status='processing' AND updated_at<?) OR "
             "(status='fulfilled' AND (notification_status='pending' OR "
-            "(notification_status='failed' AND notification_updated_at<?))) "
+            "(notification_status='failed' AND notification_updated_at<?) OR "
+            "(notification_status='sending' AND notification_updated_at<?))) "
             "ORDER BY next_retry_at,created_at LIMIT ?",
-            (clock, clock - 900, clock - 900, max(1, min(int(limit), 200))),
+            (clock, clock - 900, clock - 900, clock - 900, max(1, min(int(limit), 200))),
         )
         rows = await cursor.fetchall()
     output = []
