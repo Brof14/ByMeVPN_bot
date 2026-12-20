@@ -284,9 +284,11 @@ async def _main_menu_account_summary(
 
     limit_label = str(int(device_limit)) if int(device_limit or 0) > 0 else "—"
     return (
+        "<blockquote>"
         f"🔑 Подписка: {subscription_label}\n"
         f"📱 Устройства: {device_count} из {limit_label}\n"
         f"💰 Баланс: {balance} ₽"
+        "</blockquote>"
     )
 
 
@@ -852,12 +854,12 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
     text = (
         "<b>ByMeVPN</b>\n"
         "VPN для телефона и компьютера.\n\n"
-        "<blockquote>🔑 Безлимитный трафик · до 10 устройств.</blockquote>\n"
+        "<blockquote>⚡ Безлимитный трафик · до 10 устройств</blockquote>\n"
         "🔒 Историю посещений не сохраняем.\n"
-        "🌐 Белые списки — дополнительный трафик для выбранных сервисов при ограничениях мобильного интернета.\n"
+        "🌐 Белые списки — трафик для выбранных сервисов при ограничениях мобильного интернета.\n"
         "📱 Приложения: ByMeVPN · Happ · INCY.\n"
-        "💳 ЮKassa · Telegram Stars · CryptoBot\n"
-        "🎁 7 дней за 10 ₽ новым пользователям."
+        "💳 Оплата: ЮKassa · Telegram Stars · CryptoBot.\n"
+        "🎁 Новым пользователям — 7 дней за 10 ₽."
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
