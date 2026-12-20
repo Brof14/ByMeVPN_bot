@@ -812,10 +812,12 @@ async def create_xui_data_package(
     """
     import hashlib
 
+    from constants import WHITELIST_ALLOWED_PACKAGE_GB
+
     user_id = int(user_id)
     payment_id = str(payment_id or "").strip()
     data_limit_gb = int(data_limit_gb)
-    if user_id <= 0 or not payment_id or data_limit_gb not in (10, 20, 50, 100):
+    if user_id <= 0 or not payment_id or data_limit_gb not in WHITELIST_ALLOWED_PACKAGE_GB:
         raise ValueError("invalid white-list package identity or quota")
 
     suffix = hashlib.sha256(payment_id.encode("utf-8")).hexdigest()[:16]
