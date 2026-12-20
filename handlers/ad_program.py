@@ -80,10 +80,11 @@ def _bonus_tier_lines() -> str:
         return "год" if value == 12 else "месяц" if value == 1 else "месяца" if value in (2, 3, 4) else "месяцев"
 
     lines = []
-    for minimum, maximum, months in AD_BONUS_TIERS:
-        count_range = f"{minimum}–{maximum}" if maximum is not None else f"от {minimum}"
+    for index, (minimum, maximum, months) in enumerate(AD_BONUS_TIERS):
+        count_range = f"{minimum}–{maximum}" if maximum is not None else f"{minimum}+"
+        count_label = " подписчиков" if index == 0 else ""
         reward = "год" if months == 12 else f"{months} {month_word(months)}"
-        lines.append(f"{count_range} подписчиков — {reward}")
+        lines.append(f"{count_range}{count_label} — {reward}")
     return "\n".join(lines)
 
 
@@ -188,12 +189,11 @@ async def cb_ad_program(callback: CallbackQuery, bot: Bot, state: FSMContext):
         logger.debug("ad offer analytics failed: %s", exc)
 
     text = (
-        "📣 <b>VPN за рекламу</b>\n"
-        "Перешлите официальный пост @ByMeVPN в свой канал без изменений.\n"
-        f"<blockquote>{_bonus_tier_lines()}</blockquote>\n"
-        "📅 Пост остаётся в канале 30 дней. После проверки — до года VPN.\n"
-        "🔍 Каналы &lt;50 и ≥350 подписчиков проверяет администратор — до 24 часов.\n"
-        "🧾 Только законная реклама: без ставок, казино, алкоголя, табака и контента 18+. Маркировку оформляет владелец канала."
+        "📣 <b>VPN за рекламу</b>\n\n"
+        "Перешлите официальный пост @ByMeVPN без изменений и оставьте его в канале на 30 дней.\n\n"
+        "После проверки начислим от 1 месяца до года VPN.\n\n"
+        "Каналы до 49 и от 350 подписчиков проверяем вручную — до 24 часов.\n"
+        "Без ставок, казино, алкоголя, табака и контента 18+. Маркировка — на владельце канала."
     )
     try:
         applications = await get_user_ad_applications(user_id)
@@ -217,10 +217,10 @@ async def cb_ad_bonus_tiers(callback: CallbackQuery, bot: Bot):
     """Show campaign rewards only on request, not on the first screen."""
     await safe_answer(callback)
     text = (
-        "🎁 <b>Бонус за публикацию</b>\n"
-        f"<blockquote>{_bonus_tier_lines()}</blockquote>\n"
-        "📣 Перешлите официальный пост из @ByMeVPN без изменений.\n"
-        "📅 Оставьте пост в канале на 30 дней. Бонус начислим после проверки."
+        "🎁 <b>Бонус за публикацию</b>\n\n"
+        f"{_bonus_tier_lines()}\n\n"
+        "Перешлите пост @ByMeVPN без изменений и оставьте его на 30 дней.\n"
+        "После проверки начислим бонус."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Проверить канал", callback_data="ad_check_channel")],
