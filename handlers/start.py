@@ -857,8 +857,8 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
         "<blockquote>∞ Безлимитный трафик · до 10 устройств</blockquote>\n"
         "🔒 Не сохраняем историю посещений.\n"
         "🌐 Белые списки — доступ к выбранным сервисам при глушении мобильного интернета.\n"
-        "📱 ByMeVPN · Happ · INCY.\n"
-        "💳 ЮKassa · Telegram Stars · CryptoBot.\n"
+        "📱 Приложения: ByMeVPN · Happ · INCY.\n"
+        "💳 Оплата: ЮKassa · Telegram Stars · CryptoBot.\n"
         "🎁 Пробный доступ: 7 дней за 10 ₽ для новых пользователей."
     )
     from aiogram.types import InlineKeyboardMarkup
