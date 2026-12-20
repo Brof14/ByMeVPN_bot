@@ -25,10 +25,12 @@ class ConversionUXTests(unittest.TestCase):
                 total = f"{rubles:,}".replace(",", " ")
                 monthly = rubles // months
                 monthly_label = f"{monthly:,}".replace(",", " ")
-                self.assertEqual(
-                    text,
-                    f"{period_labels[months]} · {monthly_label} ₽/мес. · {total} ₽",
+                expected = (
+                    f"{period_labels[months]} · {total} ₽"
+                    if months == 1
+                    else f"{period_labels[months]} · {monthly_label} ₽/мес. · {total} ₽"
                 )
+                self.assertEqual(text, expected)
                 self.assertEqual(rubles % 10, 9)
                 self.assertIn("₽/мес.", text)
                 self.assertNotIn("%", text)
