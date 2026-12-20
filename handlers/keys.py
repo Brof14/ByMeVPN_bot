@@ -127,7 +127,6 @@ async def cb_my_keys(callback: CallbackQuery, bot: Bot):
                         await send_or_edit(bot, callback, content, keyboard, photo=KEY)
                         return
                 from app_links import build_user_connect_page_url
-                from constants import format_timestamp
                 buttons = []
                 sub_url = str(panel.get("subscription_url") or "")
                 if sub_url:
@@ -146,7 +145,7 @@ async def cb_my_keys(callback: CallbackQuery, bot: Bot):
                 await send_with_photo(
                     bot, callback,
                     "<b>Подписка активна</b>\n\n"
-                    f"Действует до: <b>{format_timestamp(expires)[:10]}</b>\n"
+                    f"🔑 Действует до: <b>{fmt_expiry_msk(expires)}</b>\n"
                     "Данные подписки обновляются. Повторно оплачивать заказ не нужно.",
                     InlineKeyboardMarkup(inline_keyboard=buttons), photo=KEY,
                 )
@@ -338,7 +337,7 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
     if active:
         text = (
             "<b>Подписка активна</b>\n"
-            f"🔄 Действует до: <b>{expiry}</b>\n"
+            f"🔑 Действует до: <b>{expiry}</b>\n"
             f"🕒 Осталось: {remaining_days} дн.\n"
             f"📱 Устройства: {device_label}\n"
             "Безлимитный трафик."
