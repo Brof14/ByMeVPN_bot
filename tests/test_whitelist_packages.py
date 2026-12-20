@@ -139,7 +139,7 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await notifications._whitelist_traffic_pass(bot), 0)
 
         self.assertEqual(bot.send_message.await_count, 1)
-        self.assertIn("30%", bot.send_message.await_args.args[1])
+        self.assertIn("около 20%", bot.send_message.await_args.args[1])
         markup = bot.send_message.await_args.kwargs["reply_markup"]
         self.assertIn("whitelist_buy:10", _button_callbacks(markup))
 
