@@ -21,9 +21,9 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
             kb = tariff_selection_kb(devices=10)
         expected = [
             ("tariff_1_10", "1 месяц · 249 ₽"),
-            ("tariff_3_10", "3 месяца · 699 ₽"),
-            ("tariff_6_10", "6 месяцев · 1 299 ₽"),
-            ("tariff_12_10", "12 месяцев · 2 299 ₽"),
+            ("tariff_3_10", "3 месяца · 233 ₽/мес. · 699 ₽"),
+            ("tariff_6_10", "6 месяцев · 216 ₽/мес. · 1 299 ₽"),
+            ("tariff_12_10", "12 месяцев · 191 ₽/мес. · 2 299 ₽"),
             ("whitelist_shop", "Белые списки"),
             ("back_to_menu", "← Назад"),
         ]
@@ -42,7 +42,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<b>Выберите срок подписки</b>", intro)
         self.assertIn("Чем дольше срок, тем ниже цена за месяц.", intro)
         self.assertIn("Безлимитный трафик · до 10 устройств.", intro)
-        self.assertIn("Белые списки — дополнительный трафик для выбранных сервисов.", intro)
+        self.assertIn("Белые списки — доступ к нужным сервисам при ограничениях мобильного интернета.", intro)
         self.assertIn("<blockquote>", intro)
         self.assertNotIn("3+1", intro)
         self.assertEqual(len(kb.inline_keyboard), 6)
@@ -67,7 +67,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("политику конфиденциальности", text)
         legacy_display = _checkout_confirmation_text({**base, "autorenew_enabled": False})
         self.assertIn("Разовая оплата.", legacy_display)
-        self.assertIn("<blockquote>", legacy_display)
+        self.assertNotIn("<blockquote>", legacy_display)
 
     def test_promo_disclosure_shows_regular_future_billing_amount(self):
         from handlers.buy import _checkout_confirmation_text

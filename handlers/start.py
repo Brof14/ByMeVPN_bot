@@ -323,14 +323,14 @@ async def _send_main_menu(
             text = (
                 "<b>Добро пожаловать в ByMeVPN</b>\n\n"
                 "Вас пригласил друг.\n"
-                "VPN для телефона и компьютера. Управление подпиской — в Telegram.\n\n"
-                "<blockquote>7 дней за 10 ₽ для новых пользователей.</blockquote>"
+                "Безлимитный трафик · до 2 устройств.\nПодключение в пару касаний. Управление подпиской — в Telegram.\n\n"
+                "<blockquote>Попробуйте 7 дней за 10 ₽ · для новых пользователей</blockquote>"
             )
         else:
             text = (
                 "<b>Добро пожаловать в ByMeVPN</b>\n\n"
-                "VPN для телефона и компьютера. Управление подпиской — в Telegram.\n\n"
-                "<blockquote>7 дней за 10 ₽ для новых пользователей.</blockquote>"
+                "Безлимитный трафик · до 2 устройств.\nПодключение в пару касаний. Управление подпиской — в Telegram.\n\n"
+                "<blockquote>Попробуйте 7 дней за 10 ₽ · для новых пользователей</blockquote>"
             )
         kb = main_menu_new_user()
     elif state == "existing":
@@ -852,14 +852,13 @@ async def cb_back_to_menu(callback: CallbackQuery, bot: Bot, state: FSMContext):
 async def cb_about(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
-        "<b>ByMeVPN</b>\n"
-        "VPN для телефона и компьютера.\n\n"
-        "<blockquote>∞ Безлимитный трафик · до 10 устройств</blockquote>\n"
-        "🔒 Не сохраняем историю посещений.\n"
-        "🌐 Белые списки — доступ к выбранным сервисам при глушении мобильного интернета.\n"
-        "📱 Приложения: ByMeVPN · Happ · INCY.\n"
-        "💳 Оплата: ЮKassa · Telegram Stars · CryptoBot.\n"
-        "🎁 Пробный доступ: 7 дней за 10 ₽ для новых пользователей."
+        "<b>ByMeVPN</b>\n\n"
+        "Безлимитный трафик · до 10 устройств.\n"
+        "Белые списки — доступ к выбранным сервисам при ограничениях мобильного интернета.\n"
+        "Историю посещений не сохраняем.\n\n"
+        "Приложения: ByMeVPN, Happ и INCY.\n"
+        "Оплата: ЮKassa, Telegram Stars и CryptoBot.\n\n"
+        "7 дней за 10 ₽ для новых пользователей."
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[

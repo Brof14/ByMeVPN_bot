@@ -83,7 +83,7 @@ def test_connection(browser, *, name, width, height, ua, selected):
     assert page.locator("#newyear-countdown").count() == 1
     assert page.locator(".brand-vpn .santa-hat").count() == 1
     assert page.locator(".brand-vpn").inner_text() == "VPN"
-    assert page.locator("#santa-flight").evaluate("(el) => getComputedStyle(el).animationDuration") == "60s"
+    assert page.locator("#santa-flight").evaluate("(el) => getComputedStyle(el).animationDuration") == "40s"
     assert page.locator("#support-footer").count() == 1
     assert page.locator("#page-traffic").count() == 0
     assert page.locator('[data-tab="traffic"]').count() == 0
@@ -128,9 +128,17 @@ def test_connection(browser, *, name, width, height, ua, selected):
     assert first_app.locator(".other-app-actions").evaluate("(el) => getComputedStyle(el).flexDirection") == "row"
     if selected == "android":
         first_app_name = first_app.locator(".other-app-copy strong").inner_text()
+        expected_icon = first_app.locator(".other-app-icon").inner_html()
+        expected_download = first_app.locator(".other-app-actions a").get_attribute("href")
         first_app.locator(".other-app-actions button").click()
+        selected_card = page.locator("#client-choices .client-card").first
         assert page.locator("#recommend-tag").inner_text() == "Выбрано: " + first_app_name
-        assert first_app.locator(".other-app-actions button").inner_text() == "Выбрано"
+        assert selected_card.locator("strong").inner_text() == first_app_name
+        assert selected_card.locator("small").inner_text() == "Выбрано"
+        assert selected_card.get_attribute("aria-pressed") == "true"
+        assert selected_card.locator(".client-ico").inner_html() == expected_icon
+        assert page.locator("#download-action").get_attribute("href") == expected_download
+        assert page.locator("#other-apps .other-app").filter(has_text=first_app_name).count() == 0
     if selected == "android" or (selected is None and name == "unknown"):
         assert page.get_by_text("v2rayNG", exact=True).is_visible()
     if selected == "ios":

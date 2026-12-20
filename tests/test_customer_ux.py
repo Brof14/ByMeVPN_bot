@@ -37,7 +37,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
                     self.assertIn("<b>Выберите срок подписки</b>", text)
                     self.assertIn("Чем дольше срок, тем ниже цена за месяц.", text)
                     self.assertIn(f"Безлимитный трафик · до {devices} устройств.", text)
-                    self.assertIn("Белые списки — дополнительный трафик для выбранных сервисов.", text)
+                    self.assertIn("Белые списки — доступ к нужным сервисам при ограничениях мобильного интернета.", text)
                     self.assertNotIn("отдельный профиль со своим лимитом ГБ", text)
                     self.assertIn("<blockquote>", text)
                     self.assertNotIn("условия автопродления", text.lower())
@@ -132,13 +132,13 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             await _send_main_menu(object(), SimpleNamespace(), 123, "User")
         self.assertIn("paid_trial", callbacks(send.await_args.args[3]))
         welcome = send.await_args.args[2]
-        self.assertIn("VPN для телефона и компьютера", welcome)
-        self.assertIn("<blockquote>7 дней за 10 ₽ для новых пользователей.</blockquote>", welcome)
+        self.assertIn("Безлимитный трафик · до 2 устройств", welcome)
+        self.assertIn("<blockquote>Попробуйте 7 дней за 10 ₽ · для новых пользователей</blockquote>", welcome)
         self.assertNotIn("автопродление", welcome.lower())
         self.assertNotIn("бот пришлёт ссылку", welcome.lower())
         trial_button = next(b for row in send.await_args.args[3].inline_keyboard for b in row if b.callback_data == "paid_trial")
         from bot_style import ICON_IDS
-        self.assertEqual(trial_button.icon_custom_emoji_id, ICON_IDS["stars"])
+        self.assertEqual(trial_button.icon_custom_emoji_id, ICON_IDS["coupon"])
 
     async def test_used_trial_menu_does_not_show_trial_button(self):
         from handlers.start import _send_main_menu
@@ -436,7 +436,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         welcome = send.call_args.args[2]
         self.assertIn("<b>Добро пожаловать в ByMeVPN</b>", welcome)
         self.assertIn("Вас пригласил друг", welcome)
-        self.assertIn("<blockquote>7 дней за 10 ₽ для новых пользователей.</blockquote>", welcome)
+        self.assertIn("<blockquote>Попробуйте 7 дней за 10 ₽ · для новых пользователей</blockquote>", welcome)
         self.assertNotIn("автопродление", welcome.lower())
 
     def test_key_settings_hide_destructive_action(self):
@@ -501,7 +501,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             if button.callback_data and button.callback_data.startswith("tariff_")
         ]
         three_months = next(button for button in tariff_buttons if button.callback_data == "tariff_3_2")
-        self.assertEqual("3 месяца · 329 ₽", three_months.text)
+        self.assertEqual("3 месяца · 109 ₽/мес. · 329 ₽", three_months.text)
         self.assertNotIn("%", three_months.text)
         self.assertEqual(three_months.icon_custom_emoji_id, "5983399041197675256")
         self.assertEqual(three_months.style, "primary")

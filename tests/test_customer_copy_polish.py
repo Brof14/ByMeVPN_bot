@@ -75,7 +75,7 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
         text = send.await_args.args[2]
         keyboard = send.await_args.args[3]
         self.assertIn("<b>Подписка на 3 месяца · 10 устройств</b>", text)
-        self.assertIn("<blockquote>", text)
+        self.assertNotIn("<blockquote>", text)
         self.assertIn("Безлимитный трафик.", text)
         self.assertNotIn("90 дней · безлимитный трафик", text)
         self.assertIn("Автопродление через ЮKassa: 699 ₽ раз в 3 месяца", text)
@@ -136,14 +136,16 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         ):
             await cb_about(callback, object())
         text = send.await_args.args[2]
-        self.assertIn("VPN для телефона и компьютера", text)
-        self.assertIn("∞ Безлимитный трафик · до 10 устройств", text)
-        self.assertIn("<blockquote>", text)
-        self.assertIn("Не сохраняем историю посещений.", text)
-        self.assertIn("Белые списки — доступ к выбранным сервисам при глушении мобильного интернета.", text)
-        self.assertIn("Оплата: ЮKassa · Telegram Stars · CryptoBot", text)
-        self.assertIn("Приложения: ByMeVPN · Happ · INCY", text)
-        self.assertIn("Пробный доступ: 7 дней за 10 ₽ для новых пользователей.", text)
+        self.assertIn("Безлимитный трафик · до 10 устройств.", text)
+        self.assertIn("Историю посещений не сохраняем.", text)
+        self.assertIn("Белые списки — доступ к выбранным сервисам при ограничениях мобильного интернета.", text)
+        self.assertIn("Оплата: ЮKassa, Telegram Stars и CryptoBot.", text)
+        self.assertIn("Приложения: ByMeVPN, Happ и INCY.", text)
+        self.assertIn("7 дней за 10 ₽ для новых пользователей.", text)
+        self.assertNotIn("VPN для телефона и компьютера", text)
+        self.assertNotIn("∞", text)
+        self.assertNotIn("🔒", text)
+        self.assertNotIn("<blockquote>", text)
         self.assertNotIn("⚡", text)
         self.assertNotIn("Скорость. Анонимность. Честность.", text)
         markup = send.await_args.args[3]
@@ -151,7 +153,6 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(markup.inline_keyboard[0][0].text, "Документы")
         self.assertNotIn("@ByMeVPNSupportBot", text)
         self.assertNotIn("Без автосписаний", text)
-        self.assertIn("∞ Безлимитный трафик", text)
         self.assertNotIn("3 дня бесплатно", text)
 
     async def test_partner_screen_explains_rewards_and_next_step(self):
@@ -196,11 +197,12 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         text = send.await_args.args[2]
         markup = send.await_args.args[3]
         self.assertIn("<b>VPN за рекламу</b>", text)
-        self.assertIn("<blockquote>Перешлите официальный пост @ByMeVPN", text)
-        self.assertIn("Бонус — от 1 месяца до года VPN.", text)
-        self.assertIn("Каналы до 49 и от 350 подписчиков", text)
-        self.assertIn("до 24 часов", text)
-        self.assertEqual(text.count("<blockquote>"), 1)
+        self.assertIn("Перешлите официальный пост @ByMeVPN в свой канал без изменений.", text)
+        self.assertIn("Оставьте публикацию на 30 дней.", text)
+        self.assertIn("Бонус — до 12 месяцев VPN после проверки.", text)
+        self.assertNotIn("<blockquote>", text)
+        self.assertNotIn("Каналы до 49 и от 350 подписчиков", text)
+        self.assertNotIn("до 24 часов", text)
         self.assertNotIn("подписчиков —", text)
         self.assertIn("ad_check_channel", callbacks(markup))
         state.clear.assert_awaited_once()
@@ -256,6 +258,29 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("не определена", text)
         self.assertNotIn("Активность", text)
 
+    async def test_ad_offer_screen_keeps_only_the_two_core_requirements(self):
+        from handlers.ad_program import cb_ad_program
+
+        callback = SimpleNamespace(from_user=SimpleNamespace(id=123))
+        state = SimpleNamespace(clear=AsyncMock())
+        with (
+            patch("handlers.ad_program.safe_answer", new=AsyncMock()),
+            patch("handlers.ad_program.get_active_ad_campaign", new=AsyncMock(return_value=None)),
+            patch("handlers.ad_program.log_ad_notification", new=AsyncMock()),
+            patch("handlers.ad_program.log_ad_analytics_event", new=AsyncMock()),
+            patch("handlers.ad_program.get_user_ad_applications", new=AsyncMock(return_value=[])),
+            patch("handlers.ad_program.send_with_photo", new=AsyncMock()) as send,
+        ):
+            await cb_ad_program(callback, object(), state)
+
+        text = send.await_args.args[2]
+        self.assertIn("Перешлите официальный пост @ByMeVPN в свой канал без изменений.", text)
+        self.assertIn("Оставьте публикацию на 30 дней.", text)
+        self.assertIn("Бонус — до 12 месяцев VPN после проверки.", text)
+        self.assertNotIn("казино", text.lower())
+        self.assertNotIn("табак", text.lower())
+        self.assertNotIn("Маркировка", text)
+
     async def test_ad_bonus_screen_is_structured_and_keeps_all_tiers(self):
         from handlers.ad_program import cb_ad_bonus_tiers
 
@@ -267,13 +292,16 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
             await cb_ad_bonus_tiers(callback, object())
         text = send.await_args.args[2]
         self.assertIn("<b>Бонус за публикацию</b>", text)
-        self.assertEqual(text.count("<blockquote>"), 1)
-        self.assertIn("1–49 подписчиков — 1 месяц", text)
-        self.assertIn("50–99 — 2 месяца", text)
-        self.assertIn("100–149 — 3 месяца", text)
-        self.assertIn("150–249 — 4 месяца", text)
-        self.assertIn("250–349 — 6 месяцев", text)
-        self.assertIn("350+ — год", text)
+        self.assertEqual(text.count("<pre>"), 1)
+        self.assertNotIn("<blockquote>", text)
+        self.assertIn("1–49  —  1 месяц", text)
+        self.assertIn("50–99  —  2 месяца", text)
+        self.assertIn("100–149  —  3 месяца", text)
+        self.assertIn("150–249  —  4 месяца", text)
+        self.assertIn("250–349  —  6 месяцев", text)
+        self.assertIn("350+  —  год", text)
+        rows = text.split("<pre>", 1)[1].split("</pre>", 1)[0].splitlines()
+        self.assertEqual(len({row.index("—") for row in rows}), 1)
         self.assertNotIn("Перешлите пост", text)
         self.assertNotIn("30 дней", text)
 

@@ -112,7 +112,7 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
         "<b>Выберите срок подписки</b>\n"
         "<blockquote>"
         f"🔑 Безлимитный трафик · до {validate_device_limit(devices)} устройств.\n"
-        "🌐 Белые списки — дополнительный трафик для выбранных сервисов."
+        "🌐 Белые списки — доступ к нужным сервисам при ограничениях мобильного интернета."
         "</blockquote>\n"
         "💎 Чем дольше срок, тем ниже цена за месяц.\n\n"
         "🧾 Оплачивая заказ, вы принимаете "
@@ -158,7 +158,8 @@ def _payment_method_text(data: dict) -> str:
     device_word = "устройства" if devices == 2 else "устройств"
     lines = [
         f"<b>Подписка на {period} · {devices} {device_word}</b>",
-        "<blockquote>∞ Безлимитный трафик.",
+        "",
+        "Безлимитный трафик.",
         f"<b>К оплате: {price_label} ₽</b>",
     ]
     original = int(data.get("original_price") or price_rub)
@@ -169,12 +170,11 @@ def _payment_method_text(data: dict) -> str:
     if data.get("autorenew_enabled", True):
         recurring_label = f"{recurring_price:,}".replace(",", " ")
         lines.append(
-            f"🔄 Автопродление через ЮKassa: {recurring_label} ₽ раз в {recurring_interval}. "
+            f"Автопродление через ЮKassa: {recurring_label} ₽ раз в {recurring_interval}. "
             "Отключить можно в разделе «Подписка»."
         )
     else:
         lines.append("Разовая оплата.")
-    lines.append("</blockquote>")
     return "\n".join(lines)
 
 

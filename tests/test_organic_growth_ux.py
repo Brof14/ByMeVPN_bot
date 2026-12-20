@@ -23,9 +23,19 @@ class ConversionUXTests(unittest.TestCase):
             for months, rubles in zip((1, 3, 6, 12), totals):
                 text = actions[f"tariff_{months}_{limit}"]
                 total = f"{rubles:,}".replace(",", " ")
-                self.assertEqual(text, f"{period_labels[months]} · {total} ₽")
+                monthly = rubles // months
+                monthly_label = f"{monthly:,}".replace(",", " ")
+                expected = (
+                    f"{period_labels[months]} · {total} ₽"
+                    if months == 1
+                    else f"{period_labels[months]} · {monthly_label} ₽/мес. · {total} ₽"
+                )
+                self.assertEqual(text, expected)
                 self.assertEqual(rubles % 10, 9)
-                self.assertNotIn("₽/мес", text)
+                if months == 1:
+                    self.assertNotIn("₽/мес.", text)
+                else:
+                    self.assertIn("₽/мес.", text)
                 self.assertNotIn("%", text)
 
 

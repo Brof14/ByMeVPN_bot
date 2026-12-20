@@ -43,9 +43,9 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             ten_device_labels[:4],
             [
                 "1 месяц · 249 ₽",
-                "3 месяца · 699 ₽",
-                "6 месяцев · 1 299 ₽",
-                "12 месяцев · 2 299 ₽",
+                "3 месяца · 233 ₽/мес. · 699 ₽",
+                "6 месяцев · 216 ₽/мес. · 1 299 ₽",
+                "12 месяцев · 191 ₽/мес. · 2 299 ₽",
             ],
         )
         checkout = checkout_device_kb(3, devices=5, price_rub=419)
@@ -93,7 +93,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<b>Выберите срок подписки</b>", intro)
         self.assertIn("Чем дольше срок, тем ниже цена за месяц.", intro)
         self.assertIn("Безлимитный трафик · до 10 устройств.", intro)
-        self.assertIn("Белые списки — дополнительный трафик для выбранных сервисов.", intro)
+        self.assertIn("Белые списки — доступ к нужным сервисам при ограничениях мобильного интернета.", intro)
         self.assertNotIn("отдельный профиль со своим лимитом ГБ", intro)
         self.assertIn("<blockquote>", intro)
         self.assertNotIn("Остаток переносится", intro)
@@ -124,12 +124,12 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         })
         self.assertNotIn("90 дней", message)
         self.assertIn("<b>Подписка на 3 месяца · 5 устройств</b>", message)
-        self.assertIn("<blockquote>∞ Безлимитный трафик.", message)
+        self.assertIn("Безлимитный трафик.", message)
         self.assertIn("<b>К оплате: 419 ₽</b>", message)
         self.assertNotIn("комиссия", message.lower())
-        self.assertEqual(message.count("<blockquote>"), 1)
+        self.assertNotIn("<blockquote>", message)
         self.assertNotIn("🔑 Безлимитный трафик", message)
-        self.assertLess(message.index("</b>"), message.index("<blockquote>"))
+        self.assertLess(message.index("</b>"), message.index("Безлимитный трафик."))
         self.assertIn("Автопродление через ЮKassa: 419 ₽ раз в 3 месяца.", message)
         self.assertIn("Отключить можно в разделе «Подписка».", message)
         self.assertNotIn("Telegram Stars и CryptoBot", message)

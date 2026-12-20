@@ -32,7 +32,7 @@ def _customer_menu(*, has_subscription: bool, trial_used: bool) -> InlineKeyboar
         kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys", style="primary"))
         kb.row(InlineKeyboardButton(text="Тарифы и цены", callback_data="buy_vpn"))
     elif not trial_used:
-        kb.row(InlineKeyboardButton(text="7 дней · 10 ₽", callback_data="paid_trial", style="success", icon_custom_emoji_id=ICON_IDS["stars"]))
+        kb.row(InlineKeyboardButton(text="7 дней · 10 ₽", callback_data="paid_trial", style="success", icon_custom_emoji_id=ICON_IDS["coupon"]))
         kb.row(InlineKeyboardButton(text="Тарифы и цены", callback_data="buy_vpn"))
     else:
         kb.row(InlineKeyboardButton(text="Выбрать подписку", callback_data="buy_vpn", style="primary"))
@@ -167,7 +167,7 @@ def tariff_selection_kb(
     devices: int = DEFAULT_DEVICE_LIMIT, discount_percent: int = 0,
     promo_tariff_months: int | None = None,
 ) -> InlineKeyboardMarkup:
-    """Show total prices; device allowance is adjustable on the payment screen."""
+    """Show monthly-equivalent and total prices; device allowance is adjustable at checkout."""
     devices = validate_device_limit(devices)
     kb = InlineKeyboardBuilder()
     for months in (1, 3, 6, 12):
@@ -178,11 +178,14 @@ def tariff_selection_kb(
         if applies:
             total_price = round(total_price * (100 - discount_percent) / 100)
         total_label = f"{total_price:,}".replace(",", " ")
+        monthly_price = total_price // months
+        monthly_label = f"{monthly_price:,}".replace(",", " ")
         period_label = {1: "1 месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}[months]
-        if applies:
-            label = f"{period_label} · {total_label} ₽ по промокоду"
+        suffix = " по промокоду" if applies else ""
+        if months == 1:
+            label = f"{period_label} · {total_label} ₽{suffix}"
         else:
-            label = f"{period_label} · {total_label} ₽"
+            label = f"{period_label} · {monthly_label} ₽/мес. · {total_label} ₽{suffix}"
         kb.row(InlineKeyboardButton(
             text=label, callback_data=f"tariff_{months}_{devices}",
             icon_custom_emoji_id="5983399041197675256",
