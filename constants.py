@@ -177,6 +177,21 @@ def get_tariff_days(months: int) -> int:
 
 LEGACY_TARIFF_BONUS_MONTHS = {1: 0, 3: 1, 6: 2, 12: 3}
 LEGACY_TARIFF_DAYS = {1: 30, 3: 120, 6: 240, 12: 450}
+# Previous standard catalogue totals (same periods, older prices). These
+# remain valid for invoices/consents created before the latest price update.
+PREVIOUS_TARIFF_TOTAL_PRICES = {
+    2: {1: 119, 3: 329, 6: 599, 12: 1079},
+    5: {1: 149, 3: 419, 6: 769, 12: 1379},
+    10: {1: 249, 3: 699, 6: 1299, 12: 2299},
+}
+
+def get_previous_price_for_months(months: int, devices: int = DEFAULT_DEVICE_LIMIT) -> tuple[int, int]:
+    """Return the immediately previous standard quote for an existing invoice."""
+    m = months if months in TARIFF_DAYS else 1
+    dev = validate_device_limit(devices)
+    return PREVIOUS_TARIFF_TOTAL_PRICES[dev][m], TARIFF_DAYS[m]
+
+
 # Frozen monthly equivalents from the previous catalogue. Webhook validation
 # still accepts these exact quotes for invoices created before the price update.
 LEGACY_MONTHLY_PRICE_MATRIX = {
