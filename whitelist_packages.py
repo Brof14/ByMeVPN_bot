@@ -454,8 +454,9 @@ async def _notify_bonus_grant(bot, grant: dict) -> bool:
             raise ValueError("Invalid fulfilled white-list bonus")
         await bot.send_message(
             int(grant["user_id"]),
-            f"<b>Белые списки · +{bonus_gb} ГБ в подарок</b>\n\n"
-            "Трафик подключён к отдельному профилю. Основной VPN остаётся безлимитным.",
+            f"<b>Белые списки · +{bonus_gb} ГБ в подарок</b>\n"
+            "Трафик добавлен в отдельный профиль. Основной VPN остаётся безлимитным.\n"
+            "Обновите список профилей в VPN-клиенте.",
             parse_mode="HTML",
             reply_markup=InlineKeyboardMarkup(inline_keyboard=[
                 [InlineKeyboardButton(text="Открыть профиль белых списков", url=url, style="primary")],
