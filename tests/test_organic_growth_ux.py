@@ -32,7 +32,10 @@ class ConversionUXTests(unittest.TestCase):
                 )
                 self.assertEqual(text, expected)
                 self.assertEqual(rubles % 10, 9)
-                self.assertIn("₽/мес.", text)
+                if months == 1:
+                    self.assertNotIn("₽/мес.", text)
+                else:
+                    self.assertIn("₽/мес.", text)
                 self.assertNotIn("%", text)
 
 
