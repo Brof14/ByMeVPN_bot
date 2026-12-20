@@ -138,7 +138,7 @@ def test_connection(browser, *, name, width, height, ua, selected):
         assert selected_card.get_attribute("aria-pressed") == "true"
         assert selected_card.locator(".client-ico").inner_html() == expected_icon
         assert page.locator("#download-action").get_attribute("href") == expected_download
-        assert page.locator("#other-apps .other-app").filter(has=page.get_by_text(first_app_name, exact=True)).count() == 0
+        assert page.locator("#other-apps .other-app").filter(has_text=first_app_name).count() == 0
     if selected == "android" or (selected is None and name == "unknown"):
         assert page.get_by_text("v2rayNG", exact=True).is_visible()
     if selected == "ios":
