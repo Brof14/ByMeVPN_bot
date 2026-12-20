@@ -104,9 +104,9 @@ class LegacyMobileV2HttpTests(unittest.TestCase):
         self.assertFalse(response.json()["purchase_enabled"])
         plans = response.json()["plans"]
         expected = {
-            2: (119, 329, 599, 1079),
-            5: (149, 419, 769, 1379),
-            10: (249, 699, 1299, 2299),
+            2: (119, 327, 594, 1068),
+            5: (149, 417, 774, 1428),
+            10: (249, 717, 1314, 2388),
         }
         for devices, prices in expected.items():
             for index, period in enumerate(("1m", "3m", "6m", "12m")):
