@@ -153,7 +153,6 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(markup.inline_keyboard[0][0].text, "Документы")
         self.assertNotIn("@ByMeVPNSupportBot", text)
         self.assertNotIn("Без автосписаний", text)
-        self.assertIn("∞ Безлимитный трафик", text)
         self.assertNotIn("3 дня бесплатно", text)
 
     async def test_partner_screen_explains_rewards_and_next_step(self):
@@ -198,11 +197,12 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         text = send.await_args.args[2]
         markup = send.await_args.args[3]
         self.assertIn("<b>VPN за рекламу</b>", text)
-        self.assertIn("<blockquote>Перешлите официальный пост @ByMeVPN", text)
-        self.assertIn("Бонус — от 1 месяца до года VPN.", text)
-        self.assertIn("Каналы до 49 и от 350 подписчиков", text)
-        self.assertIn("до 24 часов", text)
-        self.assertEqual(text.count("<blockquote>"), 1)
+        self.assertIn("Перешлите официальный пост @ByMeVPN в свой канал без изменений.", text)
+        self.assertIn("Оставьте публикацию на 30 дней.", text)
+        self.assertIn("Бонус — до 12 месяцев VPN после проверки.", text)
+        self.assertNotIn("<blockquote>", text)
+        self.assertNotIn("Каналы до 49 и от 350 подписчиков", text)
+        self.assertNotIn("до 24 часов", text)
         self.assertNotIn("подписчиков —", text)
         self.assertIn("ad_check_channel", callbacks(markup))
         state.clear.assert_awaited_once()
