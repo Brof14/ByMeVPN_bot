@@ -283,7 +283,6 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
                 is_paid=True, source_ref="trial-invoice-777",
             ))
 
-        create.assert_awaited_once_with(777, unittest.mock.ANY, 1)
         self.assertEqual(create.await_count, 2)
         calls = create.await_args_list
         self.assertEqual(calls[0].args[0], 777)
