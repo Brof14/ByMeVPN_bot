@@ -37,7 +37,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
                     self.assertIn("<b>Выберите срок подписки</b>", text)
                     self.assertIn("Чем дольше срок, тем ниже цена за месяц.", text)
                     self.assertIn(f"Безлимитный трафик · до {devices} устройств.", text)
-                    self.assertIn("Белые списки — трафик для выбранных сервисов.", text)
+                    self.assertIn("Белые списки — доступ к нужным сервисам при ограничениях мобильного интернета.", text)
                     self.assertNotIn("отдельный профиль со своим лимитом ГБ", text)
                     self.assertIn("<blockquote>", text)
                     self.assertNotIn("условия автопродления", text.lower())
@@ -132,7 +132,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             await _send_main_menu(object(), SimpleNamespace(), 123, "User")
         self.assertIn("paid_trial", callbacks(send.await_args.args[3]))
         welcome = send.await_args.args[2]
-        self.assertIn("Безлимитный трафик и простое подключение", welcome)
+        self.assertIn("Безлимитный трафик · до 2 устройств", welcome)
         self.assertIn("<blockquote>Попробуйте 7 дней за 10 ₽ · для новых пользователей</blockquote>", welcome)
         self.assertNotIn("автопродление", welcome.lower())
         self.assertNotIn("бот пришлёт ссылку", welcome.lower())
@@ -436,7 +436,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         welcome = send.call_args.args[2]
         self.assertIn("<b>Добро пожаловать в ByMeVPN</b>", welcome)
         self.assertIn("Вас пригласил друг", welcome)
-        self.assertIn("<blockquote>7 дней за 10 ₽ для новых пользователей.</blockquote>", welcome)
+        self.assertIn("<blockquote>Попробуйте 7 дней за 10 ₽ · для новых пользователей</blockquote>", welcome)
         self.assertNotIn("автопродление", welcome.lower())
 
     def test_key_settings_hide_destructive_action(self):
