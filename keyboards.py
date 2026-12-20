@@ -169,7 +169,10 @@ def tariff_selection_kb(
 ) -> InlineKeyboardMarkup:
     """Show monthly-equivalent and total prices; device allowance is adjustable at checkout."""
     devices = validate_device_limit(devices)
+    from constants import WHITELIST_SUBSCRIPTION_BONUS_GB_BY_DEVICES
+
     kb = InlineKeyboardBuilder()
+    bonus_by_months = WHITELIST_SUBSCRIPTION_BONUS_GB_BY_DEVICES[devices]
     for months in (1, 3, 6, 12):
         total_price, _ = get_price_for_months(months, devices)
         applies = discount_percent > 0 and (
@@ -186,6 +189,7 @@ def tariff_selection_kb(
             label = f"{period_label} · {total_label} ₽{suffix}"
         else:
             label = f"{period_label} · {monthly_label} ₽/мес. · {total_label} ₽{suffix}"
+        label += f" · +{bonus_by_months[months]} ГБ БС"
         kb.row(InlineKeyboardButton(
             text=label, callback_data=f"tariff_{months}_{devices}",
             icon_custom_emoji_id="5983399041197675256",
