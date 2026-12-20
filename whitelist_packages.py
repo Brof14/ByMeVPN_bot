@@ -674,7 +674,7 @@ async def claim_next_traffic_notification(
             "WHERE panel_email=? AND quota_gb=?",
             (email, quota),
         )).fetchone()
-        last = int((row or [101])[0] or 101)
+        last = int(row[0]) if row and row[0] is not None else 101
 
         if remaining <= 0:
             threshold = 0 if last > 0 else None
