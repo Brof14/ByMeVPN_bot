@@ -261,6 +261,7 @@ async def deliver_key(
                         days=int(days),
                         method=str(method or ""),
                         amount=int(amount),
+                        devices=int(limit_ip),
                         is_paid=bool(is_paid),
                         source_ref=str(payload),
                         delivery_lease_owned=True,
