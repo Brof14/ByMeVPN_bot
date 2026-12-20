@@ -37,7 +37,7 @@ class ConversionUXTests(unittest.TestCase):
                 )
                 expected += f" · +{bonuses[months]} ГБ БС"
                 self.assertEqual(text, expected)
-                self.assertEqual(rubles % 10, 9)
+                self.assertEqual(monthly % 10, 9)
                 if months == 1:
                     self.assertNotIn("₽/мес.", text)
                 else:
