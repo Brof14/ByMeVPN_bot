@@ -43,7 +43,7 @@ class PremiumButtonDesignTests(unittest.IsolatedAsyncioTestCase):
         trial = buttons(new_menu)[0]
         free_days = next(b for b in buttons(new_menu) if b.callback_data == "free_vpn")
         self.assertEqual(trial.callback_data, "paid_trial")
-        self.assertIn("10 ₽", trial.text)
+        self.assertEqual(trial.text, "7 дней + 1 ГБ БС · 10 ₽")
         self.assertEqual(trial.style, "success")
         from bot_style import ICON_IDS
         self.assertEqual(trial.icon_custom_emoji_id, ICON_IDS["coupon"])
