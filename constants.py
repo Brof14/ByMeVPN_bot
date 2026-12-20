@@ -74,6 +74,18 @@ DEVICE_PRICE_EXTRA = {2: 0, 5: 30, 10: 130}
 # One-time data packages for the separate white-list inbound (RUB).
 WHITELIST_PACKAGES = {10: 39, 20: 69, 50: 139, 100: 249}
 
+# Free white-list traffic included with paid VPN access.
+# Seven-day introductory trial gets 1 GB; subscription periods get the
+# matching monthly bundle. Values are additive to the user's current profile.
+WHITELIST_TRIAL_BONUS_GB = 1
+WHITELIST_SUBSCRIPTION_BONUS_GB = {1: 3, 3: 10, 6: 20, 12: 50}
+WHITELIST_BONUS_GB_BY_DAYS = {
+    7: WHITELIST_TRIAL_BONUS_GB,
+    30: 3, 90: 10, 120: 10,
+    180: 20, 240: 20, 360: 50, 450: 50,
+}
+WHITELIST_ALLOWED_PACKAGE_GB = frozenset({1, 3, 10, 20, 50, 100})
+
 # Days included per subscription period
 TARIFF_DAYS = {
     1: 30,    # 1 мес.
