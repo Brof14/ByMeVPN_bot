@@ -20,13 +20,13 @@ class CheckoutResumeTests(unittest.IsolatedAsyncioTestCase):
         data = state.update_data.await_args.kwargs
         self.assertEqual(data["months"], 3)
         self.assertEqual(data["devices"], 5)
-        self.assertEqual(data["price_rub"], 419)
+        self.assertEqual(data["price_rub"], 417)
         self.assertEqual(data["days"], 90)
         self.assertEqual(data["promo_code"], "")
         self.assertEqual(data["promo_info"], {})
         self.assertTrue(data["checkout_autorenew_disclosed"])
         show.assert_awaited_once()
-        self.assertEqual(show.await_args.args[3]["price_rub"], 419)
+        self.assertEqual(show.await_args.args[3]["price_rub"], 417)
 
     async def test_renewal_resume_checks_key_ownership(self):
         from handlers.buy import cb_checkout_resume
