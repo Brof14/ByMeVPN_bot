@@ -55,9 +55,9 @@ VALID_DEVICE_LIMITS = (2, 5, 10)
 # Canonical total prices by device tier and billing period (RUB).
 # Existing invoices and saved recurring consents retain their original terms.
 TARIFF_TOTAL_PRICES = {
-    2: {1: 119, 3: 329, 6: 599, 12: 1079},
-    5: {1: 149, 3: 419, 6: 769, 12: 1379},
-    10: {1: 249, 3: 699, 6: 1299, 12: 2299},
+    2: {1: 119, 3: 327, 6: 594, 12: 1068},
+    5: {1: 149, 3: 417, 6: 774, 12: 1428},
+    10: {1: 249, 3: 717, 6: 1314, 12: 2388},
 }
 # Monthly-equivalent display values, rounded to the nearest ruble.
 MONTHLY_PRICE_MATRIX = {
@@ -75,16 +75,30 @@ DEVICE_PRICE_EXTRA = {2: 0, 5: 30, 10: 130}
 WHITELIST_PACKAGES = {10: 39, 20: 69, 50: 139, 100: 249}
 
 # Free white-list traffic included with paid VPN access.
-# Seven-day introductory trial gets 1 GB; subscription periods get the
-# matching monthly bundle. Values are additive to the user's current profile.
+# Trial is limited to 2 devices. Paid subscription bonuses depend on both
+# the purchased period and the selected device tier; grants accumulate.
 WHITELIST_TRIAL_BONUS_GB = 1
-WHITELIST_SUBSCRIPTION_BONUS_GB = {1: 3, 3: 10, 6: 20, 12: 50}
+WHITELIST_SUBSCRIPTION_BONUS_GB_BY_DEVICES = {
+    2: {1: 5, 3: 20, 6: 45, 12: 100},
+    5: {1: 7, 3: 25, 6: 55, 12: 125},
+    10: {1: 10, 3: 35, 6: 75, 12: 160},
+}
+WHITELIST_BONUS_GB_BY_DAYS_AND_DEVICES = {
+    7: {2: WHITELIST_TRIAL_BONUS_GB},
+    30: {2: 5, 5: 7, 10: 10},
+    90: {2: 20, 5: 25, 10: 35},
+    180: {2: 45, 5: 55, 10: 75},
+    360: {2: 100, 5: 125, 10: 160},
+}
+# Legacy extended periods remain mapped for already-created historical orders.
 WHITELIST_BONUS_GB_BY_DAYS = {
     7: WHITELIST_TRIAL_BONUS_GB,
-    30: 3, 90: 10, 120: 10,
-    180: 20, 240: 20, 360: 50, 450: 50,
+    30: 5, 90: 20, 120: 10,
+    180: 45, 240: 20, 360: 100, 450: 50,
 }
-WHITELIST_ALLOWED_PACKAGE_GB = frozenset({1, 3, 10, 20, 50, 100})
+WHITELIST_ALLOWED_PACKAGE_GB = frozenset({
+    1, 3, 5, 7, 10, 20, 25, 35, 45, 50, 55, 75, 100, 125, 160,
+})
 
 # Days included per subscription period
 TARIFF_DAYS = {
