@@ -114,7 +114,37 @@ def _order_from_row(row) -> dict | None:
 
 
 async def get_latest_fulfilled_order_for_user(user_id: int) -> dict | None:
-    """Return the latest activated white-list package for one account."""
+    """Return the latest paid or complimentary white-list profile for one account."""
+    db = await get_db()
+    async with _db_semaphore:
+        await _ensure_schema(db)
+        row = await (await db.execute(
+            "SELECT record_id,user_id,package_gb,amount_rub,status,panel_email,"
+            "subscription_url,created_at,fulfilled_at,provider,provider_payment_id,"
+            "payment_url,currency,source FROM ("
+            "SELECT payment_id AS record_id,user_id,package_gb,amount_rub,status,"
+            "panel_email,subscription_url,created_at,fulfilled_at,provider,"
+            "provider_payment_id,payment_url,currency,'paid' AS source "
+            "FROM whitelist_package_orders WHERE status='fulfilled' "
+            "UNION ALL "
+            "SELECT grant_id AS record_id,user_id,bonus_gb AS package_gb,0 AS amount_rub,"
+            "status,panel_email,subscription_url,created_at,fulfilled_at,"
+            "'bonus' AS provider,source_ref AS provider_payment_id,'' AS payment_url,"
+            "'RUB' AS currency,'bonus' AS source "
+            "FROM whitelist_bonus_grants WHERE status='fulfilled'"
+            ") WHERE user_id=? AND COALESCE(panel_email,'')<>'' "
+            "ORDER BY fulfilled_at DESC,created_at DESC,record_id DESC LIMIT 1",
+            (int(user_id),),
+        )).fetchone()
+    if not row:
+        return None
+    item = _order_from_row(row[:13])
+    item["source"] = str(row[13] or "paid")
+    return item
+
+
+async def get_latest_paid_package_for_user(user_id: int) -> dict | None:
+    """Return the last purchased allowance; free bonuses must not change renewal size."""
     db = await get_db()
     async with _db_semaphore:
         await _ensure_schema(db)
@@ -130,7 +160,7 @@ async def get_latest_fulfilled_order_for_user(user_id: int) -> dict | None:
 
 
 async def get_fulfilled_package_quota_for_profile(panel_email: str) -> int:
-    """Sum paid GB already committed to a specific dedicated panel profile."""
+    """Sum paid and complimentary GB committed to one dedicated panel profile."""
     email = str(panel_email or "").strip()
     if not email or len(email) > 64:
         raise ValueError("Invalid white-list panel email")
@@ -138,34 +168,59 @@ async def get_fulfilled_package_quota_for_profile(panel_email: str) -> int:
     async with _db_semaphore:
         await _ensure_schema(db)
         row = await (await db.execute(
-            "SELECT COALESCE(SUM(package_gb),0) FROM whitelist_package_orders "
-            "WHERE panel_email=? AND status='fulfilled'",
-            (email,),
+            "SELECT "
+            "(SELECT COALESCE(SUM(package_gb),0) FROM whitelist_package_orders "
+            " WHERE panel_email=? AND status='fulfilled') + "
+            "(SELECT COALESCE(SUM(bonus_gb),0) FROM whitelist_bonus_grants "
+            " WHERE panel_email=? AND status='fulfilled')",
+            (email, email),
         )).fetchone()
     return max(0, int((row or [0])[0] or 0))
 
 
 async def get_fulfilled_orders_for_monitor(limit: int = 100) -> list[dict]:
-    """Return only each user's latest fulfilled white-list profile for monitoring."""
+    """Return the latest active quota profile per user, including free-only profiles."""
     db = await get_db()
     async with _db_semaphore:
         await _ensure_schema(db)
         cursor = await db.execute(
-            "SELECT o.payment_id,o.user_id,o.package_gb,o.amount_rub,o.status,"
-            "o.panel_email,o.subscription_url,o.created_at,o.fulfilled_at,"
-            "o.provider,o.provider_payment_id,o.payment_url,o.currency "
-            "FROM whitelist_package_orders o "
-            "WHERE o.status='fulfilled' AND COALESCE(o.panel_email,'')<>'' "
-            "AND o.payment_id=("
-            "SELECT latest.payment_id FROM whitelist_package_orders latest "
-            "WHERE latest.user_id=o.user_id AND latest.status='fulfilled' "
-            "ORDER BY latest.fulfilled_at DESC,latest.created_at DESC,"
-            "latest.payment_id DESC LIMIT 1) "
-            "ORDER BY o.fulfilled_at DESC LIMIT ?",
+            "WITH records AS ("
+            " SELECT payment_id AS record_id,user_id,package_gb,amount_rub,status,"
+            " panel_email,subscription_url,created_at,fulfilled_at,provider,"
+            " provider_payment_id,payment_url,currency,'paid' AS source "
+            " FROM whitelist_package_orders WHERE status='fulfilled' "
+            " AND COALESCE(panel_email,'')<>''"
+            " UNION ALL "
+            " SELECT grant_id AS record_id,user_id,bonus_gb AS package_gb,0 AS amount_rub,"
+            " status,panel_email,subscription_url,created_at,fulfilled_at,"
+            " 'bonus' AS provider,source_ref AS provider_payment_id,'' AS payment_url,"
+            " 'RUB' AS currency,'bonus' AS source "
+            " FROM whitelist_bonus_grants WHERE status='fulfilled' "
+            " AND COALESCE(panel_email,'')<>''"
+            "), ranked AS ("
+            " SELECT records.*,ROW_NUMBER() OVER (PARTITION BY user_id "
+            " ORDER BY fulfilled_at DESC,created_at DESC,record_id DESC) AS profile_rank "
+            " FROM records"
+            ") "
+            "SELECT ranked.record_id,ranked.user_id,ranked.package_gb,ranked.amount_rub,"
+            "ranked.status,ranked.panel_email,ranked.subscription_url,ranked.created_at,"
+            "ranked.fulfilled_at,ranked.provider,ranked.provider_payment_id,"
+            "ranked.payment_url,ranked.currency,ranked.source,"
+            "COALESCE((SELECT package_gb FROM whitelist_package_orders paid "
+            " WHERE paid.user_id=ranked.user_id AND paid.status='fulfilled' "
+            " ORDER BY paid.fulfilled_at DESC,paid.created_at DESC,paid.payment_id DESC LIMIT 1),0) "
+            "AS renewal_gb "
+            "FROM ranked WHERE profile_rank=1 ORDER BY fulfilled_at DESC LIMIT ?",
             (max(1, min(int(limit), 500)),),
         )
         rows = await cursor.fetchall()
-    return [item for row in rows if (item := _order_from_row(row))]
+    output = []
+    for row in rows:
+        item = _order_from_row(row[:13])
+        item["source"] = str(row[13] or "paid")
+        item["renewal_gb"] = max(0, int(row[14] or 0))
+        output.append(item)
+    return output
 
 
 async def claim_traffic_notification(
