@@ -251,11 +251,17 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(traffic["enable"])
 
     async def test_subscription_bonus_grants_are_idempotent_and_accumulate_on_one_profile(self):
-        from constants import WHITELIST_BONUS_GB_BY_DAYS
+        from constants import WHITELIST_BONUS_GB_BY_DAYS_AND_DEVICES
 
         self.assertEqual(
-            {days: WHITELIST_BONUS_GB_BY_DAYS[days] for days in (7, 30, 90, 180, 360)},
-            {7: 1, 30: 3, 90: 10, 180: 20, 360: 50},
+            WHITELIST_BONUS_GB_BY_DAYS_AND_DEVICES,
+            {
+                7: {2: 1},
+                30: {2: 5, 5: 7, 10: 10},
+                90: {2: 20, 5: 25, 10: 35},
+                180: {2: 45, 5: 55, 10: 75},
+                360: {2: 100, 5: 125, 10: 160},
+            },
         )
         bot = SimpleNamespace(send_message=AsyncMock())
         profile = {
@@ -265,7 +271,7 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         }
         panel_results = [
             {**profile, "data_limit_gb": 1},
-            {**profile, "data_limit_gb": 4},
+            {**profile, "data_limit_gb": 6},
         ]
         with patch(
             "xui_client.create_xui_data_package",
@@ -290,14 +296,57 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(calls[0].args[0], 777)
         self.assertEqual(calls[0].args[2], 1)
         self.assertEqual(calls[1].args[0], 777)
-        self.assertEqual(calls[1].args[2], 3)
+        self.assertEqual(calls[1].args[2], 5)
         self.assertEqual(
             await whitelist_packages.get_fulfilled_package_quota_for_profile(profile["email"]),
-            4,
+            6,
         )
         self.assertEqual(bot.send_message.await_count, 2)
         self.assertIn("+1 ГБ в подарок", bot.send_message.await_args_list[0].args[1])
-        self.assertIn("+3 ГБ в подарок", bot.send_message.await_args_list[1].args[1])
+        self.assertIn("+5 ГБ в подарок", bot.send_message.await_args_list[1].args[1])
+
+    async def test_bonus_ledger_migrates_to_accept_new_device_tier_quotas(self):
+        db = await database.get_db()
+        await db.execute("""
+            CREATE TABLE whitelist_bonus_grants (
+                grant_id TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL,
+                bonus_gb INTEGER NOT NULL CHECK(bonus_gb IN (1,3,10,20,50)),
+                source TEXT NOT NULL CHECK(source IN ('trial','subscription')),
+                source_ref TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending'
+                    CHECK(status IN ('pending','processing','fulfilled','reconciliation_required')),
+                panel_email TEXT,
+                subscription_url TEXT,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                fulfilled_at INTEGER,
+                attempts INTEGER NOT NULL DEFAULT 0,
+                next_retry_at INTEGER NOT NULL DEFAULT 0,
+                last_error TEXT NOT NULL DEFAULT '',
+                notification_status TEXT NOT NULL DEFAULT 'pending'
+                    CHECK(notification_status IN ('pending','sending','sent','failed','blocked','uncertain')),
+                notification_updated_at INTEGER NOT NULL DEFAULT 0,
+                UNIQUE(source, source_ref)
+            )
+        """)
+        await db.execute(
+            "INSERT INTO whitelist_bonus_grants "
+            "(grant_id,user_id,bonus_gb,source,source_ref,created_at,updated_at) "
+            "VALUES('legacy-grant',777,3,'subscription','legacy-payment',1,1)"
+        )
+        await db.commit()
+        self.assertTrue(await whitelist_packages.create_free_bonus_grant(
+            "new-tier-grant", 777, 160, "subscription", "new-tier-payment",
+        ))
+        row = await (await db.execute(
+            "SELECT bonus_gb FROM whitelist_bonus_grants WHERE grant_id='legacy-grant'"
+        )).fetchone()
+        self.assertEqual(int(row[0]), 3)
+        new_row = await (await db.execute(
+            "SELECT bonus_gb FROM whitelist_bonus_grants WHERE grant_id='new-tier-grant'"
+        )).fetchone()
+        self.assertEqual(int(new_row[0]), 160)
 
     async def test_scheduler_recovers_pending_bonus_notification_after_restart(self):
         grant_id = "wlbonus_notification_recovery"
