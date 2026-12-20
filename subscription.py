@@ -263,6 +263,7 @@ async def deliver_key(
                         amount=int(amount),
                         is_paid=bool(is_paid),
                         source_ref=str(payload),
+                        delivery_lease_owned=True,
                     )
                 except Exception:
                     logger.exception(
