@@ -43,9 +43,9 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             ten_device_labels[:4],
             [
                 "1 месяц · 249 ₽",
-                "3 месяца · 233 ₽/мес. · 699 ₽",
-                "6 месяцев · 216 ₽/мес. · 1 299 ₽",
-                "12 месяцев · 191 ₽/мес. · 2 299 ₽",
+                "3 месяца · 239 ₽/мес. · 717 ₽",
+                "6 месяцев · 219 ₽/мес. · 1 314 ₽",
+                "12 месяцев · 199 ₽/мес. · 2 388 ₽",
             ],
         )
         checkout = checkout_device_kb(3, devices=5, price_rub=419)
@@ -125,7 +125,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("90 дней", message)
         self.assertIn("<b>Подписка на 3 месяца · 5 устройств</b>", message)
         self.assertIn("Безлимитный трафик.", message)
-        self.assertIn("Белые списки · +10 ГБ в подарок.", message)
+        self.assertIn("Белые списки · +25 ГБ в подарок.", message)
         self.assertIn("<b>К оплате: 419 ₽</b>", message)
         self.assertNotIn("комиссия", message.lower())
         self.assertNotIn("<blockquote>", message)
