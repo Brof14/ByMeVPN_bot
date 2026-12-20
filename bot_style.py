@@ -96,7 +96,7 @@ PREMIUM_EMOJI_IDS = {
     "📈": ICON_IDS["list"], "✖️": ICON_IDS["delete"],
     "🤝": ICON_IDS["referrals"], "📝": ICON_IDS["feedback"],
     "🔄": ICON_IDS["refresh"], "📞": ICON_IDS["support"],
-    "👤": ICON_IDS["profile"], "🌐": ICON_IDS["connect"],
+    "👤": ICON_IDS["profile"], "🌐": ICON_IDS["site"],
     "🎫": ICON_IDS["coupon"], "📣": ICON_IDS["ads"],
     "⭐": ICON_IDS["stars"], "🧾": ICON_IDS["legal"], "✏️": ICON_IDS["feedback"],
     "🗑️": ICON_IDS["delete"], "🔔": ICON_IDS["notifications_on"],
