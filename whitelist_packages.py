@@ -490,10 +490,21 @@ async def _fulfill_bonus_grant(
         import secrets
         from database import try_acquire_delivery_lease
         lease_token = secrets.token_urlsafe(24)
-        if not await try_acquire_delivery_lease(user_id, lease_token, ttl_seconds=300):
-            await finish_bonus_grant(
-                grant_id, status="pending", error="account_delivery_busy",
+        try:
+            acquired = await try_acquire_delivery_lease(user_id, lease_token, ttl_seconds=300)
+        except Exception as exc:
+            logger.warning(
+                "Could not acquire white-list bonus account lease for user %s (%s)",
+                user_id, type(exc).__name__, exc_info=True,
             )
+            acquired = False
+        if not acquired:
+            try:
+                await finish_bonus_grant(
+                    grant_id, status="pending", error="account_delivery_busy",
+                )
+            except Exception:
+                logger.exception("Could not reschedule white-list bonus grant %s", grant_id)
             return False
 
     try:
