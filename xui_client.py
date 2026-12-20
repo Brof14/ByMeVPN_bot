@@ -854,6 +854,16 @@ async def create_xui_data_package(
                 ),
                 None,
             )
+            if previous_panel_client is None:
+                # The ledger already owns a dedicated profile. Never silently
+                # create a second one when the expected profile is absent from
+                # the configured inbound; require reconciliation instead.
+                logger.error(
+                    "Existing white-list profile %s is missing from inbound %s",
+                    previous_email, inbound_id,
+                )
+                return None
+
             if previous_panel_client is not None:
                 expected_current_gb = await get_fulfilled_package_quota_for_profile(previous_email)
                 current_stats = await get_xui_client_traffic_by_email(previous_email)
