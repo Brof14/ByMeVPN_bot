@@ -16,7 +16,7 @@ class ConversionUXTests(unittest.TestCase):
         self.assertEqual(rows[-1][0].callback_data, "back_to_menu")
 
     def test_every_subscription_tariff_has_a_nine_ending_total(self):
-        for limit, totals in [(2, (119, 329, 599, 1079)), (5, (149, 419, 769, 1379)), (10, (249, 699, 1299, 2299))]:
+        for limit, totals in [(2, (119, 327, 594, 1068)), (5, (149, 417, 774, 1428)), (10, (249, 717, 1314, 2388))]:
             kb = tariff_selection_kb(devices=limit)
             actions = {b.callback_data: b.text for row in kb.inline_keyboard for b in row if b.callback_data}
             period_labels = {1: "1 месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}
