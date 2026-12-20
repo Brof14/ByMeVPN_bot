@@ -812,10 +812,12 @@ async def create_xui_data_package(
     """
     import hashlib
 
+    from constants import WHITELIST_ALLOWED_PACKAGE_GB
+
     user_id = int(user_id)
     payment_id = str(payment_id or "").strip()
     data_limit_gb = int(data_limit_gb)
-    if user_id <= 0 or not payment_id or data_limit_gb not in (10, 20, 50, 100):
+    if user_id <= 0 or not payment_id or data_limit_gb not in WHITELIST_ALLOWED_PACKAGE_GB:
         raise ValueError("invalid white-list package identity or quota")
 
     suffix = hashlib.sha256(payment_id.encode("utf-8")).hexdigest()[:16]
@@ -852,6 +854,16 @@ async def create_xui_data_package(
                 ),
                 None,
             )
+            if previous_panel_client is None:
+                # The ledger already owns a dedicated profile. Never silently
+                # create a second one when the expected profile is absent from
+                # the configured inbound; require reconciliation instead.
+                logger.error(
+                    "Existing white-list profile %s is missing from inbound %s",
+                    previous_email, inbound_id,
+                )
+                return None
+
             if previous_panel_client is not None:
                 expected_current_gb = await get_fulfilled_package_quota_for_profile(previous_email)
                 current_stats = await get_xui_client_traffic_by_email(previous_email)

@@ -757,6 +757,42 @@ class TestXuiTrafficQuotaUnits(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(update["totalGB"], 20 * (1024 ** 3))
         self.assertEqual(stored["totalGB"], 20 * (1024 ** 3))
 
+    async def test_complimentary_one_and_three_gb_quotas_are_accepted(self):
+        for quota_gb in (1, 3):
+            with self.subTest(quota_gb=quota_gb):
+                api_lookup = AsyncMock(side_effect=RuntimeError("test panel offline"))
+                with patch("xui_client._get_api", new=api_lookup):
+                    result = await xui_client.create_xui_data_package(
+                        123, f"free-white-list-{quota_gb}", quota_gb,
+                    )
+                self.assertIsNone(result)
+                api_lookup.assert_awaited_once()
+
+    async def test_missing_existing_white_list_profile_fails_closed_instead_of_creating_a_second(self):
+        inbound = SimpleNamespace(client_stats=[])
+        client = SimpleNamespace(
+            get_by_email=AsyncMock(),
+            add=AsyncMock(),
+        )
+        api = SimpleNamespace(
+            inbound=SimpleNamespace(get_by_id=AsyncMock(return_value=inbound)),
+            client=client,
+        )
+        with (
+            patch("xui_client._get_api", new=AsyncMock(return_value=api)),
+            patch("whitelist_packages.get_latest_fulfilled_order_for_user", new=AsyncMock(return_value={
+                "panel_email": "wl_123_existing",
+                "subscription_url": "https://sub.example/sub/existing",
+            })),
+            patch("xui_client.get_xui_client_traffic_by_email", new=AsyncMock()) as traffic,
+        ):
+            result = await xui_client.create_xui_data_package(123, "new-bonus", 3)
+
+        self.assertIsNone(result)
+        client.get_by_email.assert_not_awaited()
+        client.add.assert_not_awaited()
+        traffic.assert_not_awaited()
+
     async def test_new_white_list_profile_is_created_with_byte_quota(self):
         import uuid
         import hashlib

@@ -14,7 +14,7 @@ os.environ.setdefault("JWT_SECRET", secrets.token_urlsafe(48))
 import database
 import keyboards
 import whitelist_packages
-from constants import WHITELIST_PACKAGES
+from constants import WHITELIST_PACKAGES, WHITELIST_BONUS_GB_BY_DAYS
 
 
 def _button_callbacks(markup):
@@ -139,11 +139,11 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await notifications._whitelist_traffic_pass(bot), 0)
 
         self.assertEqual(bot.send_message.await_count, 1)
-        self.assertIn("30%", bot.send_message.await_args.args[1])
+        self.assertIn("около 20%", bot.send_message.await_args.args[1])
         markup = bot.send_message.await_args.kwargs["reply_markup"]
         self.assertIn("whitelist_buy:10", _button_callbacks(markup))
 
-    async def test_crossed_thresholds_are_sent_and_only_allowlist_is_disabled_at_zero(self):
+    async def test_thresholds_progress_one_at_a_time_and_only_allowlist_is_disabled_at_zero(self):
         import notifications
 
         email = "wl_777_exhausted_profile"
@@ -153,7 +153,7 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         bot = SimpleNamespace(send_message=AsyncMock())
         traffic = {
             "limit_gb": 10,
-            "used_bytes": 10 * (1024 ** 3),
+            "used_bytes": 7 * (1024 ** 3),
             "enable": True,
         }
 
@@ -168,7 +168,13 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
             patch("xui_client.get_xui_client_traffic_by_email", new=AsyncMock(side_effect=panel_read)),
             patch("xui_client.update_xui_client_settings", new=AsyncMock(side_effect=panel_update)) as disable,
         ):
-            self.assertEqual(await notifications._whitelist_traffic_pass(bot), 4)
+            self.assertEqual(await notifications._whitelist_traffic_pass(bot), 1)
+            traffic["used_bytes"] = int(8.5 * (1024 ** 3))
+            self.assertEqual(await notifications._whitelist_traffic_pass(bot), 1)
+            traffic["used_bytes"] = int(9.6 * (1024 ** 3))
+            self.assertEqual(await notifications._whitelist_traffic_pass(bot), 1)
+            traffic["used_bytes"] = 10 * (1024 ** 3)
+            self.assertEqual(await notifications._whitelist_traffic_pass(bot), 1)
             self.assertEqual(await notifications._whitelist_traffic_pass(bot), 0)
 
         self.assertEqual(bot.send_message.await_count, 4)
@@ -176,14 +182,197 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         disable.assert_awaited_once_with(email, enable=False)
         self.assertFalse(traffic["enable"])
         self.assertEqual(
-            [bot.send_message.await_args_list[i].args[1].splitlines()[0] for i in range(4)],
+            [call.args[1].splitlines()[0] for call in bot.send_message.await_args_list],
             [
-                "<b>Белые списки · осталось 30%</b>",
-                "<b>Белые списки · осталось 15%</b>",
-                "<b>Белые списки · осталось 5%</b>",
+                "<b>Белые списки · осталось около 30%</b>",
+                "<b>Белые списки · осталось около 15%</b>",
+                "<b>Белые списки · осталось около 4%</b>",
                 "<b>Пакет белых списков исчерпан</b>",
             ],
         )
+
+    async def test_free_only_profile_is_monitored_without_an_existing_paid_renewal_size(self):
+        import notifications
+
+        bot = SimpleNamespace(send_message=AsyncMock())
+        await whitelist_packages.create_free_bonus_grant(
+            "wlbonus_trial_only", 777, 1, "trial", "trial-payment-777",
+        )
+        self.assertTrue(await whitelist_packages.claim_bonus_grant("wlbonus_trial_only"))
+        await whitelist_packages.finish_bonus_grant(
+            "wlbonus_trial_only", status="fulfilled",
+            panel_email="wl_777_trial_only",
+            subscription_url="https://sub.example/sub/trial-only",
+        )
+        monitored = await whitelist_packages.get_fulfilled_orders_for_monitor()
+        self.assertEqual(len(monitored), 1)
+        self.assertEqual(monitored[0]["panel_email"], "wl_777_trial_only")
+        self.assertEqual(monitored[0]["renewal_gb"], 0)
+        self.assertEqual(monitored[0]["package_gb"], 1)
+
+        traffic = {"limit_gb": 1, "used_bytes": 0.8 * (1024 ** 3), "enable": True}
+        with patch("xui_client.get_xui_client_traffic_by_email", new=AsyncMock(return_value=traffic)):
+            self.assertEqual(await notifications._whitelist_traffic_pass(bot), 1)
+
+        self.assertIn("около 20%", bot.send_message.await_args.args[1])
+        button = bot.send_message.await_args.kwargs["reply_markup"].inline_keyboard[0][0]
+        self.assertEqual(button.callback_data, "whitelist_shop")
+        self.assertEqual(button.text, "Выбрать пакет")
+
+    async def test_first_seen_at_zero_sends_only_exhaustion_and_no_stale_warnings(self):
+        import notifications
+
+        email = "wl_777_zero_first_seen"
+        await whitelist_packages.create_free_bonus_grant(
+            "wlbonus_zero_first_seen", 777, 1, "trial", "trial-payment-zero",
+        )
+        self.assertTrue(await whitelist_packages.claim_bonus_grant("wlbonus_zero_first_seen"))
+        await whitelist_packages.finish_bonus_grant(
+            "wlbonus_zero_first_seen", status="fulfilled",
+            panel_email=email, subscription_url="https://sub.example/sub/zero-first-seen",
+        )
+        bot = SimpleNamespace(send_message=AsyncMock())
+        traffic = {"limit_gb": 1, "used_bytes": 1024 ** 3, "enable": True}
+
+        async def panel_update(_email, *, enable=None):
+            traffic["enable"] = bool(enable)
+            return True
+
+        with (
+            patch("xui_client.get_xui_client_traffic_by_email", new=AsyncMock(return_value=traffic)),
+            patch("xui_client.update_xui_client_settings", new=AsyncMock(side_effect=panel_update)) as disable,
+        ):
+            self.assertEqual(await notifications._whitelist_traffic_pass(bot), 1)
+            self.assertEqual(await notifications._whitelist_traffic_pass(bot), 0)
+
+        self.assertEqual(bot.send_message.await_count, 1)
+        self.assertIn("Пакет белых списков исчерпан", bot.send_message.await_args.args[1])
+        self.assertEqual(disable.await_count, 1)
+        self.assertFalse(traffic["enable"])
+
+    async def test_subscription_bonus_grants_are_idempotent_and_accumulate_on_one_profile(self):
+        from constants import WHITELIST_BONUS_GB_BY_DAYS
+
+        self.assertEqual(
+            {days: WHITELIST_BONUS_GB_BY_DAYS[days] for days in (7, 30, 90, 180, 360)},
+            {7: 1, 30: 3, 90: 10, 180: 20, 360: 50},
+        )
+        bot = SimpleNamespace(send_message=AsyncMock())
+        profile = {
+            "email": "wl_777_shared_profile",
+            "inbound_id": 117,
+            "subscription_url": "https://sub.example/sub/shared-profile",
+        }
+        panel_results = [
+            {**profile, "data_limit_gb": 1},
+            {**profile, "data_limit_gb": 4},
+        ]
+        with patch(
+            "xui_client.create_xui_data_package",
+            new=AsyncMock(side_effect=panel_results),
+        ) as create:
+            self.assertTrue(await whitelist_packages.grant_subscription_whitelist_bonus(
+                bot, 777, days=7, method="yookassa", amount=10,
+                is_paid=True, source_ref="trial-invoice-777",
+            ))
+            self.assertTrue(await whitelist_packages.grant_subscription_whitelist_bonus(
+                bot, 777, days=30, method="cryptobot", amount=119,
+                is_paid=True, source_ref="monthly-invoice-777",
+            ))
+            # A duplicate payment webhook must not add another gigabyte.
+            self.assertTrue(await whitelist_packages.grant_subscription_whitelist_bonus(
+                bot, 777, days=7, method="yookassa", amount=10,
+                is_paid=True, source_ref="trial-invoice-777",
+            ))
+
+        self.assertEqual(create.await_count, 2)
+        calls = create.await_args_list
+        self.assertEqual(calls[0].args[0], 777)
+        self.assertEqual(calls[0].args[2], 1)
+        self.assertEqual(calls[1].args[0], 777)
+        self.assertEqual(calls[1].args[2], 3)
+        self.assertEqual(
+            await whitelist_packages.get_fulfilled_package_quota_for_profile(profile["email"]),
+            4,
+        )
+        self.assertEqual(bot.send_message.await_count, 2)
+        self.assertIn("+1 ГБ в подарок", bot.send_message.await_args_list[0].args[1])
+        self.assertIn("+3 ГБ в подарок", bot.send_message.await_args_list[1].args[1])
+
+    async def test_scheduler_recovers_pending_bonus_notification_after_restart(self):
+        grant_id = "wlbonus_notification_recovery"
+        self.assertTrue(await whitelist_packages.create_free_bonus_grant(
+            grant_id, 777, 3, "subscription", "yookassa:monthly-recovery",
+        ))
+        self.assertTrue(await whitelist_packages.claim_bonus_grant(grant_id))
+        await whitelist_packages.finish_bonus_grant(
+            grant_id, status="fulfilled",
+            panel_email="wl_777_notification_recovery",
+            subscription_url="https://sub.example/sub/notification-recovery",
+        )
+        due = await whitelist_packages.get_due_bonus_grants()
+        self.assertEqual([item["grant_id"] for item in due], [grant_id])
+
+        bot = SimpleNamespace(send_message=AsyncMock())
+        with patch("xui_client.create_xui_data_package", new=AsyncMock()) as create:
+            self.assertEqual(await whitelist_packages.retry_pending_bonus_grants(bot), 1)
+        create.assert_not_awaited()
+        bot.send_message.assert_awaited_once()
+        self.assertIn("+3 ГБ в подарок", bot.send_message.await_args.args[1])
+        self.assertEqual(
+            (await whitelist_packages.get_bonus_grant(grant_id))["notification_status"],
+            "sent",
+        )
+        self.assertEqual(await whitelist_packages.get_due_bonus_grants(), [])
+
+    async def test_stale_sending_bonus_notification_becomes_uncertain_without_duplicate(self):
+        grant_id = "wlbonus_stale_notification"
+        self.assertTrue(await whitelist_packages.create_free_bonus_grant(
+            grant_id, 777, 1, "trial", "yookassa:stale-trial",
+        ))
+        self.assertTrue(await whitelist_packages.claim_bonus_grant(grant_id))
+        await whitelist_packages.finish_bonus_grant(
+            grant_id, status="fulfilled",
+            panel_email="wl_777_stale_notification",
+            subscription_url="https://sub.example/sub/stale-notification",
+        )
+        self.assertTrue(await whitelist_packages.claim_bonus_notification(grant_id, now=1_000))
+        self.assertFalse(await whitelist_packages.claim_bonus_notification(grant_id, now=2_000))
+        current = await whitelist_packages.get_bonus_grant(grant_id)
+        self.assertEqual(current["notification_status"], "uncertain")
+
+    async def test_stale_traffic_notification_claim_is_not_replayed(self):
+        email = "wl_777_stale_traffic"
+        self.assertEqual(
+            await whitelist_packages.claim_next_traffic_notification(
+                email, 10, 20, now=1_000,
+            ),
+            30,
+        )
+        self.assertIsNone(await whitelist_packages.claim_next_traffic_notification(
+            email, 10, 20, now=2_000,
+        ))
+        db = await database.get_db()
+        row = await (await db.execute(
+            "SELECT status FROM whitelist_traffic_notifications "
+            "WHERE panel_email=? AND quota_gb=10 AND threshold=30",
+            (email,),
+        )).fetchone()
+        self.assertEqual(row[0], "uncertain")
+
+    async def test_free_bonus_is_not_granted_for_unpaid_or_unsupported_access(self):
+        bot = SimpleNamespace(send_message=AsyncMock())
+        with patch("xui_client.create_xui_data_package", new=AsyncMock()) as create:
+            self.assertFalse(await whitelist_packages.grant_subscription_whitelist_bonus(
+                bot, 777, days=7, method="trial", amount=0,
+                is_paid=False, source_ref="admin-trial",
+            ))
+            self.assertFalse(await whitelist_packages.grant_subscription_whitelist_bonus(
+                bot, 777, days=30, method="promo", amount=119,
+                is_paid=True, source_ref="promo-credit",
+            ))
+        create.assert_not_awaited()
+        self.assertEqual(await whitelist_packages.get_due_bonus_grants(), [])
 
     async def test_view_is_available_to_everyone_and_purchase_is_gated_by_active_subscription(self):
         from handlers.buy import cb_whitelist_view

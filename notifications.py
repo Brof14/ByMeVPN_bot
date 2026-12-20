@@ -558,10 +558,11 @@ async def _connection_reminder_scheduler(bot: Bot) -> None:
 
 
 async def _whitelist_traffic_pass(bot: Bot) -> int:
-    """Send 30/15/5/0% alerts and disable only the dedicated profile at zero."""
+    """Send at most the next 30/15/5/0% alert for each profile and disable only it at zero."""
+    from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
     from whitelist_packages import (
         get_fulfilled_orders_for_monitor,
-        claim_traffic_notification,
+        claim_next_traffic_notification,
         finish_traffic_notification,
     )
     from xui_client import get_xui_client_traffic_by_email, update_xui_client_settings
@@ -570,8 +571,8 @@ async def _whitelist_traffic_pass(bot: Bot) -> int:
     for order in await get_fulfilled_orders_for_monitor(limit=500):
         email = str(order.get("panel_email") or "")
         user_id = int(order.get("user_id") or 0)
-        renewal_gb = int(order.get("package_gb") or 0)
-        if not email or user_id <= 0 or renewal_gb not in {10, 20, 50, 100}:
+        renewal_gb = int(order.get("renewal_gb") or 0)
+        if not email or user_id <= 0 or renewal_gb not in {0, 10, 20, 50, 100}:
             continue
         try:
             traffic = await get_xui_client_traffic_by_email(email)
@@ -586,58 +587,75 @@ async def _whitelist_traffic_pass(bot: Bot) -> int:
             remaining_percent = (remaining_bytes / total_bytes) * 100
             remaining_gb = remaining_bytes / (1024 ** 3)
 
-            # Do not collapse crossed thresholds into one warning: a user
-            # who is first seen at 4% must still receive 30%, 15%, and 5%.
-            for threshold in (30, 15, 5, 0):
-                reached = remaining_bytes <= 0 if threshold == 0 else remaining_percent <= threshold
-                if not reached:
+            exhausted = remaining_bytes <= 0
+            if exhausted and traffic.get("enable") is not False:
+                # Disable the dedicated profile independently of the notification
+                # lease. A stale/ambiguous Telegram claim must never leave the
+                # exhausted white-list profile active. The regular VPN is untouched.
+                disabled = await update_xui_client_settings(email, enable=False)
+                if not disabled:
+                    logger.error("Could not disable exhausted white-list profile %s", email)
                     continue
-                if not await claim_traffic_notification(email, quota_gb, threshold):
+                verified = await get_xui_client_traffic_by_email(email)
+                if not verified or bool(verified.get("enable")):
+                    logger.error("White-list profile disable readback failed for %s", email)
                     continue
+                traffic = verified
 
-                if threshold == 0:
-                    # The data cap is already enforced by the dedicated
-                    # profile. Explicitly disable that profile too; never
-                    # touch the regular unlimited VPN account.
-                    disabled = await update_xui_client_settings(email, enable=False)
-                    if not disabled:
-                        await finish_traffic_notification(email, quota_gb, threshold, "failed")
-                        logger.error("Could not disable exhausted white-list profile %s", email)
-                        continue
-                    verified = await get_xui_client_traffic_by_email(email)
-                    if not verified or bool(verified.get("enable")):
-                        await finish_traffic_notification(email, quota_gb, threshold, "failed")
-                        logger.error("White-list profile disable readback failed for %s", email)
-                        continue
-                    message = (
-                        "<b>Пакет белых списков исчерпан</b>\n"
-                        "<blockquote>Белые списки отключены. Обычный VPN продолжает работать без ограничений.</blockquote>"
-                    )
-                else:
-                    message = (
-                        f"<b>Белые списки · осталось {threshold}%</b>\n"
-                        f"<blockquote>{remaining_gb:.2f} ГБ из {quota_gb} ГБ</blockquote>\n"
-                        "Обычный VPN остаётся безлимитным."
-                    )
+            # A user first seen at 4% gets one 5% warning, not three stale
+            # warnings in a burst. The next poll can only send a lower threshold.
+            threshold = await claim_next_traffic_notification(
+                email, quota_gb, remaining_percent,
+            )
+            if threshold is None:
+                continue
 
-                markup = InlineKeyboardMarkup(inline_keyboard=[[
-                    InlineKeyboardButton(
-                        text=f"Продлить пакет · +{renewal_gb} ГБ",
-                        callback_data=f"whitelist_buy:{renewal_gb}",
-                        style="primary",
-                    )
-                ]])
-                try:
-                    await bot.send_message(user_id, message, parse_mode="HTML", reply_markup=markup)
-                except Exception:
-                    logger.warning(
-                        "White-list traffic notification failed for profile %s at %s%%",
-                        email, threshold, exc_info=True,
-                    )
-                    await finish_traffic_notification(email, quota_gb, threshold, "failed")
-                    continue
-                await finish_traffic_notification(email, quota_gb, threshold, "sent")
-                delivered += 1
+            if threshold == 0:
+                message = (
+                    "<b>Пакет белых списков исчерпан</b>\n"
+                    "<blockquote>Белые списки отключены. Обычный VPN продолжает работать без ограничений.</blockquote>"
+                )
+            else:
+                message = (
+                    f"<b>Белые списки · осталось около {round(remaining_percent)}%</b>\n"
+                    f"<blockquote>{remaining_gb:.2f} ГБ из {quota_gb} ГБ</blockquote>\n"
+                    "Обычный VPN остаётся безлимитным."
+                )
+
+            if renewal_gb in {10, 20, 50, 100}:
+                action = InlineKeyboardButton(
+                    text=f"Продлить пакет · +{renewal_gb} ГБ",
+                    callback_data=f"whitelist_buy:{renewal_gb}",
+                    style="primary",
+                )
+            else:
+                action = InlineKeyboardButton(
+                    text="Выбрать пакет",
+                    callback_data="whitelist_shop",
+                    style="primary",
+                )
+            markup = InlineKeyboardMarkup(inline_keyboard=[[action]])
+            try:
+                await bot.send_message(user_id, message, parse_mode="HTML", reply_markup=markup)
+            except TelegramForbiddenError:
+                await finish_traffic_notification(email, quota_gb, threshold, "blocked")
+                logger.info("White-list notifications blocked by user for profile %s", email)
+                continue
+            except TelegramRetryAfter:
+                await finish_traffic_notification(email, quota_gb, threshold, "failed")
+                logger.info("White-list notification rate-limited for profile %s", email)
+                continue
+            except Exception:
+                # A timeout may happen after Telegram accepted the message.
+                # Keep the attempt uncertain rather than risking a duplicate.
+                await finish_traffic_notification(email, quota_gb, threshold, "uncertain")
+                logger.warning(
+                    "White-list notification delivery uncertain for profile %s at %s%%",
+                    email, threshold, exc_info=True,
+                )
+                continue
+            await finish_traffic_notification(email, quota_gb, threshold, "sent")
+            delivered += 1
         except Exception:
             logger.warning("White-list traffic monitoring failed for profile %s", email, exc_info=True)
     return delivered
@@ -653,6 +671,15 @@ async def _whitelist_traffic_scheduler(bot: Bot) -> None:
             raise
         except Exception:
             logger.exception("White-list traffic notification pass failed")
+        try:
+            from whitelist_packages import retry_pending_bonus_grants
+            recovered = await retry_pending_bonus_grants(bot, limit=50)
+            if recovered:
+                logger.info("Complimentary white-list grants recovered: %s", recovered)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Complimentary white-list grant retry pass failed")
         await asyncio.sleep(300)
 
 

@@ -61,7 +61,7 @@ class TestNotificationMarketing(unittest.IsolatedAsyncioTestCase):
             "key_id": 42, "amount_rub": 89, "days": 30, "devices": 2,
             "payment_method_type": "bank_card",
         }
-        await _send_autorenew_upcoming(bot, item, sub)
+        self.assertTrue(await _send_autorenew_upcoming(bot, item, sub))
         keyboard = bot.send_message.await_args.kwargs["reply_markup"].inline_keyboard
         self.assertEqual(keyboard[0][0].callback_data, "autorenew_unbind_prompt:42")
         self.assertIn("Оплаченный доступ сохранится", bot.send_message.await_args.args[1])
