@@ -413,7 +413,7 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertEqual(prices[(10, 1)], 249)
         self.assertEqual(prices[(10, 12)], 2388)
         self.assertTrue(all(t["url"].startswith("/connect/checkout?ticket=") for t in tariffs))
-        self.assertTrue(all(str(t["price"]).endswith("9") for t in tariffs))
+        self.assertTrue(all(str(t["per_month"]).endswith("9") for t in tariffs))
         self.assertNotIn('id="tariff-tiers"', page)
         self.assertNotIn('id="tariff-periods"', page)
         self.assertNotIn('data-tab="traffic"', page)
