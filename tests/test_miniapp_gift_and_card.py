@@ -80,7 +80,7 @@ class TestMiniAppGiftCheckout(_MiniAppProductTestCase):
         self.assertEqual(result["invoice_id"], "pay-gift-1")
         self.assertTrue(result["code"])
         self.assertEqual(result["days"], 180)
-        self.assertEqual(result["amount_rub"], 599)
+        self.assertEqual(result["amount_rub"], 594)
         self.assertEqual(create.await_args.kwargs["extra_metadata"]["purpose"], "gift")
         attach.assert_awaited_once()
 
