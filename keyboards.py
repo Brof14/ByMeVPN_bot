@@ -182,7 +182,10 @@ def tariff_selection_kb(
         monthly_label = f"{monthly_price:,}".replace(",", " ")
         period_label = {1: "1 месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}[months]
         suffix = " по промокоду" if applies else ""
-        label = f"{period_label} · {monthly_label} ₽/мес. · {total_label} ₽{suffix}"
+        if months == 1:
+            label = f"{period_label} · {total_label} ₽{suffix}"
+        else:
+            label = f"{period_label} · {monthly_label} ₽/мес. · {total_label} ₽{suffix}"
         kb.row(InlineKeyboardButton(
             text=label, callback_data=f"tariff_{months}_{devices}",
             icon_custom_emoji_id="5983399041197675256",
