@@ -48,7 +48,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 "12 месяцев · 199 ₽/мес. · 2 388 ₽",
             ],
         )
-        checkout = checkout_device_kb(3, devices=5, price_rub=419)
+        checkout = checkout_device_kb(3, devices=5, price_rub=417)
         self.assertEqual(
             [callback for callback in actions(checkout) if callback.startswith("tariff_")],
             ["tariff_3_2", "tariff_3_5", "tariff_3_10"],
@@ -64,7 +64,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("checkout_payment", actions(checkout))
 
     def test_payment_screen_uses_lazy_provider_callbacks_and_device_selector(self):
-        kb = payment_provider_kb(419, months=3, devices=5)
+        kb = payment_provider_kb(417, months=3, devices=5)
         buttons = [button for row in kb.inline_keyboard for button in row]
         self.assertEqual(
             [button.callback_data for button in buttons if button.callback_data and button.callback_data.startswith("tariff_")],
@@ -74,9 +74,9 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             [button.callback_data for button in buttons if button.callback_data in {"pay_yookassa", "pay_stars", "pay_crypto"}],
             ["pay_yookassa", "pay_stars", "pay_crypto"],
         )
-        self.assertIn("ЮKassa · 419 ₽", [button.text for button in buttons])
-        self.assertIn("CryptoBot · 419 ₽", [button.text for button in buttons])
-        self.assertIn("Stars · 419", [button.text for button in buttons])
+        self.assertIn("ЮKassa · 417 ₽", [button.text for button in buttons])
+        self.assertIn("CryptoBot · 417 ₽", [button.text for button in buttons])
+        self.assertIn("Stars · 417", [button.text for button in buttons])
         self.assertFalse(any("⭐" in button.text for button in buttons))
         self.assertEqual(
             [button.text for button in buttons if button.callback_data and button.callback_data.startswith("tariff_")],
@@ -126,12 +126,12 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<b>Подписка на 3 месяца · 5 устройств</b>", message)
         self.assertIn("Безлимитный трафик.", message)
         self.assertIn("Белые списки · +25 ГБ в подарок.", message)
-        self.assertIn("<b>К оплате: 419 ₽</b>", message)
+        self.assertIn("<b>К оплате: 417 ₽</b>", message)
         self.assertNotIn("комиссия", message.lower())
         self.assertNotIn("<blockquote>", message)
         self.assertNotIn("🔑 Безлимитный трафик", message)
         self.assertLess(message.index("</b>"), message.index("Безлимитный трафик."))
-        self.assertIn("Автопродление через ЮKassa: 419 ₽ раз в 3 месяца.", message)
+        self.assertIn("Автопродление через ЮKassa: 417 ₽ раз в 3 месяца.", message)
         self.assertIn("Отключить можно в разделе «Подписка».", message)
         self.assertNotIn("Telegram Stars и CryptoBot", message)
 
@@ -311,7 +311,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             result = await send_or_edit(
                 bot, callback,
                 "<b>Подписка на 3 месяца</b>\\n<blockquote>Срок: 90 дней</blockquote>\\n"
-                "<b>К оплате: 419 ₽</b>", markup,
+                "<b>К оплате: 417 ₽</b>", markup,
             )
         self.assertIs(result, edited)
         send.assert_not_awaited()
