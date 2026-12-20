@@ -2314,9 +2314,9 @@ async def receive_promo_code(message: Message, state: FSMContext):
 async def _show_whitelist_gate(bot: Bot, callback: CallbackQuery) -> None:
     await send_with_photo(
         bot, callback,
-        "🌐 <b>Белые списки</b>\n"
-        "<blockquote>Дополнительный трафик для выбранных сервисов при ограничениях мобильного интернета.\n"
-        "Основной VPN остаётся безлимитным.</blockquote>\n"
+        "🌐 <b>Белые списки</b>\n\n"
+        "Дополнительный трафик для выбранных сервисов при ограничениях мобильного интернета.\n"
+        "Основной VPN остаётся безлимитным.\n\n"
         "Для покупки нужна активная подписка ByMeVPN.",
         InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(
@@ -2368,9 +2368,9 @@ async def _show_whitelist_invoice(
         provider_icon = ICON_IDS["card"]
 
     text = (
-        f"<b>Белые списки · +{int(order['package_gb'])} ГБ</b>\n"
-        f"<blockquote>К оплате: {amount_label}\n"
-        "Пакет добавится к текущему профилю. Обычный VPN остаётся безлимитным.</blockquote>\n"
+        f"🌐 <b>Белые списки · {int(order['package_gb'])} ГБ</b>\n\n"
+        f"💳 К оплате: {amount_label}\n"
+        "Пакет добавится к текущему профилю. Основной VPN остаётся безлимитным.\n\n"
         "После оплаты профиль обновится автоматически."
     )
     await send_with_photo(
@@ -2392,9 +2392,9 @@ async def _show_whitelist_invoice(
 async def cb_whitelist_view(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
-        "🌐 <b>Белые списки</b>\n"
-        "<blockquote>Дополнительный трафик для выбранных сервисов при ограничениях мобильного интернета.\n"
-        "Основной VPN остаётся безлимитным.</blockquote>\n"
+        "🌐 <b>Белые списки</b>\n\n"
+        "Дополнительный трафик для выбранных сервисов при ограничениях мобильного интернета.\n"
+        "Основной VPN остаётся безлимитным.\n\n"
         "Выберите объём пакета. Покупка доступна при активной подписке."
     )
     await send_with_photo(bot, callback, text, whitelist_plans_kb(), photo=PLANS)
@@ -2433,7 +2433,7 @@ async def cb_whitelist_buy(callback: CallbackQuery, bot: Bot):
 
     text = (
         f"🌐 <b>Белые списки · {gb} ГБ</b>\n"
-        "<blockquote>Дополнительный трафик для выбранных сервисов.</blockquote>\n"
+        "Дополнительный трафик для выбранных сервисов.\n\n"
         f"<b>К оплате: {price} ₽</b>\n"
         "💳 Выберите способ оплаты."
     )
