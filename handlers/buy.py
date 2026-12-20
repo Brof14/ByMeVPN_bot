@@ -146,7 +146,7 @@ def _checkout_summary_text(data: dict) -> str:
 
 def _payment_method_text(data: dict) -> str:
     """Show the agreed tariff price, included white-list bonus and renewal terms."""
-    from constants import WHITELIST_BONUS_GB_BY_DAYS
+    from constants import WHITELIST_BONUS_GB_BY_DAYS, WHITELIST_BONUS_GB_BY_DAYS_AND_DEVICES
 
     months = int(data["months"])
     devices = int(data["devices"])
@@ -157,7 +157,11 @@ def _payment_method_text(data: dict) -> str:
     price_label = f"{price_rub:,}".replace(",", " ")
     recurring_interval = {1: "месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}.get(months, period)
     bonus_days = max(0, actual_days - months * 30)
-    whitelist_bonus_gb = int(WHITELIST_BONUS_GB_BY_DAYS.get(actual_days, 0))
+    whitelist_bonus_gb = int(
+        WHITELIST_BONUS_GB_BY_DAYS_AND_DEVICES.get(actual_days, {}).get(
+            devices, WHITELIST_BONUS_GB_BY_DAYS.get(actual_days, 0),
+        )
+    )
     device_word = "устройства" if devices == 2 else "устройств"
     lines = [
         f"<b>Подписка на {period} · {devices} {device_word}</b>",
