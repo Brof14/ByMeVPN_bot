@@ -94,6 +94,26 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
                     update_panel.assert_not_awaited()
                     add_key.assert_not_awaited()
 
+    async def test_confirmed_paid_subscription_triggers_white_list_bonus_after_provisioning(self):
+        bonus = AsyncMock(return_value=True)
+        with (
+            patch("subscription._deliver_key_unlocked", new=AsyncMock(return_value=True)) as provision,
+            patch("whitelist_packages.grant_subscription_whitelist_bonus", new=bonus),
+        ):
+            result = await subscription.deliver_key(
+                MagicMock(), 123, 123, "ByMeVPN_123", 90,
+                is_paid=True, amount=329, method="yookassa",
+                payload="payment-reference-123",
+            )
+
+        self.assertTrue(result)
+        provision.assert_awaited_once()
+        bonus.assert_awaited_once_with(
+            ANY, 123, days=90, method="yookassa", amount=329,
+            is_paid=True, source_ref="payment-reference-123",
+            delivery_lease_owned=True,
+        )
+
     async def test_selected_renewal_key_is_passed_to_delivery(self):
         bot = MagicMock()
         with patch("subscription._deliver_key_unlocked", new=AsyncMock(return_value=True)) as provision:
