@@ -5,7 +5,7 @@ from bot_style import ICON_IDS, themed_button as InlineKeyboardButton
 
 from constants import (
     VALID_DEVICE_LIMITS, DEFAULT_DEVICE_LIMIT, WHITELIST_PACKAGES,
-    get_price_for_months, validate_device_limit,
+    get_price_for_months, get_monthly_display, validate_device_limit,
 )
 from config import APP_PUBLIC_URL
 
@@ -32,7 +32,7 @@ def _customer_menu(*, has_subscription: bool, trial_used: bool) -> InlineKeyboar
         kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys", style="primary"))
         kb.row(InlineKeyboardButton(text="Тарифы и цены", callback_data="buy_vpn"))
     elif not trial_used:
-        kb.row(InlineKeyboardButton(text="7 дней · 10 ₽", callback_data="paid_trial", style="success", icon_custom_emoji_id=ICON_IDS["stars"]))
+        kb.row(InlineKeyboardButton(text="7 дней · 10 ₽", callback_data="paid_trial", style="success", icon_custom_emoji_id=ICON_IDS["coupon"]))
         kb.row(InlineKeyboardButton(text="Тарифы и цены", callback_data="buy_vpn"))
     else:
         kb.row(InlineKeyboardButton(text="Выбрать подписку", callback_data="buy_vpn", style="primary"))
@@ -178,11 +178,13 @@ def tariff_selection_kb(
         if applies:
             total_price = round(total_price * (100 - discount_percent) / 100)
         total_label = f"{total_price:,}".replace(",", " ")
-        period_label = {1: "1 месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}[months]
+        monthly_price = get_monthly_display(months, devices)
         if applies:
-            label = f"{period_label} · {total_label} ₽ по промокоду"
-        else:
-            label = f"{period_label} · {total_label} ₽"
+            monthly_price = round(total_price / months)
+        monthly_label = f"{monthly_price:,}".replace(",", " ")
+        period_label = {1: "1 месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}[months]
+        suffix = " по промокоду" if applies else ""
+        label = f"{period_label} · {monthly_label} ₽/мес. · {total_label} ₽{suffix}"
         kb.row(InlineKeyboardButton(
             text=label, callback_data=f"tariff_{months}_{devices}",
             icon_custom_emoji_id="5983399041197675256",
