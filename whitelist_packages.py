@@ -740,9 +740,9 @@ async def finish_traffic_notification(
             "WHERE panel_email=? AND quota_gb=? AND threshold=? AND status='sending'",
             (state, clock, str(panel_email).strip(), int(quota_gb), int(threshold)),
         )
-        if state == "sent":
-            # Remember the smallest threshold reached. Later polls can only
-            # send a more urgent notice (15 -> 5 -> exhausted), never a backlog.
+        if state in {"sent", "blocked", "uncertain"}:
+            # Remember the smallest threshold attempted. A blocked or ambiguous
+            # Telegram delivery must not stall later, more urgent warnings.
             await db.execute(
                 "INSERT INTO whitelist_traffic_notification_state "
                 "(panel_email,quota_gb,last_notified_threshold,updated_at) VALUES(?,?,?,?) "
