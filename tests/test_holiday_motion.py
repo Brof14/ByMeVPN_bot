@@ -35,7 +35,9 @@ class NewYearConnectionSceneTests(unittest.TestCase):
         cls.page = (ROOT / "templates" / "connect.html").read_text(encoding="utf-8")
 
     def test_santa_message_changes_only_after_the_sleigh_animation_cycle(self):
-        self.assertIn("animation:santa-fly-by 14s linear infinite", self.page)
+        self.assertIn("animation:santa-fly-by 60s linear infinite", self.page)
+        self.assertIn("0%,5%{opacity:0;transform:translate3d(-120%,0,0)}", self.page)
+        self.assertIn("66%{opacity:1;transform:translate3d(calc(100vw + 140%),0,0)}", self.page)
         self.assertIn('scene.addEventListener("animationiteration",event=>{', self.page)
         self.assertIn('if(event.target!==scene||event.animationName!=="santa-fly-by")return;', self.page)
         self.assertIn('id="santa-message"', self.page)

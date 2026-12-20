@@ -137,22 +137,21 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
             await cb_about(callback, object())
         text = send.await_args.args[2]
         self.assertIn("VPN для телефона и компьютера", text)
-        self.assertIn("Безлимитный трафик · до 10 устройств", text)
-        self.assertIn("Белые списки", text)
-        self.assertIn("при ограничениях мобильного интернета.", text)
-        self.assertNotIn("своим лимитом ГБ", text)
+        self.assertIn("∞ Безлимитный трафик · до 10 устройств", text)
         self.assertIn("<blockquote>", text)
-        self.assertIn("Историю посещений не сохраняем.", text)
+        self.assertIn("Не сохраняем историю посещений.", text)
+        self.assertIn("Белые списки — доступ к выбранным сервисам при глушении мобильного интернета.", text)
         self.assertIn("Оплата: ЮKassa · Telegram Stars · CryptoBot", text)
         self.assertIn("Приложения: ByMeVPN · Happ · INCY", text)
-        self.assertIn("Новым пользователям — 7 дней за 10 ₽", text)
+        self.assertIn("Пробный доступ: 7 дней за 10 ₽ для новых пользователей.", text)
+        self.assertNotIn("⚡", text)
         self.assertNotIn("Скорость. Анонимность. Честность.", text)
         markup = send.await_args.args[3]
         self.assertNotIn("buy_vpn", callbacks(markup))
         self.assertEqual(markup.inline_keyboard[0][0].text, "Документы")
         self.assertNotIn("@ByMeVPNSupportBot", text)
         self.assertNotIn("Без автосписаний", text)
-        self.assertNotIn("∞", text)
+        self.assertIn("∞ Безлимитный трафик", text)
         self.assertNotIn("3 дня бесплатно", text)
 
     async def test_partner_screen_explains_rewards_and_next_step(self):
@@ -197,10 +196,11 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         text = send.await_args.args[2]
         markup = send.await_args.args[3]
         self.assertIn("<b>VPN за рекламу</b>", text)
-        self.assertIn("Перешлите официальный пост @ByMeVPN", text)
+        self.assertIn("<blockquote>Перешлите официальный пост @ByMeVPN", text)
+        self.assertIn("Бонус — от 1 месяца до года VPN.", text)
         self.assertIn("Каналы до 49 и от 350 подписчиков", text)
         self.assertIn("до 24 часов", text)
-        self.assertNotIn("<blockquote>", text)
+        self.assertEqual(text.count("<blockquote>"), 1)
         self.assertNotIn("подписчиков —", text)
         self.assertIn("ad_check_channel", callbacks(markup))
         state.clear.assert_awaited_once()
@@ -267,16 +267,15 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
             await cb_ad_bonus_tiers(callback, object())
         text = send.await_args.args[2]
         self.assertIn("<b>Бонус за публикацию</b>", text)
-        self.assertNotIn("<blockquote>", text)
+        self.assertEqual(text.count("<blockquote>"), 1)
         self.assertIn("1–49 подписчиков — 1 месяц", text)
         self.assertIn("50–99 — 2 месяца", text)
         self.assertIn("100–149 — 3 месяца", text)
         self.assertIn("150–249 — 4 месяца", text)
         self.assertIn("250–349 — 6 месяцев", text)
         self.assertIn("350+ — год", text)
-        self.assertIn("Перешлите пост @ByMeVPN без изменений", text)
-        self.assertIn("на 30 дней", text)
-        self.assertIn("После проверки начислим бонус", text)
+        self.assertNotIn("Перешлите пост", text)
+        self.assertNotIn("30 дней", text)
 
 
 if __name__ == "__main__":

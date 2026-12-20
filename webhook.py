@@ -779,26 +779,37 @@ async def connect_device_delete(request: Request):
         "X-Robots-Tag": "noindex, nofollow",
         "X-Content-Type-Options": "nosniff",
     }
+    if int(request.headers.get("content-length", "0") or 0) > 4096:
+        return JSONResponse({"ok": False, "error": "Запрос слишком большой"}, status_code=413, headers=headers)
     try:
-        if int(request.headers.get("content-length", "0") or 0) > 4096:
-            return JSONResponse({"ok": False, "error": "Запрос слишком большой"}, status_code=413, headers=headers)
         payload = await request.json()
         ticket = str((payload or {}).get("ticket") or "") if isinstance(payload, dict) else ""
         terms = read_connect_device_delete_ticket(ticket)
+    except (ValueError, TypeError):
+        return JSONResponse(
+            {"ok": False, "error": "Ссылка устарела. Обновите страницу и попробуйте ещё раз."},
+            status_code=400, headers=headers,
+        )
+
+    try:
         import database
         if await database.is_account_tombstoned(terms["user_id"]):
-            raise ValueError("account_closed")
+            return JSONResponse(
+                {"ok": False, "error": "Аккаунт закрыт. Устройство уже нельзя изменить."},
+                status_code=410, headers=headers,
+            )
         from xui_client import delete_xui_hwid_device
         deleted = await delete_xui_hwid_device(terms["user_id"], terms["device_id"])
         if not deleted:
             raise RuntimeError("panel did not confirm device removal")
         return JSONResponse({"ok": True}, headers=headers)
-    except ValueError:
-        return JSONResponse(
-            {"ok": False, "error": "Ссылка устарела. Обновите страницу и попробуйте ещё раз."},
-            status_code=400, headers=headers,
-        )
-    except Exception:
+    except Exception as exc:
+        from xui_client import XuiHwidDeleteUnsupported
+        if isinstance(exc, XuiHwidDeleteUnsupported):
+            return JSONResponse(
+                {"ok": False, "error": str(exc)},
+                status_code=501, headers=headers,
+            )
         logger.warning("Connection page could not remove an HWID device", exc_info=True)
         return JSONResponse(
             {"ok": False, "error": "Не удалось удалить устройство. Попробуйте ещё раз."},

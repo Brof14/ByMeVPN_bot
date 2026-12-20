@@ -39,6 +39,10 @@ class XuiDeviceClientNotFound(ValueError):
     """The panel explicitly reports that the requested client does not exist."""
 
 
+class XuiHwidDeleteUnsupported(RuntimeError):
+    """The installed panel cannot remove one HWID without clearing other devices."""
+
+
 def _device_client_not_found(exc: Exception) -> bool:
     return isinstance(exc, ValueError) and str(exc).strip().casefold() == (
         "response status is not successful, message: obtain (record not found)"
@@ -1154,6 +1158,7 @@ async def get_xui_devices(user_id: int) -> Dict[str, Any]:
             "id": device_id,
             "first_seen": first_seen,
             "last_seen": last_seen,
+            "blocked": item.get("blocked") is True,
             "model": str(item.get("deviceModel") or "").strip()[:120],
             "os": str(item.get("deviceOs") or "").strip()[:80],
             "os_version": str(item.get("osVersion") or "").strip()[:80],
@@ -1206,30 +1211,29 @@ async def get_xui_online_user_ids() -> set[int]:
 
 
 async def delete_xui_hwid_device(user_id: int, device_id: int) -> bool:
-    """Remove one registered Happ device and verify it disappeared from the owner's list."""
+    """Remove one owner-verified HWID, then confirm the slot was released."""
     device_id = int(device_id)
     if device_id <= 0:
         raise ValueError("Device id must be positive")
 
-    # Device IDs are panel-global. Confirm the target appears in this user's
-    # owner-scoped list before issuing the delete; stale buttons are idempotent.
     current = await get_xui_devices(user_id)
-    if not any(int(device.get("id", 0)) == device_id for device in current["devices"]):
+    devices = current.get("devices") or []
+    target = next(
+        (device for device in devices if int(device.get("id", 0)) == device_id),
+        None,
+    )
+    if target is None:
         return True
 
     api = await _get_api()
     client_api = api.client
     email = quote(str(user_id), safe="")
+    verify = client_api.use_tls_verify
+    if verify and client_api.custom_certificate_path:
+        verify = client_api.custom_certificate_path
 
-    async def remove() -> bool:
-        url = client_api._url(f"panel/api/clients/hwids/{email}/{device_id}")
-        # py3xui 0.7.0's _request_with_retry only dispatches GET and POST;
-        # passing DELETE raises ValueError("Invalid method: DELETE") before
-        # any request reaches 3x-ui. Reuse the SDK's active auth headers,
-        # session cookies and TLS settings for this one unsupported verb.
-        verify = client_api.use_tls_verify
-        if verify and client_api.custom_certificate_path:
-            verify = client_api.custom_certificate_path
+    async def panel_request(method: str, path: str, payload: dict | None = None) -> None:
+        url = client_api._url(path)
         headers = client_api._generate_headers({"Accept": "application/json"})
         async with httpx.AsyncClient(
             cookies=client_api.cookies,
@@ -1237,25 +1241,76 @@ async def delete_xui_hwid_device(user_id: int, device_id: int) -> bool:
             follow_redirects=True,
             timeout=15.0,
         ) as client:
-            response = await client.delete(url, headers=headers)
+            if method == "POST":
+                response = await client.post(url, headers=headers, json=payload or {})
+            elif method == "DELETE":
+                response = await client.delete(url, headers=headers)
+            else:
+                raise ValueError("Unsupported HWID request method")
         response.raise_for_status()
-        payload = response.json()
-        if not isinstance(payload, dict) or not payload.get("success"):
-            raise RuntimeError("3x-ui could not remove the device")
-        return True
+        result = response.json()
+        if not isinstance(result, dict) or not result.get("success"):
+            raise RuntimeError("3x-ui rejected the HWID operation")
+
+    base_path = f"panel/api/clients/hwids/{email}"
+    device_path = f"{base_path}/{device_id}"
+
+    async def remove_one() -> None:
+        # A blocked HWID cannot be deleted. The owner explicitly requested
+        # removal, so first lift only that device's block, then delete it.
+        if target.get("blocked") is True:
+            await panel_request("POST", f"{device_path}/block", {"blocked": False})
+        await panel_request("DELETE", device_path)
 
     try:
-        await _api_call_with_retry(remove)
+        await _api_call_with_retry(remove_one)
+    except httpx.HTTPStatusError as exc:
+        # Some older 3x-ui releases only expose "clear all unblocked HWIDs".
+        # Never use that operation while another device is registered.
+        if exc.response.status_code not in {404, 405, 501}:
+            remaining = await get_xui_devices(user_id)
+            if not any(int(device.get("id", 0)) == device_id for device in remaining["devices"]):
+                return True
+            raise
+
+        remaining = await get_xui_devices(user_id)
+        remaining_devices = remaining.get("devices") or []
+        if not any(int(device.get("id", 0)) == device_id for device in remaining_devices):
+            return True
+        latest_target = next(
+            (device for device in remaining_devices if int(device.get("id", 0)) == device_id),
+            None,
+        )
+        if latest_target is not None and latest_target.get("blocked") is True:
+            raise XuiHwidDeleteUnsupported(
+                "Панель не поддерживает снятие блокировки и удаление одного устройства."
+            ) from None
+        if len(remaining_devices) != 1:
+            raise XuiHwidDeleteUnsupported(
+                "Текущая версия 3x-ui не поддерживает удаление одного устройства. "
+                "Обновите панель до версии с удалением HWID по ID."
+            ) from None
+
+        # Safe legacy compatibility: the old clear-all endpoint is equivalent
+        # to deleting the selected item only when it is the sole registered,
+        # unblocked HWID for this owner.
+        try:
+            await _api_call_with_retry(lambda: panel_request("DELETE", base_path))
+        except httpx.HTTPStatusError as clear_error:
+            if clear_error.response.status_code in {404, 405, 501}:
+                raise XuiHwidDeleteUnsupported(
+                    "Панель 3x-ui не поддерживает удаление HWID. Обновите её и повторите попытку."
+                ) from None
+            raise
+
     except Exception:
-        # A lost response can follow a successful delete. Reconcile against the
-        # authoritative list before reporting failure or asking the user to retry.
+        # A lost response may follow a successful mutation. Read the owner's
+        # current list before reporting failure or asking the user to retry.
         remaining = await get_xui_devices(user_id)
         if not any(int(device.get("id", 0)) == device_id for device in remaining["devices"]):
             return True
         raise
 
-    # The panel may acknowledge before the device list reflects the deletion.
-    # Use a few bounded reads, then fail closed instead of claiming success.
     for attempt in range(3):
         remaining = await get_xui_devices(user_id)
         if not any(int(device.get("id", 0)) == device_id for device in remaining["devices"]):

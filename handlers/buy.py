@@ -158,7 +158,7 @@ def _payment_method_text(data: dict) -> str:
     device_word = "устройства" if devices == 2 else "устройств"
     lines = [
         f"<b>Подписка на {period} · {devices} {device_word}</b>",
-        "<blockquote>🔑 Безлимитный трафик.",
+        "<blockquote>∞ Безлимитный трафик.",
         f"<b>К оплате: {price_label} ₽</b>",
     ]
     original = int(data.get("original_price") or price_rub)
@@ -2393,9 +2393,9 @@ async def cb_whitelist_view(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "🌐 <b>Белые списки</b>\n\n"
-        "Дополнительный трафик для выбранных сервисов при ограничениях мобильного интернета.\n"
-        "Основной VPN остаётся безлимитным.\n\n"
-        "Выберите объём пакета. Покупка доступна при активной подписке."
+        "<blockquote>Доступ к выбранным сервисам при глушении мобильного интернета — через отдельный пакет трафика.</blockquote>\n"
+        "Основной VPN остаётся безлимитным.\n"
+        "Выберите объём пакета. Нужна активная подписка."
     )
     await send_with_photo(bot, callback, text, whitelist_plans_kb(), photo=PLANS)
 

@@ -196,6 +196,48 @@ class TestConnectionPageDeviceDeletion(unittest.TestCase):
         self.assertFalse(response.json()["ok"])
         remove.assert_not_awaited()
 
+    def test_unsupported_panel_version_returns_actionable_error(self):
+        from xui_client import XuiHwidDeleteUnsupported
+
+        with (
+            patch("app_links.read_connect_device_delete_ticket", return_value={
+                "user_id": 123, "device_id": 456,
+            }),
+            patch("database.is_account_tombstoned", new=AsyncMock(return_value=False)),
+            patch(
+                "xui_client.delete_xui_hwid_device",
+                new=AsyncMock(side_effect=XuiHwidDeleteUnsupported("Нужна новая версия 3x-ui.")),
+            ),
+        ):
+            response = self.client.post(
+                "/connect/device/delete",
+                json={"ticket": "signed-ticket"},
+            )
+
+        self.assertEqual(response.status_code, 501)
+        self.assertEqual(response.json(), {
+            "ok": False, "error": "Нужна новая версия 3x-ui.",
+        })
+
+    def test_panel_value_error_is_not_misreported_as_expired_ticket(self):
+        with (
+            patch("app_links.read_connect_device_delete_ticket", return_value={
+                "user_id": 123, "device_id": 456,
+            }),
+            patch("database.is_account_tombstoned", new=AsyncMock(return_value=False)),
+            patch(
+                "xui_client.delete_xui_hwid_device",
+                new=AsyncMock(side_effect=ValueError("panel returned an invalid device response")),
+            ),
+        ):
+            response = self.client.post(
+                "/connect/device/delete",
+                json={"ticket": "signed-ticket"},
+            )
+
+        self.assertEqual(response.status_code, 502)
+        self.assertIn("Не удалось удалить устройство", response.json()["error"])
+
     def test_panel_failure_is_not_reported_as_success(self):
         with (
             patch("app_links.read_connect_device_delete_ticket", return_value={

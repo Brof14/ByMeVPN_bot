@@ -854,12 +854,12 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
     text = (
         "<b>ByMeVPN</b>\n"
         "VPN для телефона и компьютера.\n\n"
-        "<blockquote>⚡ Безлимитный трафик · до 10 устройств</blockquote>\n"
-        "🔒 Историю посещений не сохраняем.\n"
-        "🌐 Белые списки — трафик для выбранных сервисов при ограничениях мобильного интернета.\n"
+        "<blockquote>∞ Безлимитный трафик · до 10 устройств</blockquote>\n"
+        "🔒 Не сохраняем историю посещений.\n"
+        "🌐 Белые списки — доступ к выбранным сервисам при глушении мобильного интернета.\n"
         "📱 Приложения: ByMeVPN · Happ · INCY.\n"
         "💳 Оплата: ЮKassa · Telegram Stars · CryptoBot.\n"
-        "🎁 Новым пользователям — 7 дней за 10 ₽."
+        "🎁 Пробный доступ: 7 дней за 10 ₽ для новых пользователей."
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
