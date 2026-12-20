@@ -110,7 +110,7 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
         provision.assert_awaited_once()
         bonus.assert_awaited_once_with(
             ANY, 123, days=90, method="yookassa", amount=329,
-            is_paid=True, source_ref="payment-reference-123",
+            is_paid=True, source_ref="payment-reference-123", devices=2,
             delivery_lease_owned=True,
         )
 
