@@ -93,7 +93,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<b>Выберите срок подписки</b>", intro)
         self.assertIn("Чем дольше срок, тем ниже цена за месяц.", intro)
         self.assertIn("Безлимитный трафик · до 10 устройств.", intro)
-        self.assertIn("Белые списки — трафик для выбранных сервисов.", intro)
+        self.assertIn("Белые списки — доступ к нужным сервисам при ограничениях мобильного интернета.", intro)
         self.assertNotIn("отдельный профиль со своим лимитом ГБ", intro)
         self.assertIn("<blockquote>", intro)
         self.assertNotIn("Остаток переносится", intro)
