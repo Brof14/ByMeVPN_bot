@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS whitelist_traffic_notification_state (
 CREATE TABLE IF NOT EXISTS whitelist_bonus_grants (
     grant_id TEXT PRIMARY KEY,
     user_id INTEGER NOT NULL,
-    bonus_gb INTEGER NOT NULL CHECK(bonus_gb IN (1,3,10,20,50)),
+    bonus_gb INTEGER NOT NULL CHECK(bonus_gb IN (1,3,5,7,10,20,25,35,45,50,55,75,100,125,160)),
     source TEXT NOT NULL CHECK(source IN ('trial','subscription')),
     source_ref TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending'
@@ -82,6 +82,59 @@ CREATE INDEX IF NOT EXISTS idx_whitelist_bonus_due
 
 async def _ensure_schema(db) -> None:
     await db.executescript(_SCHEMA)
+
+    # Expand the durable bonus ledger constraint without losing existing grants.
+    # SQLite cannot alter CHECK constraints, so rebuild only the affected table.
+    schema_row = await (await db.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='whitelist_bonus_grants'"
+    )).fetchone()
+    schema_sql = str(schema_row[0] or "") if schema_row else ""
+    if schema_sql and "160" not in schema_sql:
+        await db.execute("ALTER TABLE whitelist_bonus_grants RENAME TO whitelist_bonus_grants_legacy")
+        await db.execute("""
+            CREATE TABLE whitelist_bonus_grants (
+                grant_id TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL,
+                bonus_gb INTEGER NOT NULL CHECK(bonus_gb IN (1,3,5,7,10,20,25,35,45,50,55,75,100,125,160)),
+                source TEXT NOT NULL CHECK(source IN ('trial','subscription')),
+                source_ref TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending'
+                    CHECK(status IN ('pending','processing','fulfilled','reconciliation_required')),
+                panel_email TEXT,
+                subscription_url TEXT,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                fulfilled_at INTEGER,
+                attempts INTEGER NOT NULL DEFAULT 0,
+                next_retry_at INTEGER NOT NULL DEFAULT 0,
+                last_error TEXT NOT NULL DEFAULT '',
+                notification_status TEXT NOT NULL DEFAULT 'pending'
+                    CHECK(notification_status IN ('pending','sending','sent','failed','blocked','uncertain')),
+                notification_updated_at INTEGER NOT NULL DEFAULT 0,
+                UNIQUE(source, source_ref)
+            )
+        """)
+        await db.execute("""
+            INSERT INTO whitelist_bonus_grants (
+                grant_id,user_id,bonus_gb,source,source_ref,status,panel_email,
+                subscription_url,created_at,updated_at,fulfilled_at,attempts,
+                next_retry_at,last_error,notification_status,notification_updated_at
+            )
+            SELECT grant_id,user_id,bonus_gb,source,source_ref,status,panel_email,
+                subscription_url,created_at,updated_at,fulfilled_at,attempts,
+                next_retry_at,last_error,notification_status,notification_updated_at
+            FROM whitelist_bonus_grants_legacy
+        """)
+        await db.execute("DROP TABLE whitelist_bonus_grants_legacy")
+        await db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_whitelist_bonus_user "
+            "ON whitelist_bonus_grants(user_id, created_at)"
+        )
+        await db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_whitelist_bonus_due "
+            "ON whitelist_bonus_grants(status, next_retry_at)"
+        )
+
     # Backfill progress from legacy sent alerts so the improved scheduler
     # never repeats a threshold that was already delivered before this upgrade.
     await db.execute(
@@ -252,9 +305,10 @@ async def create_free_bonus_grant(
         user_id, bonus_gb = int(user_id), int(bonus_gb)
     except (TypeError, ValueError):
         return False
+    from constants import WHITELIST_ALLOWED_PACKAGE_GB
     if (
         not grant_id or len(grant_id) > 128 or user_id <= 0
-        or bonus_gb not in {1, 3, 10, 20, 50}
+        or bonus_gb not in WHITELIST_ALLOWED_PACKAGE_GB
         or source not in {"trial", "subscription"}
         or not source_ref or len(source_ref) > 128
     ):
@@ -571,16 +625,28 @@ async def _fulfill_bonus_grant(
 
 async def grant_subscription_whitelist_bonus(
     bot, user_id: int, *, days: int, method: str, amount: int,
-    is_paid: bool, source_ref: str, delivery_lease_owned: bool = False,
+    is_paid: bool, source_ref: str, devices: int = 2,
+    delivery_lease_owned: bool = False,
 ) -> bool:
     """Grant complimentary white-list GB only for a confirmed paid subscription."""
     import hashlib
-    from constants import WHITELIST_BONUS_GB_BY_DAYS
+    from constants import (
+        WHITELIST_BONUS_GB_BY_DAYS,
+        WHITELIST_BONUS_GB_BY_DAYS_AND_DEVICES,
+        validate_device_limit,
+    )
 
     payment_method = str(method or "").strip().lower()
     allowed_methods = {"yookassa", "cryptobot", "stars", "card", "autorenew"}
     try:
-        bonus_gb = int(WHITELIST_BONUS_GB_BY_DAYS.get(int(days), 0))
+        period_days = int(days)
+        device_limit = validate_device_limit(devices)
+        bonus_gb = int(
+            WHITELIST_BONUS_GB_BY_DAYS_AND_DEVICES.get(period_days, {}).get(
+                device_limit,
+                WHITELIST_BONUS_GB_BY_DAYS.get(period_days, 0),
+            )
+        )
         paid_amount = int(amount)
         owner_id = int(user_id)
     except (TypeError, ValueError):
