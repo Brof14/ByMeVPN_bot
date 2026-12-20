@@ -410,7 +410,7 @@ class LegacyMobileV2HttpTests(unittest.TestCase):
         self.assertEqual(created.status_code, 200, created.text)
         payload = "bmv2_" + __import__("hashlib").sha256(b"1001:crypto_12345678").hexdigest()[:24]
         invoice = {"invoice_id": "crypto-71", "payload": payload, "status": "active",
-                   "amount": "699", "currency_type": "fiat", "fiat": "RUB"}
+                   "amount": "717", "currency_type": "fiat", "fiat": "RUB"}
         self.assertFalse(self.client.post("/test-hooks/crypto", json=invoice).json()["allowed"])
         invoice["status"] = "paid"
         bad_amount = dict(invoice, amount="1")
