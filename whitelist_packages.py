@@ -700,25 +700,31 @@ async def claim_next_traffic_notification(
         # Expired "sending" leases are ambiguous: the message may have
         # reached Telegram before the worker died. Mark them uncertain,
         # never blindly replay them.
-        stale = await db.execute(
-            "UPDATE whitelist_traffic_notifications SET status='uncertain',updated_at=? "
-            "WHERE panel_email=? AND quota_gb=? AND threshold=? "
-            "AND status='sending' AND updated_at<?",
-            (clock, email, quota, threshold, clock - 900),
+        stale_row = await (await db.execute(
+            "SELECT MIN(threshold) FROM whitelist_traffic_notifications "
+            "WHERE panel_email=? AND quota_gb=? AND status='sending' AND updated_at<?",
+            (email, quota, clock - 900),
+        )).fetchone()
+        stale_threshold = (
+            int(stale_row[0])
+            if stale_row and stale_row[0] is not None else None
         )
-        if stale.rowcount:
-            # The worker may have died after Telegram accepted the message.
-            # Do not replay it; count the ambiguous attempt so later, more
-            # urgent thresholds can still be delivered on subsequent polls.
+        if stale_threshold is not None:
+            await db.execute(
+                "UPDATE whitelist_traffic_notifications SET status='uncertain',updated_at=? "
+                "WHERE panel_email=? AND quota_gb=? AND status='sending' AND updated_at<?",
+                (clock, email, quota, clock - 900),
+            )
+            # A worker may have died after Telegram accepted one of several
+            # threshold alerts. Mark every stale claim uncertain and advance
+            # through the most urgent attempted threshold without replaying it.
             await db.execute(
                 "UPDATE whitelist_traffic_notification_state "
                 "SET last_notified_threshold=MIN(last_notified_threshold,?),updated_at=? "
                 "WHERE panel_email=? AND quota_gb=?",
-                (threshold, clock, email, quota),
+                (stale_threshold, clock, email, quota),
             )
-            # Recalculate against the advanced state. The old threshold is
-            # intentionally not resent; claim the next more urgent warning.
-            last = min(last, threshold)
+            last = min(last, stale_threshold)
             if remaining <= 0:
                 threshold = 0 if last > 0 else None
             else:
