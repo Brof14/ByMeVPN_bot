@@ -258,6 +258,29 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("не определена", text)
         self.assertNotIn("Активность", text)
 
+    async def test_ad_offer_screen_keeps_only_the_two_core_requirements(self):
+        from handlers.ad_program import cb_ad_program
+
+        callback = SimpleNamespace(from_user=SimpleNamespace(id=123))
+        state = SimpleNamespace(clear=AsyncMock())
+        with (
+            patch("handlers.ad_program.safe_answer", new=AsyncMock()),
+            patch("handlers.ad_program.get_active_ad_campaign", new=AsyncMock(return_value=None)),
+            patch("handlers.ad_program.log_ad_notification", new=AsyncMock()),
+            patch("handlers.ad_program.log_ad_analytics_event", new=AsyncMock()),
+            patch("handlers.ad_program.get_user_ad_applications", new=AsyncMock(return_value=[])),
+            patch("handlers.ad_program.send_with_photo", new=AsyncMock()) as send,
+        ):
+            await cb_ad_program(callback, object(), state)
+
+        text = send.await_args.args[2]
+        self.assertIn("Перешлите официальный пост @ByMeVPN в свой канал без изменений.", text)
+        self.assertIn("Оставьте публикацию на 30 дней.", text)
+        self.assertIn("Бонус — до 12 месяцев VPN после проверки.", text)
+        self.assertNotIn("казино", text.lower())
+        self.assertNotIn("табак", text.lower())
+        self.assertNotIn("Маркировка", text)
+
     async def test_ad_bonus_screen_is_structured_and_keeps_all_tiers(self):
         from handlers.ad_program import cb_ad_bonus_tiers
 
@@ -277,6 +300,8 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("150–249  —  4 месяца", text)
         self.assertIn("250–349  —  6 месяцев", text)
         self.assertIn("350+  —  год", text)
+        rows = text.split("<pre>", 1)[1].split("</pre>", 1)[0].splitlines()
+        self.assertEqual(len({row.index("—") for row in rows}), 1)
         self.assertNotIn("Перешлите пост", text)
         self.assertNotIn("30 дней", text)
 
