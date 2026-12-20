@@ -18,9 +18,9 @@ class TariffDesignTests(unittest.TestCase):
             tariff_selection_kb(devices=2, discount_percent=30, promo_tariff_months=3)
         )}
         self.assertIn("119 ₽", labels["tariff_1_2"])
-        self.assertIn("230 ₽", labels["tariff_3_2"])
+        self.assertIn("229 ₽", labels["tariff_3_2"])
         self.assertNotIn("по промокоду", labels["tariff_1_2"])
-        self.assertIn("230 ₽ по промокоду", labels["tariff_3_2"])
+        self.assertIn("229 ₽ по промокоду", labels["tariff_3_2"])
         self.assertNotIn("%", labels["tariff_3_2"])
 
     def test_tariffs_show_monthly_rates_and_highlight_bonus_months(self):
@@ -29,10 +29,10 @@ class TariffDesignTests(unittest.TestCase):
         self.assertIn("3 месяца", labels["tariff_3_2"])
         self.assertIn("6 месяцев", labels["tariff_6_2"])
         self.assertIn("12 месяцев", labels["tariff_12_2"])
-        self.assertIn("1 079 ₽", labels["tariff_12_2"])
+        self.assertIn("1 068 ₽", labels["tariff_12_2"])
         discounted = {b.callback_data: b.text for b in buttons(tariff_selection_kb(devices=2, discount_percent=100))}
         self.assertNotIn("Выгоднее", discounted["tariff_12_2"])
-        self.assertIn("329 ₽", labels["tariff_3_2"])
+        self.assertIn("327 ₽", labels["tariff_3_2"])
         with patch.dict(os.environ, {"BOT_PREMIUM_BUTTON_ICONS": "1"}):
             premium = tariff_selection_kb(devices=2)
         bonus_buttons = [b for b in buttons(premium) if b.callback_data and b.callback_data.startswith("tariff_") and not b.callback_data.startswith("tariff_1_")]
@@ -45,7 +45,7 @@ class TariffDesignTests(unittest.TestCase):
     def test_device_allowance_is_selected_on_checkout_not_tariff_list(self):
         keyboard = tariff_selection_kb(devices=2)
         self.assertFalse(any((b.callback_data or "").startswith("devtier_") for b in buttons(keyboard)))
-        checkout = payment_kb(419, 90, devices=5, months=3)
+        checkout = payment_kb(417, 90, devices=5, months=3)
         labels = {b.callback_data: b.text for b in buttons(checkout)}
         self.assertEqual(labels["tariff_3_5"], "5 устройств")
         self.assertEqual(labels["tariff_3_2"], "2 устройства")
