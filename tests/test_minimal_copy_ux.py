@@ -42,10 +42,10 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             ten_device_labels[:4],
             [
-                "1 месяц · 249 ₽",
-                "3 месяца · 239 ₽/мес. · 717 ₽",
-                "6 месяцев · 219 ₽/мес. · 1 314 ₽",
-                "12 месяцев · 199 ₽/мес. · 2 388 ₽",
+                "1 месяц · 249 ₽ · +10 ГБ БС",
+                "3 месяца · 239 ₽/мес. · 717 ₽ · +35 ГБ БС",
+                "6 месяцев · 219 ₽/мес. · 1 314 ₽ · +75 ГБ БС",
+                "12 месяцев · 199 ₽/мес. · 2 388 ₽ · +160 ГБ БС",
             ],
         )
         checkout = checkout_device_kb(3, devices=5, price_rub=417)
@@ -117,6 +117,17 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn("Отключить можно в разделе «Подписка».", message)
                 self.assertNotIn("каждые", message)
                 self.assertNotIn("Telegram Stars и CryptoBot", message)
+
+    def test_tariff_intro_and_checkout_show_free_white_list_allowance(self):
+        intro = _tariff_intro(5)
+        self.assertIn("1 мес. — 7 ГБ", intro)
+        self.assertIn("3 мес. — 25 ГБ", intro)
+        self.assertIn("6 мес. — 55 ГБ", intro)
+        self.assertIn("12 мес. — 125 ГБ", intro)
+        summary = _checkout_summary_text({
+            "months": 3, "devices": 5, "price_rub": 417, "days": 90,
+        })
+        self.assertIn("Белые списки · +25 ГБ бесплатно", summary)
 
     def test_payment_provider_screen_shows_compact_order_and_exact_fees(self):
         message = _payment_method_text({
