@@ -1306,8 +1306,9 @@ def _recurring_terms_for_saved_method(metadata: dict, paid_amount: int, paid_day
         expected_quotes = {
             get_price_for_months(months, devices),
         }
-        from constants import get_legacy_price_for_months
+        from constants import get_legacy_price_for_months, get_previous_price_for_months
         expected_quotes.add(get_legacy_price_for_months(months, devices))
+        expected_quotes.add(get_previous_price_for_months(months, devices))
         quote = (int(raw_amount), int(raw_days))
         if quote not in expected_quotes:
             return None
