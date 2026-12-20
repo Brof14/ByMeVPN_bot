@@ -249,6 +249,26 @@ async def deliver_key(
                 # manual reconciliation is safer than falsely claiming delivery.
                 logger.error("Unconfirmed provisioning after delivery lease loss for user %d", user_id)
                 return False
+
+            # Award white-list GB only after the regular VPN subscription has
+            # been provisioned successfully. The grant has its own durable,
+            # idempotent ledger; a panel outage must never roll back paid VPN.
+            if delivered and is_paid and amount > 0 and payload:
+                try:
+                    from whitelist_packages import grant_subscription_whitelist_bonus
+                    await grant_subscription_whitelist_bonus(
+                        bot, user_id,
+                        days=int(days),
+                        method=str(method or ""),
+                        amount=int(amount),
+                        is_paid=bool(is_paid),
+                        source_ref=str(payload),
+                    )
+                except Exception:
+                    logger.exception(
+                        "Complimentary white-list grant could not be completed for user %s",
+                        user_id,
+                    )
             return delivered
         finally:
             stop_heartbeat.set()
