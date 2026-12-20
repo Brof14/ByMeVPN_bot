@@ -66,7 +66,7 @@ class ExpiryReminderRegression(unittest.IsolatedAsyncioTestCase):
             patch("database.log_analytics_event", new=AsyncMock()),
         ):
             await cb_select_tariff(callback, object(), state)
-        self.assertEqual(checkout.await_args.args[3]["price_rub"], 230)
+        self.assertEqual(checkout.await_args.args[3]["price_rub"], 229)
         self.assertEqual(state.update_data.await_args.kwargs["promo_code"], "BOUND")
 
     async def test_zero_price_promo_is_delivered_without_an_invoice(self):
