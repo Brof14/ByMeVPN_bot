@@ -143,10 +143,10 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("своим лимитом ГБ", text)
         self.assertIn("<blockquote>", text)
         self.assertIn("Историю посещений не сохраняем.", text)
-        self.assertIn("ЮKassa · Telegram Stars · CryptoBot", text)
-        self.assertIn("Happ", text)
-        self.assertIn("INCY", text)
-        self.assertIn("7 дней за 10 ₽", text)
+        self.assertIn("Оплата: ЮKassa · Telegram Stars · CryptoBot", text)
+        self.assertIn("Приложения: ByMeVPN · Happ · INCY", text)
+        self.assertIn("Новым пользователям — 7 дней за 10 ₽", text)
+        self.assertNotIn("Скорость. Анонимность. Честность.", text)
         markup = send.await_args.args[3]
         self.assertNotIn("buy_vpn", callbacks(markup))
         self.assertEqual(markup.inline_keyboard[0][0].text, "Документы")
@@ -198,8 +198,10 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         markup = send.await_args.args[3]
         self.assertIn("<b>VPN за рекламу</b>", text)
         self.assertIn("Перешлите официальный пост @ByMeVPN", text)
-        self.assertIn("Каналы &lt;50 и ≥350", text)
-        self.assertNotIn("Каналы <50", text)
+        self.assertIn("Каналы до 49 и от 350 подписчиков", text)
+        self.assertIn("до 24 часов", text)
+        self.assertNotIn("<blockquote>", text)
+        self.assertNotIn("подписчиков —", text)
         self.assertIn("ad_check_channel", callbacks(markup))
         state.clear.assert_awaited_once()
 
@@ -265,10 +267,16 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
             await cb_ad_bonus_tiers(callback, object())
         text = send.await_args.args[2]
         self.assertIn("<b>Бонус за публикацию</b>", text)
-        self.assertIn("<blockquote>", text)
+        self.assertNotIn("<blockquote>", text)
         self.assertIn("1–49 подписчиков — 1 месяц", text)
-        self.assertIn("от 350 подписчиков — год", text)
-        self.assertIn("Бонус начислим после проверки", text)
+        self.assertIn("50–99 — 2 месяца", text)
+        self.assertIn("100–149 — 3 месяца", text)
+        self.assertIn("150–249 — 4 месяца", text)
+        self.assertIn("250–349 — 6 месяцев", text)
+        self.assertIn("350+ — год", text)
+        self.assertIn("Перешлите пост @ByMeVPN без изменений", text)
+        self.assertIn("на 30 дней", text)
+        self.assertIn("После проверки начислим бонус", text)
 
 
 if __name__ == "__main__":

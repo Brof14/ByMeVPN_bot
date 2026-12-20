@@ -83,7 +83,7 @@ def test_connection(browser, *, name, width, height, ua, selected):
     assert page.locator("#newyear-countdown").count() == 1
     assert page.locator(".brand-vpn .santa-hat").count() == 1
     assert page.locator(".brand-vpn").inner_text() == "VPN"
-    assert page.locator("#santa-flight").evaluate("(el) => getComputedStyle(el).animationDuration") == "78s"
+    assert page.locator("#santa-flight").evaluate("(el) => getComputedStyle(el).animationDuration") == "14s"
     assert page.locator("#support-footer").count() == 1
     assert page.locator("#page-traffic").count() == 0
     assert page.locator('[data-tab="traffic"]').count() == 0

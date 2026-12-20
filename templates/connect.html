@@ -278,22 +278,32 @@ html{scroll-behavior:smooth}
 .countdown-unit b{font-size:17px;font-weight:780;font-variant-numeric:tabular-nums;line-height:1.05;color:#fff0d1;transition:color .45s var(--motion-smooth),transform .55s var(--motion-smooth)}
 .countdown-unit small{color:#aeb8ac;font-size:9px;line-height:1.3}
 .countdown-unit b.tick{color:#fff;transform:translateY(-1px)}
-.santa-flight{position:fixed;left:0;top:calc(88px + env(safe-area-inset-top));z-index:12;width:min(680px,128vw);height:auto;opacity:0;pointer-events:none;filter:drop-shadow(0 8px 13px rgba(0,0,0,.3));will-change:transform,opacity;animation:santa-fly-by 78s linear infinite;animation-delay:1.5s}
+.santa-flight{position:fixed;left:0;top:calc(86px + env(safe-area-inset-top));z-index:12;width:min(700px,136vw);height:auto;opacity:0;pointer-events:none;filter:drop-shadow(0 10px 16px rgba(0,0,0,.34));will-change:transform,opacity;animation:santa-fly-by 14s linear infinite;animation-delay:1.5s}
 .santa-flight svg{display:block;width:100%;height:auto;overflow:visible}
 @keyframes santa-fly-by{
-  0%,7%{opacity:0;transform:translate3d(-110%,8px,0) rotate(-1deg)}
-  8%{opacity:1}
-  24%{opacity:1;transform:translate3d(calc(100vw + 135%),-5px,0) rotate(1deg)}
-  25%,100%{opacity:0;transform:translate3d(calc(100vw + 135%),3px,0) rotate(1deg)}
+  0%,6%{opacity:0;transform:translate3d(-115%,9px,0) rotate(-1.4deg)}
+  7%{opacity:1;transform:translate3d(-108%,8px,0) rotate(-1deg)}
+  12%{opacity:1;transform:translate3d(-30%,1px,0) rotate(-.2deg)}
+  18%{opacity:1;transform:translate3d(42%,-5px,0) rotate(1deg)}
+  22%{opacity:1;transform:translate3d(calc(100vw + 130%),5px,0) rotate(2deg)}
+  23%,100%{opacity:0;transform:translate3d(calc(100vw + 130%),5px,0) rotate(2deg)}
 }
-.reindeer{transform-box:fill-box;transform-origin:50% 50%;animation:deer-bob 1.7s ease-in-out infinite}
-.reindeer .deer-legs{transform-box:fill-box;transform-origin:50% 0;animation:deer-gallop .56s cubic-bezier(.45,0,.55,1) infinite alternate}
-@keyframes deer-bob{0%,100%{translate:0 0}50%{translate:0 -1.5px}}
-.reindeer-middle .deer-legs{animation-delay:-.15s;animation-duration:.48s}
-.reindeer-back .deer-legs{animation-delay:-.28s;animation-duration:.45s}
-@keyframes deer-gallop{from{transform:rotate(-8deg) translateY(-1px)}to{transform:rotate(8deg) translateY(2px)}}
-.sleigh-scene{transform-box:fill-box;transform-origin:50% 50%;animation:sleigh-bob 2.8s ease-in-out infinite}
-@keyframes sleigh-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+.reindeer{transform-box:fill-box;transform-origin:50% 54%;animation:deer-flight 1.35s ease-in-out infinite}
+@keyframes deer-flight{0%,100%{transform:translateY(0) rotate(-.4deg)}50%{transform:translateY(-2px) rotate(.6deg)}}
+.reindeer .deer-front-legs{transform-box:fill-box;transform-origin:50% 0;animation:deer-front-stride .62s cubic-bezier(.36,0,.64,1) infinite alternate}
+.reindeer .deer-hind-legs{transform-box:fill-box;transform-origin:50% 0;animation:deer-hind-stride .62s cubic-bezier(.36,0,.64,1) infinite alternate}
+@keyframes deer-front-stride{from{transform:rotate(-16deg) translateY(-2px)}to{transform:rotate(14deg) translateY(2px)}}
+@keyframes deer-hind-stride{from{transform:rotate(13deg) translateY(2px)}to{transform:rotate(-15deg) translateY(-2px)}}
+.reindeer-middle .deer-front-legs{animation-delay:-.18s}
+.reindeer-middle .deer-hind-legs{animation-delay:-.5s}
+.reindeer-back .deer-front-legs{animation-delay:-.34s}
+.reindeer-back .deer-hind-legs{animation-delay:-.02s}
+.reindeer .reindeer-head{transform-box:fill-box;transform-origin:18% 82%;animation:deer-head-bob 1.8s ease-in-out infinite}
+@keyframes deer-head-bob{0%,100%{transform:rotate(-1deg)}50%{transform:rotate(2deg)}}
+.sleigh-scene{transform-box:fill-box;transform-origin:50% 55%;animation:sleigh-bob 2.45s ease-in-out infinite}
+@keyframes sleigh-bob{0%,100%{transform:translateY(0) rotate(-.3deg)}50%{transform:translateY(-2.2px) rotate(.35deg)}}
+.santa-wave{transform-box:fill-box;transform-origin:16% 85%;animation:santa-wave 2.2s ease-in-out infinite}
+@keyframes santa-wave{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(9deg)}}
 .page.active{animation:page-arrive .82s var(--motion-smooth) both!important}
 .page.active .hero{animation:hero-arrive .96s var(--motion-smooth) both!important}
 .page.active .apps,.page.active #share-panel,.page.active #alternatives{animation:surface-arrive .82s var(--motion-smooth) both}
@@ -340,7 +350,7 @@ html{scroll-behavior:smooth}
 @media(max-width:340px){.newyear-countdown{align-items:flex-start;flex-direction:column}.countdown-units{width:100%}.other-app-copy strong{font-size:10px}.other-app-actions button,.other-app-actions a{padding:5px 6px;font-size:9px}}
 @media(prefers-reduced-motion:reduce){
   .santa-flight{display:none!important}
-  .santa-hat,.reindeer,.reindeer .deer-legs,.sleigh-scene{animation:none!important}
+  .santa-hat,.reindeer,.reindeer .deer-front-legs,.reindeer .deer-hind-legs,.reindeer .reindeer-head,.sleigh-scene,.santa-wave{animation:none!important}
   .page.active,.page.active .hero,.page.active .apps,.page.active #share-panel,.sheet{animation:none!important}
   *,*::before,*::after{transition:none!important;scroll-behavior:auto!important}
 }
@@ -370,98 +380,116 @@ html{scroll-behavior:smooth}
   </div>
 </header>
 <div class="santa-flight" id="santa-flight" aria-hidden="true">
-  <svg viewBox="0 0 540 132" role="presentation">
+  <svg viewBox="0 0 640 160" role="presentation">
     <defs>
-      <linearGradient id="sleigh-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9484c"/><stop offset="1" stop-color="#79222c"/></linearGradient>
-      <linearGradient id="sleigh-gold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9f6b2e"/><stop offset=".45" stop-color="#ffe2a0"/><stop offset="1" stop-color="#9f6b2e"/></linearGradient>
-      <linearGradient id="deer-coat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b98559"/><stop offset="1" stop-color="#68422e"/></linearGradient>
-      <linearGradient id="santa-coat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f45155"/><stop offset="1" stop-color="#9e1d30"/></linearGradient>
-      <filter id="santa-soft-shadow" x="-20%" y="-30%" width="140%" height="170%"><feGaussianBlur stdDeviation="2.2"/></filter>
+      <linearGradient id="sleigh-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e45c56"/><stop offset=".48" stop-color="#b82f3d"/><stop offset="1" stop-color="#671e2b"/></linearGradient>
+      <linearGradient id="sleigh-gold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#98632c"/><stop offset=".45" stop-color="#ffe2a0"/><stop offset="1" stop-color="#9f6b2e"/></linearGradient>
+      <linearGradient id="deer-coat" x1="0" y1="0" x2=".2" y2="1"><stop offset="0" stop-color="#d5aa78"/><stop offset=".48" stop-color="#a8754d"/><stop offset="1" stop-color="#583827"/></linearGradient>
+      <linearGradient id="deer-neck" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cf9b6b"/><stop offset="1" stop-color="#67432f"/></linearGradient>
+      <linearGradient id="santa-coat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff6964"/><stop offset=".52" stop-color="#d63b47"/><stop offset="1" stop-color="#7e1d31"/></linearGradient>
+      <linearGradient id="santa-fur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffdf3"/><stop offset="1" stop-color="#cbd3d2"/></linearGradient>
+      <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4c7a6"/><stop offset="1" stop-color="#c9876c"/></linearGradient>
+      <linearGradient id="antler" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2dfbd"/><stop offset="1" stop-color="#a98a60"/></linearGradient>
+      <filter id="character-shadow" x="-25%" y="-35%" width="150%" height="180%"><feGaussianBlur in="SourceAlpha" stdDeviation="2.1" result="blur"/><feOffset dy="2.2" result="offset"/><feComponentTransfer><feFuncA type="linear" slope=".28"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
     </defs>
 
-    <path d="M7 56 Q88 25 176 54" fill="none" stroke="#d7b16f" stroke-opacity=".65" stroke-width="1.7" stroke-dasharray="3 5"/>
-    <rect x="7" y="46" width="172" height="38" rx="13" fill="#10251f" fill-opacity=".92" stroke="#d8b576" stroke-opacity=".78"/>
-    <path d="M18 53 Q92 41 166 53" fill="none" stroke="#fff1c8" stroke-opacity=".2" stroke-width="1"/>
-    <text id="santa-message" x="93" y="69" fill="#ffe2a3" text-anchor="middle" font-size="12" font-weight="700" letter-spacing=".1" font-family="system-ui, sans-serif">Скоро Новый год!</text>
+    <path d="M10 55 Q91 24 177 54" fill="none" stroke="#d7b16f" stroke-opacity=".62" stroke-width="1.7" stroke-dasharray="3 5"/>
+    <rect x="8" y="40" width="190" height="46" rx="15" fill="#10251f" fill-opacity=".96" stroke="#dfbd80" stroke-opacity=".82"/>
+    <path d="M20 47 Q100 31 186 48" fill="none" stroke="#fff1c8" stroke-opacity=".25" stroke-width="1.2"/>
+    <path d="M19 79 Q103 91 187 78" fill="none" stroke="#7ea58e" stroke-opacity=".13" stroke-width="1"/>
+    <text id="santa-message" x="103" y="67" fill="#ffe5b1" text-anchor="middle" font-size="12" font-weight="750" letter-spacing=".1" font-family="system-ui, sans-serif">Скоро Новый год!</text>
 
-    <path d="M177 66 C203 58 215 54 238 58" fill="none" stroke="#d9b36e" stroke-width="1.5" stroke-dasharray="3 3"/>
-    <path d="M229 69 C265 72 300 70 336 61" fill="none" stroke="#d2a35a" stroke-width="2.1" stroke-linecap="round"/>
-    <path d="M230 75 C270 82 304 78 341 67" fill="none" stroke="#e7c37d" stroke-opacity=".6" stroke-width="1.2"/>
+    <path d="M191 65 C215 57 230 58 253 66" fill="none" stroke="#e1bd7b" stroke-width="1.7" stroke-linecap="round"/>
+    <path d="M250 70 C290 79 310 76 342 66" fill="none" stroke="#c9954e" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M250 76 C289 85 315 82 345 72" fill="none" stroke="#f4d493" stroke-opacity=".65" stroke-width="1.1"/>
 
-    <g class="reindeer reindeer-back" transform="translate(356 66) scale(.55)">
-      <g class="deer-legs" fill="none" stroke="#68442f" stroke-width="5.6" stroke-linecap="round">
-        <path d="M-23 13 L-29 36 L-33 45 M-11 17 L-8 39 L-3 46 M7 17 L5 40 L10 47 M19 13 L24 35 L29 43"/>
+    <g class="reindeer reindeer-back" transform="translate(375 76) scale(.57)" filter="url(#character-shadow)">
+      <g class="deer-hind-legs" fill="none" stroke="#593a2a" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"><path d="M-25 12 Q-35 22 -33 36 L-38 44"/><path d="M-12 15 Q-8 26 -11 38 L-8 45"/></g>
+      <path d="M-37 1 C-32 -13 -10 -19 12 -14 C29 -11 37 2 28 16 C14 27 -17 23 -34 13Z" fill="url(#deer-coat)" stroke="#593b29" stroke-width="1.8"/>
+      <path d="M-29 3 Q-17 -2 -5 2 M-23 11 Q-17 8 -11 12 M-18 -9 Q-11 -16 -4 -13 M4 -11 Q12 -15 20 -7" fill="none" stroke="#f2d3a9" stroke-opacity=".42" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M16 -8 Q29 -17 35 -35 L45 -37 Q49 -24 38 -7 L31 8Z" fill="url(#deer-neck)" stroke="#6b4730" stroke-width="1.5"/>
+      <g class="reindeer-head">
+        <path d="M34 -36 Q39 -47 37 -56 M38 -48 L27 -53 M37 -55 L44 -66 M41 -45 L54 -51 M46 -55 L55 -63" fill="none" stroke="url(#antler)" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
+        <ellipse cx="46" cy="-27" rx="17" ry="12" fill="url(#deer-coat)" stroke="#62412d" stroke-width="1.6"/>
+        <path d="M48 -22 Q61 -24 64 -17 Q59 -8 48 -13 L41 -18Z" fill="#d5a77c"/><ellipse cx="62" cy="-17" rx="4.3" ry="3.2" fill="#2c1e19"/>
+        <path d="M45 -35 Q50 -40 55 -34" fill="none" stroke="#5b3928" stroke-width="1.8" stroke-linecap="round"/>
+        <circle cx="49" cy="-29" r="2" fill="#201914"/><circle cx="49.6" cy="-29.7" r=".65" fill="#fff5e8"/>
+        <path d="M31 -35 Q23 -46 19 -38 Q24 -30 34 -29" fill="#9b6a49" stroke="#65452e" stroke-width="1.4"/>
+        <path d="M43 -13 Q55 -7 62 -13" fill="none" stroke="#65412c" stroke-width="1.7" stroke-linecap="round"/>
       </g>
-      <path d="M-31 6 C-29 -10 -7 -16 13 -9 C27 -4 30 8 19 18 C2 25 -22 21 -31 6Z" fill="url(#deer-coat)" stroke="#523524" stroke-width="2"/>
-      <path d="M13 -7 C25 -14 28 -34 39 -38 C48 -40 54 -30 51 -23 C45 -17 40 -16 36 -11 L31 2" fill="none" stroke="#895c3c" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M27 -36 Q36 -49 48 -46 M35 -37 Q37 -53 31 -58 M43 -42 Q52 -54 61 -51" fill="none" stroke="#d3b17d" stroke-width="3.8" stroke-linecap="round"/>
-      <ellipse cx="46" cy="-24" rx="13" ry="9" fill="#ad7c55"/>
-      <circle cx="51" cy="-27" r="2.1" fill="#1e1a16"/>
-      <circle cx="51.6" cy="-27.8" r=".65" fill="#fff4e8"/>
-      <path d="M45 -34 Q51 -40 57 -35" fill="none" stroke="#67452f" stroke-width="1.8" stroke-linecap="round"/>
-      <path d="M54 -17 Q61 -15 66 -19" fill="none" stroke="#68422e" stroke-width="1.5" stroke-linecap="round"/>
-      <path d="M51 -16 Q61 -10 67 -16" fill="none" stroke="#4d3428" stroke-width="2.5" stroke-linecap="round"/>
-      <path d="M-27 2 Q-13 -6 3 -2" fill="none" stroke="#edd6a4" stroke-width="3" stroke-linecap="round"/>
-      <path d="M38 -15 L63 -5" fill="none" stroke="#a72b35" stroke-width="4" stroke-linecap="round"/>
+      <g class="deer-front-legs" fill="none" stroke="#593a2a" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12 Q15 23 10 36 L13 44"/><path d="M21 11 Q29 23 28 35 L32 43"/></g>
+      <path d="M-35 8 Q-45 0 -48 -8" fill="none" stroke="#6b4730" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M-13 12 L14 18 L18 22 L-11 20Z" fill="#9a2533" stroke="#e7b86d" stroke-width="1.2"/><circle cx="18" cy="21" r="2.2" fill="#e8c47e"/>
+      <path d="M-38 44 L-42 45 M-8 45 L-12 46 M13 44 L9 46 M32 43 L28 45" stroke="#30231c" stroke-width="3.6" stroke-linecap="round"/>
     </g>
 
-    <g class="reindeer reindeer-middle" transform="translate(411 61) scale(.66)">
-      <g class="deer-legs" fill="none" stroke="#68442f" stroke-width="5.6" stroke-linecap="round">
-        <path d="M-23 13 L-29 36 L-33 45 M-11 17 L-8 39 L-3 46 M7 17 L5 40 L10 47 M19 13 L24 35 L29 43"/>
+    <g class="reindeer reindeer-middle" transform="translate(438 70) scale(.68)" filter="url(#character-shadow)">
+      <g class="deer-hind-legs" fill="none" stroke="#593a2a" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"><path d="M-25 12 Q-35 22 -33 36 L-38 44"/><path d="M-12 15 Q-8 26 -11 38 L-8 45"/></g>
+      <path d="M-37 1 C-32 -13 -10 -19 12 -14 C29 -11 37 2 28 16 C14 27 -17 23 -34 13Z" fill="url(#deer-coat)" stroke="#593b29" stroke-width="1.8"/>
+      <path d="M-29 3 Q-17 -2 -5 2 M-23 11 Q-17 8 -11 12" fill="none" stroke="#f2d3a9" stroke-opacity=".42" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M16 -8 Q29 -17 35 -35 L45 -37 Q49 -24 38 -7 L31 8Z" fill="url(#deer-neck)" stroke="#6b4730" stroke-width="1.5"/>
+      <g class="reindeer-head">
+        <path d="M34 -36 Q39 -47 37 -56 M38 -48 L27 -53 M37 -55 L44 -66 M41 -45 L54 -51 M46 -55 L55 -63" fill="none" stroke="url(#antler)" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
+        <ellipse cx="46" cy="-27" rx="17" ry="12" fill="url(#deer-coat)" stroke="#62412d" stroke-width="1.6"/>
+        <path d="M48 -22 Q61 -24 64 -17 Q59 -8 48 -13 L41 -18Z" fill="#d5a77c"/><ellipse cx="62" cy="-17" rx="4.3" ry="3.2" fill="#2c1e19"/>
+        <circle cx="49" cy="-29" r="2" fill="#201914"/><circle cx="49.6" cy="-29.7" r=".65" fill="#fff5e8"/>
+        <path d="M31 -35 Q23 -46 19 -38 Q24 -30 34 -29" fill="#9b6a49" stroke="#65452e" stroke-width="1.4"/>
+        <path d="M43 -13 Q55 -7 62 -13" fill="none" stroke="#65412c" stroke-width="1.7" stroke-linecap="round"/>
       </g>
-      <path d="M-31 6 C-29 -10 -7 -16 13 -9 C27 -4 30 8 19 18 C2 25 -22 21 -31 6Z" fill="url(#deer-coat)" stroke="#523524" stroke-width="2"/>
-      <path d="M13 -7 C25 -14 28 -34 39 -38 C48 -40 54 -30 51 -23 C45 -17 40 -16 36 -11 L31 2" fill="none" stroke="#895c3c" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M27 -36 Q36 -49 48 -46 M35 -37 Q37 -53 31 -58 M43 -42 Q52 -54 61 -51" fill="none" stroke="#d3b17d" stroke-width="3.8" stroke-linecap="round"/>
-      <ellipse cx="46" cy="-24" rx="13" ry="9" fill="#ad7c55"/>
-      <circle cx="51" cy="-27" r="2.1" fill="#1e1a16"/>
-      <circle cx="51.6" cy="-27.8" r=".65" fill="#fff4e8"/>
-      <path d="M45 -34 Q51 -40 57 -35" fill="none" stroke="#67452f" stroke-width="1.8" stroke-linecap="round"/>
-      <path d="M54 -17 Q61 -15 66 -19" fill="none" stroke="#68422e" stroke-width="1.5" stroke-linecap="round"/>
-      <path d="M51 -16 Q61 -10 67 -16" fill="none" stroke="#4d3428" stroke-width="2.5" stroke-linecap="round"/>
-      <path d="M-27 2 Q-13 -6 3 -2" fill="none" stroke="#edd6a4" stroke-width="3" stroke-linecap="round"/>
-      <path d="M38 -15 L63 -5" fill="none" stroke="#a72b35" stroke-width="4" stroke-linecap="round"/>
+      <g class="deer-front-legs" fill="none" stroke="#593a2a" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12 Q15 23 10 36 L13 44"/><path d="M21 11 Q29 23 28 35 L32 43"/></g>
+      <path d="M-35 8 Q-45 0 -48 -8" fill="none" stroke="#6b4730" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M-13 12 L14 18 L18 22 L-11 20Z" fill="#9a2533" stroke="#e7b86d" stroke-width="1.2"/>
+      <path d="M-38 44 L-42 45 M-8 45 L-12 46 M13 44 L9 46 M32 43 L28 45" stroke="#30231c" stroke-width="3.6" stroke-linecap="round"/>
     </g>
 
-    <g class="reindeer reindeer-lead" transform="translate(470 55) scale(.75)">
-      <g class="deer-legs" fill="none" stroke="#68442f" stroke-width="5.6" stroke-linecap="round">
-        <path d="M-23 13 L-29 36 L-33 45 M-11 17 L-8 39 L-3 46 M7 17 L5 40 L10 47 M19 13 L24 35 L29 43"/>
+    <g class="reindeer reindeer-lead" transform="translate(503 64) scale(.78)" filter="url(#character-shadow)">
+      <g class="deer-hind-legs" fill="none" stroke="#593a2a" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"><path d="M-25 12 Q-35 22 -33 36 L-38 44"/><path d="M-12 15 Q-8 26 -11 38 L-8 45"/></g>
+      <path d="M-37 1 C-32 -13 -10 -19 12 -14 C29 -11 37 2 28 16 C14 27 -17 23 -34 13Z" fill="url(#deer-coat)" stroke="#593b29" stroke-width="1.8"/>
+      <path d="M-29 3 Q-17 -2 -5 2 M-23 11 Q-17 8 -11 12 M-18 -9 Q-11 -16 -4 -13" fill="none" stroke="#f2d3a9" stroke-opacity=".42" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M16 -8 Q29 -17 35 -35 L45 -37 Q49 -24 38 -7 L31 8Z" fill="url(#deer-neck)" stroke="#6b4730" stroke-width="1.5"/>
+      <g class="reindeer-head">
+        <path d="M34 -36 Q39 -47 37 -56 M38 -48 L27 -53 M37 -55 L44 -66 M41 -45 L54 -51 M46 -55 L55 -63" fill="none" stroke="url(#antler)" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
+        <ellipse cx="46" cy="-27" rx="17" ry="12" fill="url(#deer-coat)" stroke="#62412d" stroke-width="1.6"/>
+        <path d="M48 -22 Q61 -24 64 -17 Q59 -8 48 -13 L41 -18Z" fill="#d5a77c"/><ellipse cx="62" cy="-17" rx="4.3" ry="3.2" fill="#2c1e19"/>
+        <circle cx="49" cy="-29" r="2" fill="#201914"/><circle cx="49.6" cy="-29.7" r=".65" fill="#fff5e8"/>
+        <path d="M31 -35 Q23 -46 19 -38 Q24 -30 34 -29" fill="#9b6a49" stroke="#65452e" stroke-width="1.4"/>
+        <circle cx="62" cy="-17" r="4.8" fill="#ce3440" stroke="#ffd4ac" stroke-width="1.2"/><circle cx="60.6" cy="-18.4" r="1.15" fill="#fff0d6"/>
+        <path d="M43 -13 Q55 -7 62 -13" fill="none" stroke="#65412c" stroke-width="1.7" stroke-linecap="round"/>
       </g>
-      <path d="M-31 6 C-29 -10 -7 -16 13 -9 C27 -4 30 8 19 18 C2 25 -22 21 -31 6Z" fill="url(#deer-coat)" stroke="#523524" stroke-width="2"/>
-      <path d="M13 -7 C25 -14 28 -34 39 -38 C48 -40 54 -30 51 -23 C45 -17 40 -16 36 -11 L31 2" fill="none" stroke="#895c3c" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M27 -36 Q36 -49 48 -46 M35 -37 Q37 -53 31 -58 M43 -42 Q52 -54 61 -51" fill="none" stroke="#d3b17d" stroke-width="3.8" stroke-linecap="round"/>
-      <ellipse cx="46" cy="-24" rx="13" ry="9" fill="#ad7c55"/>
-      <circle cx="51" cy="-27" r="2.1" fill="#1e1a16"/>
-      <circle cx="51.6" cy="-27.8" r=".65" fill="#fff4e8"/>
-      <path d="M45 -34 Q51 -40 57 -35" fill="none" stroke="#67452f" stroke-width="1.8" stroke-linecap="round"/>
-      <path d="M54 -17 Q61 -15 66 -19" fill="none" stroke="#68422e" stroke-width="1.5" stroke-linecap="round"/>
-      <circle cx="58" cy="-17" r="4.3" fill="#c73a43" stroke="#f8b4a1" stroke-width="1"/>
-      <path d="M51 -16 Q61 -10 67 -16" fill="none" stroke="#4d3428" stroke-width="2.5" stroke-linecap="round"/>
-      <path d="M-27 2 Q-13 -6 3 -2" fill="none" stroke="#edd6a4" stroke-width="3" stroke-linecap="round"/>
-      <path d="M38 -15 L63 -5" fill="none" stroke="#a72b35" stroke-width="4" stroke-linecap="round"/>
+      <g class="deer-front-legs" fill="none" stroke="#593a2a" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12 Q15 23 10 36 L13 44"/><path d="M21 11 Q29 23 28 35 L32 43"/></g>
+      <path d="M-35 8 Q-45 0 -48 -8" fill="none" stroke="#6b4730" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M-13 12 L14 18 L18 22 L-11 20Z" fill="#9a2533" stroke="#e7b86d" stroke-width="1.2"/>
+      <path d="M-38 44 L-42 45 M-8 45 L-12 46 M13 44 L9 46 M32 43 L28 45" stroke="#30231c" stroke-width="3.6" stroke-linecap="round"/>
     </g>
 
-    <g class="sleigh-scene">
-      <path d="M204 84 Q248 103 306 85 Q322 80 325 68" fill="none" stroke="url(#sleigh-gold)" stroke-width="4.2" stroke-linecap="round"/>
-      <path d="M211 67 C234 82 283 82 311 60 L319 67 C296 93 237 95 207 76Z" fill="url(#sleigh-red)" stroke="#f3c878" stroke-width="2"/>
-      <path d="M215 68 C246 77 284 76 307 62" fill="none" stroke="#ffdf9a" stroke-opacity=".9" stroke-width="2.2" stroke-linecap="round"/>
-      <path d="M230 90 Q267 102 311 88" fill="none" stroke="#a8783c" stroke-width="3" stroke-linecap="round"/>
-      <path d="M237 60 L231 50 M293 63 L300 52" stroke="#e7bd77" stroke-width="3" stroke-linecap="round"/>
-
-      <path d="M267 60 C257 48 260 27 276 21 C291 18 304 30 301 44 L297 63Z" fill="url(#santa-coat)" stroke="#761a2b" stroke-width="1.5"/>
-      <path d="M264 51 Q279 47 301 54 L301 62 L266 62Z" fill="#f3e8d8"/>
-      <path d="M278 40 C273 49 267 52 266 60 Q278 69 291 59 L293 48Z" fill="#fff5df" stroke="#d6e0e2" stroke-width="1"/>
-      <circle cx="282" cy="27" r="15" fill="#e9b18d"/>
-      <path d="M269 25 C271 9 290 6 302 18 L307 24 C295 21 283 19 270 30Z" fill="#bd2738"/>
-      <path d="M270 25 Q286 18 303 24 L304 29 Q286 25 269 31Z" fill="#f4eee4"/>
-      <circle cx="305" cy="19" r="5.5" fill="#f4eee4"/>
-      <path d="M270 34 Q281 42 295 35 Q291 52 280 50 Q271 45 270 34Z" fill="#fff7e7"/>
-      <circle cx="277" cy="28" r="1.5" fill="#34251f"/>
-      <path d="M282 31 Q287 34 291 31" fill="none" stroke="#9e5f4c" stroke-width="1.2" stroke-linecap="round"/>
-      <path d="M258 39 Q247 47 247 58" fill="none" stroke="#f0c77e" stroke-width="3" stroke-linecap="round"/>
-      <path d="M247 58 L240 61" fill="none" stroke="#f4eee4" stroke-width="3" stroke-linecap="round"/>
-      <path d="M264 15 Q275 0 290 5 L301 17 Q285 12 269 20Z" fill="#c62b3e"/>
-      <path d="M267 16 Q282 11 298 17" fill="none" stroke="#f4eee4" stroke-width="4" stroke-linecap="round"/>
-      <circle cx="301" cy="16" r="4.5" fill="#f4eee4"/>
+    <g class="sleigh-scene" filter="url(#character-shadow)">
+      <path d="M206 99 Q245 117 306 101 Q333 94 339 76" fill="none" stroke="url(#sleigh-gold)" stroke-width="4.4" stroke-linecap="round"/>
+      <path d="M212 76 C239 91 290 91 325 68 L335 76 C303 107 239 108 208 87Z" fill="url(#sleigh-red)" stroke="#f3c878" stroke-width="2"/>
+      <path d="M219 77 C252 90 293 85 325 70" fill="none" stroke="#ffe2a2" stroke-opacity=".92" stroke-width="2.3" stroke-linecap="round"/>
+      <path d="M219 98 Q266 115 320 97" fill="none" stroke="#986a39" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M233 73 L227 61 M307 74 L316 61" stroke="#e7bd77" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M266 71 C253 60 255 40 270 34 C287 28 306 39 304 56 L300 78Z" fill="url(#santa-coat)" stroke="#741c2e" stroke-width="1.8"/>
+      <path d="M263 66 Q283 60 304 68 L303 78 L264 78Z" fill="url(#santa-fur)" stroke="#d8d8ca" stroke-width=".8"/>
+      <path d="M269 72 L298 72 L297 76 L270 76Z" fill="#2b2521"/><rect x="281" y="71" width="7" height="5" rx="1" fill="#d5b06b"/>
+      <path d="M258 53 Q247 61 246 77" fill="none" stroke="url(#santa-coat)" stroke-width="10" stroke-linecap="round"/>
+      <path d="M252 72 Q249 79 245 77" fill="none" stroke="url(#santa-fur)" stroke-width="5.5" stroke-linecap="round"/>
+      <g class="santa-wave">
+        <path d="M299 55 Q311 45 314 32" fill="none" stroke="url(#santa-coat)" stroke-width="9" stroke-linecap="round"/>
+        <path d="M311 35 Q316 30 318 24" fill="none" stroke="url(#santa-fur)" stroke-width="5.5" stroke-linecap="round"/>
+        <path d="M317 24 Q325 19 327 26 Q328 32 322 35 L316 32Z" fill="#b87858" stroke="#80503b" stroke-width="1"/>
+      </g>
+      <ellipse cx="283" cy="43" rx="16.5" ry="17" fill="url(#skin)" stroke="#9e6752" stroke-width="1"/>
+      <path d="M268 42 Q272 28 287 28 Q301 31 302 43 Q294 39 284 40 Q275 39 268 46Z" fill="#f3eee1"/>
+      <path d="M268 45 Q273 38 282 42 Q292 38 300 44 Q298 59 286 66 Q275 63 268 45Z" fill="url(#santa-fur)" stroke="#d0d5d0" stroke-width="1"/>
+      <path d="M272 51 Q282 58 296 51 M274 57 Q282 64 291 58 M278 62 Q285 67 289 61" fill="none" stroke="#c2cbc7" stroke-width="1.2" stroke-linecap="round"/>
+      <path d="M272 42 Q276 39 279 42 M288 42 Q292 39 296 42" fill="none" stroke="#65483a" stroke-width="1.4" stroke-linecap="round"/>
+      <ellipse cx="276" cy="46" rx="2.2" ry="1.3" fill="#46332c"/><ellipse cx="291" cy="46" rx="2.2" ry="1.3" fill="#46332c"/>
+      <path d="M282 45 Q279 50 284 51" fill="none" stroke="#a95f51" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="272" cy="49" r="3" fill="#d9796e" opacity=".34"/><circle cx="295" cy="49" r="3" fill="#d9796e" opacity=".34"/>
+      <path d="M268 37 Q279 20 295 31 L304 43 Q292 35 271 42Z" fill="#bd2639" stroke="#781c2a" stroke-width="1.2"/>
+      <path d="M269 38 Q284 31 302 41" fill="none" stroke="url(#santa-fur)" stroke-width="5.3" stroke-linecap="round"/>
+      <path d="M270 36 Q277 20 292 21 L302 35 Q287 30 273 41Z" fill="#c72d40"/>
+      <circle cx="302" cy="32" r="5.7" fill="url(#santa-fur)" stroke="#d2d7cf" stroke-width=".7"/>
     </g>
   </svg>
 </div>
@@ -1045,7 +1073,10 @@ function initSantaFlight(){
     message.textContent=phrases[index];
   };
   nextPhrase();
-  scene.addEventListener("animationiteration",nextPhrase);
+  scene.addEventListener("animationiteration",event=>{
+    if(event.target!==scene||event.animationName!=="santa-fly-by")return;
+    nextPhrase();
+  });
 }
 
 /* ---------- Live snowfall ---------- */
