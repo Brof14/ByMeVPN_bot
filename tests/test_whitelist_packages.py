@@ -352,7 +352,7 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         # The ambiguous 30% attempt is never replayed, but later warnings
         # must still progress instead of remaining blocked behind that row.
         self.assertEqual(await whitelist_packages.claim_next_traffic_notification(
-            email, 10, 20, now=2_000,
+            email, 10, 10, now=2_000,
         ), 15)
         db = await database.get_db()
         row = await (await db.execute(
