@@ -42,10 +42,10 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             ten_device_labels[:4],
             [
-                "1 месяц · 249 ₽",
-                "3 месяца · 699 ₽",
-                "6 месяцев · 1 299 ₽",
-                "12 месяцев · 2 299 ₽",
+                "1 месяц · 249 ₽/мес. · 249 ₽",
+                "3 месяца · 233 ₽/мес. · 699 ₽",
+                "6 месяцев · 216 ₽/мес. · 1 299 ₽",
+                "12 месяцев · 191 ₽/мес. · 2 299 ₽",
             ],
         )
         checkout = checkout_device_kb(3, devices=5, price_rub=419)
