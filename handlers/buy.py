@@ -145,7 +145,9 @@ def _checkout_summary_text(data: dict) -> str:
 
 
 def _payment_method_text(data: dict) -> str:
-    """Show the agreed tariff price and renewal terms before payment."""
+    """Show the agreed tariff price, included white-list bonus and renewal terms."""
+    from constants import WHITELIST_BONUS_GB_BY_DAYS
+
     months = int(data["months"])
     devices = int(data["devices"])
     price_rub = int(data["price_rub"])
@@ -155,13 +157,16 @@ def _payment_method_text(data: dict) -> str:
     price_label = f"{price_rub:,}".replace(",", " ")
     recurring_interval = {1: "месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}.get(months, period)
     bonus_days = max(0, actual_days - months * 30)
+    whitelist_bonus_gb = int(WHITELIST_BONUS_GB_BY_DAYS.get(actual_days, 0))
     device_word = "устройства" if devices == 2 else "устройств"
     lines = [
         f"<b>Подписка на {period} · {devices} {device_word}</b>",
         "",
         "Безлимитный трафик.",
-        f"<b>К оплате: {price_label} ₽</b>",
     ]
+    if whitelist_bonus_gb:
+        lines.append(f"Белые списки · +{whitelist_bonus_gb} ГБ в подарок.")
+    lines.append(f"<b>К оплате: {price_label} ₽</b>")
     original = int(data.get("original_price") or price_rub)
     if original > price_rub:
         lines.append(f"Промокод: −{original - price_rub} ₽")
@@ -1005,7 +1010,8 @@ async def _show_paid_trial_checkout(bot: Bot, callback: CallbackQuery, checkout:
 
     text = (
         "<b>7 дней · 10 ₽</b>\n"
-        "До 2 устройств · безлимитный трафик.\n\n"
+        "До 2 устройств · безлимитный трафик.\n"
+        "Белые списки · +1 ГБ в подарок.\n\n"
         f"{price_line}\n{terms}\n\n"
         "Доступ включится автоматически после оплаты."
     )
@@ -1036,7 +1042,8 @@ async def _edit_paid_trial_screen(bot: Bot, callback: CallbackQuery, text: str, 
 async def _show_paid_trial_methods(bot: Bot, callback: CallbackQuery) -> None:
     text = (
         "<b>7 дней за 10 ₽</b>\n"
-        "До 2 устройств · безлимитный трафик.\n\n"
+        "До 2 устройств · безлимитный трафик.\n"
+        "Белые списки · +1 ГБ в подарок.\n\n"
         "Выберите способ оплаты.\n\n"
         "<blockquote>ЮKassa: после 7 дней — 119 ₽ за 30 дней, автопродление можно отключить в «Подписке».\n"
         "Stars и CryptoBot — разовая оплата, дальше ничего не спишется.</blockquote>"
