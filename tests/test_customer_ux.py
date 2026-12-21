@@ -339,6 +339,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<b>Бонусные дни</b>", text)
         self.assertIn("<blockquote>", text)
         self.assertIn("Получайте дополнительные дни за приглашения друзей", text)
+        self.assertIn("Ежемесячный конкурс приглашений — до 90 дней VPN.", text)
         self.assertIn("Подписка на канал · +15 дней", text)
         self.assertNotIn("+5 дней за друга", text)
         self.assertNotIn("до 1 года VPN", text)
