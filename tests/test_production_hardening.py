@@ -13,6 +13,7 @@ Closes the historical error classes with permanent guards:
 Run:  python3 tests/test_production_hardening.py
 """
 import os
+from types import SimpleNamespace
 import sys
 import asyncio
 import unittest
