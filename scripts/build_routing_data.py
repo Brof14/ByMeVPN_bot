@@ -29,9 +29,43 @@ PLAIN, DOMAIN, FULL = 1, 2, 3
 PREFIX = {PLAIN: "keyword:", DOMAIN: "domain:", FULL: "full:"}
 
 RU_SUFFIXES = ("domain:ru", "domain:su", "domain:xn--p1ai")
-# Aggregated Russian prefixes longer than this are dropped to keep every
-# profile small; the remaining set still covers most of the RU address space.
-MAX_RU_PREFIX = 18
+
+# Russian brands and app/CDN domains outside .ru/.su/.рф that are not always
+# present in the upstream category-ru snapshot.  They must resolve and route
+# directly even when their CDN answers with a non-Russian edge address.
+SUPPLEMENTAL_RU_DOMAINS = [
+    "wildberries.com",
+    "wbbasket.net",
+    "wbbasket.com",
+    "wbcdn.net",
+    "tinkoff.com",
+    "tbank.com",
+    "alfabank.com",
+    "alfa.bank",
+    "vtb24.com",
+    "raiffeisen.com",
+    "sovcombank.com",
+    "aeroflot.com",
+    "s7.com",
+    "pobeda.aero",
+    "rzd.com",
+    "kinopoisk.com",
+    "ivi.com",
+    "rutube.com",
+    "vk-video.com",
+    "vk.app",
+    "timeweb.cloud",
+    "ozon.kg",
+    "ya.com",
+    "gazprom.com",
+    "lukoil.com",
+    "rosneft.com",
+    "nornickel.com",
+    "severstal.com",
+    "nlmk.com",
+    "rusal.com",
+    "tatneft.com",
+]
 
 PRIVATE_IPS = [
     "0.0.0.0/8",
@@ -130,9 +164,10 @@ def _ru_prefixes(path: str) -> List[str]:
                     cidrs.append(ipaddress.ip_network((address, prefix), strict=False))
         if code == "RU":
             networks = cidrs
-    aggregated = list(ipaddress.collapse_addresses(networks))
-    kept = [net for net in aggregated if net.prefixlen <= MAX_RU_PREFIX]
-    return [str(net) for net in kept]
+    # Keep every aggregated Russian IPv4 network.  Dropping larger prefixes
+    # used to miss most small/medium Russian networks (including major banks,
+    # marketplaces and CDNs), so their raw-IP connections went through proxy.
+    return [str(net) for net in ipaddress.collapse_addresses(networks)]
 
 
 def _dedupe(values: Sequence[str]) -> List[str]:
@@ -161,7 +196,10 @@ def build(geosite_path: str, geoip_path: str) -> str:
     categories = _geosite_categories(geosite_path)
     ru_domains = [
         value
-        for value in _dedupe(categories.get("CATEGORY-RU", []))
+        for value in _dedupe(
+            categories.get("CATEGORY-RU", [])
+            + ["domain:" + domain for domain in SUPPLEMENTAL_RU_DOMAINS]
+        )
         if not _covered_by_ru_suffix(value)
     ]
     private_domains = _dedupe(categories.get("PRIVATE", []))

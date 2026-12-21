@@ -863,5 +863,89 @@ class PublicSubscriptionUrlTests(unittest.TestCase):
         self.assertEqual(xui_client.subscription_sub_id("https://example.test/"), "")
 
 
+
+class RussianDirectRoutingTests(unittest.TestCase):
+    def test_all_russian_ipv4_networks_are_routed_direct(self):
+        import ipaddress
+
+        networks = [ipaddress.ip_network(value) for value in json_subscription.RU_IPS]
+        self.assertGreaterEqual(len(networks), 13000)
+        self.assertTrue(all(net.version == 4 for net in networks))
+        self.assertTrue(any(net.prefixlen > 18 for net in networks))
+        # Major Russian providers/CDNs used by Wildberries, Avito, Ozon, Sber,
+        # Alfa-Bank and VTB.  The old /18 cap dropped all of these allocations,
+        # so raw-IP app traffic leaked through the proxy.
+        for cidr in (
+            "185.62.200.0/22",
+            "176.114.112.0/20",
+            "185.73.192.0/22",
+            "84.252.144.0/21",
+            "217.12.96.0/20",
+            "195.242.82.0/23",
+        ):
+            self.assertIn(cidr, json_subscription.RU_IPS)
+
+    def test_russian_domains_cover_suffixes_and_major_non_ru_services(self):
+        self.assertEqual(
+            list(json_subscription.RU_DOMAIN_SUFFIXES),
+            ["domain:ru", "domain:su", "domain:xn--p1ai"],
+        )
+        domains = set(json_subscription.RU_DOMAINS)
+        for domain in (
+            "yandex.com",
+            "vk.com",
+            "ozon.com",
+            "sberbank.com",
+            "vtb.com",
+            "wildberries.com",
+            "wbcdn.net",
+            "tbank.com",
+            "tinkoff.com",
+            "alfabank.com",
+            "alfa.bank",
+            "pobeda.aero",
+            "vk-video.com",
+        ):
+            self.assertIn("domain:" + domain, domains)
+
+    def test_profiles_route_all_russian_destinations_and_dns_direct(self):
+        nodes = json_subscription.parse_supported_nodes(
+            _base64_body(
+                _link("pl.example.com", "🇵🇱Poland"),
+                _link("de.example.com", "🇩🇪Germany", network="xhttp"),
+            )
+        )
+        expected_domains = (
+            list(json_subscription.RU_DOMAIN_SUFFIXES)
+            + list(json_subscription.PRIVATE_DOMAINS)
+            + list(json_subscription.RU_DOMAINS)
+        )
+        expected_ips = (
+            list(json_subscription.PRIVATE_IPS)
+            + list(json_subscription.RU_IPS)
+        )
+        for profile in json_subscription.build_profiles(nodes):
+            rules = profile["routing"]["rules"]
+            direct_domain = next(
+                rule for rule in rules
+                if rule.get("outboundTag") == "direct" and rule.get("domain")
+            )
+            direct_ip = next(
+                rule for rule in rules
+                if rule.get("outboundTag") == "direct" and rule.get("ip") and "inboundTag" not in rule
+            )
+            self.assertEqual(direct_domain["domain"], expected_domains)
+            self.assertEqual(direct_ip["ip"], expected_ips)
+            self.assertEqual(profile["dns"]["servers"][0]["address"], "77.88.8.8")
+            self.assertEqual(
+                profile["dns"]["servers"][0]["domains"],
+                json_subscription.RU_DNS_DOMAINS,
+            )
+            self.assertEqual(
+                json_subscription.RU_DNS_DOMAINS,
+                expected_domains,
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
