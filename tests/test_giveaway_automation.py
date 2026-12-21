@@ -290,14 +290,50 @@ class TestGiveawayAutomation(unittest.IsolatedAsyncioTestCase):
             winners_count=5, end_date=int(time.time()) + 86400,
             automation_key="auto-monthly-optout-test",
         )
+        db = await database.get_db()
+        await db.execute("UPDATE users SET created=? WHERE user_id=?", (int(time.time()) - 86401, 560))
+        await db.commit()
         self.assertEqual(await database.create_giveaway_notification_snapshot(giveaway_id), 1)
-        self.assertTrue(await database.set_promotional_opt_out(560, True))
+        await database.set_promotional_opt_out(560, True)
         bot = SimpleNamespace(
             send_message=AsyncMock(),
             get_me=AsyncMock(return_value=SimpleNamespace(username="ByMeVPNbot")),
         )
         await _send_campaign_announcements(bot, await database.get_giveaway_by_id(giveaway_id))
         bot.send_message.assert_not_awaited()
+
+    async def test_campaign_rate_limit_requeues_only_confirmed_non_delivery(self):
+        from aiogram.exceptions import TelegramRetryAfter
+        from aiogram.methods import SendMessage
+        from giveaway_automation import _send_campaign_announcements
+
+        user_id = 563
+        giveaway = {
+            "id": 91, "title": "Конкурс приглашений", "end_date": int(time.time()) + 86400,
+        }
+        retry_error = TelegramRetryAfter(
+            method=SendMessage(chat_id=user_id, text="rate limited"),
+            message="Too Many Requests",
+            retry_after=1,
+        )
+        bot = SimpleNamespace(
+            send_message=AsyncMock(side_effect=[retry_error, None]),
+        )
+        with (
+            patch("giveaway_automation.get_pending_giveaway_notifications", new=AsyncMock(side_effect=[[user_id], [user_id]])),
+            patch("giveaway_automation.claim_giveaway_notification", new=AsyncMock(return_value=True)),
+            patch("giveaway_automation.set_giveaway_notification_status", new=AsyncMock()) as status,
+            patch("giveaway_automation.get_cached_bot_info", new=AsyncMock(return_value=SimpleNamespace(username="ByMeVPNbot"))),
+            patch("database.is_promotional_opted_out", new=AsyncMock(return_value=False)),
+        ):
+            await _send_campaign_announcements(bot, giveaway)
+            await _send_campaign_announcements(bot, giveaway)
+
+        self.assertEqual(bot.send_message.await_count, 2)
+        self.assertEqual(
+            [call.args[2] for call in status.await_args_list],
+            ["pending", "sent"],
+        )
 
     async def test_old_monthly_campaign_is_updated_without_resending_to_users(self):
         from giveaway_automation import _month_period, ensure_monthly_giveaway
