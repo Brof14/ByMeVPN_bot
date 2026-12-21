@@ -239,7 +239,11 @@ class TestGiveawayAutomation(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Пробный доступ не учитывается", text)
         self.assertIn("наибольшим числом оплаченных приглашений", text)
         self.assertIn("При равном числе приглашений места распределяются жребием", text)
-        self.assertIn("Отключить промоуведомления", text)
+        buttons = bot.send_message.await_args.kwargs["reply_markup"].inline_keyboard
+        self.assertIn(
+            "Отключить промоуведомления",
+            [button.text for row in buttons for button in row],
+        )
 
     async def test_promotion_skips_active_paying_customers_without_referral_interest(self):
         # Already paying users without recent referral activity should not
