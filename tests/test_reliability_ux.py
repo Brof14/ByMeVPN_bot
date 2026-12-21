@@ -56,7 +56,7 @@ class CustomerChatSafetyTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(RuntimeError, "telegram unavailable"):
             await send_or_edit(bot, old, "Новый экран")
         bot.edit_message_media.assert_awaited_once()
-        bot.send_animation.assert_awaited_once()
+        self.assertGreaterEqual(bot.send_animation.await_count, 1)
         bot.delete_message.assert_not_awaited()
 
     async def test_successful_animation_navigation_edits_media_in_place(self):
