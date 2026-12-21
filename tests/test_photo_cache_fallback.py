@@ -5,23 +5,28 @@ from unittest.mock import AsyncMock, patch
 from aiogram.types import FSInputFile
 
 
-class PhotoCacheFallbackTests(unittest.IsolatedAsyncioTestCase):
-    async def test_rejected_cached_file_id_retries_bundled_image(self):
-        from utils import _send_photo_with_cache_fallback
+class AnimationCacheFallbackTests(unittest.IsolatedAsyncioTestCase):
+    async def test_rejected_cached_file_id_retries_bundled_animation(self):
+        from utils import _send_animation_with_cache_fallback
 
-        photo = "/app/assets/sections/bymevpn.png"
+        animation = "/app/assets/animations/default.mp4"
         bot = SimpleNamespace(
             token="12345:test-token",
-            send_photo=AsyncMock(side_effect=[RuntimeError("wrong file identifier"), SimpleNamespace(photo=[])]),
+            send_animation=AsyncMock(side_effect=[
+                RuntimeError("wrong file identifier"),
+                SimpleNamespace(animation=SimpleNamespace(file_id="fresh-id")),
+            ]),
         )
-        with patch("utils._photo_source", new=AsyncMock(return_value=("stale-file-id", "12345:bymevpn.png"))), \
-             patch("utils._remember_photo_file_id", new=AsyncMock()):
-            await _send_photo_with_cache_fallback(bot, 123, photo, "Тарифы")
+        with (
+            patch("utils._animation_source", new=AsyncMock(return_value=("stale-file-id", "12345:default.mp4"))),
+            patch("utils._remember_animation_file_id", new=AsyncMock()),
+        ):
+            await _send_animation_with_cache_fallback(bot, 123, animation, "Тарифы")
 
-        self.assertEqual(bot.send_photo.await_count, 2)
-        fallback = bot.send_photo.await_args_list[1].kwargs["photo"]
+        self.assertEqual(bot.send_animation.await_count, 2)
+        fallback = bot.send_animation.await_args_list[1].kwargs["animation"]
         self.assertIsInstance(fallback, FSInputFile)
-        self.assertEqual(fallback.path, photo)
+        self.assertEqual(fallback.path, animation)
 
 
 if __name__ == "__main__":
