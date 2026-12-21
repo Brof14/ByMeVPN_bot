@@ -727,7 +727,7 @@ async def cmd_start(
                 referral_link = f"https://t.me/{bot_info.username}?start={user_id}"
                 share_url = "https://t.me/share/url?" + urlencode({
                     "url": referral_link,
-                    "text": "Розыгрыш ByMeVPN: приглашай друзей и выигрывай до 90 дней VPN.",
+                    "text": "Конкурс ByMeVPN: приглашай друзей по своей ссылке. Первая оплаченная подписка каждого нового друга увеличит твой результат. Призы — до 90 дней VPN.",
                 })
                 invite_kb = InlineKeyboardMarkup(inline_keyboard=[[
                     InlineKeyboardButton(text="Пригласить друга", url=share_url, style="primary")
@@ -974,12 +974,28 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
     except Exception:
         logger.debug("Could not record free-days offer exposure")
 
-    from database import get_channel_subscription_bonus_status
+    from database import get_channel_subscription_bonus_status, get_active_automated_giveaway
     try:
         channel_status = await get_channel_subscription_bonus_status(user_id)
     except Exception:
         logger.exception("Could not read channel reward state for user %d", user_id)
         channel_status = None
+
+    try:
+        active_contest = await get_active_automated_giveaway()
+    except Exception:
+        logger.exception("Could not read the active monthly contest")
+        active_contest = None
+    contest_rows = []
+    if active_contest:
+        contest_rows.append([
+            InlineKeyboardButton(
+                text="Конкурс приглашений",
+                callback_data=f"giveaway_info:{int(active_contest['id'])}",
+                style="primary",
+                icon_custom_emoji_id=ICON_IDS["referrals"],
+            ),
+        ])
 
     if channel_status == "awarded":
         reward_rows = []
@@ -1007,6 +1023,7 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
         f"{channel_line}"
     )
     rows = [
+        *contest_rows,
         *reward_rows,
         [InlineKeyboardButton(text="Пригласить друзей", callback_data="partner")],
         [InlineKeyboardButton(text="VPN за рекламу", callback_data="ad_program")],
@@ -1059,7 +1076,7 @@ async def cb_giveaway_info(callback: CallbackQuery, bot: Bot):
     })
     text = (
         f"<b>{escape(str(contest.get('title') or 'Розыгрыш ByMeVPN'))}</b>\n\n"
-        f"<blockquote>Друзей с подпиской: <b>{status['referral_count']}</b></blockquote>\n\n"
+        f"<blockquote>Друзей, оплативших подписку: <b>{status['referral_count']}</b></blockquote>\n\n"
         f"{format_giveaway_terms(contest)}"
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
