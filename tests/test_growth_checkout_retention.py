@@ -199,7 +199,7 @@ class RetentionQualityTests(unittest.IsolatedAsyncioTestCase):
             patch("notifications._get_active_autorenew", new=AsyncMock(return_value=None)),
         ):
             self.assertTrue(await _send_winback_notification(bot, item))
-        self.assertIn("<b>Вернуться к ByMeVPN?</b>", bot.send_message.await_args.args[1])
+        self.assertIn("🔄 <b>Срок подписки закончился</b>", bot.send_message.await_args.args[1])
         actions = [b.callback_data for row in bot.send_message.await_args.kwargs["reply_markup"].inline_keyboard for b in row]
         self.assertIn("marketing_optout", actions)
         self.assertIn("key_renew:4", actions)
