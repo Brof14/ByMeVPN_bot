@@ -232,7 +232,7 @@ class TestGiveawayAutomation(unittest.IsolatedAsyncioTestCase):
         self.assertIn("участие бесплатное", text)
         self.assertIn("впервые запустил бота", text)
         self.assertIn("оплатил первую подписку", text)
-        self.assertIn("Нажмите «Участвовать», чтобы увидеть свою ссылку и прогресс", text)
+        self.assertIn("Нажмите «Участвовать», чтобы получить личную ссылку и посмотреть свой результат.", text)
         self.assertIn("5 призовых мест", text)
         self.assertIn("1 место — 90 дней VPN", text)
         self.assertIn("5 место — 15 дней VPN", text)
