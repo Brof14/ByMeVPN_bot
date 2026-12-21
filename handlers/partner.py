@@ -25,8 +25,7 @@ logger = logging.getLogger(__name__)
 def referral_share_url(link: str) -> str:
     """One consistent, editable friend-to-friend invitation everywhere."""
     text = (
-        "Подключи ByMeVPN — защищённое подключение и доступ к нужным сервисам.\n"
-        "Новым пользователям доступны 7 дней за 10 ₽."
+        "Попробуй ByMeVPN — новым пользователям доступны 7 дней за 10 ₽."
     )
     return f"https://t.me/share/url?url={quote_plus(link)}&text={quote_plus(text)}"
 
@@ -63,7 +62,7 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
         "🤝 <b>Партнёрская программа</b>\n"
         "<blockquote>"
         f"🎁 Друг впервые запустил бота — вам +{REFERRAL_SIGNUP_BONUS_DAYS} дней.\n"
-        "💰 50% от первой полноценной оплаты подписки друга — на баланс. "
+        "💰 50% от первой полноценной оплаты подписки друга — на баланс.\n"
         "Пробный период не учитывается."
         "</blockquote>\n"
         "Баланс можно использовать для продления или вывести от 200 ₽ через СБП или на карту.\n\n"
