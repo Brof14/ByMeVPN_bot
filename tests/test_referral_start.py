@@ -160,7 +160,7 @@ class TestReferralStart(unittest.IsolatedAsyncioTestCase):
         join.assert_awaited_once_with(44, 833)
         menu.assert_not_awaited()
         sent_text = message.answer.await_args.args[0]
-        self.assertIn("Друзей с подпиской: <b>0</b>", sent_text)
+        self.assertIn("Друзей, оплативших подписку: <b>0</b>", sent_text)
         self.assertIn("Участие бесплатное", sent_text)
         self.assertIn("+30 дней VPN", sent_text)
         self.assertEqual(message.answer.await_args.kwargs["reply_markup"].inline_keyboard[0][0].text, "Пригласить друга")
