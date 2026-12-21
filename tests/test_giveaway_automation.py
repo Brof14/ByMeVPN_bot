@@ -229,7 +229,7 @@ class TestGiveawayAutomation(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("YouTube", bot.send_message.await_args.args[1])
         self.assertNotIn("Instagram", bot.send_message.await_args.args[1])
         text = bot.send_message.await_args.args[1]
-        self.assertIn("Участие бесплатное", text)
+        self.assertIn("участие бесплатное", text)
         self.assertIn("впервые запустил бота", text)
         self.assertIn("оплатил первую подписку", text)
         self.assertIn("Нажмите «Участвовать», чтобы увидеть свою ссылку и прогресс", text)
