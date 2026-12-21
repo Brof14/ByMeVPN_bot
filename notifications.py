@@ -467,6 +467,7 @@ async def _checkout_recovery_pass(bot: Bot) -> int:
         except Exception:
             price_rub = 0
         price_line = f"\n{price_rub} ₽" if price_rub else ""
+        device_word = "устройства" if devices == 2 else "устройств"
         keyboard = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="Вернуться к заказу", callback_data="checkout_resume", style="primary")],
             [InlineKeyboardButton(text="Не присылать предложения", callback_data="marketing_optout")],
@@ -475,7 +476,7 @@ async def _checkout_recovery_pass(bot: Bot) -> int:
             await bot.send_message(
                 user_id,
                 "🛒 <b>Ваш заказ сохранён</b>\n\n"
-                f"<blockquote>{period} · {devices} устройств{price_line}\nОплата ещё не завершена.</blockquote>\n"
+                f"<blockquote>{period} · {devices} {device_word}{price_line}\nОплата ещё не завершена.</blockquote>\n"
                 "Продолжите оформление с того же шага.\n"
                 "Если вы уже оплатили заказ, ничего делать не нужно — дождитесь подтверждения платежа.",
                 parse_mode="HTML",
