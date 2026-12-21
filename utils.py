@@ -17,7 +17,7 @@ from aiogram.types import (
 )
 
 from async_utils import monitor_performance
-from bot_assets import display_animation
+from bot_assets import animation_metadata, display_animation
 from bot_style import normalize_navigation
 
 _animation_file_ids: dict[str, str] = {}
@@ -121,6 +121,7 @@ async def _send_animation_with_cache_fallback(
 ) -> Message:
     """Retry a rejected cached file_id with the bundled MP4."""
     source, cache_key = await _animation_source(animation, bot)
+    metadata = animation_metadata(animation)
     try:
         sent = await bot.send_animation(
             chat_id=chat_id,
@@ -128,6 +129,7 @@ async def _send_animation_with_cache_fallback(
             caption=caption,
             parse_mode="HTML",
             reply_markup=reply_markup,
+            **metadata,
         )
     except Exception as cached_error:
         if not cache_key or isinstance(source, FSInputFile):
@@ -144,6 +146,7 @@ async def _send_animation_with_cache_fallback(
             caption=caption,
             parse_mode="HTML",
             reply_markup=reply_markup,
+            **metadata,
         )
     await _remember_animation_file_id(cache_key, sent, bot)
     return sent
@@ -201,6 +204,22 @@ async def send_photo_message(
     return await send_animation_message(bot, chat_id, photo, text, reply_markup)
 
 
+def _message_shows_animation(message: Message, selected: str, source) -> bool:
+    """Whether the current screen already contains the requested animation."""
+    animation = getattr(message, "animation", None)
+    if not animation:
+        return False
+    existing_name = getattr(animation, "file_name", None)
+    if isinstance(existing_name, str) and existing_name == Path(selected).name:
+        return True
+    existing_file_id = getattr(animation, "file_id", None)
+    return (
+        isinstance(existing_file_id, str)
+        and isinstance(source, str)
+        and existing_file_id == source
+    )
+
+
 @monitor_performance("send_or_edit")
 async def send_or_edit(
     bot: Bot,
@@ -219,10 +238,40 @@ async def send_or_edit(
     chat_id = msg.chat.id
     message_id = msg.message_id
 
-    # Convert text, old photo, or previous animation messages to the new clip.
     source, cache_key = await _animation_source(selected, bot)
+
+    # Never replace the media when the screen already shows the same clip.
+    # Re-sending media through editMessageMedia resets animation playback on
+    # several Telegram clients, so update only caption/buttons in that case.
+    if (
+        len(text) <= _ANIMATION_CAPTION_LIMIT
+        and _message_shows_animation(msg, selected, source)
+    ):
+        try:
+            edited = await bot.edit_message_caption(
+                chat_id=chat_id,
+                message_id=message_id,
+                caption=text,
+                parse_mode="HTML",
+                reply_markup=reply_markup,
+            )
+            return edited
+        except TelegramBadRequest as exc:
+            if "message is not modified" in str(exc).lower():
+                return msg
+            logger.info(
+                "Animation caption edit unavailable; keeping media edit (%s)",
+                str(exc)[:180],
+            )
+        except Exception:
+            logger.exception("In-place animation caption edit failed")
+
+    # Convert text, old photo, or previous animation messages to the new clip.
+    metadata = animation_metadata(selected)
     try:
-        media = InputMediaAnimation(media=source, caption=text, parse_mode="HTML")
+        media = InputMediaAnimation(
+            media=source, caption=text, parse_mode="HTML", **metadata,
+        )
         edited = await bot.edit_message_media(
             chat_id=chat_id,
             message_id=message_id,
@@ -241,6 +290,7 @@ async def send_or_edit(
                     media=FSInputFile(Path(selected)),
                     caption=text,
                     parse_mode="HTML",
+                    **metadata,
                 )
                 edited = await bot.edit_message_media(
                     chat_id=chat_id,
