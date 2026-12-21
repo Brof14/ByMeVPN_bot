@@ -423,8 +423,11 @@ async def _referral_nudge_pass(bot: Bot) -> None:
             await bot.send_message(
                 user_id,
                 "<b>Приглашайте близких</b>\n\n"
-                f"+{REFERRAL_SIGNUP_BONUS_DAYS} дней — за первый запуск бота другом по вашей ссылке.\n"
-                "За его первую оплату подписки в рублях вы получите ещё 50% на партнёрский баланс.",
+                "<blockquote>"
+                f"+{REFERRAL_SIGNUP_BONUS_DAYS} дней — за первый запуск бота по вашей ссылке.\n"
+                "50% от первой полноценной оплаты подписки в рублях — на партнёрский баланс. "
+                "Пробный тариф не учитывается."
+                "</blockquote>",
                 parse_mode="HTML",
                 reply_markup=InlineKeyboardMarkup(inline_keyboard=[
                     [share_button],
