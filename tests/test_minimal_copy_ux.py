@@ -451,6 +451,6 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         )
         result = await send_text_screen(bot, callback, "<b>Тарифы</b>")
         self.assertEqual(result, "edited")
-        bot.edit_message_caption.assert_awaited_once()
+        bot.edit_message_media.assert_awaited_once()
         bot.send_animation.assert_not_awaited()
         bot.delete_message.assert_not_awaited()
