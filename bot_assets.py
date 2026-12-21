@@ -8,15 +8,13 @@ def _asset(name: str) -> str:
     return str(_ASSETS / f"{name}.mp4")
 
 
-# Universal fallback: every customer screen without a dedicated clip.
-MENU = _asset("default")
+# Versioned names intentionally invalidate Telegram's persistent file_id cache.
+MENU = _asset("default_v2")
+ABOUT = _asset("about_v2")
+REFERRALS = AD_PROGRAM = MY_INVITATIONS = _asset("partner_v2")
+PLANS = RENEWAL = PAYMENT = PROMO_CODE = AUTO_RENEWAL = _asset("subscription_v2")
 
-# Dedicated section animations supplied for these areas.
-ABOUT = _asset("about")
-REFERRALS = AD_PROGRAM = MY_INVITATIONS = _asset("partner")
-PLANS = RENEWAL = PAYMENT = PROMO_CODE = AUTO_RENEWAL = _asset("subscription")
-
-# All other screens intentionally use the first, universal animation.
+# All other screens intentionally use the universal animation.
 SUPPORT = FREE_VPN = KEY = DEVICES = CONNECTION = LEGAL = MENU
 ANDROID = IPHONE = WINDOWS = LINUX = MENU
 
