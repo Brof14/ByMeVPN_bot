@@ -14,7 +14,8 @@ class RetentionMetricsTests(unittest.IsolatedAsyncioTestCase):
         database.DB_FILE = str(Path(self.tmp.name) / "retention.sqlite3")
         database._db_pool = None
         await database.init_db()
-        self.now = int(time.time())
+        # Anchor to midday UTC so "+1 hour" never crosses a UTC day boundary.
+        self.now = int(time.time()) // 86400 * 86400 + 43200
         db = await database.get_db()
         await db.execute(
             "UPDATE app_meta SET value=? WHERE key='user_activity_tracking_started_at'",
