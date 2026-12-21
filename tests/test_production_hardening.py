@@ -113,7 +113,7 @@ class TestNotificationSeparation(unittest.IsolatedAsyncioTestCase):
         await database.ensure_user(user_id)
 
         bot = MagicMock()
-        bot.send_photo = AsyncMock(
+        bot.send_animation = AsyncMock(
             side_effect=TelegramBadRequest(method=MagicMock(), message="Bad Request: chat not found")
         )
 
@@ -152,8 +152,8 @@ class TestNotificationSeparation(unittest.IsolatedAsyncioTestCase):
         user_id = 9102
         await database.ensure_user(user_id)
         bot = MagicMock()
-        bot.send_photo = AsyncMock()
-        bot.send_photo.return_value = type("SentPhoto", (), {"photo": []})()
+        bot.send_animation = AsyncMock()
+        bot.send_animation.return_value = type("SentAnimation", (), {"animation": SimpleNamespace(file_id="cached-animation")})()
         bot.send_message = AsyncMock()
 
         with patch.object(subscription, "get_user_keys", new=AsyncMock(return_value=[])), \
