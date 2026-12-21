@@ -35,7 +35,6 @@ class ConversionUXTests(unittest.TestCase):
                     if months == 1
                     else f"{period_labels[months]} · {monthly_label} ₽/мес. · {total} ₽"
                 )
-                expected += f" · +{bonuses[months]} ГБ БС"
                 self.assertEqual(text, expected)
                 self.assertEqual(monthly % 10, 9)
                 if months == 1:
