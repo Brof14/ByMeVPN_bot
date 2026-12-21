@@ -230,12 +230,16 @@ class TestGiveawayAutomation(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("Instagram", bot.send_message.await_args.args[1])
         text = bot.send_message.await_args.args[1]
         self.assertIn("Участие бесплатное", text)
-        self.assertIn("кто впервые запустил бота", text)
-        self.assertIn("и затем оформил подписку", text)
+        self.assertIn("впервые запустил бота", text)
+        self.assertIn("оплатил первую подписку", text)
         self.assertIn("Нажмите «Участвовать», чтобы увидеть свою ссылку и прогресс", text)
-        self.assertIn("5 призовых мест каждый месяц", text)
+        self.assertIn("5 призовых мест", text)
         self.assertIn("1 место — 90 дней VPN", text)
         self.assertIn("5 место — 15 дней VPN", text)
+        self.assertIn("Пробный доступ не учитывается", text)
+        self.assertIn("наибольшим числом оплаченных приглашений", text)
+        self.assertIn("При равном результате победителя определит жребий", text)
+        self.assertIn("Отключить промоуведомления", text)
 
     async def test_promotion_skips_active_paying_customers_without_referral_interest(self):
         # Already paying users without recent referral activity should not
@@ -277,6 +281,23 @@ class TestGiveawayAutomation(unittest.IsolatedAsyncioTestCase):
         self.assertIn(594, pending)  # no active VPN
         self.assertFalse(await database.claim_giveaway_notification(giveaway_id, 591))
 
+
+    async def test_giveaway_snapshot_respects_optout_changed_before_delivery(self):
+        from giveaway_automation import _send_campaign_announcements
+        await database.ensure_user(560)
+        giveaway_id = await database.create_giveaway(
+            title="Конкурс приглашений", description="test", prize_days=90,
+            winners_count=5, end_date=int(time.time()) + 86400,
+            automation_key="auto-monthly-optout-test",
+        )
+        self.assertEqual(await database.create_giveaway_notification_snapshot(giveaway_id), 1)
+        self.assertTrue(await database.set_promotional_opt_out(560, True))
+        bot = SimpleNamespace(
+            send_message=AsyncMock(),
+            get_me=AsyncMock(return_value=SimpleNamespace(username="ByMeVPNbot")),
+        )
+        await _send_campaign_announcements(bot, await database.get_giveaway_by_id(giveaway_id))
+        bot.send_message.assert_not_awaited()
 
     async def test_old_monthly_campaign_is_updated_without_resending_to_users(self):
         from giveaway_automation import _month_period, ensure_monthly_giveaway
