@@ -54,14 +54,13 @@ class ConnectionTicketHttpTests(unittest.TestCase):
             self.assertIn(secret, reused.text)
 
     def test_owner_can_delete_one_device_from_the_connection_page(self):
-        with patch("app_links.BOT_TOKEN", "local-test-secret"):
-            ticket = app_links.build_connect_device_delete_ticket(753159, 42)
-
         delete = AsyncMock(return_value=True)
         with (
+            patch("app_links.BOT_TOKEN", "local-test-secret"),
             patch("database.is_account_tombstoned", new=AsyncMock(return_value=False)),
             patch("xui_client.delete_xui_hwid_device", new=delete),
         ):
+            ticket = app_links.build_connect_device_delete_ticket(753159, 42)
             response = self.client.post("/connect/device/delete", json={"ticket": ticket})
 
         self.assertEqual(response.status_code, 200)
