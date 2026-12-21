@@ -123,7 +123,7 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
         "🌐 Белые списки — обход глушилок мобильного интернета для доступа к нужным сервисам."
         "</blockquote>\n\n"
         "🎁 <b>Бесплатный трафик для белых списков</b>\n"
-        f"{bonus_lines}\n\n"
+        f"<blockquote>{bonus_lines}</blockquote>\n\n"
         "💎 Чем дольше срок, тем ниже цена за месяц.\n\n"
         "<blockquote>🧾 Оплачивая заказ, вы принимаете "
         "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a> и "
@@ -159,7 +159,7 @@ def _checkout_summary_text(data: dict) -> str:
         lines.append(f"Скидка: <s>{original} ₽</s> → {price_rub} ₽")
     if data.get("promo_mismatch"):
         lines.append("Промокод не подходит к этому сроку.")
-    return "\n".join(lines)
+    return "<blockquote>" + "\n".join(lines) + "</blockquote>"
 
 
 def _payment_method_text(data: dict) -> str:
@@ -1033,10 +1033,10 @@ async def _show_paid_trial_checkout(bot: Bot, callback: CallbackQuery, checkout:
         )
 
     text = (
-        "<b>7 дней · 10 ₽</b>\n"
-        "До 2 устройств · безлимитный трафик.\n"
-        "Белые списки · +1 ГБ в подарок.\n\n"
-        f"{price_line}\n{terms}\n\n"
+        "<b>Пробный доступ · 7 дней за 10 ₽</b>\n"
+        "<blockquote>До 2 устройств · безлимитный трафик.\n"
+        "Белые списки · +1 ГБ в подарок.</blockquote>\n\n"
+        f"<blockquote>{price_line}\n{terms}</blockquote>\n\n"
         "Доступ включится автоматически после оплаты."
     )
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
@@ -1065,12 +1065,12 @@ async def _edit_paid_trial_screen(bot: Bot, callback: CallbackQuery, text: str, 
 
 async def _show_paid_trial_methods(bot: Bot, callback: CallbackQuery) -> None:
     text = (
-        "<b>7 дней за 10 ₽</b>\n"
-        "До 2 устройств · безлимитный трафик.\n"
-        "Белые списки · +1 ГБ в подарок.\n\n"
+        "<b>Пробный доступ · 7 дней за 10 ₽</b>\n"
+        "<blockquote>До 2 устройств · безлимитный трафик.\n"
+        "Белые списки · +1 ГБ в подарок.</blockquote>\n\n"
         "Выберите способ оплаты.\n\n"
-        "<blockquote>ЮKassa: после 7 дней — 119 ₽ за 30 дней, автопродление можно отключить в «Подписке».\n"
-        "Stars и CryptoBot — разовая оплата, дальше ничего не спишется.</blockquote>"
+        "<blockquote>ЮKassa: после 7 дней — 119 ₽ за 30 дней. Автопродление можно отключить в «Подписке».\n"
+        "Stars и CryptoBot — разовая оплата.</blockquote>"
     )
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="ЮKassa · 10 ₽", callback_data="paid_trial_provider:yookassa", style="primary", icon_custom_emoji_id=ICON_IDS["card"])],
@@ -2346,8 +2346,8 @@ async def _show_whitelist_gate(bot: Bot, callback: CallbackQuery) -> None:
     await send_with_photo(
         bot, callback,
         "🌐 <b>Белые списки</b>\n\n"
-        "Дополнительный трафик для выбранных сервисов при ограничениях мобильного интернета.\n"
-        "Основной VPN остаётся безлимитным.\n\n"
+        "<blockquote>Пакеты «Белые списки» доступны при ограничениях мобильного интернета.\n"
+        "Основной VPN остаётся безлимитным.</blockquote>\n\n"
         "Для покупки нужна активная подписка ByMeVPN.",
         InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(
@@ -2399,9 +2399,12 @@ async def _show_whitelist_invoice(
         provider_icon = ICON_IDS["card"]
 
     text = (
-        f"🌐 <b>Белые списки · {int(order['package_gb'])} ГБ</b>\n\n"
-        f"💳 К оплате: {amount_label}\n"
-        "Пакет добавится к текущему профилю. Основной VPN остаётся безлимитным.\n\n"
+        f"🌐 <b>Белые списки · {int(order['package_gb'])} ГБ</b>\n"
+        "<blockquote>"
+        f"К оплате: {amount_label}\n"
+        "Пакет добавится к текущему профилю.\n"
+        "Основной VPN остаётся безлимитным."
+        "</blockquote>\n"
         "После оплаты профиль обновится автоматически."
     )
     await send_with_photo(
@@ -2424,8 +2427,8 @@ async def cb_whitelist_view(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "🌐 <b>Белые списки</b>\n\n"
-        "<blockquote>Доступ к выбранным сервисам при глушении мобильного интернета — через отдельный пакет трафика.</blockquote>\n"
-        "Основной VPN остаётся безлимитным.\n"
+        "<blockquote>Белые списки — доступ к выбранным сервисам при глушении мобильного интернета.\n"
+        "Основной VPN остаётся безлимитным.</blockquote>\n"
         "Выберите объём пакета. Нужна активная подписка."
     )
     await send_with_photo(bot, callback, text, whitelist_plans_kb(), photo=PLANS)
@@ -2464,7 +2467,7 @@ async def cb_whitelist_buy(callback: CallbackQuery, bot: Bot):
 
     text = (
         f"🌐 <b>Белые списки · {gb} ГБ</b>\n"
-        "Дополнительный трафик для выбранных сервисов.\n\n"
+        "<blockquote>Пакет «Белые списки» для доступа к выбранным сервисам.</blockquote>\n\n"
         f"<b>К оплате: {price} ₽</b>\n"
         "💳 Выберите способ оплаты."
     )
