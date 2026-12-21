@@ -246,7 +246,7 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
     async def test_existing_panel_client_is_not_imported_when_update_fails(self):
         """Never claim delivery or persist a key from a stale panel snapshot."""
         bot = MagicMock()
-        bot.send_photo = AsyncMock()
+        bot.send_animation = AsyncMock()
         bot.send_message = AsyncMock()
         panel_client = {
             "subscription_url": "https://panel.example/sub/existing-sub-id",
@@ -277,12 +277,12 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(result)
         add_key.assert_not_awaited()
         log_error.assert_awaited_once()
-        bot.send_photo.assert_not_awaited()
+        bot.send_animation.assert_not_awaited()
 
     async def test_imported_key_uses_authoritative_xui_expiry(self):
         """SQLite must mirror the extended expiry returned by 3x-ui."""
         bot = MagicMock()
-        bot.send_photo = AsyncMock(return_value=type("SentPhoto", (), {"photo": []})())
+        bot.send_animation = AsyncMock(return_value=type("SentAnimation", (), {"animation": SimpleNamespace(file_id="cached-animation-id")})())
         bot.send_message = AsyncMock()
         panel_client = {
             "subscription_url": "https://panel.example/sub/existing-sub-id",
@@ -320,9 +320,9 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
     async def test_new_admin_key_is_saved_after_3xui_creation(self):
         """A successful 3x-ui response must reach add_key without a local-import shadow."""
         bot = MagicMock()
-        bot.send_photo = AsyncMock()
+        bot.send_animation = AsyncMock()
         bot.send_message = AsyncMock()
-        bot.send_photo.return_value = type("SentPhoto", (), {"photo": []})()
+        bot.send_animation.return_value = type("SentAnimation", (), {"animation": SimpleNamespace(file_id="cached-animation-id")})()
 
         xui_result = {
             "subscription_url": "https://panel.example/sub/test-sub-id",
@@ -359,9 +359,9 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
             5,
             expiry=ANY,
         )
-        bot.send_photo.assert_awaited_once()
+        bot.send_animation.assert_awaited_once()
         bot.send_message.assert_not_awaited()
-        caption = bot.send_photo.await_args.kwargs["caption"]
+        caption = bot.send_animation.await_args.kwargs["caption"]
         self.assertIn("Подписка предоставлена администратором.", caption)
         analytics.assert_awaited_once_with(
             user_id=5283200584,
@@ -390,9 +390,9 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
     async def test_paid_renewal_reaches_payment_recording(self):
         """Renewal must not fail when another branch imports the same helper locally."""
         bot = MagicMock()
-        bot.send_photo = AsyncMock()
+        bot.send_animation = AsyncMock()
         bot.send_message = AsyncMock()
-        bot.send_photo.return_value = type("SentPhoto", (), {"photo": []})()
+        bot.send_animation.return_value = type("SentAnimation", (), {"animation": SimpleNamespace(file_id="cached-animation-id")})()
         existing_key = {
             "id": 7,
             "key": "https://panel.example/sub/existing-sub-id",
@@ -435,9 +435,9 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result)
         set_expiry.assert_awaited_once_with(7, xui_update["expiry_time"] // 1000, limit_ip=5)
         record_payment.assert_awaited_once()
-        bot.send_photo.assert_awaited_once()
+        bot.send_animation.assert_awaited_once()
         bot.send_message.assert_not_awaited()
-        caption = bot.send_photo.await_args.kwargs["caption"]
+        caption = bot.send_animation.await_args.kwargs["caption"]
         self.assertIn("Оплата: через ЮKassa.", caption)
         self.assertIn("Настраивать VPN заново не нужно.", caption)
 
