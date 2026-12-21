@@ -31,6 +31,14 @@ def _no_link_preview() -> LinkPreviewOptions:
     return LinkPreviewOptions(is_disabled=True)
 
 
+async def get_cached_bot_info(bot: Bot):
+    """Use aiogram's per-bot getMe cache, with a fallback for lightweight adapters."""
+    cached_getter = getattr(bot, "me", None)
+    if callable(cached_getter):
+        return await cached_getter()
+    return await bot.get_me()
+
+
 def _bot_media_namespace(bot: Bot | None) -> str:
     token = str(getattr(bot, "token", ""))
     bot_id = token.partition(":")[0]
