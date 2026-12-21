@@ -465,7 +465,9 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         welcome = send.call_args.args[2]
         self.assertIn("<b>Добро пожаловать в ByMeVPN</b>", welcome)
         self.assertIn("Вас пригласил друг", welcome)
-        self.assertIn("<blockquote>Попробуйте 7 дней за 10 ₽ · для новых пользователей</blockquote>", welcome)
+        self.assertIn("<blockquote>", welcome)
+        self.assertIn("Пробный доступ — 7 дней за 10 ₽", welcome)
+        self.assertIn("1 ГБ для белых списков — бесплатно.", welcome)
         self.assertNotIn("автопродление", welcome.lower())
 
     def test_key_settings_hide_destructive_action(self):
