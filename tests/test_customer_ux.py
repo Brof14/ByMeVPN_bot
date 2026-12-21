@@ -367,7 +367,8 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         buttons = [button for row in markup.inline_keyboard for button in row]
         contest_button = next(button for button in buttons if button.callback_data == "giveaway_info:77")
         self.assertEqual(contest_button.text, "Конкурс приглашений")
-        self.assertIn("referrals", str(contest_button.icon_custom_emoji_id))
+        from bot_style import ICON_IDS
+        self.assertEqual(contest_button.icon_custom_emoji_id, ICON_IDS["referrals"])
         self.assertEqual(buttons[-1].callback_data, "back_to_menu")
 
     async def test_opening_free_days_checks_membership_without_a_check_button(self):
