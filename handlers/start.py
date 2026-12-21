@@ -349,7 +349,7 @@ async def _send_main_menu(
         user_keys = await get_user_keys(user_id)
         latest_key = max(user_keys, key=lambda item: int(item.get("expiry") or 0), default={})
         text = (
-            "<b>ByMeVPN</b>\nVPN для телефона и компьютера.\n\n"
+            "<b>ByMeVPN</b>\nЗащищённое подключение и доступ к нужным сервисам — на всех устройствах.\n\n"
             + await _main_menu_account_summary(
                 user_id, user_name, state="expired",
                 expiry=int(latest_key.get("expiry") or 0),
@@ -365,7 +365,7 @@ async def _send_main_menu(
         if active_keys:
             first_key = active_keys[0]
             text = (
-                "<b>ByMeVPN</b>\nVPN для телефона и компьютера.\n\n"
+                "<b>ByMeVPN</b>\nЗащищённое подключение и доступ к нужным сервисам — на всех устройствах.\n\n"
                 + await _main_menu_account_summary(
                     user_id, user_name, state="active",
                     expiry=int(first_key.get("expiry") or 0),
@@ -382,7 +382,7 @@ async def _send_main_menu(
             expiry_ms = int((panel_client or {}).get("expiry_time") or 0)
             expiry_seconds = expiry_ms // 1000 if expiry_ms > 10_000_000_000 else expiry_ms
             text = (
-                "<b>ByMeVPN</b>\nVPN для телефона и компьютера.\n\n"
+                "<b>ByMeVPN</b>\nЗащищённое подключение и доступ к нужным сервисам — на всех устройствах.\n\n"
                 + await _main_menu_account_summary(
                     user_id, user_name, state="active",
                     expiry=expiry_seconds,
@@ -857,18 +857,14 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "<b>ByMeVPN</b>\n\n"
-        "Безлимитный трафик · до 10 устройств.\n"
-        "Белые списки — доступ к выбранным сервисам при ограничениях мобильного интернета.\n"
-        "Бесплатный трафик белых списков включён в каждый тариф:\n"
-        "Пробник — 1 ГБ · 1 месяц — 5 / 7 / 10 ГБ.\n"
-        "3 месяца — 20 / 25 / 35 ГБ.\n"
-        "6 месяцев — 45 / 55 / 75 ГБ.\n"
-        "12 месяцев — 100 / 125 / 160 ГБ.\n"
-        "Значения указаны для 2 / 5 / 10 устройств.\n"
+        "<blockquote>"
+        "🔑 Безлимитный трафик.\n"
+        "📱 До 10 устройств в одной подписке.\n"
+        "🌐 Белые списки — обход глушилок мобильного интернета для доступа к нужным сервисам."
+        "</blockquote>\n\n"
         "Историю посещений не сохраняем.\n\n"
-        "Приложения: ByMeVPN, Happ и INCY.\n"
-        "Оплата: ЮKassa, Telegram Stars и CryptoBot.\n\n"
-        "7 дней за 10 ₽ для новых пользователей."
+        "🎁 Бесплатный трафик для белых списков включён в каждый тариф.\n"
+        "🎫 Пробный доступ — 7 дней за 10 ₽."
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
