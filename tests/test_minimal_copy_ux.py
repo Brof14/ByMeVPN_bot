@@ -140,7 +140,6 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<b>К оплате: 417 ₽</b>", message)
         self.assertNotIn("комиссия", message.lower())
         self.assertIn("<blockquote>", message)
-        self.assertNotIn("🔑 Безлимитный трафик", message)
         self.assertLess(message.index("</b>"), message.index("🔑 Безлимитный трафик."))
         self.assertIn("Автопродление через ЮKassa: 417 ₽ раз в 3 месяца.", message)
         self.assertIn("Отключить можно в разделе «Подписка».", message)
