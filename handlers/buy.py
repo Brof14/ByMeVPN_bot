@@ -132,6 +132,8 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
     if promo_binding in (1, 3, 6, 12):
         text += f"\nПромокод: тариф {promo_binding} мес."
     return text
+
+
 def _checkout_summary_text(data: dict) -> str:
     """Compact order summary shown before any payment invoice is created."""
     months = int(data["months"])
@@ -203,6 +205,8 @@ def _payment_method_text(data: dict) -> str:
     else:
         order_lines.extend(["", "Разовая оплата."])
     return "<blockquote>" + "\n".join(order_lines) + "</blockquote>"
+
+
 def _checkout_confirmation_text(data: dict) -> str:
     """Compatibility wrapper for callers using the previous helper name."""
     return _payment_method_text(data)
