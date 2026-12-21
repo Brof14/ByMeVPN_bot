@@ -132,9 +132,14 @@ class SemanticPremiumEmojiTests(unittest.TestCase):
         self.assertEqual(copy_button.text, "Скопировать ссылку входа")
         self.assertIsNone(copy_button.icon_custom_emoji_id)
 
-    def test_banners_only_for_key_landmarks(self):
-        active = {MENU, PLANS, KEY, CONNECTION, ABOUT, REFERRALS, AD_PROGRAM}
-        self.assertTrue(all(display_artwork(path) == MENU for path in active))
+    def test_section_animations_are_selected_only_for_dedicated_landmarks(self):
+        self.assertEqual(display_artwork(MENU), MENU)
+        self.assertEqual(display_artwork(ABOUT), ABOUT)
+        self.assertEqual(display_artwork(REFERRALS), REFERRALS)
+        self.assertEqual(display_artwork(AD_PROGRAM), REFERRALS)
+        self.assertEqual(display_artwork(PLANS), PLANS)
+        self.assertEqual(display_artwork(KEY), MENU)
+        self.assertEqual(display_artwork(CONNECTION), MENU)
 
 
 if __name__ == "__main__":
