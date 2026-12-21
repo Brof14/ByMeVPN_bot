@@ -1,0 +1,148 @@
+name: Apply ByMeVPN animation refresh
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/apply-animation-refresh.yml"
+      - "ByMeVPN-animation-refresh-v2.zip"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bymevpn-animation-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Extract and validate animation package
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="ByMeVPN-animation-refresh-v2.zip"
+          test -s "$archive"
+          work_dir="$(mktemp -d)"
+          unzip -q "$archive" -d "$work_dir"
+
+          echo "Archive contents:"
+          find "$work_dir" -type f -printf '%P (%s bytes)\n' | sort
+
+          mkdir -p assets/animations
+          for name in about subscription partner default; do
+            source_file="$(find "$work_dir" -type f -name "${name}_v2.mp4" -print -quit)"
+            if [[ -z "$source_file" ]]; then
+              echo "::error::Missing ${name}_v2.mp4 in uploaded ZIP"
+              exit 1
+            fi
+            cp "$source_file" "assets/animations/${name}_v2.mp4"
+          done
+
+          bot_assets_source="$(find "$work_dir" -type f -name bot_assets.py -print -quit)"
+          if [[ -z "$bot_assets_source" ]]; then
+            echo "::error::bot_assets.py is missing from uploaded ZIP"
+            exit 1
+          fi
+          cp "$bot_assets_source" bot_assets.py
+
+          if ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y ffmpeg
+          fi
+
+          python - <<'PY'
+          import json
+          import subprocess
+          from pathlib import Path
+          from fractions import Fraction
+
+          names = ("about", "subscription", "partner", "default")
+          total = 0
+
+          for name in names:
+              path = Path("assets/animations") / f"{name}_v2.mp4"
+              data = path.read_bytes()
+              size = len(data)
+              total += size
+              if not (1_000 < size < 300_000):
+                  raise SystemExit(f"{path}: unexpected size {size} bytes")
+              if data[4:8] != b"ftyp":
+                  raise SystemExit(f"{path}: invalid MP4 signature")
+
+              metadata = json.loads(subprocess.check_output([
+                  "ffprobe", "-v", "error", "-show_streams", "-of", "json", str(path)
+              ]))
+              streams = metadata.get("streams", [])
+              videos = [s for s in streams if s.get("codec_type") == "video"]
+              audios = [s for s in streams if s.get("codec_type") == "audio"]
+              if len(videos) != 1 or audios:
+                  raise SystemExit(f"{path}: expected exactly one silent video stream")
+              video = videos[0]
+              fps = Fraction(video["avg_frame_rate"])
+              checks = {
+                  "codec": video.get("codec_name") == "h264",
+                  "resolution": (video.get("width"), video.get("height")) == (640, 360),
+                  "fps": fps == 12,
+                  "pixel_format": video.get("pix_fmt") == "yuv420p",
+              }
+              failed = [key for key, ok in checks.items() if not ok]
+              if failed:
+                  raise SystemExit(f"{path}: failed checks {failed}; stream={video}")
+              print(f"OK {path}: {size} bytes, H.264, 640x360, 12 fps, yuv420p, no audio")
+
+          if total > 700_000:
+              raise SystemExit(f"Animation bundle too large: {total} bytes")
+          print(f"Total animation payload: {total} bytes")
+          PY
+
+          cat > assets/animations/README.txt <<'EOF'
+          ByMeVPN Telegram animations
+
+          Four silent MP4/H.264 animations used through Telegram's sendAnimation API.
+          Videos are 640x360, 12 fps, yuv420p, without audio, and optimized for fast start.
+          The versioned *_v2.mp4 names intentionally invalidate Telegram's previous
+          filename-based file_id cache so clients receive the refreshed media.
+
+          - default_v2.mp4: universal fallback for screens without dedicated animation.
+          - partner_v2.mp4: partner and referral sections.
+          - subscription_v2.mp4: plans, checkout, renewals, payment and promo-code screens.
+          - about_v2.mp4: About service and legal section.
+          EOF
+
+      - name: Install project dependencies and test section assets
+        run: |
+          python -m pip install -r requirements.txt
+          python -m unittest tests.test_section_artwork -q
+
+      - name: Commit refreshed animations to main
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bot_assets.py assets/animations/about_v2.mp4 assets/animations/subscription_v2.mp4 assets/animations/partner_v2.mp4 assets/animations/default_v2.mp4 assets/animations/README.txt
+          if git diff --cached --quiet; then
+            echo "Animation refresh already applied; no commit is needed."
+            exit 0
+          fi
+          git commit -m "Improve Telegram animation quality and loading"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main
