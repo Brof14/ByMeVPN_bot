@@ -238,7 +238,7 @@ class TestGiveawayAutomation(unittest.IsolatedAsyncioTestCase):
         self.assertIn("5 место — 15 дней VPN", text)
         self.assertIn("Пробный доступ не учитывается", text)
         self.assertIn("наибольшим числом оплаченных приглашений", text)
-        self.assertIn("При равном результате победителя определит жребий", text)
+        self.assertIn("При равном числе приглашений места распределяются жребием", text)
         self.assertIn("Отключить промоуведомления", text)
 
     async def test_promotion_skips_active_paying_customers_without_referral_interest(self):
