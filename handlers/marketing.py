@@ -26,11 +26,11 @@ async def _render_notification_settings(callback: CallbackQuery, bot=None) -> No
     opted_out = await is_promotional_opted_out(callback.from_user.id)
     status = "отключены" if opted_out else "включены"
     text = (
-        "<b>Настройки уведомлений</b>\n\n"
-        "<b>Новости и предложения</b>\n"
-        f"Сейчас: <b>{status}</b>. Это сообщения о новых предложениях, акциях и бонусах.\n\n"
-        "<blockquote>Сервисные сообщения о платежах, подписке, безопасности и важных изменениях "
-        "продолжают приходить независимо от этой настройки.</blockquote>"
+        "🔔 <b>Настройки промоуведомлений</b>\n\n"
+        f"Сейчас: <b>{status}</b>.\n"
+        "Здесь можно управлять сообщениями о конкурсах, акциях и специальных предложениях.\n\n"
+        "<blockquote>Важные сообщения о платежах, подписке, трафике и безопасности продолжают приходить "
+        "независимо от этой настройки.</blockquote>"
     )
     await send_with_photo(
         bot, callback, text, _notification_settings_keyboard(opted_out), photo=None,
