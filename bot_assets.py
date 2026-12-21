@@ -12,12 +12,12 @@ def _asset(name: str) -> str:
 MENU = _asset("default")
 
 # Dedicated section animations supplied for these areas.
-ABOUT = LEGAL = _asset("about")
+ABOUT = _asset("about")
 REFERRALS = AD_PROGRAM = MY_INVITATIONS = _asset("partner")
 PLANS = RENEWAL = PAYMENT = PROMO_CODE = AUTO_RENEWAL = _asset("subscription")
 
 # All other screens intentionally use the first, universal animation.
-SUPPORT = FREE_VPN = KEY = DEVICES = CONNECTION = MENU
+SUPPORT = FREE_VPN = KEY = DEVICES = CONNECTION = LEGAL = MENU
 ANDROID = IPHONE = WINDOWS = LINUX = MENU
 
 _SECTION_ANIMATIONS = frozenset({MENU, ABOUT, REFERRALS, PLANS})
