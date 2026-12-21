@@ -169,10 +169,8 @@ def tariff_selection_kb(
 ) -> InlineKeyboardMarkup:
     """Show monthly-equivalent and total prices; device allowance is adjustable at checkout."""
     devices = validate_device_limit(devices)
-    from constants import WHITELIST_SUBSCRIPTION_BONUS_GB_BY_DEVICES
 
     kb = InlineKeyboardBuilder()
-    bonus_by_months = WHITELIST_SUBSCRIPTION_BONUS_GB_BY_DEVICES[devices]
     for months in (1, 3, 6, 12):
         total_price, _ = get_price_for_months(months, devices)
         applies = discount_percent > 0 and (
@@ -189,7 +187,6 @@ def tariff_selection_kb(
             label = f"{period_label} · {total_label} ₽{suffix}"
         else:
             label = f"{period_label} · {monthly_label} ₽/мес. · {total_label} ₽{suffix}"
-        label += f" · +{bonus_by_months[months]} ГБ БС"
         kb.row(InlineKeyboardButton(
             text=label, callback_data=f"tariff_{months}_{devices}",
             icon_custom_emoji_id="5983399041197675256",
@@ -618,8 +615,20 @@ def app_open_kb(redirect_url: str, deep_link: str = "") -> InlineKeyboardMarkup:
 def legal_kb() -> InlineKeyboardMarkup:
     """Legal information keyboard - matches screenshot exactly."""
     kb = InlineKeyboardBuilder()
-    kb.row(InlineKeyboardButton(text="Договор публичной оферты", url="https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25"))
-    kb.row(InlineKeyboardButton(text="Политика конфиденциальности", url="https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25"))
-    kb.row(InlineKeyboardButton(text="Соглашение об автопродлении", url="https://telegra.ph/Soglashenie-ob-avtomaticheskom-prodlenii-podpiski-ByMeVPN-10-25"))
+    kb.row(InlineKeyboardButton(
+        text="Договор публичной оферты",
+        url="https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25",
+        icon_custom_emoji_id=ICON_IDS["legal"],
+    ))
+    kb.row(InlineKeyboardButton(
+        text="Политика конфиденциальности",
+        url="https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25",
+        icon_custom_emoji_id=ICON_IDS["security"],
+    ))
+    kb.row(InlineKeyboardButton(
+        text="Соглашение об автопродлении",
+        url="https://telegra.ph/Soglashenie-ob-avtomaticheskom-prodlenii-podpiski-ByMeVPN-10-25",
+        icon_custom_emoji_id=ICON_IDS["renew"],
+    ))
     kb.row(InlineKeyboardButton(text="← В меню", callback_data="back_to_menu"))
     return kb.as_markup()
