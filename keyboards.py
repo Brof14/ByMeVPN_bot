@@ -32,7 +32,7 @@ def _customer_menu(*, has_subscription: bool, trial_used: bool) -> InlineKeyboar
         kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys", style="primary"))
         kb.row(InlineKeyboardButton(text="Тарифы и цены", callback_data="buy_vpn"))
     elif not trial_used:
-        kb.row(InlineKeyboardButton(text="Попробовать · 7 дней за 10 ₽", callback_data="paid_trial", style="success", icon_custom_emoji_id=ICON_IDS["trial"]))
+        kb.row(InlineKeyboardButton(text="Попробовать · 7 дней за 10 ₽", callback_data="paid_trial", style="primary", icon_custom_emoji_id=ICON_IDS["trial"]))
         kb.row(InlineKeyboardButton(text="Тарифы и цены", callback_data="buy_vpn"))
     else:
         kb.row(InlineKeyboardButton(text="Выбрать подписку", callback_data="buy_vpn", style="primary"))
