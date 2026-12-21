@@ -864,13 +864,29 @@ function renderDevices(){
     if(cancel)cancel.addEventListener("click",()=>{ask.hidden=false;cancel.hidden=true;del.hidden=true});
     if(del)del.addEventListener("click",async()=>{
       if(!d.delete_ticket)return;
+      const deviceId=Number(d.id);
       del.disabled=true;del.textContent="Удаляем…";
+      if(ask)ask.disabled=true;
+      if(cancel)cancel.disabled=true;
       try{
-        const res=await fetch("/connect/device/delete",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({ticket:d.delete_ticket})});
+        const res=await fetch("/connect/device/delete",{
+          method:"POST",credentials:"same-origin",cache:"no-store",
+          headers:{"Accept":"application/json","Content-Type":"application/json"},
+          body:JSON.stringify({ticket:d.delete_ticket})
+        });
         const data=await res.json().catch(()=>({}));
-        if(!res.ok||!data.ok)throw new Error(data.error||"Не удалось удалить устройство");
-        devices.splice(idx,1);renderDevices();toast("Устройство удалено");
-      }catch(err){del.disabled=false;del.textContent="Удалить";toast(err.message||"Не удалось удалить устройство",true)}
+        if(!res.ok||data.ok!==true)throw new Error(data.error||"Не удалось удалить устройство");
+        const currentIndex=devices.findIndex(item=>Number(item.id)===deviceId);
+        if(currentIndex<0)throw new Error("Список устройств уже изменился. Обновите страницу.");
+        devices.splice(currentIndex,1);
+        renderDevices();
+        toast("Устройство удалено");
+      }catch(err){
+        del.disabled=false;del.textContent="Удалить";
+        if(ask)ask.disabled=false;
+        if(cancel)cancel.disabled=false;
+        toast(err.message||"Не удалось удалить устройство",true)
+      }
     });
   });
 }
