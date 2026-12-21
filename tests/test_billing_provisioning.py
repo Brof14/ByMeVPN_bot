@@ -442,18 +442,17 @@ class TestBillingProvisioning(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Happ", page)
 
     # ------------------------------------------------------------------------
-    # Test 11: Legacy photo messages migrate once; later screens edit in place
+    # Legacy photo messages are replaced with animation media
     # ------------------------------------------------------------------------
-    def test_11_legacy_photo_migrates_once_then_text_screens_edit_in_place(self):
+    def test_11_legacy_photo_migrates_to_animation_media(self):
         from utils import send_with_photo
         from unittest.mock import AsyncMock, MagicMock
-        from aiogram.types import CallbackQuery, Message, PhotoSize
+        from aiogram.types import CallbackQuery, Message, PhotoSize, InputMediaAnimation
         from types import SimpleNamespace
         from bot_assets import MENU
 
         async def run_test():
             bot = MagicMock()
-            bot.edit_message_caption = AsyncMock()
             bot.edit_message_media = AsyncMock()
             bot.edit_message_text = AsyncMock()
             bot.delete_message = AsyncMock()
@@ -461,7 +460,7 @@ class TestBillingProvisioning(unittest.IsolatedAsyncioTestCase):
                 chat=SimpleNamespace(id=12345), message_id=1000, photo=[],
             )
             bot.send_message = AsyncMock(return_value=text_message)
-            bot.send_photo = AsyncMock()
+            bot.send_animation = AsyncMock()
             msg = MagicMock(spec=Message)
             msg.chat = MagicMock(id=12345)
             msg.message_id = 999
@@ -469,21 +468,19 @@ class TestBillingProvisioning(unittest.IsolatedAsyncioTestCase):
             callback = MagicMock(spec=CallbackQuery)
             callback.message = msg
 
-            with patch("utils._photo_source", new=AsyncMock(return_value=("cached-photo-id", None))):
+            with patch("utils._animation_source", new=AsyncMock(return_value=("cached-animation-id", None))):
                 await send_with_photo(bot, callback, "Updated screen", photo=MENU)
-            bot.edit_message_caption.assert_awaited_once()
+            bot.edit_message_media.assert_awaited_once()
+            self.assertIsInstance(bot.edit_message_media.await_args.kwargs["media"], InputMediaAnimation)
             bot.send_message.assert_not_awaited()
-            bot.send_photo.assert_not_awaited()
+            bot.send_animation.assert_not_awaited()
             bot.delete_message.assert_not_awaited()
-            bot.edit_message_media.assert_not_awaited()
 
             callback.message = text_message
-            bot.send_message.reset_mock()
-            bot.edit_message_text.reset_mock()
-            bot.send_photo.reset_mock()
+            bot.edit_message_media.reset_mock()
             await send_with_photo(bot, callback, "Next screen", photo="/tmp/not-approved.png")
             bot.edit_message_media.assert_awaited_once()
-            bot.send_photo.assert_not_awaited()
+            bot.send_animation.assert_not_awaited()
             bot.send_message.assert_not_awaited()
             bot.edit_message_text.assert_not_awaited()
             bot.delete_message.assert_not_awaited()
