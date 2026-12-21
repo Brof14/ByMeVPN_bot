@@ -418,6 +418,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("</blockquote>", text)
         self.assertIn("Осталось:", text)
         self.assertIn("до 5 устройств", text)
+        self.assertNotIn("Безлимитный трафик.</blockquote>", text)
         self.assertNotIn("Подключённые устройства", text)
 
     async def test_legacy_photo_callback_migrates_once_to_text(self):

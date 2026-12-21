@@ -325,13 +325,11 @@ async def _send_main_menu(
             "<blockquote>"
             "🔑 Безлимитный трафик.\n"
             "📱 До 2 устройств в одной подписке.\n"
-            "🌐 Белые списки — обход глушилок мобильного интернета для доступа к нужным сервисам."
+            "🌐 Белые списки — обход глушилок мобильного интернета."
             "</blockquote>",
             "",
             "🎁 <b>Пробный доступ — 7 дней за 10 ₽</b>",
             "1 ГБ для белых списков — бесплатно.",
-            "",
-            "💎 В платных тарифах — от 5 до 160 ГБ для белых списков в подарок.",
         ]
         if is_new_referral:
             welcome_lines.insert(2, "Вас пригласил друг.")
@@ -349,7 +347,7 @@ async def _send_main_menu(
         user_keys = await get_user_keys(user_id)
         latest_key = max(user_keys, key=lambda item: int(item.get("expiry") or 0), default={})
         text = (
-            "<b>ByMeVPN</b>\nЗащищённое подключение и доступ к нужным сервисам — на всех устройствах.\n\n"
+            "<b>ByMeVPN</b>\n\n"
             + await _main_menu_account_summary(
                 user_id, user_name, state="expired",
                 expiry=int(latest_key.get("expiry") or 0),
@@ -365,7 +363,7 @@ async def _send_main_menu(
         if active_keys:
             first_key = active_keys[0]
             text = (
-                "<b>ByMeVPN</b>\nЗащищённое подключение и доступ к нужным сервисам — на всех устройствах.\n\n"
+                "<b>ByMeVPN</b>\n\n"
                 + await _main_menu_account_summary(
                     user_id, user_name, state="active",
                     expiry=int(first_key.get("expiry") or 0),
@@ -382,7 +380,7 @@ async def _send_main_menu(
             expiry_ms = int((panel_client or {}).get("expiry_time") or 0)
             expiry_seconds = expiry_ms // 1000 if expiry_ms > 10_000_000_000 else expiry_ms
             text = (
-                "<b>ByMeVPN</b>\nЗащищённое подключение и доступ к нужным сервисам — на всех устройствах.\n\n"
+                "<b>ByMeVPN</b>\n\n"
                 + await _main_menu_account_summary(
                     user_id, user_name, state="active",
                     expiry=expiry_seconds,

@@ -95,9 +95,9 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(any("Белые списки" in button.text for button in buttons(kb)))
         self.assertFalse(any("История оплат" in button.text for button in buttons(kb)))
 
-    def test_free_days_uses_present_icon_instead_of_calendar(self):
+    def test_free_days_uses_present_icon_distinct_from_trial_coupon(self):
         self.assertEqual(ICON_IDS["free"], "6023826881160157558")
-        self.assertNotEqual(ICON_IDS["free"], "6023880246128810031")
+        self.assertNotEqual(ICON_IDS["free"], ICON_IDS["coupon"])
         with patch.dict(os.environ, {"BOT_PREMIUM_BUTTON_ICONS": "1"}):
             button = themed_button(text="Бонусные дни", callback_data="free_vpn")
         self.assertEqual(button.icon_custom_emoji_id, ICON_IDS["free"])

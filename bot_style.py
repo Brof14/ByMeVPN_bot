@@ -62,8 +62,7 @@ ICON_IDS: dict[str, str] = _IconCatalog({
     "card": "5927169041595634481",          # card
     "stars": "5958376256788502078",         # Stars
     "wallet": "5944922791424825958",        # cards in wallet
-    "coupon": "5985433648810171091",        # tag
-    "trial": "6023880246128810031",         # calendar / limited-time trial
+    "coupon": "5985433648810171091",        # tag / promotional trial offer
     "download": "5899757765743615694",      # install/download
     "profile": "5879770735999717115",       # profile
     "search": "5874960879434338403",        # magnifier

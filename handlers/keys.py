@@ -145,10 +145,8 @@ async def cb_my_keys(callback: CallbackQuery, bot: Bot):
                 await send_with_photo(
                     bot, callback,
                     "<b>Подписка активна</b>\n"
-                    "<blockquote>"
-                    f"🔑 Действует до: <b>{fmt_expiry_msk(expires)}</b>\n"
-                    "Данные подписки обновляются. Повторно оплачивать заказ не нужно."
-                    "</blockquote>",
+                    f"<blockquote>🔑 Действует до: <b>{fmt_expiry_msk(expires)}</b></blockquote>\n"
+                    "Данные подписки обновляются. Повторно оплачивать заказ не нужно.",
                     InlineKeyboardMarkup(inline_keyboard=buttons), photo=KEY,
                 )
                 return
@@ -342,9 +340,9 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
             "<blockquote>"
             f"🔑 Действует до: <b>{expiry}</b>\n"
             f"🕒 Осталось: {remaining_days} дн.\n"
-            f"📱 Устройства: {device_label}\n"
+            f"📱 Устройства: {device_label}"
+            "</blockquote>\n"
             "Безлимитный трафик."
-            "</blockquote>"
         )
         if subscription_url:
             text += (

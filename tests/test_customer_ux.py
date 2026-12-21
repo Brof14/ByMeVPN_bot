@@ -135,10 +135,12 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<b>Добро пожаловать в ByMeVPN</b>", welcome)
         self.assertIn("🔑 Безлимитный трафик.", welcome)
         self.assertIn("📱 До 2 устройств в одной подписке.", welcome)
-        self.assertIn("🌐 Белые списки — обход глушилок мобильного интернета", welcome)
+        self.assertIn("🌐 Белые списки — обход глушилок мобильного интернета.", welcome)
+        self.assertNotIn("для доступа к нужным сервисам", welcome)
         self.assertIn("<b>Пробный доступ — 7 дней за 10 ₽</b>", welcome)
         self.assertIn("1 ГБ для белых списков — бесплатно.", welcome)
-        self.assertIn("от 5 до 160 ГБ для белых списков в подарок", welcome)
+        self.assertNotIn("В платных тарифах", welcome)
+        self.assertNotIn("от 5 до 160 ГБ", welcome)
         self.assertIn("<blockquote>", welcome)
         self.assertNotIn("1 ГБ", next(b.text for row in send.await_args.args[3].inline_keyboard for b in row if b.callback_data == "paid_trial"))
         self.assertNotIn("автопродление", welcome.lower())
@@ -146,7 +148,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         trial_button = next(b for row in send.await_args.args[3].inline_keyboard for b in row if b.callback_data == "paid_trial")
         self.assertEqual(trial_button.text, "Попробовать · 7 дней за 10 ₽")
         from bot_style import ICON_IDS
-        self.assertEqual(trial_button.icon_custom_emoji_id, ICON_IDS["trial"])
+        self.assertEqual(trial_button.icon_custom_emoji_id, ICON_IDS["coupon"])
 
     async def test_used_trial_menu_does_not_show_trial_button(self):
         from handlers.start import _send_main_menu
