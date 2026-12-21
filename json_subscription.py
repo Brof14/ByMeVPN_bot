@@ -890,6 +890,38 @@ def _hwid_rejection_headers(response: httpx.Response) -> Dict[str, str]:
     }
 
 
+def _device_limit_placeholder_profile() -> Dict[str, Any]:
+    """A deliberately non-working Xray profile shown only to an over-limit device."""
+    config = _base_config("⚠️ Лимит устройств исчерпан")
+    config["outbounds"] = [{
+        "tag": "device-limit-reached",
+        "protocol": "blackhole",
+        "settings": {},
+    }]
+    config["routing"] = {
+        "domainStrategy": "AsIs",
+        "rules": [{
+            "type": "field",
+            "network": "tcp,udp",
+            "outboundTag": "device-limit-reached",
+        }],
+    }
+    return config
+
+
+def _device_limit_announce_header() -> str:
+    """Encode the device-limit instructions for clients supporting Announce."""
+    message = (
+        "Превышен лимит устройств. Увеличить лимит или удалить устройство "
+        "можно в боте @ByMeVPNbot: https://t.me/ByMeVPNbot"
+    )
+    return "base64:" + base64.b64encode(message.encode("utf-8")).decode("ascii")
+
+
+def _max_hwid_limit_reached(response: httpx.Response) -> bool:
+    return response.headers.get("X-Hwid-Max-Devices-Reached", "").lower() == "true"
+
+
 def _missing_hwid_rejection(response: httpx.Response) -> bool:
     """True when 3x-ui refused only because the client sent no usable HWID.
 
@@ -954,6 +986,24 @@ async def json_subscription(sub_id: str, request: Request):
         response = await fetch_panel_feed(sub_id, request)
     except httpx.HTTPError:
         return JSONResponse({"error": "panel_unavailable"}, status_code=502)
+
+    # A rejected device gets one valid, deliberately non-working profile.
+    # This makes the reason visible in clients that display profile remarks;
+    # Announce is also understood by clients that support subscription notices.
+    # No real inbound/server configuration is ever returned to an over-limit HWID.
+    if _max_hwid_limit_reached(response):
+        headers = {
+            name: response.headers[name]
+            for name in _PASSTHROUGH_HEADERS
+            if name in response.headers
+        }
+        headers.update(_hwid_rejection_headers(response))
+        headers["Announce"] = _device_limit_announce_header()
+        headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        return JSONResponse(
+            content=[_device_limit_placeholder_profile()],
+            headers=headers,
+        )
 
     # HWID-gated feeds return 404 without a registered device. Clients that
     # leave HWID sending off (INCY defaults to opt-in) treat any 404 as
