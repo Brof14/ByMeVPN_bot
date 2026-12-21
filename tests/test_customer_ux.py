@@ -132,16 +132,21 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             await _send_main_menu(object(), SimpleNamespace(), 123, "User")
         self.assertIn("paid_trial", callbacks(send.await_args.args[3]))
         welcome = send.await_args.args[2]
-        self.assertIn("Безлимитный трафик · до 2 устройств", welcome)
-        self.assertIn("Пробник: 7 дней за 10 ₽ + 1 ГБ белых списков бесплатно.", welcome)
-        self.assertIn("В платных тарифах — от 5 до 160 ГБ белых списков в подарок.", welcome)
-        self.assertIn("<blockquote>Попробуйте 7 дней за 10 ₽ · для новых пользователей</blockquote>", welcome)
+        self.assertIn("<b>Добро пожаловать в ByMeVPN</b>", welcome)
+        self.assertIn("🔑 Безлимитный трафик.", welcome)
+        self.assertIn("📱 До 2 устройств в одной подписке.", welcome)
+        self.assertIn("🌐 Белые списки — обход глушилок мобильного интернета", welcome)
+        self.assertIn("<b>Пробный доступ — 7 дней за 10 ₽</b>", welcome)
+        self.assertIn("1 ГБ для белых списков — бесплатно.", welcome)
+        self.assertIn("от 5 до 160 ГБ для белых списков в подарок", welcome)
+        self.assertIn("<blockquote>", welcome)
+        self.assertNotIn("1 ГБ", next(b.text for row in send.await_args.args[3].inline_keyboard for b in row if b.callback_data == "paid_trial"))
         self.assertNotIn("автопродление", welcome.lower())
         self.assertNotIn("бот пришлёт ссылку", welcome.lower())
         trial_button = next(b for row in send.await_args.args[3].inline_keyboard for b in row if b.callback_data == "paid_trial")
-        self.assertEqual(trial_button.text, "7 дней + 1 ГБ белых списков · 10 ₽")
+        self.assertEqual(trial_button.text, "Попробовать · 7 дней за 10 ₽")
         from bot_style import ICON_IDS
-        self.assertEqual(trial_button.icon_custom_emoji_id, ICON_IDS["coupon"])
+        self.assertEqual(trial_button.icon_custom_emoji_id, ICON_IDS["trial"])
 
     async def test_used_trial_menu_does_not_show_trial_button(self):
         from handlers.start import _send_main_menu
@@ -345,6 +350,25 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(callbacks(markup), ["partner", "ad_program", "back_to_menu"])
         self.assertFalse(any("giveaway" in (button.callback_data or "") for button in buttons))
         self.assertNotIn("channel_bonus_check", callbacks(markup))
+
+    async def test_free_days_hub_exposes_the_active_monthly_contest(self):
+        from types import SimpleNamespace
+        from handlers.start import _render_free_vpn
+        callback = SimpleNamespace(from_user=SimpleNamespace(id=124))
+        contest = {"id": 77, "title": "Конкурс приглашений"}
+        with (
+            patch("database.log_analytics_event", new=AsyncMock()),
+            patch("database.get_channel_subscription_bonus_status", new=AsyncMock(return_value="awarded")),
+            patch("database.get_active_automated_giveaway", new=AsyncMock(return_value=contest)),
+            patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
+        ):
+            await _render_free_vpn(callback, None)
+        markup = send.await_args.args[3]
+        buttons = [button for row in markup.inline_keyboard for button in row]
+        contest_button = next(button for button in buttons if button.callback_data == "giveaway_info:77")
+        self.assertEqual(contest_button.text, "Конкурс приглашений")
+        self.assertIn("referrals", str(contest_button.icon_custom_emoji_id))
+        self.assertEqual(buttons[-1].callback_data, "back_to_menu")
 
     async def test_opening_free_days_checks_membership_without_a_check_button(self):
         from types import SimpleNamespace
