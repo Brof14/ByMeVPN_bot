@@ -232,13 +232,13 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         edited = SimpleNamespace(message_id=34, photo=[SimpleNamespace(file_id="approved-artwork-id")])
         bot = SimpleNamespace(
             edit_message_media=AsyncMock(return_value=edited),
-            edit_message_text=AsyncMock(), send_photo=AsyncMock(), delete_message=AsyncMock(),
+            edit_message_text=AsyncMock(), send_animation=AsyncMock(), delete_message=AsyncMock(),
         )
-        with patch("utils._photo_source", new=AsyncMock(return_value=("cached-photo-id", None))):
+        with patch("utils._animation_source", new=AsyncMock(return_value=("cached-photo-id", None))):
             result = await send_or_edit(bot, callback, "Условия <a href='https://telegra.ph/test'>оферты</a>")
         self.assertIs(result, edited)
         bot.edit_message_media.assert_awaited_once()
-        bot.send_photo.assert_not_awaited()
+        bot.send_animation.assert_not_awaited()
         bot.delete_message.assert_not_awaited()
 
     async def test_legacy_artwork_argument_uses_the_approved_artwork(self):
@@ -250,14 +250,14 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         sent = SimpleNamespace(message_id=35, photo=[object()])
         bot = SimpleNamespace(
             edit_message_media=AsyncMock(return_value=sent),
-            edit_message_text=AsyncMock(), send_photo=AsyncMock(), delete_message=AsyncMock(),
+            edit_message_text=AsyncMock(), send_animation=AsyncMock(), delete_message=AsyncMock(),
         )
-        with patch("utils._photo_source", new=AsyncMock(return_value=("cached-photo", None))):
+        with patch("utils._animation_source", new=AsyncMock(return_value=("cached-photo", None))):
             result = await send_or_edit(bot, message, "New screen", tariff_selection_kb(2), photo=PAYMENT)
         self.assertIs(result, sent)
         bot.edit_message_media.assert_awaited_once()
         bot.edit_message_text.assert_not_awaited()
-        bot.send_photo.assert_not_awaited()
+        bot.send_animation.assert_not_awaited()
         bot.delete_message.assert_not_awaited()
 
     async def test_rich_message_transition_uses_the_approved_artwork(self):
@@ -267,31 +267,30 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         sent = SimpleNamespace(message_id=34, photo=[object()])
         bot = SimpleNamespace(
             edit_message_caption=AsyncMock(), edit_message_media=AsyncMock(return_value=sent),
-            edit_message_text=AsyncMock(), send_message=AsyncMock(), send_photo=AsyncMock(),
+            edit_message_text=AsyncMock(), send_message=AsyncMock(), send_animation=AsyncMock(),
             delete_message=AsyncMock(),
         )
-        with patch("utils._photo_source", new=AsyncMock(return_value=("cached-photo", None))):
+        with patch("utils._animation_source", new=AsyncMock(return_value=("cached-photo", None))):
             result = await send_or_edit(bot, message, "Updated screen", tariff_selection_kb(2), photo=PAYMENT)
         self.assertIs(result, sent)
         bot.edit_message_caption.assert_not_awaited()
         bot.edit_message_media.assert_awaited_once()
         bot.send_message.assert_not_awaited()
-        bot.send_photo.assert_not_awaited()
+        bot.send_animation.assert_not_awaited()
         bot.delete_message.assert_not_awaited()
 
-    async def test_payment_checkout_remains_a_rich_message_when_edited(self):
-        from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+    async def test_payment_checkout_uses_animation_media_when_edited(self):
+        from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, InputMediaAnimation
         callback = SimpleNamespace(chat=SimpleNamespace(id=12), message_id=34, photo=None)
         markup = InlineKeyboardMarkup(inline_keyboard=[[
             InlineKeyboardButton(text="ЮKassa", callback_data="pay_yookassa"),
         ]])
-        edited = SimpleNamespace(message_id=34, rich_message=object())
+        edited = SimpleNamespace(message_id=34, animation=object())
         bot = SimpleNamespace(
-            edit_message_text=AsyncMock(return_value=edited),
-            edit_message_caption=AsyncMock(), edit_message_media=AsyncMock(),
-            send_photo=AsyncMock(), delete_message=AsyncMock(),
+            edit_message_media=AsyncMock(return_value=edited),
+            send_animation=AsyncMock(), delete_message=AsyncMock(),
         )
-        with patch("utils._photo_source", new=AsyncMock(return_value=("cached-photo", None))):
+        with patch("utils._animation_source", new=AsyncMock(return_value=("cached-animation", None))):
             result = await send_or_edit(
                 bot, callback,
                 "<b>Подписка на 3 месяца</b>\\n<blockquote>Срок: 90 дней</blockquote>\\n"
@@ -299,35 +298,32 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 markup,
             )
         self.assertIs(result, edited)
-        bot.edit_message_text.assert_awaited_once()
-        self.assertIsNotNone(bot.edit_message_text.await_args.kwargs["rich_message"])
-        bot.edit_message_caption.assert_not_awaited()
-        bot.edit_message_media.assert_not_awaited()
+        bot.edit_message_media.assert_awaited_once()
+        self.assertIsInstance(bot.edit_message_media.await_args.kwargs["media"], InputMediaAnimation)
+        bot.send_animation.assert_not_awaited()
         bot.delete_message.assert_not_awaited()
 
-    async def test_payment_from_photo_edits_the_same_message(self):
-        from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+    async def test_payment_from_legacy_photo_edits_to_animation(self):
+        from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, InputMediaAnimation
         callback = SimpleNamespace(chat=SimpleNamespace(id=12), message_id=35, photo=[object()])
         markup = InlineKeyboardMarkup(inline_keyboard=[[
             InlineKeyboardButton(text="ЮKassa", callback_data="pay_yookassa"),
         ]])
-        edited = SimpleNamespace(message_id=35, photo=[object()])
+        edited = SimpleNamespace(message_id=35, animation=object())
         bot = SimpleNamespace(
-            edit_message_caption=AsyncMock(return_value=edited),
-            edit_message_reply_markup=AsyncMock(), edit_message_text=AsyncMock(),
-            send_photo=AsyncMock(), delete_message=AsyncMock(),
+            edit_message_media=AsyncMock(return_value=edited),
+            send_animation=AsyncMock(), delete_message=AsyncMock(),
         )
-        with patch("utils.send_photo_message", new=AsyncMock()) as send:
+        with patch("utils._animation_source", new=AsyncMock(return_value=("cached-animation", None))):
             result = await send_or_edit(
                 bot, callback,
                 "<b>Подписка на 3 месяца</b>\\n<blockquote>Срок: 90 дней</blockquote>\\n"
                 "<b>К оплате: 417 ₽</b>", markup,
             )
         self.assertIs(result, edited)
-        send.assert_not_awaited()
-        bot.edit_message_caption.assert_awaited_once()
-        bot.edit_message_reply_markup.assert_not_awaited()
-        bot.send_photo.assert_not_awaited()
+        bot.edit_message_media.assert_awaited_once()
+        self.assertIsInstance(bot.edit_message_media.await_args.kwargs["media"], InputMediaAnimation)
+        bot.send_animation.assert_not_awaited()
         bot.delete_message.assert_not_awaited()
 
     async def test_faq_is_not_exposed_and_legacy_entry_redirects_to_support(self):
@@ -421,7 +417,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("Безлимитный трафик.</blockquote>", text)
         self.assertNotIn("Подключённые устройства", text)
 
-    async def test_legacy_photo_callback_migrates_once_to_text(self):
+    async def test_legacy_photo_callback_migrates_to_animation(self):
         from bot_assets import PAYMENT
 
         message = SimpleNamespace(
@@ -429,32 +425,32 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         )
         edited = SimpleNamespace(message_id=34, photo=[object()])
         bot = SimpleNamespace(
-            edit_message_caption=AsyncMock(return_value=edited),
+            edit_message_media=AsyncMock(return_value=edited),
             send_message=AsyncMock(),
-            send_photo=AsyncMock(),
+            send_animation=AsyncMock(),
             delete_message=AsyncMock(),
         )
-        with patch("utils._photo_source", new=AsyncMock(return_value=("cached-photo", "cache-key"))), \
-             patch("utils._remember_photo_file_id", new=AsyncMock()):
+        with patch("utils._animation_source", new=AsyncMock(return_value=("cached-photo", "cache-key"))), \
+             patch("utils._remember_animation_file_id", new=AsyncMock()):
             result = await send_or_edit(bot, message, "Подтверждение", photo=PAYMENT)
         self.assertIs(result, edited)
-        bot.edit_message_caption.assert_awaited_once()
+        bot.edit_message_media.assert_awaited_once()
         bot.send_message.assert_not_awaited()
-        bot.send_photo.assert_not_awaited()
+        bot.send_animation.assert_not_awaited()
         bot.delete_message.assert_not_awaited()
 
-    async def test_photo_screen_keeps_the_approved_artwork(self):
+    async def test_default_screen_uses_universal_animation(self):
         callback = MagicMock(spec=CallbackQuery)
         callback.message = SimpleNamespace(
             chat=SimpleNamespace(id=12), message_id=34, photo=[object()],
         )
         bot = SimpleNamespace(
-            edit_message_caption=AsyncMock(return_value="edited"),
-            send_photo=AsyncMock(),
+            edit_message_media=AsyncMock(return_value="edited"),
+            send_animation=AsyncMock(),
             delete_message=AsyncMock(),
         )
         result = await send_text_screen(bot, callback, "<b>Тарифы</b>")
         self.assertEqual(result, "edited")
         bot.edit_message_caption.assert_awaited_once()
-        bot.send_photo.assert_not_awaited()
+        bot.send_animation.assert_not_awaited()
         bot.delete_message.assert_not_awaited()
