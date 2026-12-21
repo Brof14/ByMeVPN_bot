@@ -5,6 +5,7 @@ import sys
 import time
 import unittest
 from unittest.mock import ANY, AsyncMock, MagicMock, patch
+from types import SimpleNamespace
 
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
