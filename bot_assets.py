@@ -1,36 +1,32 @@
-"""Curated ByMeVPN banners for top-level customer sections.
-
-Related operational subflows reuse their parent section's thematic banner.
-Do not add another image solely to give every intermediate screen a unique file.
-"""
+"""Curated silent MP4 animations for customer-facing ByMeVPN sections."""
 from pathlib import Path
 
-_ASSETS = Path(__file__).resolve().parent / "assets" / "sections"
+_ASSETS = Path(__file__).resolve().parent / "assets" / "animations"
 
 
 def _asset(name: str) -> str:
-    return str(_ASSETS / f"{name}.webp")
+    return str(_ASSETS / f"{name}.mp4")
 
 
-MENU = _asset("menu")
-# One consistent image across the bot. MENU is the original main-screen artwork.
-SUPPORT = ABOUT = FREE_VPN = REFERRALS = AD_PROGRAM = MENU
-PLANS = KEY = DEVICES = CONNECTION = RENEWAL = PAYMENT = MENU
+# Universal fallback: every customer screen without a dedicated clip.
+MENU = _asset("default")
 
-# Related screens reuse the closest parent section instead of duplicating
-# the same banner with only a different baked-in heading.
-MY_INVITATIONS = REFERRALS
-ANDROID = CONNECTION
-IPHONE = CONNECTION
-WINDOWS = CONNECTION
-LINUX = CONNECTION
-PROMO_CODE = PLANS
-LEGAL = ABOUT
-AUTO_RENEWAL = PAYMENT
+# Dedicated section animations supplied for these areas.
+ABOUT = LEGAL = _asset("about")
+REFERRALS = AD_PROGRAM = MY_INVITATIONS = _asset("partner")
+PLANS = RENEWAL = PAYMENT = PROMO_CODE = AUTO_RENEWAL = _asset("subscription")
 
-_SECTION_ARTWORK = frozenset({MENU})
+# All other screens intentionally use the first, universal animation.
+SUPPORT = FREE_VPN = KEY = DEVICES = CONNECTION = MENU
+ANDROID = IPHONE = WINDOWS = LINUX = MENU
+
+_SECTION_ANIMATIONS = frozenset({MENU, ABOUT, REFERRALS, PLANS})
 
 
-def display_artwork(photo: str | None) -> str | None:
-    """Use the single approved ByMeVPN artwork on every customer screen."""
-    return MENU
+def display_animation(animation: str | None) -> str:
+    """Return a dedicated bundled animation or the universal fallback."""
+    return animation if animation in _SECTION_ANIMATIONS else MENU
+
+
+# Backward-compatible name used by handlers that still pass photo=.
+display_artwork = display_animation
