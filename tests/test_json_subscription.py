@@ -686,10 +686,40 @@ class JsonSubscriptionEndpointTests(unittest.IsolatedAsyncioTestCase):
                           return_value=FakeClient(response, calls)):
             result = await json_subscription.json_subscription(SUB_ID, request)
 
-        self.assertEqual(result.status_code, 404)
+        self.assertEqual(result.status_code, 200)
         self.assertEqual(result.headers["x-hwid-limit"], "true")
         self.assertEqual(result.headers["x-hwid-max-devices-reached"], "true")
-        self.assertEqual(result.body, b"")
+        self.assertIn("base64:", result.headers["announce"])
+        self.assertIn("no-store", result.headers["cache-control"])
+        profile = json.loads(result.body)[0]
+        self.assertEqual(profile["remarks"], "⚠️ Лимит устройств исчерпан")
+        self.assertEqual(profile["outbounds"][0]["protocol"], "blackhole")
+        message = base64.b64decode(
+            result.headers["announce"].removeprefix("base64:")
+        ).decode("utf-8")
+        self.assertIn("Превышен лимит устройств", message)
+        self.assertIn("@ByMeVPNbot", message)
+
+    async def test_over_limit_hwid_with_panel_http_200_still_gets_warning_profile(self):
+        calls = []
+        response = FakeResponse(
+            status_code=200,
+            text="panel placeholder content",
+            headers={"X-Hwid-Limit": "true", "X-Hwid-Max-Devices-Reached": "true"},
+        )
+        request = _request({"X-HWID": "third-device"})
+
+        with patch.object(json_subscription.httpx, "AsyncClient",
+                          return_value=FakeClient(response, calls)):
+            result = await json_subscription.json_subscription(SUB_ID, request)
+
+        self.assertEqual(result.status_code, 200)
+        profile = json.loads(result.body)[0]
+        self.assertEqual(profile["remarks"], "⚠️ Лимит устройств исчерпан")
+        self.assertEqual(profile["outbounds"][0]["protocol"], "blackhole")
+        self.assertIn("@ByMeVPNbot", base64.b64decode(
+            result.headers["announce"].removeprefix("base64:")
+        ).decode("utf-8"))
 
     async def test_missing_hwid_falls_back_to_authenticated_links(self):
         calls = []
