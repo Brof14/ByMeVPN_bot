@@ -7940,13 +7940,13 @@ async def claim_giveaway_notification(giveaway_id: int, user_id: int) -> bool:
 
 
 async def set_giveaway_notification_status(giveaway_id: int, user_id: int, status: str) -> bool:
-    if status not in {"sent", "blocked", "opted_out", "uncertain"}:
+    if status not in {"pending", "sent", "blocked", "opted_out", "uncertain"}:
         raise ValueError("Unsupported giveaway notification status")
     db = await get_db()
     async with _db_semaphore:
         cur = await db.execute(
             """UPDATE giveaway_notifications SET status=?,
-            sent_at=CASE WHEN ?='opted_out' THEN NULL ELSE COALESCE(sent_at, ?) END
+            sent_at=CASE WHEN ? IN ('pending','opted_out') THEN NULL ELSE COALESCE(sent_at, ?) END
             WHERE giveaway_id=? AND user_id=? AND status IN ('sending','pending')""",
             (status, status, int(time.time()), giveaway_id, user_id),
         )
