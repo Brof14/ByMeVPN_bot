@@ -70,7 +70,7 @@ class WhiteListCopyTests(unittest.IsolatedAsyncioTestCase):
 
         text = send.await_args.args[2]
         self.assertIn("<b>Белые списки</b>", text)
-        self.assertIn("Доступ к выбранным сервисам при глушении мобильного интернета — через отдельный пакет трафика.", text)
+        self.assertIn("Белые списки — доступ к выбранным сервисам при глушении мобильного интернета.", text)
         self.assertIn("Основной VPN остаётся безлимитным.", text)
         self.assertIn("Выберите объём пакета. Нужна активная подписка.", text)
         self.assertEqual(text.count("<blockquote>"), 1)
@@ -90,10 +90,10 @@ class WhiteListCopyTests(unittest.IsolatedAsyncioTestCase):
 
         text = send.await_args.args[2]
         self.assertIn("🌐 <b>Белые списки · 10 ГБ</b>", text)
-        self.assertIn("Дополнительный трафик для выбранных сервисов.", text)
+        self.assertIn("Пакет «Белые списки» для доступа к выбранным сервисам.", text)
         self.assertIn("<b>К оплате: 39 ₽</b>", text)
         self.assertIn("💳 Выберите способ оплаты.", text)
-        self.assertNotIn("<blockquote>", text)
+        self.assertIn("<blockquote>", text)
 
         provider_buttons = buttons(send.await_args.args[3])
         self.assertEqual(len([b for b in provider_buttons if b.url]), 3)
