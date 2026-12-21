@@ -737,8 +737,8 @@ async def cmd_start(
                 from giveaway_automation import format_giveaway_terms
                 terms = format_giveaway_terms(contest)
                 text = (
-                    f"<b>{escape(str(contest.get('title') or 'Розыгрыш ByMeVPN'))}</b>\n\n"
-                    f"<blockquote>Друзей с подпиской: <b>{referral_count}</b></blockquote>\n\n"
+                    f"<b>{escape(str(contest.get('title') or 'Конкурс ByMeVPN'))}</b>\n\n"
+                    f"<blockquote>Друзей, оплативших подписку: <b>{referral_count}</b></blockquote>\n\n"
                     f"{terms}"
                 )
                 await message.answer(text, parse_mode="HTML", reply_markup=invite_kb)
