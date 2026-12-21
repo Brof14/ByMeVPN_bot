@@ -329,7 +329,7 @@ async def _send_main_menu(
             "</blockquote>",
             "",
             "🎁 <b>Пробный доступ — 7 дней за 10 ₽</b>",
-            "1 ГБ для белых списков — бесплатно.",
+            "<blockquote>1 ГБ для белых списков — бесплатно.</blockquote>",
         ]
         if is_new_referral:
             welcome_lines.insert(2, "Вас пригласил друг.")
@@ -338,7 +338,7 @@ async def _send_main_menu(
     elif state == "existing":
         text = (
             "<b>С возвращением в ByMeVPN</b>\n\n"
-            "Для аккаунта уже создан доступ. Выберите подходящий тариф, чтобы продолжить."
+            "<blockquote>Доступ для этого аккаунта уже создан. Выберите тариф, чтобы продолжить.</blockquote>"
         )
         kb = main_menu_existing(trial_used=True)
     elif state == "expired":
@@ -860,9 +860,11 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
         "📱 До 10 устройств в одной подписке.\n"
         "🌐 Белые списки — обход глушилок мобильного интернета для доступа к нужным сервисам."
         "</blockquote>\n\n"
-        "Историю посещений не сохраняем.\n\n"
+        "<blockquote>"
+        "Историю посещений не сохраняем.\n"
         "🎁 Бесплатный трафик для белых списков включён в каждый тариф.\n"
         "🎫 Пробный доступ — 7 дней за 10 ₽."
+        "</blockquote>"
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -889,9 +891,9 @@ async def cb_support(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     await send_with_photo(
         bot, callback,
-        "<b>Поддержка ByMeVPN</b>\n"
-        "Опишите проблему и при необходимости приложите скриншот.\n\n"
-        "<blockquote>Если VPN не подключается, укажите устройство и приложение, которым пользуетесь.</blockquote>",
+        "<b>Поддержка ByMeVPN</b>\n\n"
+        "<blockquote>Опишите проблему и укажите устройство и приложение.</blockquote>\n"
+        "Скриншот или текст ошибки помогут быстрее разобраться.",
         _support_center_keyboard(), photo=SUPPORT,
     )
 
