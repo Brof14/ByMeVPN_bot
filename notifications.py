@@ -78,12 +78,15 @@ async def _send_autorenew_upcoming(bot: Bot, item: dict, sub: dict) -> None:
     }.get((sub.get("payment_method_type") or "").lower(), "сохранённый способ оплаты")
 
     text = (
-        "<b>Подписка продлится автоматически</b>\n\n"
-        f"Дата: <b>{date_str}</b>\n"
-        f"Сумма: <b>{charge_label}</b> за {sub.get('days') or 30} дней · до {devices} устройств\n"
-        f"Способ оплаты: {pm_title}\n\n"
-        "Отключить автопродление можно в любой момент в разделе «Подписка». "
-        "Оплаченный доступ сохранится до конца периода."
+        "🔄 <b>Автопродление подписки</b>\n\n"
+        "<blockquote>"
+        f"Дата списания: <b>{date_str}</b>\n"
+        f"Сумма: <b>{charge_label}</b>\n"
+        f"Период: {sub.get('days') or 30} дней · до {devices} устройств\n"
+        f"Способ оплаты: {pm_title}"
+        "</blockquote>\n\n"
+        "Списание произойдёт автоматически. Отключить автопродление можно в любой момент "
+        "в разделе «Подписка». Оплаченный доступ сохранится до конца периода."
     )
     key_id = int(sub.get("key_id") or item.get("key_id") or 0)
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -120,17 +123,17 @@ async def _send_urgent_notification(bot: Bot, item: dict) -> bool:
     date_str = datetime.fromtimestamp(item["expiry"], timezone(timedelta(hours=3))).strftime("%d.%m.%Y в %H:%M МСК")
     if item.get("is_trial"):
         text = (
-            "<b>Пробный доступ заканчивается</b>\n\n"
-            f"VPN будет работать до <b>{date_str}</b>. "
-            "Выберите подписку, чтобы продолжить пользоваться сервисом. Настройки и устройства сохранятся.\n\n"
+            "⏳ <b>Пробный доступ заканчивается</b>\n\n"
+            f"<blockquote>VPN будет работать до <b>{date_str}</b>.</blockquote>\n"
+            "Выберите подписку, чтобы сохранить доступ. Настройки и устройства останутся прежними.\n\n"
             "Подписка — от 119 ₽ за 30 дней. Автопродление можно отключить в любой момент в разделе «Подписка»."
         )
         action = "Выбрать подписку"
     else:
         text = (
-            f"<b>Подписка закончится через {days_left} {get_day_word(days_left)}</b>\n\n"
-            f"Доступ действует до <b>{date_str}</b>. Продлите заранее — новый срок добавится к текущему, "
-            "а настройки сохранятся."
+            f"⏳ <b>Подписка закончится через {days_left} {get_day_word(days_left)}</b>\n\n"
+            f"<blockquote>Доступ действует до <b>{date_str}</b>.</blockquote>\n"
+            "Продлите заранее — новый срок добавится к текущему, а настройки подключения сохранятся."
         )
         action = "Продлить подписку"
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -151,9 +154,9 @@ async def _send_warning_notification(bot: Bot, item: dict) -> bool:
     date_str = datetime.fromtimestamp(item["expiry"], timezone(timedelta(hours=3))).strftime("%d.%m.%Y в %H:%M МСК")
     days_left = max(1, (int(item["expiry"]) - int(time.time()) + 86399) // 86400)
     text = (
-        f"<b>Подписка действует до {date_str}</b>\n\n"
-        f"Осталось {days_left} {get_day_word(days_left)}. "
-        "Продлите сейчас — новый срок добавится к текущему, а настройки останутся прежними."
+        f"⏳ <b>Подписка действует до {date_str}</b>\n\n"
+        f"<blockquote>Осталось {days_left} {get_day_word(days_left)}.</blockquote>\n"
+        "Продлите заранее — новый срок добавится к текущему, а настройки устройств сохранятся."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Продлить подписку", callback_data=_renewal_callback(item), style="primary")],
@@ -191,10 +194,9 @@ async def _send_winback_notification(bot: Bot, item: dict) -> bool:
     if sub:
         return False
     text = (
-        "<b>Вернуться к ByMeVPN?</b>\n\n"
-        "Срок подписки закончился. Продлите её — ключ и настройки устройств сохранятся, "
-        "заново подключаться не придётся.\n\n"
-        "От предложений можно отказаться кнопкой ниже."
+        "🔄 <b>Срок подписки закончился</b>\n\n"
+        "Продлите подписку — ваш ключ и настройки устройств сохранятся, повторно подключать их не придётся.\n\n"
+        "От промоуведомлений можно отказаться кнопкой ниже."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Продлить подписку", callback_data=_renewal_callback(item), style="primary")],
@@ -472,10 +474,10 @@ async def _checkout_recovery_pass(bot: Bot) -> int:
         try:
             await bot.send_message(
                 user_id,
-                "<b>Ваш заказ сохранён</b>\n\n"
-                f"<blockquote>{period} · {devices} устр.{price_line}\nОплата ещё не завершена.</blockquote>\n"
-                "Тариф уже выбран — можно продолжить оформление с этого шага.\n"
-                "Если вы уже оплатили заказ, ничего делать не нужно — доступ появится после подтверждения платежа.",
+                "🛒 <b>Ваш заказ сохранён</b>\n\n"
+                f"<blockquote>{period} · {devices} устройств{price_line}\nОплата ещё не завершена.</blockquote>\n"
+                "Продолжите оформление с того же шага.\n"
+                "Если вы уже оплатили заказ, ничего делать не нужно — дождитесь подтверждения платежа.",
                 parse_mode="HTML",
                 reply_markup=keyboard,
             )
@@ -528,10 +530,10 @@ async def _connection_reminder_pass(bot: Bot) -> None:
         try:
             await bot.send_message(
                 item["user_id"],
-                "<b>Продолжить подключение VPN?</b>\n\n"
-                "VPN ещё не подключён: мы не видим входа с устройства.\n"
-                "Откройте инструкцию, чтобы добавить подписку в приложение. "
-                "Если не получается — напишите в поддержку: @ByMeVPNSupportBot.",
+                "🔌 <b>Завершите подключение VPN</b>\n\n"
+                "Подписка активирована, но подключение с устройства пока не обнаружено.\n"
+                "Откройте инструкцию и добавьте подписку в приложение. "
+                "Если возникнут трудности, напишите в поддержку: @ByMeVPNSupportBot.",
                 parse_mode="HTML",
                 reply_markup=InlineKeyboardMarkup(inline_keyboard=[
                     [InlineKeyboardButton(text="Подключить VPN", callback_data=f"key_instructions:{key_id}")],
