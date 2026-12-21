@@ -8,7 +8,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramForbiddenError
+from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
 from aiogram.types import (
     InlineKeyboardMarkup,
 )
@@ -41,7 +41,7 @@ logger = logging.getLogger(__name__)
 MONTHLY_PRIZES = (90, 60, 45, 30, 15)
 MONTHLY_WINNERS = len(MONTHLY_PRIZES)
 MONTHLY_PRIZE_DAYS = max(MONTHLY_PRIZES)
-MONTHLY_ANNOUNCEMENT_VERSION = 3
+MONTHLY_ANNOUNCEMENT_VERSION = 4
 ANNOUNCEMENT_BATCH = 50
 REWARD_RETRY_SECONDS = 15 * 60
 
@@ -96,17 +96,30 @@ def _moscow_date(timestamp: int) -> str:
 
 
 def format_giveaway_terms(giveaway: dict) -> str:
-    """One concise, shared set of rules for announcement and participant status."""
+    """Show explicit, truthful rules for both referral contests and random giveaways."""
     end_date = int(giveaway["end_date"])
     cutoff = _moscow_date(end_date - 1)
     results = _moscow_date(end_date)
+    is_monthly_contest = str(giveaway.get("automation_key") or "").startswith("auto-monthly-")
+    if is_monthly_contest:
+        participation = (
+            "<b>Как попасть в рейтинг</b>\n"
+            "Приглашайте новых друзей по личной ссылке. Участие бесплатное.\n"
+            "В зачёт идёт друг, который впервые запустил бота по вашей ссылке и оплатил первую подписку. "
+            "Пробный доступ не учитывается.\n"
+            "Побеждают участники с наибольшим числом таких приглашений."
+        )
+    else:
+        participation = (
+            "<b>Как участвовать</b>\n"
+            "Приглашайте друзей по своей ссылке. Участие бесплатное.\n"
+            "Условия участия и количество призов указаны ниже."
+        )
     return (
-        "<b>Как участвовать</b>\n"
-        "Приглашайте друзей по своей ссылке. Участие бесплатное.\n"
-        "Учитываются приглашённые, которые впервые запустили бота по вашей ссылке и затем оформили подписку.\n\n"
+        f"{participation}\n\n"
         f"<b>Призы</b>\n<blockquote>{_prize_lines(giveaway)}</blockquote>\n\n"
         f"Приглашения учитываются до <b>{cutoff}</b>. Итоги — <b>{results}</b>.\n"
-        "Победителям дни начислит бот автоматически. При равном результате победителя определит жребий."
+        "При равном результате победителя определит жребий. Призы начисляются автоматически."
     )
 
 
@@ -125,7 +138,7 @@ async def ensure_monthly_giveaway(bot: Bot) -> dict:
     existing = await get_giveaway_by_automation_key(key)
     if existing:
         changed = await update_automated_monthly_giveaway(
-            existing["id"], f"Розыгрыш ByMeVPN · {month_label}", period_end,
+            existing["id"], f"Конкурс приглашений ByMeVPN · {month_label}", period_end,
             period_start, winners_count=MONTHLY_WINNERS, prize_days=MONTHLY_PRIZE_DAYS,
             announcement_version=MONTHLY_ANNOUNCEMENT_VERSION,
         )
@@ -142,7 +155,7 @@ async def ensure_monthly_giveaway(bot: Bot) -> dict:
         return active
     giveaway_id = await create_giveaway(
         title=f"Розыгрыш ByMeVPN · {month_label}",
-        description="Ежемесячный розыгрыш за приглашённых друзей",
+        description="Ежемесячный конкурс по числу приглашённых друзей с первой оплаченной подпиской",
         prize_days=MONTHLY_PRIZE_DAYS,
         winners_count=MONTHLY_WINNERS,
         end_date=period_end,
@@ -158,7 +171,7 @@ async def ensure_monthly_giveaway(bot: Bot) -> dict:
     queued = await create_giveaway_notification_snapshot(giveaway_id)
     await _notify_admins(
         bot,
-        f"🎁 Создан ежемесячный розыгрыш <b>#{giveaway_id}</b>.\n"
+        f"🎁 Создан ежемесячный конкурс приглашений <b>#{giveaway_id}</b>.\n"
         f"Призовых мест: {MONTHLY_WINNERS} · награды: {', '.join(str(day) for day in MONTHLY_PRIZES)} дней\n"
         f"Период: {_moscow_date(period_start)} — {_moscow_date(period_end - 1)}\n"
         f"Уведомлений в очереди: {queued}.",
@@ -174,18 +187,25 @@ async def _send_campaign_announcements(bot: Bot, giveaway: dict) -> None:
     info = await get_cached_bot_info(bot)
     link = f"https://t.me/{info.username}?start=gw_{giveaway['id']}"
     deadline = _moscow_date(int(giveaway["end_date"]) - 1)
+    title = escape(str(giveaway.get("title") or "Конкурс приглашений ByMeVPN"))
     text = (
-        f"<b>{escape(str(giveaway.get('title') or 'Розыгрыш ByMeVPN'))}</b>\n"
-        f"<b>{MONTHLY_WINNERS} призовых мест каждый месяц.</b>\n\n"
+        f"🏆 <b>{title}</b>\n"
+        f"<b>{MONTHLY_WINNERS} призовых мест · участие бесплатное</b>\n\n"
         f"<blockquote>{_monthly_prize_lines()}</blockquote>\n\n"
-        "Приглашайте друзей: учитываются те, кто впервые запустил бота по вашей ссылке "
-        "и затем оформил подписку. Участие бесплатное.\n\n"
-        f"Приём до <b>{deadline}</b>. Итоги подведём автоматически и начислим дни VPN победителям.\n"
-        "Нажмите «Участвовать», чтобы увидеть свою ссылку и прогресс."
+        "<b>Как попасть в рейтинг</b>\n"
+        "Приглашайте новых друзей по своей ссылке. В зачёт идёт тот, кто впервые запустил бота "
+        "по вашей ссылке и оплатил первую подписку. Пробный доступ не учитывается.\n\n"
+        f"Побеждают {MONTHLY_WINNERS} участников с наибольшим числом оплаченных приглашений. "
+        "При равном результате победителя определит жребий.\n\n"
+        f"Приём приглашений — до <b>{deadline}</b>. Итоги подведём автоматически, "
+        "дни VPN начислим победителям.\n"
+        "Нажмите «Участвовать», чтобы получить личную ссылку и посмотреть свой результат."
     )
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="🎉 Участвовать", url=link, style="primary")],
-        [InlineKeyboardButton(text="Не присылать акции", callback_data="marketing_optout")],
+        [InlineKeyboardButton(
+            text="Участвовать", url=link, style="primary",
+        )],
+        [InlineKeyboardButton(text="Отключить промоуведомления", callback_data="marketing_optout")],
     ])
     for user_id in users:
         # Claim durably before contacting Telegram. If the request times out
@@ -196,9 +216,19 @@ async def _send_campaign_announcements(bot: Bot, giveaway: dict) -> None:
         try:
             await bot.send_message(user_id, text, parse_mode="HTML", reply_markup=keyboard)
             await set_giveaway_notification_status(giveaway["id"], user_id, "sent")
-            await asyncio.sleep(0.05)
+            await asyncio.sleep(0.1)
         except TelegramForbiddenError:
             await set_giveaway_notification_status(giveaway["id"], user_id, "blocked")
+        except TelegramRetryAfter:
+            # Telegram explicitly rejected this request before delivery. Restore
+            # only this recipient to pending; an uncertain timeout stays terminal.
+            from database import is_promotional_opted_out
+            opted_out = await is_promotional_opted_out(user_id)
+            await set_giveaway_notification_status(
+                giveaway["id"], user_id, "opted_out" if opted_out else "pending",
+            )
+            logger.info("Giveaway announcement rate-limited; recipient %s deferred", user_id)
+            break
         except Exception:
             # Delivery may have succeeded even when the response was lost.
             # Keep this record terminal to avoid duplicate campaign messages.
