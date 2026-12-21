@@ -414,6 +414,8 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             text, keyboard = await _key_info_content(123, key)
 
         self.assertIn("<b>Подписка активна</b>", text)
+        self.assertIn("<blockquote>", text)
+        self.assertIn("</blockquote>", text)
         self.assertIn("Осталось:", text)
         self.assertIn("до 5 устройств", text)
         self.assertNotIn("Подключённые устройства", text)

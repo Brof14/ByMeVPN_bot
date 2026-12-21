@@ -213,6 +213,7 @@ class FreeRewardAtomicityTests(unittest.IsolatedAsyncioTestCase):
         ):
             await cb_my_keys(callback, object())
         self.assertIn("Подписка активна", send.await_args.args[2])
+        self.assertIn("<blockquote>", send.await_args.args[2])
         self.assertTrue(any(
             button.url and "ByMeVPNSupportBot" in button.url
             for row in send.await_args.args[3].inline_keyboard for button in row
