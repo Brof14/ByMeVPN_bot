@@ -195,7 +195,7 @@ async def _send_winback_notification(bot: Bot, item: dict) -> bool:
         return False
     text = (
         "🔄 <b>Срок подписки закончился</b>\n\n"
-        "Продлите подписку — ваш ключ и настройки устройств сохранятся, повторно подключать их не придётся.\n\n"
+        "<blockquote>Продлите подписку — ключ и настройки устройств сохранятся.</blockquote>\n"
         "От промоуведомлений можно отказаться кнопкой ниже."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
