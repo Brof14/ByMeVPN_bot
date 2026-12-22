@@ -257,10 +257,10 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
             WHITELIST_BONUS_GB_BY_DAYS_AND_DEVICES,
             {
                 7: {2: 3},
-                30: {2: 10, 5: 10, 10: 10},
-                90: {2: 35, 5: 35, 10: 35},
-                180: {2: 75, 5: 75, 10: 75},
-                360: {2: 160, 5: 160, 10: 160},
+                30: {2: 5, 5: 10, 10: 20},
+                90: {2: 20, 5: 40, 10: 80},
+                180: {2: 45, 5: 90, 10: 180},
+                360: {2: 100, 5: 200, 10: 400},
             },
         )
         bot = SimpleNamespace(send_message=AsyncMock())
@@ -351,7 +351,7 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         )
         await db.commit()
         self.assertTrue(await whitelist_packages.create_free_bonus_grant(
-            "new-tier-grant", 777, 160, "subscription", "new-tier-payment",
+            "new-tier-grant", 777, 400, "subscription", "new-tier-payment",
         ))
         row = await (await db.execute(
             "SELECT bonus_gb FROM whitelist_bonus_grants WHERE grant_id='legacy-grant'"
@@ -360,7 +360,7 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         new_row = await (await db.execute(
             "SELECT bonus_gb FROM whitelist_bonus_grants WHERE grant_id='new-tier-grant'"
         )).fetchone()
-        self.assertEqual(int(new_row[0]), 160)
+        self.assertEqual(int(new_row[0]), 400)
 
     async def test_scheduler_recovers_pending_bonus_notification_after_restart(self):
         grant_id = "wlbonus_notification_recovery"
@@ -450,14 +450,14 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         ):
             await cb_whitelist_view(callback, object())
         text = send.await_args.args[2]
-        self.assertIn("Белые списки — доступ к выбранным сервисам при глушении мобильного интернета.", text)
-        self.assertIn("Основной VPN остаётся безлимитным.", text)
-        self.assertIn("<blockquote>", text)
+        self.assertIn("Доступ к выбранным сервисам при глушении мобильного интернета.", text)
+        self.assertIn("Основной VPN — безлимитный.", text)
+        self.assertNotIn("<blockquote>", text)
         self.assertNotIn("10 ГБ", text)
         self.assertNotIn("39 ₽", text)
         self.assertNotIn("100 ГБ", text)
         self.assertNotIn("249 ₽", text)
-        self.assertIn("Выберите объём пакета. Нужна активная подписка.", text)
+        self.assertIn("Выберите пакет · нужна активная подписка.", text)
         self.assertIn("whitelist_buy:100", _button_callbacks(send.await_args.args[3]))
 
     async def test_buy_requires_active_subscription_and_never_starts_invoice(self):
