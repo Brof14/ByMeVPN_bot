@@ -74,21 +74,20 @@ DEVICE_PRICE_EXTRA = {2: 0, 5: 30, 10: 130}
 # One-time data packages for the separate white-list inbound (RUB).
 WHITELIST_PACKAGES = {10: 39, 20: 69, 50: 139, 100: 249}
 
-# Free white-list traffic included with paid VPN access.
-# Trial is limited to 2 devices. Paid subscription bonuses depend on both
-# the purchased period and the selected device tier; grants accumulate.
+# Free white-list traffic included with VPN subscriptions.
+# The allowance is fixed to the two-device tier and does not grow with device count.
 WHITELIST_TRIAL_BONUS_GB = 1
 WHITELIST_SUBSCRIPTION_BONUS_GB_BY_DEVICES = {
     2: {1: 5, 3: 20, 6: 45, 12: 100},
-    5: {1: 7, 3: 25, 6: 55, 12: 125},
-    10: {1: 10, 3: 35, 6: 75, 12: 160},
+    5: {1: 5, 3: 20, 6: 45, 12: 100},
+    10: {1: 5, 3: 20, 6: 45, 12: 100},
 }
 WHITELIST_BONUS_GB_BY_DAYS_AND_DEVICES = {
     7: {2: WHITELIST_TRIAL_BONUS_GB},
-    30: {2: 5, 5: 7, 10: 10},
-    90: {2: 20, 5: 25, 10: 35},
-    180: {2: 45, 5: 55, 10: 75},
-    360: {2: 100, 5: 125, 10: 160},
+    30: {2: 5, 5: 5, 10: 5},
+    90: {2: 20, 5: 20, 10: 20},
+    180: {2: 45, 5: 45, 10: 45},
+    360: {2: 100, 5: 100, 10: 100},
 }
 # Legacy extended periods remain mapped for already-created historical orders.
 WHITELIST_BONUS_GB_BY_DAYS = {
