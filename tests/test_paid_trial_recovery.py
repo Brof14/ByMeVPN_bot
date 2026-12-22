@@ -236,7 +236,7 @@ class PaidTrialReservationRecoveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("7 дней за 10 ₽", text)
         self.assertIn("Белые списки · +3 ГБ в подарок.", text)
         self.assertIn("119 ₽", text)
-        self.assertIn("автопродление", text.lower())
+        self.assertIn("автопродление можно отключить", text.lower())
         self.assertEqual([button.text for button in _buttons(send.await_args.args[3])], [
             "ЮKassa · 10 ₽", "Telegram Stars · 10 ⭐", "CryptoBot · 10 ₽", "← Назад",
         ])
