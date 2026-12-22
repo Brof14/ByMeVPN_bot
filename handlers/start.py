@@ -698,7 +698,6 @@ async def cmd_start(
             try:
                 gw_id = int(param.split("_")[1])
                 from database import join_giveaway, get_giveaway_entry_status, get_giveaway_by_id
-                from urllib.parse import urlencode
                 from database import set_user_source
                 await set_user_source(user_id, "giveaway")
 
@@ -709,37 +708,34 @@ async def cmd_start(
                     return
                 if not status["is_open"]:
                     await message.answer(
-                        "Приём участников завершён. Итоги конкурса бот подведёт автоматически.",
+                        "Приём участников завершён. Итоги конкурса подведём автоматически.",
                     )
                     return
 
-                already_joined = status["joined"]
+                already_joined = bool(status["joined"])
                 if not already_joined:
                     await join_giveaway(gw_id, user_id)
                     status = await get_giveaway_entry_status(gw_id, user_id)
                 if not status or not status["is_open"]:
-                    await message.answer("Приём участников завершён. Итоги конкурса бот подведёт автоматически.")
+                    await message.answer("Приём участников завершён. Итоги конкурса подведём автоматически.")
                     return
 
-                bot_info = await get_cached_bot_info(bot)
-                referral_link = f"https://t.me/{bot_info.username}?start={user_id}"
-                share_url = "https://t.me/share/url?" + urlencode({
-                    "url": referral_link,
-                    "text": "Конкурс ByMeVPN: приглашай друзей по своей ссылке. Первая оплаченная подписка каждого нового друга увеличит твой результат. Призы — до 90 дней VPN.",
-                })
-                invite_kb = InlineKeyboardMarkup(inline_keyboard=[[
-                    InlineKeyboardButton(text="Пригласить друга", url=share_url, style="primary")
-                ]])
-
-                referral_count = status["referral_count"]
-                from giveaway_automation import format_giveaway_terms
-                terms = format_giveaway_terms(contest)
                 text = (
-                    f"<b>{escape(str(contest.get('title') or 'Конкурс ByMeVPN'))}</b>\n\n"
-                    f"<blockquote>Друзей, оплативших подписку: <b>{referral_count}</b></blockquote>\n\n"
-                    f"{terms}"
+                    "<b>Вы уже участвуете.</b>\n"
+                    "Первые оплаты новых пользователей по вашей ссылке учитываются автоматически."
+                    if already_joined else
+                    "<b>Участие подтверждено.</b>\n"
+                    "Первые оплаты новых пользователей по вашей ссылке будут учитываться автоматически."
                 )
-                await message.answer(text, parse_mode="HTML", reply_markup=invite_kb)
+                keyboard = InlineKeyboardMarkup(inline_keyboard=[
+                    [InlineKeyboardButton(
+                        text="Партнёрская программа",
+                        callback_data="partner",
+                        style="primary",
+                        icon_custom_emoji_id=ICON_IDS["referrals"],
+                    )],
+                ])
+                await message.answer(text, parse_mode="HTML", reply_markup=keyboard)
                 return
             except Exception as e:
                 logger.error("Error joining giveaway %s for user %d: %s", param, user_id, e)
@@ -854,17 +850,16 @@ async def cb_back_to_menu(callback: CallbackQuery, bot: Bot, state: FSMContext):
 async def cb_about(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
-        "<b>ByMeVPN</b>\n\n"
+        "<b>ByMeVPN</b>\n"
         "<blockquote>"
         "🔑 Безлимитный трафик.\n"
         "📱 До 10 устройств в одной подписке.\n"
-        "🌐 Белые списки — обход глушилок мобильного интернета для доступа к нужным сервисам."
-        "</blockquote>\n\n"
-        "<blockquote>"
-        "Историю посещений не сохраняем.\n"
-        "🎁 Бесплатный трафик для белых списков включён в каждый тариф.\n"
+        "🌐 Белые списки для доступа к нужным сервисам.\n"
+        "🛡 Историю посещений не сохраняем.\n"
+        "🎁 Бесплатные ГБ для БС включены в тарифы.\n"
         "🎫 Пробный доступ — 7 дней за 10 ₽."
-        "</blockquote>"
+        "</blockquote>\n"
+        "Основатель — <a href='https://t.me/A7seniy'>@A7seniy</a>."
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -876,7 +871,6 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
         [InlineKeyboardButton(text="← Назад", callback_data="back_to_menu")],
     ])
     await send_with_photo(bot, callback, text, kb, photo=ABOUT)
-
 
 def _support_center_keyboard() -> InlineKeyboardMarkup:
     """Legacy support callback: one direct support link, no FAQ navigation."""
@@ -966,7 +960,7 @@ async def cb_free_vpn(callback: CallbackQuery, bot: Bot):
 
 
 async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
-    """Render a concise rewards hub; current giveaways are announced via notifications."""
+    """Render the rewards hub; monthly contests are communicated by one notification."""
     user_id = callback.from_user.id
     try:
         from database import log_analytics_event
@@ -974,28 +968,12 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
     except Exception:
         logger.debug("Could not record free-days offer exposure")
 
-    from database import get_channel_subscription_bonus_status, get_active_automated_giveaway
+    from database import get_channel_subscription_bonus_status
     try:
         channel_status = await get_channel_subscription_bonus_status(user_id)
     except Exception:
         logger.exception("Could not read channel reward state for user %d", user_id)
         channel_status = None
-
-    try:
-        active_contest = await get_active_automated_giveaway()
-    except Exception:
-        logger.exception("Could not read the active monthly contest")
-        active_contest = None
-    contest_rows = []
-    if active_contest:
-        contest_rows.append([
-            InlineKeyboardButton(
-                text="Конкурс",
-                callback_data=f"giveaway_info:{int(active_contest['id'])}",
-                style="primary",
-                icon_custom_emoji_id=ICON_IDS["referrals"],
-            ),
-        ])
 
     if channel_status == "awarded":
         reward_rows = []
@@ -1018,13 +996,11 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
 
     text = (
         "🎁 <b>Бонусные дни</b>\n"
-        "<blockquote>Получайте дополнительные дни за приглашения друзей, публикации и подписку на канал.</blockquote>\n"
-        "🏆 Ежемесячный конкурс приглашений — до 90 дней VPN.\n"
-        "🎉 Другие розыгрыши — в новостном канале.\n\n"
+        "<blockquote>Бонусы за приглашения, публикации и подписку на канал.</blockquote>\n"
+        "🎉 Розыгрыши — в новостном канале.\n\n"
         f"{channel_line}"
     )
     rows = [
-        *contest_rows,
         *reward_rows,
         [InlineKeyboardButton(text="Пригласить друзей", callback_data="partner")],
         [InlineKeyboardButton(text="VPN за рекламу", callback_data="ad_program")],
@@ -1038,54 +1014,49 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
         photo=FREE_VPN,
     )
 
-
 @router.callback_query(F.data.startswith("giveaway_info:"))
 async def cb_giveaway_info(callback: CallbackQuery, bot: Bot):
-    """Open the monthly referral contest from the «Бонусные дни» hub."""
+    """Legacy contest button: keep old messages useful without a duplicate rules page."""
     await safe_answer(callback)
     try:
         gw_id = int(callback.data.split(":", 1)[1])
     except (IndexError, ValueError):
-        await send_with_photo(bot, callback, "Розыгрыш не найден.", back_to_menu(), photo=MENU)
+        await send_with_photo(bot, callback, "Конкурс не найден.", back_to_menu(), photo=MENU)
         return
+
     from database import get_giveaway_by_id, get_giveaway_entry_status, join_giveaway
-    from giveaway_automation import format_giveaway_terms
-    user_id = callback.from_user.id
     contest = await get_giveaway_by_id(gw_id)
-    status = await get_giveaway_entry_status(gw_id, user_id) if contest else None
+    status = await get_giveaway_entry_status(gw_id, callback.from_user.id) if contest else None
     if not contest or not status:
-        await send_with_photo(bot, callback, "Розыгрыш не найден.", back_to_menu(), photo=MENU)
+        await send_with_photo(bot, callback, "Конкурс не найден.", back_to_menu(), photo=MENU)
         return
     if not status["is_open"]:
         await send_with_photo(
             bot, callback,
-            "<b>Розыгрыш завершён</b>\n\nИтоги уже подведены. Новый розыгрыш стартует в начале месяца.",
+            "<b>Конкурс завершён</b>\nИтоги будут подведены автоматически.",
             InlineKeyboardMarkup(inline_keyboard=[
                 [InlineKeyboardButton(text="← Назад", callback_data="free_vpn")],
             ]),
-            photo=MENU,
+            photo=FREE_VPN,
         )
         return
+
     if not status["joined"]:
-        await join_giveaway(gw_id, user_id)
-        status = await get_giveaway_entry_status(gw_id, user_id) or status
-    bot_info = await get_cached_bot_info(bot)
-    referral_link = f"https://t.me/{bot_info.username}?start={user_id}"
-    share_url = "https://t.me/share/url?" + urlencode({
-        "url": referral_link,
-        "text": "Розыгрыш ByMeVPN: приглашай друзей и выигрывай до 90 дней VPN.",
-    })
+        await join_giveaway(gw_id, callback.from_user.id)
     text = (
-        f"<b>{escape(str(contest.get('title') or 'Розыгрыш ByMeVPN'))}</b>\n"
-        f"👥 Оплативших друзей: <b>{status['referral_count']}</b>\n\n"
-        f"{format_giveaway_terms(contest)}"
+        "<b>Вы участвуете в конкурсе.</b>\n"
+        "Первые оплаты новых пользователей по вашей ссылке попадут в рейтинг автоматически."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="Пригласить друга", url=share_url, style="primary")],
+        [InlineKeyboardButton(
+            text="Партнёрская программа",
+            callback_data="partner",
+            style="primary",
+            icon_custom_emoji_id=ICON_IDS["referrals"],
+        )],
         [InlineKeyboardButton(text="← Назад", callback_data="free_vpn")],
     ])
     await send_with_photo(bot, callback, text, kb, photo=FREE_VPN)
-
 
 @router.callback_query(F.data == "channel_bonus_check")
 async def cb_channel_bonus_check(
