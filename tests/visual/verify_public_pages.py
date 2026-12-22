@@ -79,11 +79,12 @@ def test_connection(browser, *, name, width, height, ua, selected):
     page.wait_for_selector("#app:not([hidden])")
     assert page.locator("h1").inner_text() == "Подключение VPN"
     assert page.locator("#snow-canvas").count() == 1
-    assert page.locator("#santa-flight").count() == 1
+    assert page.locator("#santa-flight").count() == 0
+    assert page.locator(".santa-hat").count() == 0
     assert page.locator("#newyear-countdown").count() == 1
-    assert page.locator(".brand-vpn .santa-hat").count() == 1
-    assert page.locator(".brand-vpn").inner_text() == "VPN"
-    assert page.locator("#santa-flight").evaluate("(el) => getComputedStyle(el).animationDuration") == "40s"
+    assert page.locator("#installation-guide").count() == 0
+    assert page.locator("#guide-body").count() == 0
+    assert page.get_by_text("Как подключить VPN", exact=False).count() == 0
     assert page.locator("#support-footer").count() == 1
     assert page.locator("#page-traffic").count() == 0
     assert page.locator('[data-tab="traffic"]').count() == 0
@@ -91,8 +92,8 @@ def test_connection(browser, *, name, width, height, ua, selected):
     page.wait_for_function(
         """() => {
           const canvas = document.querySelector('#snow-canvas');
-          return canvas && canvas.width > 0 && canvas.height > 0 &&
-            canvas.getContext('2d') !== null;
+          return canvas && canvas.width === window.innerWidth &&
+            canvas.height === window.innerHeight && canvas.getContext('2d') !== null;
         }"""
     )
     if selected:
@@ -110,7 +111,7 @@ def test_connection(browser, *, name, width, height, ua, selected):
         page.screenshot(path=str(ARTIFACTS / f"connect-unknown-initial-{width}.png"), full_page=True)
         page.locator('[data-platform="android"]').click()
         assert page.locator("#recommendation-panel").is_visible()
-    assert page.locator("#installation-guide").get_attribute("open") is None
+    assert page.locator("#installation-guide").count() == 0
     assert page.locator("#download-action").is_visible()
     assert page.locator("#connect-action").is_visible()
     assert "happ://add/" in page.locator("#connect-action").get_attribute("href")
@@ -173,10 +174,13 @@ def test_connection(browser, *, name, width, height, ua, selected):
     no_horizontal_overflow(page, name)
     page.screenshot(path=str(ARTIFACTS / f"connect-{name}-{width}.png"), full_page=True)
     if name == "ios":
-        page.locator("#installation-guide summary").click()
-        assert page.locator("#guide-body li").count() == 3
-        no_horizontal_overflow(page, "ios-expanded")
-        page.screenshot(path=str(ARTIFACTS / "connect-ios-expanded-390.png"), full_page=True)
+        manual_app = page.locator("#other-apps .other-app").filter(has_text="Streisand")
+        if manual_app.count():
+            manual_app.locator('button[data-client]').click()
+            assert page.locator("#connect-action").inner_text() == "Скопировать ссылку"
+            assert page.locator("#connect-action").get_attribute("href") == "#copy-subscription"
+            assert page.locator("#connect-action").is_visible()
+        no_horizontal_overflow(page, "ios-manual-client")
     context.close()
 
 
@@ -200,8 +204,11 @@ def main():
         try:
             for name, width, height, ua, selected in (
                 ("android", 320, 720, ANDROID_UA, "android"),
+                ("android", 360, 780, ANDROID_UA, "android"),
                 ("android", 390, 844, ANDROID_UA, "android"),
+                ("android", 430, 932, ANDROID_UA, "android"),
                 ("ios", 390, 844, IOS_UA, "ios"),
+                ("windows", 768, 900, WINDOWS_UA, "windows"),
                 ("windows", 1366, 768, WINDOWS_UA, "windows"),
                 ("unknown", 375, 812, "ByMeVPN-VisualTests/1.0", None),
             ):
