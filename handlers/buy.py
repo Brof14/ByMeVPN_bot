@@ -107,24 +107,26 @@ def _promo_purchase_keyboard(months: int | None = None, devices: int = DEFAULT_D
 
 
 def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | None = None) -> str:
-    """Show tariff essentials and compact free white-list allowances."""
+    """Show the selected device tier and its complimentary white-list allowance."""
     from constants import WHITELIST_SUBSCRIPTION_BONUS_GB_BY_DEVICES
 
     devices = validate_device_limit(devices)
     bonus_by_months = WHITELIST_SUBSCRIPTION_BONUS_GB_BY_DEVICES[devices]
     bonus_lines = (
-        f"1 мес. — {bonus_by_months[1]} ГБ · 3 мес. — {bonus_by_months[3]} ГБ\n"
+        f"1 мес. — {bonus_by_months[1]} ГБ · 3 мес. — {bonus_by_months[3]} ГБ\\n"
         f"6 мес. — {bonus_by_months[6]} ГБ · 12 мес. — {bonus_by_months[12]} ГБ"
     )
     text = (
-        "<b>Выберите срок подписки</b>\n"
-        f"🔑 Безлимитный трафик · до {devices} устройств.\n\n"
-        "🎁 <b>Бесплатные ГБ для БС</b>\n"
-        f"{bonus_lines}\n\n"
+        "<b>Выберите срок подписки</b>\\n"
+        "<blockquote>"
+        f"🔑 Безлимитный трафик · до {devices} устройств.\\n"
+        "🎁 Бесплатные ГБ для БС\\n"
+        f"{bonus_lines}"
+        "</blockquote>\\n"
         "💎 Чем дольше срок, тем ниже цена за месяц."
     )
     if promo_binding in (1, 3, 6, 12):
-        text += f"\nПромокод: тариф {promo_binding} мес."
+        text += f"\\nПромокод: тариф {promo_binding} мес."
     return text
 
 def _checkout_summary_text(data: dict) -> str:
@@ -156,7 +158,7 @@ def _checkout_summary_text(data: dict) -> str:
 
 
 def _payment_method_text(data: dict) -> str:
-    """Show the order, free white-list allowance and exact recurring charge."""
+    """Show the order, free white-list allowance and provider-specific billing terms."""
     from constants import WHITELIST_BONUS_GB_BY_DAYS, WHITELIST_BONUS_GB_BY_DAYS_AND_DEVICES
 
     months = int(data["months"])
@@ -166,20 +168,20 @@ def _payment_method_text(data: dict) -> str:
     recurring_price, _ = get_price_for_months(months, devices)
     period = {1: "1 месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}.get(months, f"{months} месяцев")
     price_label = f"{price_rub:,}".replace(",", " ")
-    recurring_interval = {1: "месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}.get(months, period)
+    recurring_interval = {1: "мес.", 3: "3 мес.", 6: "6 мес.", 12: "12 мес."}.get(months, period)
     bonus_days = max(0, actual_days - months * 30)
     whitelist_bonus_gb = int(
         WHITELIST_BONUS_GB_BY_DAYS_AND_DEVICES.get(actual_days, {}).get(
             devices, WHITELIST_BONUS_GB_BY_DAYS.get(actual_days, 0),
         )
     )
+
     order_lines = [
-        f"<b>Подписка на {period} · до {devices} устройств</b>",
-        "",
-        "🔑 Безлимитный трафик.",
+        f"<b>{period} · до {devices} устройств</b>",
+        "🔑 Безлимитный трафик."
     ]
     if whitelist_bonus_gb:
-        order_lines.append(f"🌐 Белые списки · {whitelist_bonus_gb} ГБ бесплатно.")
+        order_lines.append(f"🌐 БС · +{whitelist_bonus_gb} ГБ бесплатно.")
     original = int(data.get("original_price") or price_rub)
     if original > price_rub:
         order_lines.append(f"Промокод: −{original - price_rub} ₽")
@@ -190,21 +192,19 @@ def _payment_method_text(data: dict) -> str:
     if data.get("autorenew_enabled", True):
         recurring_label = f"{recurring_price:,}".replace(",", " ")
         order_lines.extend([
-            "",
-            f"🔄 Автопродление через ЮKassa: {recurring_label} ₽ раз в {recurring_interval}.",
-            "Отключение — в разделе «Подписка».",
+            f"🔄 Автопродление ЮKassa: {recurring_label} ₽/{recurring_interval}.",
+            "Отмена — в «Подписке». Stars и CryptoBot — разово.",
         ])
     else:
-        order_lines.extend(["", "Разовая оплата · без автопродления."])
+        order_lines.append("Разовая оплата · без автосписаний.")
 
-    order_text = "<blockquote>" + "\n".join(order_lines) + "</blockquote>"
+    order_text = "<blockquote>" + "\\n".join(order_lines) + "</blockquote>"
     legal_text = (
-        "<blockquote>🧾 Оплачивая заказ, вы принимаете "
+        "🧾 При оплате вы принимаете "
         "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a> и "
-        "<a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a>.</blockquote>"
+        "<a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a>."
     )
-    return order_text + "\n\n" + legal_text
-
+    return order_text + "\\n" + legal_text
 
 def _checkout_confirmation_text(data: dict) -> str:
     """Compatibility wrapper for callers using the previous helper name."""
@@ -1002,7 +1002,7 @@ async def _show_paid_trial_checkout(bot: Bot, callback: CallbackQuery, checkout:
     provider = str(checkout.get("provider") or "")
     url = str(checkout.get("payment_url") or "")
     if not url.startswith("https://"):
-        text = "<b>Оплата пока не открылась</b>\n\nПопробуйте ещё раз или напишите в поддержку."
+        text = "<b>Оплата пока не открылась</b>\\nПопробуйте ещё раз или напишите в поддержку."
         keyboard = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="Поддержка", url=support_url("payment"))],
             [InlineKeyboardButton(text="← Назад", callback_data="back_to_menu", icon_custom_emoji_id=ICON_IDS["back"])],
@@ -1013,29 +1013,29 @@ async def _show_paid_trial_checkout(bot: Bot, callback: CallbackQuery, checkout:
     if provider == "stars":
         button, price_line, terms, icon = (
             "Оплатить · 10 ⭐", "К оплате: <b>10 Stars</b>.",
-            "Разовая оплата. Дальнейших списаний не будет.", ICON_IDS["stars"],
+            "Разовая оплата. Дальнейших списаний нет.", ICON_IDS["stars"],
         )
     elif provider == "cryptobot":
         button, price_line, terms, icon = (
             "Оплатить через CryptoBot · 10 ₽", "К оплате: <b>10 ₽</b>.",
-            "Разовая оплата. Дальнейших списаний не будет.", ICON_IDS["crypto"],
+            "Разовая оплата. Дальнейших списаний нет.", ICON_IDS["crypto"],
         )
     else:
         button, price_line, icon = (
             "Оплатить · 10 ₽", "К оплате: <b>10 ₽</b>.", ICON_IDS["card"],
         )
         terms = (
-            "Затем <b>119 ₽ за 30 дней</b> при сохранении способа оплаты. "
-            "Автопродление можно отключить в разделе «Подписка»."
+            "Затем 119 ₽/30 дней при сохранении способа оплаты. "
+            "Отключить автопродление можно в «Подписке»."
             if bool(checkout.get("auto_renew")) else
-            "После 7 дней доступ закончится. Следующего списания не будет."
+            "Разовая оплата. Дальнейших списаний нет."
         )
 
     text = (
-        "<b>Пробный доступ · 7 дней за 10 ₽</b>\n"
-        "<blockquote>До 2 устройств · безлимитный трафик.\n"
-        "Белые списки · +3 ГБ в подарок.</blockquote>\n\n"
-        f"<blockquote>{price_line}\n{terms}</blockquote>\n\n"
+        "<b>Пробный доступ · 7 дней за 10 ₽</b>\\n"
+        "<blockquote>🔑 До 2 устройств · безлимитный трафик.\\n"
+        "🎁 Белые списки · +3 ГБ.</blockquote>\\n"
+        f"<blockquote>{price_line}\\n{terms}</blockquote>\\n"
         "Доступ включится автоматически после оплаты."
     )
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
@@ -1043,7 +1043,6 @@ async def _show_paid_trial_checkout(bot: Bot, callback: CallbackQuery, checkout:
         [InlineKeyboardButton(text="← Назад", callback_data="back_to_menu", icon_custom_emoji_id=ICON_IDS["back"])],
     ])
     await _edit_paid_trial_screen(bot, callback, text, keyboard)
-
 
 async def _edit_paid_trial_screen(bot: Bot, callback: CallbackQuery, text: str, markup) -> None:
     """Replace the provider picker in place, keeping the payment link on one screen."""
@@ -1064,12 +1063,13 @@ async def _edit_paid_trial_screen(bot: Bot, callback: CallbackQuery, text: str, 
 
 async def _show_paid_trial_methods(bot: Bot, callback: CallbackQuery) -> None:
     text = (
-        "<b>Пробный доступ · 7 дней за 10 ₽</b>\n"
-        "<blockquote>До 2 устройств · безлимитный трафик.\n"
-        "Белые списки · +3 ГБ в подарок.</blockquote>\n\n"
-        "Выберите способ оплаты.\n\n"
-        "<blockquote>ЮKassa: после 7 дней — 119 ₽ за 30 дней. Автопродление можно отключить в «Подписке».\n"
-        "Stars и CryptoBot — разовая оплата.</blockquote>"
+        "<b>Пробный доступ · 7 дней за 10 ₽</b>\\n"
+        "<blockquote>🔑 До 2 устройств · безлимитный трафик.\\n"
+        "🎁 Белые списки · +3 ГБ в подарок.</blockquote>\\n"
+        "<blockquote><b>К оплате сейчас — 10 ₽.</b>\\n"
+        "ЮKassa: затем 119 ₽/30 дней при сохранении способа оплаты. Отмена — в «Подписке».\\n"
+        "Stars и CryptoBot — разовая оплата.</blockquote>\\n"
+        "Выберите способ оплаты."
     )
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="ЮKassa · 10 ₽", callback_data="paid_trial_provider:yookassa", style="primary", icon_custom_emoji_id=ICON_IDS["card"])],
@@ -1078,7 +1078,6 @@ async def _show_paid_trial_methods(bot: Bot, callback: CallbackQuery) -> None:
         [InlineKeyboardButton(text="← Назад", callback_data="back_to_menu", icon_custom_emoji_id=ICON_IDS["back"])],
     ])
     await send_with_photo(bot, callback, text, keyboard, photo=PAYMENT)
-
 
 async def _resume_paid_trial_reservation(
     bot: Bot, callback: CallbackQuery, user_id: int, pending: dict,
@@ -2425,9 +2424,9 @@ async def _show_whitelist_invoice(
 async def cb_whitelist_view(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
-        "🌐 <b>Белые списки</b>\n"
-        "Доступ к выбранным сервисам при глушении мобильного интернета.\n"
-        "Основной VPN — безлимитный.\n\n"
+        "🌐 <b>Белые списки</b>\\n"
+        "<blockquote>Доступ к нужным сервисам при глушении мобильного интернета.\\n"
+        "Основной VPN — безлимитный.</blockquote>\\n"
         "Выберите пакет · нужна активная подписка."
     )
     await send_with_photo(bot, callback, text, whitelist_plans_kb(), photo=PLANS)
