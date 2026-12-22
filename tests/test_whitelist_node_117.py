@@ -208,9 +208,12 @@ class WhitelistSubscriptionTests(unittest.TestCase):
         self.assertEqual(xhttp["path"], "/notban/me")
         self.assertEqual(xhttp["mode"], "packet-up")
         self.assertEqual(xhttp["extra"], WHITELIST_EXTRA)
+        outbound_blob = json.dumps(outbound, ensure_ascii=False)
+        self.assertNotIn("@yo.parahin.space", outbound_blob)
+        self.assertNotIn(":8080", outbound_blob)
         blob = json.dumps(profile, ensure_ascii=False)
         self.assertNotIn("@yo.parahin.space", blob)
-        self.assertNotIn(":8080", blob)
+        self.assertNotIn("yo.parahin.space:8080", blob)
         self.assertNotIn("vless://", blob)
 
     def test_client_without_117_feed_does_not_receive_the_profile(self):

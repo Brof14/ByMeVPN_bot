@@ -43,6 +43,7 @@ from routing_data import (
     RU_DOMAINS,
     RU_DOMAIN_SUFFIXES,
     RU_IPS,
+    RU_IPS_V6,
 )
 
 AUTO_REMARKS = "🇪🇺Авто · Самый быстрый"
@@ -56,7 +57,7 @@ PROBE_URL = "https://www.gstatic.com/generate_204"
 # mobile profile still contains only XHTTP nodes, which is what saves battery.
 PROBE_INTERVAL = "10s"
 MOBILE_PROBE_INTERVAL = "10s"
-PROBE_TIMEOUT = "2s"
+PROBE_TIMEOUT = "3s"
 PROBE_SAMPLING = 2
 MOBILE_PROBE_SAMPLING = 2
 PROBE_METHOD = "GET"
@@ -70,8 +71,11 @@ BALANCER_STRATEGY = {
     "type": "leastLoad",
     "settings": {
         "expected": 1,
-        "maxRTT": "1s",
-        "tolerance": 0.05,
+        # Two samples are kept, so allow one transient probe failure. A 5%
+        # tolerance disqualified a node after a single lost probe and made the
+        # balancer reconnect to another server during an active session.
+        "maxRTT": "2s",
+        "tolerance": 0.5,
     },
 }
 # Happ ships a trimmed ``geosite.dat`` with a few hundred brand sections only;
@@ -97,12 +101,47 @@ ADBLOCK_DOMAINS = [
     "ads.youtube.com",
     "youtube.112.2o7.net",
     "googleads.g.doubleclick.net",
+    "googleads4.g.doubleclick.net",
+    "ad.doubleclick.net",
+    "cm.g.doubleclick.net",
+    "stats.g.doubleclick.net",
     "static.doubleclick.net",
     "securepubads.g.doubleclick.net",
     "pubads.g.doubleclick.net",
     "pagead2.googlesyndication.com",
     "tpc.googlesyndication.com",
     "www.googleadservices.com",
+    "fundingchoicesmessages.google.com",
+    "ads.google.com",
+    # TikTok ad decisioning, measurement and telemetry. Content itself uses
+    # tiktokcdn.com/tiktokv.com and stays reachable; blocking those shared
+    # content hosts would break the feed, not remove the inserted ad.
+    "ads.tiktok.com",
+    "ads-api.tiktok.com",
+    "ads-sg.tiktok.com",
+    "business-api.tiktok.com",
+    "analytics.tiktok.com",
+    "ads.tiktokv.com",
+    "log.tiktokv.com",
+    "mon.tiktokv.com",
+    "applog.tiktokv.com",
+    "mon-va.tiktokv.com",
+    "log-va.tiktokv.com",
+    "applog-va.tiktokv.com",
+    "mon.tiktokcdn.com",
+    "log.tiktokcdn.com",
+    "applog.tiktokcdn.com",
+    "ads.tiktokcdn.com",
+    # Social/display ad endpoints that are distinct from their content hosts.
+    "ads.linkedin.com",
+    "ads.pinterest.com",
+    "ads.reddit.com",
+    "ads.twitter.com",
+    "ads.snapchat.com",
+    "ads.facebook.com",
+    "ads.instagram.com",
+    "advertising.apple.com",
+    "iad.apple.com",
     # Amazon / Microsoft
     "amazon-adsystem.com",
     "assoc-amazon.com",
@@ -236,7 +275,31 @@ ADBLOCK_DOMAINS = [
     "target.my.com",
     "top-fwz1.mail.ru",
     "yandexadexchange.net",
+    "ad.mts.ru",
+    "ads.sber.ru",
+    "ads.yandex.ru",
+    "ads.rustore.ru",
+    "ads.wildberries.ru",
+    "ads.x5.ru",
+    "ads.x5media.ru",
+    "adv.ozon.ru",
+    "adv.rustore.ru",
+    "adv.vk.ru",
+    "advert-api.wb.ru",
+    "advert-api.wildberries.ru",
+    "advert-media-api.wb.ru",
+    "advert-media-api.wildberries.ru",
+    "analytics.wildberries.ru",
+    "analytics.vk.ru",
+    "appmetrica.yandex.ru",
+    "counter.yandex.ru",
+    "mc.yandex.ru",
+    "metrika.yandex.ru",
+    "top-fwz1.mail.ru",
+    "vk-analytics.ru",
+    "yandex-metrica.ru",
 ]
+ADBLOCK_DOMAINS = list(dict.fromkeys(ADBLOCK_DOMAINS))
 ADBLOCK_RULE = {
     "type": "field",
     # Bare host names expand to ``domain:`` suffix matches in the rule below.
@@ -253,10 +316,6 @@ RU_DNS_NETWORK = "77.88.8.0/24"
 # trimmed geosite.dat has no ``category-ru``/``private`` sections.
 RU_DNS_DOMAINS = list(RU_DOMAIN_SUFFIXES) + list(PRIVATE_DOMAINS) + list(RU_DOMAINS)
 DNS_QUERY_STRATEGY = "UseIPv4"
-# Static address for the probe host so burstObservatory does not need a DoH
-# round-trip during a cold start (iOS PacketTunnelProvider has a 50 MB limit).
-GSTATIC_HOST = "www.gstatic.com"
-GSTATIC_IP = "142.250.74.195"
 DNS_TAG = "dns-in"
 # Meta properties have their own domains/CDNs that are not always covered by
 # the generic non-CN list, so route them explicitly before any IP rule. Use
@@ -282,6 +341,47 @@ META_DOMAINS = [
     "domain:whatsappbrand.com",
     "domain:wa.me",
 ]
+# Public IP-echo and geolocation endpoints are often consulted by apps to
+# decide whether the current connection is a VPN. Routing them directly means
+# such checks see the real Russian address instead of the foreign exit node.
+# They run after the ad block, so ad/tracking hosts still stay blocked.
+DIRECT_EXTRA_DOMAINS = [
+    "domain:ipinfo.io",
+    "domain:ipapi.co",
+    "domain:ipapi.com",
+    "domain:ip-api.com",
+    "domain:ipwho.is",
+    "domain:ipdata.co",
+    "domain:ipgeolocation.io",
+    "domain:ip2location.com",
+    "domain:maxmind.com",
+    "domain:ipqualityscore.com",
+    "domain:vpnapi.io",
+    "domain:ifconfig.me",
+    "domain:ifconfig.co",
+    "domain:icanhazip.com",
+    "domain:ipify.org",
+    "domain:api.ipify.org",
+    "domain:checkip.amazonaws.com",
+    "domain:ipecho.net",
+    "domain:whatismyip.akamai.com",
+    "domain:whatismyip.com",
+    "domain:api.myip.com",
+    "domain:myip.com",
+    "domain:ipaddress.com",
+    "domain:checkip.org",
+    "domain:ipchecker.net",
+    "domain:freegeoip.app",
+    "domain:whoer.net",
+    "domain:browserleaks.com",
+    "domain:ipleak.net",
+    "domain:dnsleaktest.com",
+]
+DIRECT_EXTRA_RULE = {
+    "type": "field",
+    "domain": list(DIRECT_EXTRA_DOMAINS),
+    "outboundTag": "direct",
+}
 QUIC_BLOCK_RULE = {
     "type": "field",
     "network": "udp",
@@ -493,6 +593,12 @@ def _stream_settings(config: Dict[str, Any], *, exact_xhttp_extra: bool = False)
         if not exact_xhttp_extra and "xmux" not in xhttp:
             xhttp["xmux"] = {"hKeepAlivePeriod": XHTTP_KEEPALIVE_SECONDS}
         stream["xhttpSettings"] = xhttp
+    # Keep NAT mappings and carrier idle timers alive so an already connected
+    # server is not dropped during short pauses in traffic.
+    stream["sockopt"] = {
+        "tcpKeepAliveIdle": 45,
+        "tcpKeepAliveInterval": 15,
+    }
     return stream
 
 
@@ -640,7 +746,6 @@ def _dns_config() -> Dict[str, Any]:
                 "skipFallback": True,
             },
         ],
-        "hosts": {GSTATIC_HOST: GSTATIC_IP},
         "queryStrategy": DNS_QUERY_STRATEGY,
         "tag": DNS_TAG,
     }
@@ -664,7 +769,7 @@ def _ru_rules() -> List[Dict[str, Any]]:
         },
         {
             "type": "field",
-            "ip": list(PRIVATE_IPS) + list(RU_IPS),
+            "ip": list(PRIVATE_IPS) + list(RU_IPS) + list(RU_IPS_V6),
             "outboundTag": "direct",
         },
     ]
@@ -674,9 +779,11 @@ def _edge_rules(*, use_balancer: bool) -> List[Dict[str, Any]]:
     """Rules that must run before the Russian/IP split and the final proxy.
 
     QUIC is blocked first so desktop browsers stop waiting for HTTP/3 and fall
-    back to TCP immediately. Meta domains are then pinned to the proxy before
-    any Russian-domain rule can accidentally capture a CDN. Ads are blocked
-    next, so a Russian ad domain cannot win the ``direct`` rule. For DNS the
+    back to TCP immediately. Ads are blocked next, before Meta and Russian
+    rules, so a Russian ad domain cannot win the ``direct`` rule and ad hosts
+    that are subdomains of Meta properties are still blocked. Meta domains are
+    then pinned to the proxy before any Russian-domain rule can accidentally
+    capture a CDN. For DNS the
     first rule matches the Yandex resolver and private destinations and sends
     them ``direct``; the second catches every remaining DNS query, i.e. DoH.
     Xray does not support negation in IP rules, so the second rule relies on
@@ -689,12 +796,13 @@ def _edge_rules(*, use_balancer: bool) -> List[Dict[str, Any]]:
     )
     return [
         dict(QUIC_BLOCK_RULE),
+        dict(ADBLOCK_RULE),
         {
             "type": "field",
             "domain": list(META_DOMAINS),
             **target,
         },
-        dict(ADBLOCK_RULE),
+        dict(DIRECT_EXTRA_RULE),
         {
             "type": "field",
             "inboundTag": [DNS_TAG],
@@ -760,7 +868,7 @@ def _balanced_config(
     config["outbounds"] = outbounds
     # Burst observatory supports a hard per-probe timeout (unlike the older
     # background observatory). The initial check runs immediately, so a client
-    # gets a usable leastLoad result within one 2-second timeout.
+    # gets a usable leastLoad result within one 3-second timeout.
     config["burstObservatory"] = {
         "subjectSelector": ["node-"],
         "pingConfig": {

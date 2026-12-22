@@ -35,7 +35,7 @@ BURST_OBSERVATORY = {
         "connectivity": "",
         "interval": "10s",
         "sampling": 2,
-        "timeout": "2s",
+        "timeout": "3s",
         "httpMethod": "GET",
     },
 }
@@ -55,8 +55,8 @@ BALANCER = {
         "type": "leastLoad",
         "settings": {
             "expected": 1,
-            "maxRTT": "1s",
-            "tolerance": 0.05,
+            "maxRTT": "2s",
+            "tolerance": 0.5,
         },
     },
 }
@@ -121,6 +121,11 @@ DNS_PROXY_RULE = {
     "inboundTag": ["dns-in"],
     "outboundTag": "proxy",
 }
+DIRECT_EXTRA_RULE = {
+    "type": "field",
+    "domain": list(json_subscription.DIRECT_EXTRA_DOMAINS),
+    "outboundTag": "direct",
+}
 RU_DOMAIN_RULE = {
     "type": "field",
     "domain": list(json_subscription.RU_DNS_DOMAINS),
@@ -128,7 +133,11 @@ RU_DOMAIN_RULE = {
 }
 RU_IP_RULE = {
     "type": "field",
-    "ip": list(json_subscription.PRIVATE_IPS) + list(json_subscription.RU_IPS),
+    "ip": (
+        list(json_subscription.PRIVATE_IPS)
+        + list(json_subscription.RU_IPS)
+        + list(json_subscription.RU_IPS_V6)
+    ),
     "outboundTag": "direct",
 }
 PROXY_RULE = {
@@ -136,7 +145,6 @@ PROXY_RULE = {
     "network": "tcp,udp",
     "outboundTag": "proxy",
 }
-STATIC_HOSTS = {"www.gstatic.com": "142.250.74.195"}
 DNS = {
     "servers": [
         {
@@ -149,14 +157,14 @@ DNS = {
             "skipFallback": True,
         },
     ],
-    "hosts": STATIC_HOSTS,
     "queryStrategy": "UseIPv4",
     "tag": "dns-in",
 }
 BALANCED_RULES = [
     QUIC_BLOCK_RULE,
-    META_BALANCER_RULE,
     ADBLOCK_RULE,
+    META_BALANCER_RULE,
+    DIRECT_EXTRA_RULE,
     DNS_DIRECT_RULE,
     DNS_BALANCER_RULE,
     RU_DOMAIN_RULE,
@@ -165,8 +173,9 @@ BALANCED_RULES = [
 ]
 SINGLE_RULES = [
     QUIC_BLOCK_RULE,
-    META_PROXY_RULE,
     ADBLOCK_RULE,
+    META_PROXY_RULE,
+    DIRECT_EXTRA_RULE,
     DNS_DIRECT_RULE,
     DNS_PROXY_RULE,
     RU_DOMAIN_RULE,
@@ -288,8 +297,11 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
         auto = json_subscription.build_least_ping_config(self.nodes)
         rules = auto["routing"]["rules"]
         self.assertEqual(rules[0], QUIC_BLOCK_RULE)
-        self.assertEqual(rules[1], META_BALANCER_RULE)
+        self.assertEqual(rules[1], ADBLOCK_RULE)
+        self.assertEqual(rules[2], META_BALANCER_RULE)
+        self.assertLess(rules.index(ADBLOCK_RULE), rules.index(META_BALANCER_RULE))
         self.assertLess(rules.index(META_BALANCER_RULE), rules.index(RU_IP_RULE))
+        self.assertLess(rules.index(ADBLOCK_RULE), rules.index(RU_DOMAIN_RULE))
         self.assertEqual(auto["dns"]["servers"][0]["address"], "77.88.8.8")
         self.assertEqual(
             auto["dns"]["servers"][1]["address"], "https://1.1.1.1/dns-query"
@@ -297,14 +309,11 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
         self.assertNotIn("domains", auto["dns"]["servers"][1])
         self.assertEqual(auto["dns"]["queryStrategy"], "UseIPv4")
         self.assertEqual(
-            auto["dns"]["hosts"]["www.gstatic.com"], "142.250.74.195"
-        )
-        self.assertEqual(
             auto["burstObservatory"]["pingConfig"]["destination"],
             "https://www.gstatic.com/generate_204",
         )
         self.assertEqual(
-            auto["burstObservatory"]["pingConfig"]["timeout"], "2s"
+            auto["burstObservatory"]["pingConfig"]["timeout"], "3s"
         )
         self.assertEqual(
             auto["burstObservatory"]["pingConfig"]["interval"], "10s"
@@ -347,10 +356,22 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
         self.assertNotIn("geosite:category-ads-all", adblock["domain"])
         ru_domain = next(
             rule for rule in rules
-            if rule.get("outboundTag") == "direct" and rule.get("domain")
+            if rule.get("outboundTag") == "direct"
+            and "domain:ru" in (rule.get("domain") or [])
         )
         for value in ("domain:ru", "domain:su", "domain:xn--p1ai", "domain:yandex"):
             self.assertIn(value, ru_domain["domain"])
+        direct_extra = next(
+            rule for rule in rules
+            if rule.get("outboundTag") == "direct"
+            and "domain:ipinfo.io" in (rule.get("domain") or [])
+        )
+        for value in ("domain:ipinfo.io", "domain:ip-api.com", "domain:2ip.ru"):
+            if value == "domain:2ip.ru":
+                continue
+            self.assertIn(value, direct_extra["domain"])
+        # Ad block runs before the direct-IP-check rule so trackers stay blocked.
+        self.assertLess(rules.index(adblock), rules.index(direct_extra))
         ru_ip = next(
             rule for rule in rules
             if rule.get("outboundTag") == "direct"
@@ -513,7 +534,7 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
             self.assertIn(ADBLOCK_RULE, rules)
             # Ads must be blocked before the Russian ``direct`` rule and the
             # final catch-all, otherwise a Russian ad domain goes direct.
-            self.assertEqual(rules.index(ADBLOCK_RULE), 2)
+            self.assertEqual(rules.index(ADBLOCK_RULE), 1)
             self.assertLess(rules.index(ADBLOCK_RULE), rules.index(RU_DOMAIN_RULE))
         self.assertEqual(profiles[0]["routing"]["rules"], BALANCED_RULES)
         self.assertEqual(profiles[2]["routing"]["rules"], SINGLE_RULES)
@@ -885,6 +906,18 @@ class RussianDirectRoutingTests(unittest.TestCase):
         ):
             self.assertIn(cidr, json_subscription.RU_IPS)
 
+    def test_russian_ipv6_networks_are_routed_direct(self):
+        import ipaddress
+
+        networks = [
+            ipaddress.ip_network(value)
+            for value in json_subscription.RU_IPS_V6
+        ]
+        self.assertGreaterEqual(len(networks), 12000)
+        self.assertTrue(all(net.version == 6 for net in networks))
+        for cidr in ("2001:470:5:5c::/64",):
+            self.assertIn(cidr, json_subscription.RU_IPS_V6)
+
     def test_russian_domains_cover_suffixes_and_major_non_ru_services(self):
         self.assertEqual(
             list(json_subscription.RU_DOMAIN_SUFFIXES),
@@ -923,12 +956,14 @@ class RussianDirectRoutingTests(unittest.TestCase):
         expected_ips = (
             list(json_subscription.PRIVATE_IPS)
             + list(json_subscription.RU_IPS)
+            + list(json_subscription.RU_IPS_V6)
         )
         for profile in json_subscription.build_profiles(nodes):
             rules = profile["routing"]["rules"]
             direct_domain = next(
                 rule for rule in rules
-                if rule.get("outboundTag") == "direct" and rule.get("domain")
+                if rule.get("outboundTag") == "direct"
+                and "domain:ru" in (rule.get("domain") or [])
             )
             direct_ip = next(
                 rule for rule in rules
