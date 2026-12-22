@@ -142,7 +142,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertIn("🌐 Белые списки — обход глушилок мобильного интернета.", welcome)
         self.assertNotIn("для доступа к нужным сервисам", welcome)
         self.assertIn("<b>Пробный доступ — 7 дней за 10 ₽</b>", welcome)
-        self.assertIn("1 ГБ для белых списков — бесплатно.", welcome)
+        self.assertIn("3 ГБ для белых списков — бесплатно.", welcome)
         self.assertNotIn("В платных тарифах", welcome)
         self.assertNotIn("от 5 до 160 ГБ", welcome)
         self.assertIn("<blockquote>", welcome)
@@ -473,7 +473,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Вас пригласил друг", welcome)
         self.assertIn("<blockquote>", welcome)
         self.assertIn("Пробный доступ — 7 дней за 10 ₽", welcome)
-        self.assertIn("1 ГБ для белых списков — бесплатно.", welcome)
+        self.assertIn("3 ГБ для белых списков — бесплатно.", welcome)
         self.assertNotIn("автопродление", welcome.lower())
 
     def test_key_settings_hide_destructive_action(self):
