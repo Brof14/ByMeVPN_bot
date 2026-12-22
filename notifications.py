@@ -62,13 +62,8 @@ async def _get_active_autorenew(user_id: int, key_id: int | None) -> dict | None
 
 
 async def _send_autorenew_upcoming(bot: Bot, item: dict, sub: dict) -> None:
-    """Pre-charge notice: auto-renew is ON — nothing to do, no promo spam.
-
-    This also serves as the trial-ending warning: trial keys have an
-    auto-renew row with the real recurring price (119 ₽ / 30 days).
-    """
+    """Give one clear pre-charge notice with a direct cancellation action."""
     date_str = datetime.fromtimestamp(item["expiry"], timezone(timedelta(hours=3))).strftime("%d.%m.%Y в %H:%M МСК")
-    days_left = max(1, int((item["expiry"] - int(time.time()) + 86399) / 86400))
     amount = sub.get("amount_rub")
     charge_label = f"{amount} ₽" if isinstance(amount, (int, float)) and amount > 0 else "уточняется"
     devices = sub.get("devices") or 2
@@ -78,15 +73,12 @@ async def _send_autorenew_upcoming(bot: Bot, item: dict, sub: dict) -> None:
     }.get((sub.get("payment_method_type") or "").lower(), "сохранённый способ оплаты")
 
     text = (
-        "🔄 <b>Автопродление подписки</b>\n\n"
+        "🔄 <b>Предстоящее списание</b>\n"
         "<blockquote>"
-        f"Дата списания: <b>{date_str}</b>\n"
-        f"Сумма: <b>{charge_label}</b>\n"
-        f"Период: {sub.get('days') or 30} дней · до {devices} устройств\n"
-        f"Способ оплаты: {pm_title}"
-        "</blockquote>\n\n"
-        "Списание произойдёт автоматически. Отключить автопродление можно в любой момент "
-        "в разделе «Подписка». Оплаченный доступ сохранится до конца периода."
+        f"{date_str} · <b>{charge_label}</b>\n"
+        f"{sub.get('days') or 30} дней · до {devices} устройств · {pm_title}"
+        "</blockquote>\n"
+        "Сумма спишется автоматически. Отключить — в «Подписке»; оплаченный доступ сохранится."
     )
     key_id = int(sub.get("key_id") or item.get("key_id") or 0)
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -100,7 +92,6 @@ async def _send_autorenew_upcoming(bot: Bot, item: dict, sub: dict) -> None:
     ])
     await bot.send_message(item["user_id"], text, parse_mode="HTML", reply_markup=kb)
     return True
-
 
 def _renewal_callback(item: dict) -> str:
     """Preserve the expiring key and its device tier when renewing from a reminder."""
@@ -123,17 +114,16 @@ async def _send_urgent_notification(bot: Bot, item: dict) -> bool:
     date_str = datetime.fromtimestamp(item["expiry"], timezone(timedelta(hours=3))).strftime("%d.%m.%Y в %H:%M МСК")
     if item.get("is_trial"):
         text = (
-            "⏳ <b>Пробный доступ заканчивается</b>\n\n"
-            f"<blockquote>VPN будет работать до <b>{date_str}</b>.</blockquote>\n"
-            "Выберите подписку, чтобы сохранить доступ. Настройки и устройства останутся прежними.\n\n"
-            "Подписка — от 119 ₽ за 30 дней. Автопродление можно отключить в любой момент в разделе «Подписка»."
+            "⏳ <b>Пробный доступ заканчивается</b>\n"
+            f"<blockquote>Доступ до <b>{date_str}</b>.</blockquote>\n"
+            "Продлите, чтобы сохранить доступ и настройки. Тарифы — от 119 ₽/30 дней."
         )
         action = "Выбрать подписку"
     else:
         text = (
-            f"⏳ <b>Подписка закончится через {days_left} {get_day_word(days_left)}</b>\n\n"
-            f"<blockquote>Доступ действует до <b>{date_str}</b>.</blockquote>\n"
-            "Продлите заранее — новый срок добавится к текущему, а настройки подключения сохранятся."
+            f"⏳ <b>Подписка закончится через {days_left} {get_day_word(days_left)}</b>\n"
+            f"<blockquote>Доступ до <b>{date_str}</b>.</blockquote>\n"
+            "Продлите — новый срок добавится к текущему."
         )
         action = "Продлить подписку"
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -143,9 +133,8 @@ async def _send_urgent_notification(bot: Bot, item: dict) -> bool:
     await bot.send_message(item["user_id"], text, parse_mode="HTML", reply_markup=kb)
     return True
 
-
 async def _send_warning_notification(bot: Bot, item: dict) -> bool:
-    """One polite paid-subscription reminder, without blanket discounting."""
+    """One early paid-subscription reminder, without blanket discounting."""
     if item.get("is_trial"):
         return False
     sub = await _get_active_autorenew(item["user_id"], item.get("key_id"))
@@ -154,9 +143,9 @@ async def _send_warning_notification(bot: Bot, item: dict) -> bool:
     date_str = datetime.fromtimestamp(item["expiry"], timezone(timedelta(hours=3))).strftime("%d.%m.%Y в %H:%M МСК")
     days_left = max(1, (int(item["expiry"]) - int(time.time()) + 86399) // 86400)
     text = (
-        f"⏳ <b>Подписка действует до {date_str}</b>\n\n"
+        f"⏳ <b>Подписка действует до {date_str}</b>\n"
         f"<blockquote>Осталось {days_left} {get_day_word(days_left)}.</blockquote>\n"
-        "Продлите заранее — новый срок добавится к текущему, а настройки устройств сохранятся."
+        "Продлите заранее — срок добавится к текущему."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Продлить подписку", callback_data=_renewal_callback(item), style="primary")],
@@ -164,7 +153,6 @@ async def _send_warning_notification(bot: Bot, item: dict) -> bool:
     ])
     await bot.send_message(item["user_id"], text, parse_mode="HTML", reply_markup=kb)
     return True
-
 
 async def _send_winback_notification(bot: Bot, item: dict) -> bool:
     """One opt-out-respecting recovery offer after access has actually expired."""
@@ -194,9 +182,8 @@ async def _send_winback_notification(bot: Bot, item: dict) -> bool:
     if sub:
         return False
     text = (
-        "🔄 <b>Срок подписки закончился</b>\n\n"
-        "<blockquote>Продлите подписку — ключ и настройки устройств сохранятся.</blockquote>\n"
-        "От промоуведомлений можно отказаться кнопкой ниже."
+        "🔄 <b>Подписка закончилась</b>\n"
+        "<blockquote>Продлите — ссылка и настройки сохранятся.</blockquote>"
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Продлить подписку", callback_data=_renewal_callback(item), style="primary")],
@@ -206,7 +193,6 @@ async def _send_winback_notification(bot: Bot, item: dict) -> bool:
     ])
     await bot.send_message(user_id, text, parse_mode="HTML", reply_markup=kb)
     return True
-
 
 async def _send_expiry_notifications(bot: Bot) -> None:
     """Send expiry reminders with bounded concurrency and durable deduplication."""
@@ -463,25 +449,23 @@ async def _checkout_recovery_pass(bot: Bot) -> int:
             continue
         months = int(item.get("months") or 1)
         devices = int(item.get("devices") or 2)
-        period = {1: "1 месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}.get(months, f"{months} мес.")
+        period = {1: "1 мес.", 3: "3 мес.", 6: "6 мес.", 12: "12 мес."}.get(months, f"{months} мес.")
         try:
             from constants import get_price_for_months
             price_rub = get_price_for_months(months, devices)[0]
         except Exception:
             price_rub = 0
-        price_line = f"\n{price_rub} ₽" if price_rub else ""
-        device_word = "устройства" if devices == 2 else "устройств"
+        price_line = f" · {price_rub} ₽" if price_rub else ""
         keyboard = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="Вернуться к заказу", callback_data="checkout_resume", style="primary")],
+            [InlineKeyboardButton(text="Продолжить оплату", callback_data="checkout_resume", style="primary")],
             [InlineKeyboardButton(text="Не присылать предложения", callback_data="marketing_optout")],
         ])
         try:
             await bot.send_message(
                 user_id,
-                "🛒 <b>Ваш заказ сохранён</b>\n\n"
-                f"<blockquote>{period} · {devices} {device_word}{price_line}\nОплата ещё не завершена.</blockquote>\n"
-                "Продолжите оформление с того же шага.\n"
-                "Если вы уже оплатили заказ, ничего делать не нужно — дождитесь подтверждения платежа.",
+                "🛒 <b>Оплата не завершена</b>\n"
+                f"<blockquote>{period} · до {devices} устройств{price_line}</blockquote>\n"
+                "Продолжите с того же шага. Если уже оплатили — дождитесь подтверждения.",
                 parse_mode="HTML",
                 reply_markup=keyboard,
             )
@@ -497,7 +481,6 @@ async def _checkout_recovery_pass(bot: Bot) -> int:
                 user_id, type(exc).__name__,
             )
     return delivered
-
 
 async def _connection_reminder_pass(bot: Bot) -> None:
     """Process due one-time first-connection nudges without false positives."""
