@@ -41,7 +41,7 @@ logger = logging.getLogger(__name__)
 MONTHLY_PRIZES = (90, 60, 45, 30, 15)
 MONTHLY_WINNERS = len(MONTHLY_PRIZES)
 MONTHLY_PRIZE_DAYS = max(MONTHLY_PRIZES)
-MONTHLY_ANNOUNCEMENT_VERSION = 4
+MONTHLY_ANNOUNCEMENT_VERSION = 5
 ANNOUNCEMENT_BATCH = 50
 REWARD_RETRY_SECONDS = 15 * 60
 
@@ -96,32 +96,33 @@ def _moscow_date(timestamp: int) -> str:
 
 
 def format_giveaway_terms(giveaway: dict) -> str:
-    """Show explicit, truthful rules for both referral contests and random giveaways."""
+    """Render compact rules for monthly referral contests and other giveaways."""
     end_date = int(giveaway["end_date"])
     cutoff = _moscow_date(end_date - 1)
     results = _moscow_date(end_date)
     is_monthly_contest = str(giveaway.get("automation_key") or "").startswith("auto-monthly-")
     if is_monthly_contest:
-        participation = (
-            "<b>Как попасть в рейтинг</b>\n"
-            "Приглашайте новых друзей по личной ссылке. Участие бесплатное.\n"
-            "В зачёт идёт друг, который впервые запустил бота по вашей ссылке и оплатил первую подписку. "
-            "Пробный доступ не учитывается.\n"
-            "Побеждают участники с наибольшим числом таких приглашений."
+        return (
+            "Приглашайте друзей по личной ссылке — участие бесплатное.\\n"
+            "В зачёт — первый запуск бота по ссылке и первая оплаченная подписка. "
+            "Пробник не учитывается.\\n\\n"
+            "<b>Призы</b>\\n"
+            "🥇 90 · 🥈 60 · 🥉 45 · 4-е — 30 · 5-е — 15 дней VPN\\n"
+            f"До <b>{cutoff}</b> · итоги <b>{results}</b>.\\n"
+            "При равном числе приглашений — жребий. Начисление автоматически."
         )
-    else:
-        participation = (
-            "<b>Как участвовать</b>\n"
-            "Приглашайте друзей по своей ссылке. Участие бесплатное.\n"
-            "Условия участия и количество призов указаны ниже."
-        )
-    return (
-        f"{participation}\n\n"
-        f"<b>Призы</b>\n<blockquote>{_prize_lines(giveaway)}</blockquote>\n\n"
-        f"Приглашения учитываются до <b>{cutoff}</b>. Итоги — <b>{results}</b>.\n"
-        "При равном числе приглашений места распределяются жребием. Призы начисляются автоматически."
-    )
 
+    participation = (
+        "Приглашайте друзей по ссылке — участие бесплатное.\\n"
+        "Условия и количество призов — ниже."
+    )
+    return (
+        f"{participation}\\n\\n"
+        f"<b>Призы</b>\\n{_prize_lines(giveaway)}\\n"
+        f"До <b>{cutoff}</b> · итоги <b>{results}</b>.\\n"
+        "При равном числе участников победители выбираются случайно. "
+        "Призы начисляются автоматически."
+    )
 
 async def _notify_admins(bot: Bot, text: str) -> None:
     for admin_id in ADMIN_IDS:
