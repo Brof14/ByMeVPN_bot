@@ -38,9 +38,9 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         ):
             await cb_about(callback, object())
         text = send.await_args.args[2]
-        self.assertTrue(text.startswith("<b>ByMeVPN</b>\\n<blockquote>"))
+        self.assertTrue(text.startswith("<b>ByMeVPN</b>\n<blockquote>"))
         self.assertIn("Основатель — <a href='https://t.me/A7seniy'>@A7seniy</a>.", text)
-        self.assertNotIn("<b>ByMeVPN</b>\\n\\n", text)
+        self.assertNotIn("<b>ByMeVPN</b>\n\n", text)
 
     def test_purchase_and_renewal_copy_is_clear_for_all_device_tiers(self):
         for devices in (2, 5, 10):
