@@ -53,7 +53,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             [callback for callback in actions(checkout) if callback.startswith("tariff_")],
             ["tariff_3_2", "tariff_3_5", "tariff_3_10"],
         )
-        self.assertEqual("5 устройств", next(button.text for row in checkout.inline_keyboard for button in row if button.callback_data == "tariff_3_5"))
+        self.assertEqual("5 устр.", next(button.text for row in checkout.inline_keyboard for button in row if button.callback_data == "tariff_3_5"))
         self.assertFalse(any("✓" in button.text for row in checkout.inline_keyboard for button in row))
         self.assertTrue(all(
             button.icon_custom_emoji_id == "6019098624678435283"
@@ -80,7 +80,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(any("⭐" in button.text for button in buttons))
         self.assertEqual(
             [button.text for button in buttons if button.callback_data and button.callback_data.startswith("tariff_")],
-            ["2 устройства", "5 устройств", "10 устройств"],
+            ["2 устр.", "5 устр.", "10 устр."],
         )
         self.assertFalse(any("✓" in button.text for button in buttons))
         self.assertIn("promo_enter", actions(kb))
@@ -92,9 +92,9 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         intro = _tariff_intro(10, renewal=True)
         self.assertIn("<b>Выберите срок подписки</b>", intro)
         self.assertIn("Чем дольше срок, тем ниже цена за месяц.", intro)
-        self.assertIn("Безлимитный трафик · до 10 устройств.", intro)
+        self.assertIn("Безлимитный трафик · до 10 устр.", intro)
         self.assertNotIn("Белые списки —", intro)
-        self.assertIn("Бесплатные ГБ для белых списков", intro)
+        self.assertIn("Бесплатные ГБ для БС", intro)
         self.assertNotIn("Оплачивая заказ", intro)
         self.assertNotIn(">оферту</a>", intro)
         self.assertNotIn(">политику конфиденциальности</a>", intro)
@@ -118,18 +118,24 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 self.assertNotIn("Telegram Stars и CryptoBot", message)
 
     def test_tariff_intro_and_checkout_show_free_white_list_allowance(self):
-        for devices in (2, 5, 10):
+        expected = {
+            2: (5, 20, 45, 100),
+            5: (10, 40, 90, 200),
+            10: (20, 80, 180, 400),
+        }
+        for devices, values in expected.items():
             intro = _tariff_intro(devices)
-            self.assertIn("1 мес. — 10 ГБ", intro)
-            self.assertIn("3 мес. — 35 ГБ", intro)
-            self.assertIn("6 мес. — 75 ГБ", intro)
-            self.assertIn("12 мес. — 160 ГБ", intro)
+            self.assertIn(f"до {devices} устр.", intro)
+            self.assertIn("🎁 <b>Бесплатные ГБ для БС</b>", intro)
+            for months, amount in zip((1, 3, 6, 12), values):
+                self.assertIn(f"{months} мес. — {amount} ГБ", intro)
+            self.assertNotIn("<blockquote>", intro)
             self.assertNotIn("обход глушилок", intro)
             self.assertNotIn("Оплачивая заказ", intro)
         summary = _checkout_summary_text({
             "months": 3, "devices": 5, "price_rub": 417, "days": 90,
         })
-        self.assertIn("Белые списки · +35 ГБ бесплатно", summary)
+        self.assertIn("Белые списки · +40 ГБ бесплатно", summary)
 
     def test_payment_provider_screen_shows_compact_order_and_exact_fees(self):
         message = _payment_method_text({
@@ -138,7 +144,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("90 дней", message)
         self.assertIn("<b>Подписка на 3 месяца · до 5 устройств</b>", message)
         self.assertIn("🔑 Безлимитный трафик.", message)
-        self.assertIn("🌐 Белые списки · 35 ГБ бесплатно.", message)
+        self.assertIn("🌐 Белые списки · 40 ГБ бесплатно.", message)
         self.assertIn("<b>К оплате: 417 ₽</b>", message)
         self.assertNotIn("комиссия", message.lower())
         self.assertIn("<blockquote>", message)
