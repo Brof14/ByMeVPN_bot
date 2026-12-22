@@ -107,27 +107,22 @@ def _promo_purchase_keyboard(months: int | None = None, devices: int = DEFAULT_D
 
 
 def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | None = None) -> str:
-    """Explain the tariff, white-list purpose and free allowance before period selection."""
+    """Show tariff essentials and the fixed free white-list allowance."""
     from constants import WHITELIST_SUBSCRIPTION_BONUS_GB_BY_DEVICES
 
     devices = validate_device_limit(devices)
-    bonus_by_months = WHITELIST_SUBSCRIPTION_BONUS_GB_BY_DEVICES[devices]
+    # Free GB are based on the 2-device tier for every device option.
+    bonus_by_months = WHITELIST_SUBSCRIPTION_BONUS_GB_BY_DEVICES[2]
     bonus_lines = "\n".join(
         f"{months} мес. — {bonus_by_months[months]} ГБ"
         for months in (1, 3, 6, 12)
     )
     text = (
         "<b>Выберите срок подписки</b>\n\n"
-        "<blockquote>"
-        f"🔑 Безлимитный трафик · до {devices} устройств.\n"
-        "🌐 Белые списки — обход глушилок мобильного интернета для доступа к нужным сервисам."
-        "</blockquote>\n\n"
-        "🎁 <b>Бесплатный трафик для белых списков</b>\n"
+        f"<blockquote>🔑 Безлимитный трафик · до {devices} устройств.</blockquote>\n\n"
+        "🎁 <b>Бесплатные ГБ для белых списков</b>\n"
         f"<blockquote>{bonus_lines}</blockquote>\n\n"
-        "💎 Чем дольше срок, тем ниже цена за месяц.\n\n"
-        "<blockquote>🧾 Оплачивая заказ, вы принимаете "
-        "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a> и "
-        "<a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a>.</blockquote>"
+        "💎 Чем дольше срок, тем ниже цена за месяц."
     )
     if promo_binding in (1, 3, 6, 12):
         text += f"\nПромокод: тариф {promo_binding} мес."
@@ -180,14 +175,13 @@ def _payment_method_text(data: dict) -> str:
             devices, WHITELIST_BONUS_GB_BY_DAYS.get(actual_days, 0),
         )
     )
-    device_word = "устройства" if devices == 2 else "устройств"
     order_lines = [
-        f"<b>Подписка на {period} · {devices} {device_word}</b>",
+        f"<b>Подписка на {period} · до {devices} устройств</b>",
         "",
         "🔑 Безлимитный трафик.",
     ]
     if whitelist_bonus_gb:
-        order_lines.append(f"🌐 Белые списки · +{whitelist_bonus_gb} ГБ в подарок.")
+        order_lines.append(f"🌐 Белые списки · {whitelist_bonus_gb} ГБ бесплатно.")
     original = int(data.get("original_price") or price_rub)
     if original > price_rub:
         order_lines.append(f"Промокод: −{original - price_rub} ₽")
@@ -200,11 +194,18 @@ def _payment_method_text(data: dict) -> str:
         order_lines.extend([
             "",
             f"🔄 Автопродление через ЮKassa: {recurring_label} ₽ раз в {recurring_interval}.",
-            "Отключить можно в разделе «Подписка».",
+            "Отключение — в разделе «Подписка».",
         ])
     else:
-        order_lines.extend(["", "Разовая оплата."])
-    return "<blockquote>" + "\n".join(order_lines) + "</blockquote>"
+        order_lines.extend(["", "Разовая оплата · без автопродления."])
+
+    order_text = "<blockquote>" + "\n".join(order_lines) + "</blockquote>"
+    legal_text = (
+        "<blockquote>🧾 Оплачивая заказ, вы принимаете "
+        "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a> и "
+        "<a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a>.</blockquote>"
+    )
+    return order_text + "\n\n" + legal_text
 
 
 def _checkout_confirmation_text(data: dict) -> str:
