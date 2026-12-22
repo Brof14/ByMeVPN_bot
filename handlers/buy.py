@@ -1036,7 +1036,7 @@ async def _show_paid_trial_checkout(bot: Bot, callback: CallbackQuery, checkout:
     text = (
         "<b>Пробный доступ · 7 дней за 10 ₽</b>\n"
         "<blockquote>До 2 устройств · безлимитный трафик.\n"
-        "Белые списки · +1 ГБ в подарок.</blockquote>\n\n"
+        "Белые списки · +3 ГБ в подарок.</blockquote>\n\n"
         f"<blockquote>{price_line}\n{terms}</blockquote>\n\n"
         "Доступ включится автоматически после оплаты."
     )
@@ -1068,7 +1068,7 @@ async def _show_paid_trial_methods(bot: Bot, callback: CallbackQuery) -> None:
     text = (
         "<b>Пробный доступ · 7 дней за 10 ₽</b>\n"
         "<blockquote>До 2 устройств · безлимитный трафик.\n"
-        "Белые списки · +1 ГБ в подарок.</blockquote>\n\n"
+        "Белые списки · +3 ГБ в подарок.</blockquote>\n\n"
         "Выберите способ оплаты.\n\n"
         "<blockquote>ЮKassa: после 7 дней — 119 ₽ за 30 дней. Автопродление можно отключить в «Подписке».\n"
         "Stars и CryptoBot — разовая оплата.</blockquote>"
