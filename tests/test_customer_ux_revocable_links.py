@@ -195,11 +195,11 @@ class CheckoutPreferenceTests(unittest.IsolatedAsyncioTestCase):
 
     def test_auto_renew_is_default_and_checkout_has_no_toggle_button(self):
         text = _checkout_confirmation_text(self._checkout(True))
-        self.assertIn("Автопродление через ЮKassa: 119 ₽ раз в месяц.", text)
-        self.assertIn("Отключение — в разделе «Подписка».", text)
+        self.assertIn("Автопродление ЮKassa: 119 ₽/мес.", text)
+        self.assertIn("Отмена — в «Подписке».", text)
         self.assertNotIn("каждые 30 дней", text)
-        self.assertNotIn("Telegram Stars и CryptoBot", text)
-        self.assertIn("Оплачивая заказ, вы принимаете", text)
+        self.assertIn("Stars и CryptoBot — разово.", text)
+        self.assertIn("При оплате вы принимаете", text)
         self.assertIn("политику конфиденциальности", text)
         self.assertIn("Отключение — в разделе «Подписка».", text)
         self.assertNotIn("Автопродление выключено.", text)
