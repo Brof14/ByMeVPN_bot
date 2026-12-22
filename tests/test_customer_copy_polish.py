@@ -78,6 +78,10 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<blockquote>", text)
         self.assertIn("Безлимитный трафик.", text)
         self.assertNotIn("90 дней · безлимитный трафик", text)
+        self.assertIn("🌐 Белые списки · 35 ГБ бесплатно.", text)
+        self.assertIn("Оплачивая заказ, вы принимаете", text)
+        self.assertIn(">оферту</a>", text)
+        self.assertIn(">политику конфиденциальности</a>", text)
         self.assertIn("Автопродление через ЮKassa: 717 ₽ раз в 3 месяца", text)
         self.assertNotIn("Telegram Stars и CryptoBot:", text)
         urls = {button.text: button.url for button in buttons(keyboard)}
