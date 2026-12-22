@@ -256,11 +256,11 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             WHITELIST_BONUS_GB_BY_DAYS_AND_DEVICES,
             {
-                7: {2: 1},
-                30: {2: 5, 5: 5, 10: 5},
-                90: {2: 20, 5: 20, 10: 20},
-                180: {2: 45, 5: 45, 10: 45},
-                360: {2: 100, 5: 100, 10: 100},
+                7: {2: 3},
+                30: {2: 10, 5: 10, 10: 10},
+                90: {2: 35, 5: 35, 10: 35},
+                180: {2: 75, 5: 75, 10: 75},
+                360: {2: 160, 5: 160, 10: 160},
             },
         )
         bot = SimpleNamespace(send_message=AsyncMock())
@@ -270,8 +270,8 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
             "subscription_url": "https://sub.example/sub/shared-profile",
         }
         panel_results = [
-            {**profile, "data_limit_gb": 1},
-            {**profile, "data_limit_gb": 6},
+            {**profile, "data_limit_gb": 3},
+            {**profile, "data_limit_gb": 13},
         ]
         with patch(
             "xui_client.create_xui_data_package",
@@ -294,16 +294,16 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(create.await_count, 2)
         calls = create.await_args_list
         self.assertEqual(calls[0].args[0], 777)
-        self.assertEqual(calls[0].args[2], 1)
+        self.assertEqual(calls[0].args[2], 3)
         self.assertEqual(calls[1].args[0], 777)
-        self.assertEqual(calls[1].args[2], 5)
+        self.assertEqual(calls[1].args[2], 10)
         self.assertEqual(
             await whitelist_packages.get_fulfilled_package_quota_for_profile(profile["email"]),
-            6,
+            13,
         )
         self.assertEqual(bot.send_message.await_count, 2)
-        self.assertIn("+1 ГБ в подарок", bot.send_message.await_args_list[0].args[1])
-        self.assertIn("+5 ГБ в подарок", bot.send_message.await_args_list[1].args[1])
+        self.assertIn("+3 ГБ в подарок", bot.send_message.await_args_list[0].args[1])
+        self.assertIn("+10 ГБ в подарок", bot.send_message.await_args_list[1].args[1])
 
     async def test_existing_payment_grant_keeps_its_original_amount_after_policy_change(self):
         grant_id = "wlbonus_legacy_policy_retry"
