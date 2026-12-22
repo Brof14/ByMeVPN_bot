@@ -990,7 +990,7 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
     if active_contest:
         contest_rows.append([
             InlineKeyboardButton(
-                text="Конкурс приглашений",
+                text="Конкурс",
                 callback_data=f"giveaway_info:{int(active_contest['id'])}",
                 style="primary",
                 icon_custom_emoji_id=ICON_IDS["referrals"],
