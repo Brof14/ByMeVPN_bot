@@ -37,7 +37,9 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
                     self.assertIn("<b>Выберите срок подписки</b>", text)
                     self.assertIn("Чем дольше срок, тем ниже цена за месяц.", text)
                     self.assertIn(f"Безлимитный трафик · до {devices} устройств.", text)
-                    self.assertIn("Белые списки — обход глушилок мобильного интернета для доступа к нужным сервисам.", text)
+                    self.assertIn("Бесплатные ГБ для белых списков", text)
+                    self.assertNotIn("Белые списки —", text)
+                    self.assertNotIn("Оплачивая заказ", text)
                     self.assertNotIn("отдельный профиль со своим лимитом ГБ", text)
                     self.assertIn("<blockquote>", text)
                     self.assertNotIn("условия автопродления", text.lower())
@@ -371,7 +373,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         markup = send.await_args.args[3]
         buttons = [button for row in markup.inline_keyboard for button in row]
         contest_button = next(button for button in buttons if button.callback_data == "giveaway_info:77")
-        self.assertEqual(contest_button.text, "Конкурс приглашений")
+        self.assertEqual(contest_button.text, "Конкурс")
         from bot_style import ICON_IDS
         self.assertEqual(contest_button.icon_custom_emoji_id, ICON_IDS["referrals"])
         self.assertEqual(buttons[-1].callback_data, "back_to_menu")
