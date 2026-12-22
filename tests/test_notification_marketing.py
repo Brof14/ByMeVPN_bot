@@ -19,9 +19,9 @@ class TestNotificationMarketing(unittest.IsolatedAsyncioTestCase):
         ):
             self.assertEqual(await _checkout_recovery_pass(bot), 1)
         message = bot.send_message.await_args.args[1]
-        self.assertIn("Ваш заказ сохранён", message)
-        self.assertIn("Оплата ещё не завершена", message)
-        self.assertIn("ничего делать не нужно", message)
+        self.assertIn("Оплата не завершена", message)
+        self.assertIn("Продолжите с того же шага", message)
+        self.assertIn("Если уже оплатили", message)
         buttons = bot.send_message.await_args.kwargs["reply_markup"].inline_keyboard
         self.assertEqual(buttons[0][0].callback_data, "checkout_resume")
         self.assertEqual(buttons[1][0].callback_data, "marketing_optout")
