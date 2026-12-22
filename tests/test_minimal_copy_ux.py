@@ -113,9 +113,9 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 self.assertNotIn("К оплате через", message)
                 self.assertIn("Автопродление ЮKassa:", message)
                 self.assertIn("₽/", message)
-                self.assertIn("Отмена — в «Подписке».", message)
+                self.assertNotIn("Отмена — в «Подписке».", message)
                 self.assertNotIn("каждые", message)
-                self.assertIn("Stars и CryptoBot — разово.", message)
+                self.assertNotIn("Stars и CryptoBot — разово.", message)
 
     def test_tariff_intro_and_checkout_show_free_white_list_allowance(self):
         expected = {
@@ -126,9 +126,11 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         for devices, values in expected.items():
             intro = _tariff_intro(devices)
             self.assertIn(f"до {devices} устройств", intro)
-            self.assertIn("🎁 Бесплатные ГБ для БС", intro)
-            for months, amount in zip((1, 3, 6, 12), values):
-                self.assertIn(f"{months} мес. — {amount} ГБ", intro)
+            self.assertIn("🎁 Бесплатные ГБ для БС:", intro)
+            bonus_rows = intro.split("🎁 Бесплатные ГБ для БС:", 1)[1].split("</blockquote>", 1)[0].strip().splitlines()
+            self.assertEqual(len(bonus_rows), 4)
+            for months, amount, row in zip((1, 3, 6, 12), values, bonus_rows):
+                self.assertEqual(row, f"{months} мес. — {amount} ГБ")
             self.assertIn("<blockquote>", intro)
             self.assertNotIn("обход глушилок", intro)
             self.assertNotIn("Оплачивая заказ", intro)
@@ -150,12 +152,13 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<blockquote>", message)
         self.assertLess(message.index("</b>"), message.index("🔑 Безлимитный трафик."))
         self.assertIn("Автопродление ЮKassa: 417 ₽/3 мес.", message)
-        self.assertIn("Отмена — в «Подписке».", message)
+        self.assertNotIn("Автопродление", message.split("</blockquote>", 1)[0])
+        self.assertNotIn("Отмена — в «Подписке».", message)
         self.assertIn("При оплате вы принимаете", message)
         self.assertIn(">оферту</a>", message)
         self.assertIn(">политику конфиденциальности</a>", message)
         self.assertNotIn("Белые списки — обход глушилок", message)
-        self.assertIn("Stars и CryptoBot — разово.", message)
+        self.assertNotIn("Stars и CryptoBot — разово.", message)
 
     def test_promo_discount_does_not_change_future_billing_disclosure(self):
         message = _checkout_confirmation_text({
