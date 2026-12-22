@@ -326,10 +326,11 @@ async def create_free_bonus_grant(
         )).fetchone()
         if row:
             await db.commit()
+            # The first persisted amount is authoritative for this payment.
+            # A policy change must not strand an older pending grant on retry.
             return (
                 str(row[0]) == grant_id and int(row[1]) == user_id
-                and int(row[2]) == bonus_gb and str(row[3]) == source
-                and str(row[4]) == source_ref
+                and str(row[3]) == source and str(row[4]) == source_ref
             )
         await db.execute(
             "INSERT INTO whitelist_bonus_grants "
