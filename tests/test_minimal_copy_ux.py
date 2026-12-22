@@ -113,7 +113,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 self.assertNotIn("К оплате через", message)
                 self.assertIn("Автопродление через ЮKassa:", message)
                 self.assertIn("раз в", message)
-                self.assertIn("Отключить можно в разделе «Подписка».", message)
+                self.assertIn("Отключение — в разделе «Подписка».", message)
                 self.assertNotIn("каждые", message)
                 self.assertNotIn("Telegram Stars и CryptoBot", message)
 
