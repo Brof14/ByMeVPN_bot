@@ -75,28 +75,29 @@ DEVICE_PRICE_EXTRA = {2: 0, 5: 30, 10: 130}
 WHITELIST_PACKAGES = {10: 39, 20: 69, 50: 139, 100: 249}
 
 # Free white-list traffic included with VPN subscriptions.
-# The allowance is fixed to the two-device tier and does not grow with device count.
+# Allowance scales by device tier and rewards longer prepaid periods.
 WHITELIST_TRIAL_BONUS_GB = 3
 WHITELIST_SUBSCRIPTION_BONUS_GB_BY_DEVICES = {
-    2: {1: 10, 3: 35, 6: 75, 12: 160},
-    5: {1: 10, 3: 35, 6: 75, 12: 160},
-    10: {1: 10, 3: 35, 6: 75, 12: 160},
+    2: {1: 5, 3: 20, 6: 45, 12: 100},
+    5: {1: 10, 3: 40, 6: 90, 12: 200},
+    10: {1: 20, 3: 80, 6: 180, 12: 400},
 }
 WHITELIST_BONUS_GB_BY_DAYS_AND_DEVICES = {
     7: {2: WHITELIST_TRIAL_BONUS_GB},
-    30: {2: 10, 5: 10, 10: 10},
-    90: {2: 35, 5: 35, 10: 35},
-    180: {2: 75, 5: 75, 10: 75},
-    360: {2: 160, 5: 160, 10: 160},
+    30: {2: 5, 5: 10, 10: 20},
+    90: {2: 20, 5: 40, 10: 80},
+    180: {2: 45, 5: 90, 10: 180},
+    360: {2: 100, 5: 200, 10: 400},
 }
 # Legacy extended periods remain mapped for already-created historical orders.
 WHITELIST_BONUS_GB_BY_DAYS = {
     7: WHITELIST_TRIAL_BONUS_GB,
-    30: 10, 90: 35, 120: 10,
-    180: 75, 240: 20, 360: 160, 450: 50,
+    30: 5, 90: 20, 120: 10,
+    180: 45, 240: 20, 360: 100, 450: 50,
 }
 WHITELIST_ALLOWED_PACKAGE_GB = frozenset({
-    1, 3, 5, 7, 10, 20, 25, 35, 45, 50, 55, 75, 100, 125, 160,
+    1, 3, 5, 7, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60,
+    75, 80, 90, 100, 120, 125, 150, 160, 180, 200, 240, 400,
 })
 
 # Days included per subscription period
