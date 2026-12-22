@@ -113,14 +113,16 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
     devices = validate_device_limit(devices)
     bonus_by_months = WHITELIST_SUBSCRIPTION_BONUS_GB_BY_DEVICES[devices]
     bonus_lines = (
-        f"1 мес. — {bonus_by_months[1]} ГБ · 3 мес. — {bonus_by_months[3]} ГБ\n"
-        f"6 мес. — {bonus_by_months[6]} ГБ · 12 мес. — {bonus_by_months[12]} ГБ"
+        f"1 мес. — {bonus_by_months[1]} ГБ\n"
+        f"3 мес. — {bonus_by_months[3]} ГБ\n"
+        f"6 мес. — {bonus_by_months[6]} ГБ\n"
+        f"12 мес. — {bonus_by_months[12]} ГБ"
     )
     text = (
         "<b>Выберите срок подписки</b>\n"
         "<blockquote>"
         f"🔑 Безлимитный трафик · до {devices} устройств.\n"
-        "🎁 Бесплатные ГБ для БС\n"
+        "🎁 Бесплатные ГБ для БС:\\n".replace("\\n","\n")
         f"{bonus_lines}"
         "</blockquote>\n"
         "💎 Чем дольше срок, тем ниже цена за месяц."
@@ -189,22 +191,19 @@ def _payment_method_text(data: dict) -> str:
         order_lines.append(f"🎁 +{bonus_days} бонусных дней")
     order_lines.append(f"<b>К оплате: {price_label} ₽</b>")
 
+    order_text = "<blockquote>" + "\n".join(order_lines) + "</blockquote>"
     if data.get("autorenew_enabled", True):
         recurring_label = f"{recurring_price:,}".replace(",", " ")
-        order_lines.extend([
-            f"🔄 Автопродление ЮKassa: {recurring_label} ₽/{recurring_interval}.",
-            "Отмена — в «Подписке». Stars и CryptoBot — разово.",
-        ])
+        billing_text = f"\n\n🔄 Автопродление ЮKassa: {recurring_label} ₽/{recurring_interval}."
     else:
-        order_lines.append("Разовая оплата · без автосписаний.")
+        billing_text = "\n\nРазовая оплата · без автосписаний."
 
-    order_text = "<blockquote>" + "\n".join(order_lines) + "</blockquote>"
     legal_text = (
         "🧾 При оплате вы принимаете "
         "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a> и "
         "<a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a>."
     )
-    return order_text + "\n" + legal_text
+    return order_text + billing_text + "\n\n" + legal_text
 
 def _checkout_confirmation_text(data: dict) -> str:
     """Compatibility wrapper for callers using the previous helper name."""
