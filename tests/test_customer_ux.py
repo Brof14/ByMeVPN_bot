@@ -41,7 +41,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
                     self.assertNotIn("Белые списки —", text)
                     self.assertNotIn("Оплачивая заказ", text)
                     self.assertNotIn("отдельный профиль со своим лимитом ГБ", text)
-                    self.assertNotIn("<blockquote>", text)
+                    self.assertIn("<blockquote>", text)
                     self.assertNotIn("условия автопродления", text.lower())
                     self.assertNotIn("Полная сумма указана", text)
 
@@ -344,39 +344,38 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         buttons = [button for row in markup.inline_keyboard for button in row]
         self.assertIn("<b>Бонусные дни</b>", text)
         self.assertIn("<blockquote>", text)
-        self.assertIn("Получайте дополнительные дни за приглашения друзей", text)
-        self.assertIn("Ежемесячный конкурс приглашений — до 90 дней VPN.", text)
+        self.assertIn("Бонусы за приглашения, публикации и подписку на канал.", text)
+        self.assertNotIn("Ежемесячный конкурс приглашений", text)
         self.assertIn("Подписка на канал · +15 дней", text)
         self.assertNotIn("+5 дней за друга", text)
         self.assertNotIn("до 1 года VPN", text)
         self.assertNotIn("Размер бонуса зависит от числа подписчиков канала.", text)
         self.assertNotIn("Пробник", text)
         self.assertNotIn("Telegram Stars", text)
-        self.assertEqual(len(buttons), 4)
-        self.assertTrue(buttons[0].url.startswith("https://t.me/"))
+        self.assertEqual(len(buttons), 3)
+        self.assertEqual(buttons[0].callback_data, "partner")
         self.assertEqual(callbacks(markup), ["partner", "ad_program", "back_to_menu"])
         self.assertFalse(any("giveaway" in (button.callback_data or "") for button in buttons))
         self.assertNotIn("channel_bonus_check", callbacks(markup))
 
-    async def test_free_days_hub_exposes_the_active_monthly_contest(self):
+    async def test_free_days_hub_does_not_duplicate_monthly_contest_ui(self):
         from types import SimpleNamespace
         from handlers.start import _render_free_vpn
         callback = SimpleNamespace(from_user=SimpleNamespace(id=124))
-        contest = {"id": 77, "title": "Конкурс приглашений"}
         with (
             patch("database.log_analytics_event", new=AsyncMock()),
             patch("database.get_channel_subscription_bonus_status", new=AsyncMock(return_value="awarded")),
-            patch("database.get_active_automated_giveaway", new=AsyncMock(return_value=contest)),
+            patch("database.get_active_automated_giveaway", new=AsyncMock()) as contest,
             patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
         ):
             await _render_free_vpn(callback, None)
+        contest.assert_not_awaited()
+        text = send.await_args.args[2]
         markup = send.await_args.args[3]
-        buttons = [button for row in markup.inline_keyboard for button in row]
-        contest_button = next(button for button in buttons if button.callback_data == "giveaway_info:77")
-        self.assertEqual(contest_button.text, "Конкурс")
-        from bot_style import ICON_IDS
-        self.assertEqual(contest_button.icon_custom_emoji_id, ICON_IDS["referrals"])
-        self.assertEqual(buttons[-1].callback_data, "back_to_menu")
+        self.assertNotIn("Ежемесячный конкурс", text)
+        self.assertFalse(any("giveaway" in (button.callback_data or "") for button in buttons(markup)))
+        self.assertEqual(callbacks(markup), ["partner", "ad_program", "back_to_menu"])
+
 
     async def test_opening_free_days_checks_membership_without_a_check_button(self):
         from types import SimpleNamespace
