@@ -22,8 +22,8 @@ class ConversionUXTests(unittest.TestCase):
             period_labels = {1: "1 месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}
             bonuses = {
                 2: {1: 5, 3: 20, 6: 45, 12: 100},
-                5: {1: 7, 3: 25, 6: 55, 12: 125},
-                10: {1: 10, 3: 35, 6: 75, 12: 160},
+                5: {1: 10, 3: 40, 6: 90, 12: 200},
+                10: {1: 20, 3: 80, 6: 180, 12: 400},
             }[limit]
             for months, rubles in zip((1, 3, 6, 12), totals):
                 text = actions[f"tariff_{months}_{limit}"]
