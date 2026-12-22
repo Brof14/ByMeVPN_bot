@@ -1076,8 +1076,8 @@ async def cb_giveaway_info(callback: CallbackQuery, bot: Bot):
         "text": "Розыгрыш ByMeVPN: приглашай друзей и выигрывай до 90 дней VPN.",
     })
     text = (
-        f"<b>{escape(str(contest.get('title') or 'Розыгрыш ByMeVPN'))}</b>\n\n"
-        f"<blockquote>Друзей, оплативших подписку: <b>{status['referral_count']}</b></blockquote>\n\n"
+        f"<b>{escape(str(contest.get('title') or 'Розыгрыш ByMeVPN'))}</b>\\n"
+        f"👥 Оплативших друзей: <b>{status['referral_count']}</b>\\n\\n"
         f"{format_giveaway_terms(contest)}"
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
