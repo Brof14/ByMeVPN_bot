@@ -271,7 +271,7 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         }
         panel_results = [
             {**profile, "data_limit_gb": 3},
-            {**profile, "data_limit_gb": 13},
+            {**profile, "data_limit_gb": 23},
         ]
         with patch(
             "xui_client.create_xui_data_package",
@@ -296,14 +296,14 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(calls[0].args[0], 777)
         self.assertEqual(calls[0].args[2], 3)
         self.assertEqual(calls[1].args[0], 777)
-        self.assertEqual(calls[1].args[2], 10)
+        self.assertEqual(calls[1].args[2], 20)
         self.assertEqual(
             await whitelist_packages.get_fulfilled_package_quota_for_profile(profile["email"]),
-            13,
+            23,
         )
         self.assertEqual(bot.send_message.await_count, 2)
         self.assertIn("+3 ГБ в подарок", bot.send_message.await_args_list[0].args[1])
-        self.assertIn("+10 ГБ в подарок", bot.send_message.await_args_list[1].args[1])
+        self.assertIn("+20 ГБ в подарок", bot.send_message.await_args_list[1].args[1])
 
     async def test_existing_payment_grant_keeps_its_original_amount_after_policy_change(self):
         grant_id = "wlbonus_legacy_policy_retry"
