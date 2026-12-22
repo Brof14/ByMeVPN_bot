@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS whitelist_traffic_notification_state (
 CREATE TABLE IF NOT EXISTS whitelist_bonus_grants (
     grant_id TEXT PRIMARY KEY,
     user_id INTEGER NOT NULL,
-    bonus_gb INTEGER NOT NULL CHECK(bonus_gb IN (1,3,5,7,10,20,25,35,45,50,55,75,100,125,160)),
+    bonus_gb INTEGER NOT NULL CHECK(bonus_gb IN (1,3,5,7,10,15,20,25,30,35,40,45,50,55,60,75,80,90,100,120,125,150,160,180,200,240,400)),
     source TEXT NOT NULL CHECK(source IN ('trial','subscription')),
     source_ref TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending'
@@ -89,13 +89,13 @@ async def _ensure_schema(db) -> None:
         "SELECT sql FROM sqlite_master WHERE type='table' AND name='whitelist_bonus_grants'"
     )).fetchone()
     schema_sql = str(schema_row[0] or "") if schema_row else ""
-    if schema_sql and "160" not in schema_sql:
+    if schema_sql and "400" not in schema_sql:
         await db.execute("ALTER TABLE whitelist_bonus_grants RENAME TO whitelist_bonus_grants_legacy")
         await db.execute("""
             CREATE TABLE whitelist_bonus_grants (
                 grant_id TEXT PRIMARY KEY,
                 user_id INTEGER NOT NULL,
-                bonus_gb INTEGER NOT NULL CHECK(bonus_gb IN (1,3,5,7,10,20,25,35,45,50,55,75,100,125,160)),
+                bonus_gb INTEGER NOT NULL CHECK(bonus_gb IN (1,3,5,7,10,15,20,25,30,35,40,45,50,55,60,75,80,90,100,120,125,150,160,180,200,240,400)),
                 source TEXT NOT NULL CHECK(source IN ('trial','subscription')),
                 source_ref TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'pending'
