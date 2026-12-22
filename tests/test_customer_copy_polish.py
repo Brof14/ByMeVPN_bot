@@ -122,7 +122,7 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         text = send.await_args.args[2]
         self.assertIn("<b>Бонусные дни</b>", text)
         self.assertIn("<blockquote>", text)
-        self.assertIn("Получайте дополнительные дни за приглашения друзей", text)
+        self.assertIn("Бонусы за приглашения, публикации и подписку на канал.", text)
         self.assertIn("Подписка на канал · +15 дней", text)
         self.assertNotIn("Приглашения ·", text)
         self.assertNotIn("Реклама ·", text)
@@ -142,9 +142,9 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         text = send.await_args.args[2]
         self.assertIn("🔑 Безлимитный трафик.", text)
         self.assertIn("📱 До 10 устройств в одной подписке.", text)
-        self.assertIn("🌐 Белые списки — обход глушилок мобильного интернета", text)
+        self.assertIn("🌐 Белые списки для доступа к нужным сервисам.", text)
         self.assertIn("Историю посещений не сохраняем.", text)
-        self.assertIn("Бесплатный трафик для белых списков включён в каждый тариф.", text)
+        self.assertIn("Бесплатные ГБ для БС включены в тарифы.", text)
         self.assertIn("Пробный доступ — 7 дней за 10 ₽.", text)
         self.assertNotIn("VPN для телефона и компьютера", text)
         self.assertNotIn("∞", text)
@@ -156,7 +156,7 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("buy_vpn", callbacks(markup))
         self.assertEqual(markup.inline_keyboard[0][0].text, "Документы")
         self.assertNotIn("@ByMeVPNSupportBot", text)
-        self.assertNotIn("Без автосписаний", text)
+        self.assertIn("Основатель — <a href='https://t.me/A7seniy'>@A7seniy</a>.", text)
         self.assertNotIn("3 дня бесплатно", text)
 
     async def test_partner_screen_explains_rewards_and_next_step(self):
