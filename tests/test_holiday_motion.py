@@ -1,4 +1,4 @@
-"""Regression tests for the premium advertising copy and New Year connection scene."""
+"""Regression tests for advertising copy and the optimized connection page."""
 from pathlib import Path
 import unittest
 from unittest.mock import AsyncMock, patch
@@ -29,38 +29,39 @@ class HomeMenuQuoteTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Баланс: 0 ₽", text)
 
 
-class NewYearConnectionSceneTests(unittest.TestCase):
+class ConnectionPageOptimizationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.page = (ROOT / "templates" / "connect.html").read_text(encoding="utf-8")
 
-    def test_santa_message_changes_only_after_the_sleigh_animation_cycle(self):
-        self.assertIn("animation:santa-fly-by 40s linear infinite", self.page)
-        self.assertIn("0%,5%{opacity:0;transform:translate3d(-120%,0,0)}", self.page)
-        self.assertIn("66%{opacity:1;transform:translate3d(calc(100vw + 140%),0,0)}", self.page)
-        self.assertIn('scene.addEventListener("animationiteration",event=>{', self.page)
-        self.assertIn('if(event.target!==scene||event.animationName!=="santa-fly-by")return;', self.page)
-        self.assertIn('id="santa-message"', self.page)
-        self.assertIn('<text id="santa-message"', self.page)
-        self.assertIn("M326 72 C347 66 354 39 374 31", self.page)
+    def test_santa_is_completely_removed(self):
+        self.assertNotIn("santa", self.page.lower())
+        self.assertNotIn("дед мороз", self.page.lower())
 
-    def test_sleigh_and_animals_use_articulated_illustration_and_motion(self):
-        self.assertIn('viewBox="0 0 640 160"', self.page)
-        self.assertEqual(self.page.count('class="reindeer reindeer-'), 4)
-        self.assertIn("translate(378 47) scale(.55)", self.page)
-        self.assertIn("translate(452 47) scale(.55)", self.page)
-        self.assertIn("translate(378 116) scale(.55)", self.page)
-        self.assertIn("translate(452 116) scale(.55)", self.page)
-        self.assertIn("santa-wave .95s", self.page)
-        self.assertIn('id="character-shadow"', self.page)
-        self.assertIn('class="reindeer-head"', self.page)
-        self.assertIn('class="deer-front-legs"', self.page)
-        self.assertIn('class="deer-hind-legs"', self.page)
-        self.assertIn('class="santa-wave"', self.page)
-        self.assertIn("@keyframes deer-front-stride", self.page)
-        self.assertIn("@keyframes deer-hind-stride", self.page)
-        self.assertIn("@keyframes sleigh-bob", self.page)
-        self.assertIn("@keyframes santa-wave", self.page)
+    def test_installation_guide_is_removed_but_import_and_copy_remain(self):
+        self.assertNotIn('id="installation-guide"', self.page)
+        self.assertNotIn('id="guide-body"', self.page)
+        self.assertNotIn("Как подключить VPN", self.page)
+        self.assertIn('connect.href=app.deep;', self.page)
+        self.assertIn('connect.textContent="Скопировать ссылку";', self.page)
+        self.assertIn('copy(subscriptionUrl)', self.page)
+        self.assertIn('id="copy-subscription"', self.page)
+
+    def test_seasonal_effects_are_preserved_with_lightweight_snowfall(self):
+        self.assertIn('id="newyear-countdown"', self.page)
+        self.assertIn('id="snow-canvas"', self.page)
+        self.assertIn('class="garland garland-drape garland-top"', self.page)
+        self.assertIn('const count=coarse||lowPower?16:26;', self.page)
+        self.assertIn('now-lastDraw>=50', self.page)
+        self.assertNotIn('ctx.shadowBlur', self.page)
+        self.assertNotIn('ctx.rotate(', self.page)
+
+    def test_responsive_and_reduced_motion_rules_are_present(self):
+        self.assertIn('@media(max-width:360px)', self.page)
+        self.assertIn('min-height:44px', self.page)
+        self.assertIn('@media(prefers-reduced-motion:reduce)', self.page)
+        self.assertIn('.snow-layer{display:none}', self.page)
+        self.assertIn('transition:none!important', self.page)
 
     def test_selecting_an_alternative_app_promotes_it_to_the_main_card(self):
         self.assertIn('const shown=[app,...preferred.filter(item=>item.name.toLowerCase()!==selectedClient&&(item.name.toLowerCase()!=="happ"||selectedClient==="happ"||selectedClient==="incy"))].slice(0,2);', self.page)
@@ -69,13 +70,7 @@ class NewYearConnectionSceneTests(unittest.TestCase):
         self.assertIn("appIconMarkup(item)", self.page)
         self.assertIn('download.href=app.download||"#"', self.page)
         self.assertIn("connect.href=app.deep", self.page)
-        self.assertIn('$(\"client-note\").textContent=app.note||(', self.page)
-        self.assertIn('guide.innerHTML=', self.page)
-
-    def test_reduced_motion_disables_the_holiday_scene(self):
-        self.assertIn(".santa-flight{display:none!important}", self.page)
-        self.assertIn(".reindeer .deer-front-legs", self.page)
-        self.assertIn(".reindeer .deer-hind-legs", self.page)
+        self.assertIn('$("client-note").textContent=app.note||(', self.page)
 
 
 if __name__ == "__main__":
