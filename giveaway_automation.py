@@ -33,7 +33,7 @@ from database import (
     get_user_keys,
     update_automated_monthly_giveaway,
 )
-from bot_style import themed_button as InlineKeyboardButton
+from bot_style import ICON_IDS, themed_button as InlineKeyboardButton
 from utils import get_cached_bot_info
 
 logger = logging.getLogger(__name__)
@@ -41,7 +41,7 @@ logger = logging.getLogger(__name__)
 MONTHLY_PRIZES = (90, 60, 45, 30, 15)
 MONTHLY_WINNERS = len(MONTHLY_PRIZES)
 MONTHLY_PRIZE_DAYS = max(MONTHLY_PRIZES)
-MONTHLY_ANNOUNCEMENT_VERSION = 5
+MONTHLY_ANNOUNCEMENT_VERSION = 6
 ANNOUNCEMENT_BATCH = 50
 REWARD_RETRY_SECONDS = 15 * 60
 
@@ -96,33 +96,29 @@ def _moscow_date(timestamp: int) -> str:
 
 
 def format_giveaway_terms(giveaway: dict) -> str:
-    """Render compact rules for monthly referral contests and other giveaways."""
+    """Render concise contest rules for legacy links and admin previews."""
     end_date = int(giveaway["end_date"])
     cutoff = _moscow_date(end_date - 1)
     results = _moscow_date(end_date)
     is_monthly_contest = str(giveaway.get("automation_key") or "").startswith("auto-monthly-")
     if is_monthly_contest:
+        prizes = " · ".join(
+            f"{place}-е — +{days}"
+            for place, days in enumerate(MONTHLY_PRIZES, 1)
+        )
         return (
-            "Приглашайте друзей по личной ссылке — участие бесплатное.\n"
-            "В зачёт — первый запуск бота по ссылке и первая оплаченная подписка. "
-            "Пробник не учитывается.\n"
-            "Рейтинг — по числу оплативших друзей.\n\n"
-            "<b>Призы</b>\n"
-            "1-е — 90 · 2-е — 60 · 3-е — 45 · 4-е — 30 · 5-е — 15 дней VPN\n"
-            f"До <b>{cutoff}</b> · итоги <b>{results}</b>.\n"
-            "При равном числе приглашений — жребий. Начисление автоматически."
+            "Участие бесплатное. В зачёт — первые оплаты новых пользователей по вашей ссылке. "
+            "Пробный доступ не учитывается.\n"
+            f"<blockquote>{prizes} дней VPN</blockquote>\n"
+            f"До <b>{cutoff}</b> · итоги <b>{results}</b>. При равенстве — жребий."
         )
 
-    participation = (
-        "Приглашайте друзей по ссылке. Участие бесплатное.\n"
-        "Условия и количество призов — ниже."
-    )
+    participation = "Участие бесплатное."
     return (
-        f"{participation}\n\n"
-        f"<b>Призы</b>\n{_prize_lines(giveaway)}\n"
+        f"{participation}\n"
+        f"<blockquote>{_prize_lines(giveaway)}</blockquote>\n"
         f"До <b>{cutoff}</b> · итоги <b>{results}</b>.\n"
-        "При равном числе участников победители выбираются случайно. "
-        "Призы начисляются автоматически."
+        "При равном числе участников победители выбираются случайно. Призы начисляются автоматически."
     )
 
 async def _notify_admins(bot: Bot, text: str) -> None:
@@ -189,25 +185,27 @@ async def _send_campaign_announcements(bot: Bot, giveaway: dict) -> None:
     info = await get_cached_bot_info(bot)
     link = f"https://t.me/{info.username}?start=gw_{giveaway['id']}"
     deadline = _moscow_date(int(giveaway["end_date"]) - 1)
+    results = _moscow_date(int(giveaway["end_date"]))
     title = escape(str(giveaway.get("title") or "Конкурс приглашений ByMeVPN"))
+    prizes = " · ".join(
+        f"{place}-е — +{days}"
+        for place, days in enumerate(MONTHLY_PRIZES, 1)
+    )
     text = (
         f"🏆 <b>{title}</b>\n"
-        f"<b>{MONTHLY_WINNERS} призовых мест · участие бесплатное</b>\n\n"
-        f"<blockquote>{_monthly_prize_lines()}</blockquote>\n\n"
-        "<b>Как попасть в рейтинг</b>\n"
-        "Приглашайте новых друзей по своей ссылке. В зачёт идёт тот, кто впервые запустил бота "
-        "по вашей ссылке и оплатил первую подписку. Пробный доступ не учитывается.\n\n"
-        f"Побеждают {MONTHLY_WINNERS} участников с наибольшим числом оплаченных приглашений. "
-        "При равном числе приглашений места распределяются жребием.\n\n"
-        f"Приём приглашений — до <b>{deadline}</b>. Итоги подведём автоматически, "
-        "дни VPN начислим победителям.\n"
-        "Нажмите «Участвовать», чтобы получить личную ссылку и посмотреть свой результат."
+        f"<blockquote>{prizes} дней VPN</blockquote>\n"
+        "Участие бесплатное. Приглашайте новых пользователей по своей ссылке.\n"
+        "В рейтинг попадут их первые оплаченные подписки; пробный платёж не учитывается.\n"
+        f"До <b>{deadline}</b> · итоги <b>{results}</b>."
     )
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(
-            text="Участвовать", url=link, style="primary",
+            text="Участвовать",
+            url=link,
+            style="primary",
+            icon_custom_emoji_id=ICON_IDS["referrals"],
         )],
-        [InlineKeyboardButton(text="Отключить промоуведомления", callback_data="marketing_optout")],
+        [InlineKeyboardButton(text="Не присылать акции", callback_data="marketing_optout")],
     ])
     for user_id in users:
         # Claim durably before contacting Telegram. If the request times out
@@ -222,8 +220,6 @@ async def _send_campaign_announcements(bot: Bot, giveaway: dict) -> None:
         except TelegramForbiddenError:
             await set_giveaway_notification_status(giveaway["id"], user_id, "blocked")
         except TelegramRetryAfter:
-            # Telegram explicitly rejected this request before delivery. Restore
-            # only this recipient to pending; an uncertain timeout stays terminal.
             from database import is_promotional_opted_out
             opted_out = await is_promotional_opted_out(user_id)
             await set_giveaway_notification_status(
@@ -237,7 +233,6 @@ async def _send_campaign_announcements(bot: Bot, giveaway: dict) -> None:
             await set_giveaway_notification_status(giveaway["id"], user_id, "uncertain")
             logger.exception("Giveaway announcement failed for user %s", user_id)
             break
-
 
 async def process_due_giveaways(bot: Bot) -> None:
     """Draw once, retry prize delivery safely, then report completed results."""
