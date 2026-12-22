@@ -74,7 +74,7 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
             await _show_checkout(object(), callback, state, data)
         text = send.await_args.args[2]
         keyboard = send.await_args.args[3]
-        self.assertIn("<b>Подписка на 3 месяца · 10 устройств</b>", text)
+        self.assertIn("<b>Подписка на 3 месяца · до 10 устройств</b>", text)
         self.assertIn("<blockquote>", text)
         self.assertIn("Безлимитный трафик.", text)
         self.assertNotIn("90 дней · безлимитный трафик", text)
