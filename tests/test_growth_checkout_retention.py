@@ -79,7 +79,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         })
         self.assertIn("<b>К оплате: 229 ₽</b>", text)
         self.assertIn("Промокод: −98 ₽", text)
-        self.assertIn("327 ₽ раз в 3 месяца", text)
+        self.assertIn("327 ₽/3 мес.", text)
         self.assertNotIn("каждые 90 дней", text)
 
     def test_recurring_quote_is_validated_and_legacy_terms_preserved(self):
