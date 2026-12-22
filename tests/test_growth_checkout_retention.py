@@ -41,9 +41,9 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         intro = _tariff_intro(10, renewal=True)
         self.assertIn("<b>Выберите срок подписки</b>", intro)
         self.assertIn("Чем дольше срок, тем ниже цена за месяц.", intro)
-        self.assertIn("Безлимитный трафик · до 10 устройств.", intro)
+        self.assertIn("Безлимитный трафик · до 10 устр.", intro)
         self.assertNotIn("Белые списки —", intro)
-        self.assertIn("<blockquote>", intro)
+        self.assertNotIn("<blockquote>", intro)
         self.assertNotIn("3+1", intro)
         self.assertEqual(len(kb.inline_keyboard), 6)
 
