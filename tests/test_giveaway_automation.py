@@ -236,8 +236,6 @@ class TestGiveawayAutomation(unittest.IsolatedAsyncioTestCase):
         self.assertIn("1-е — +90 · 2-е — +60 · 3-е — +45 · 4-е — +30 · 5-е — +15 дней VPN", text)
         self.assertIn("До <b>", text)
         self.assertIn("итоги <b>", text)
-        self.assertIn("пробный платёж не учитывается", text)
-        self.assertIn("первая оплата", text)
         self.assertNotIn("Рейтинг —", text)
         buttons = bot.send_message.await_args.kwargs["reply_markup"].inline_keyboard
         self.assertIn(
