@@ -74,16 +74,16 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
             await _show_checkout(object(), callback, state, data)
         text = send.await_args.args[2]
         keyboard = send.await_args.args[3]
-        self.assertIn("<b>Подписка на 3 месяца · до 10 устройств</b>", text)
+        self.assertIn("<b>3 месяца · до 10 устройств</b>", text)
         self.assertIn("<blockquote>", text)
         self.assertIn("Безлимитный трафик.", text)
         self.assertNotIn("90 дней · безлимитный трафик", text)
-        self.assertIn("🌐 Белые списки · 80 ГБ бесплатно.", text)
-        self.assertIn("Оплачивая заказ, вы принимаете", text)
+        self.assertIn("🌐 БС · +80 ГБ бесплатно.", text)
+        self.assertIn("При оплате вы принимаете", text)
         self.assertIn(">оферту</a>", text)
         self.assertIn(">политику конфиденциальности</a>", text)
-        self.assertIn("Автопродление через ЮKassa: 717 ₽ раз в 3 месяца", text)
-        self.assertNotIn("Telegram Stars и CryptoBot:", text)
+        self.assertIn("Автопродление ЮKassa: 717 ₽/3 мес.", text)
+        self.assertIn("Stars и CryptoBot — разово.", text)
         urls = {button.text: button.url for button in buttons(keyboard)}
         self.assertEqual(urls["ЮKassa · 357 ₽"], "https://pay.example/yk")
         self.assertEqual(urls["CryptoBot · 357 ₽"], "https://pay.example/crypto")
