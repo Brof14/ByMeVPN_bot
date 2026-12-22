@@ -107,27 +107,25 @@ def _promo_purchase_keyboard(months: int | None = None, devices: int = DEFAULT_D
 
 
 def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | None = None) -> str:
-    """Show tariff essentials and the fixed free white-list allowance."""
+    """Show tariff essentials and compact free white-list allowances."""
     from constants import WHITELIST_SUBSCRIPTION_BONUS_GB_BY_DEVICES
 
     devices = validate_device_limit(devices)
-    # Free GB are based on the 2-device tier for every device option.
-    bonus_by_months = WHITELIST_SUBSCRIPTION_BONUS_GB_BY_DEVICES[2]
-    bonus_lines = "\n".join(
-        f"{months} мес. — {bonus_by_months[months]} ГБ"
-        for months in (1, 3, 6, 12)
+    bonus_by_months = WHITELIST_SUBSCRIPTION_BONUS_GB_BY_DEVICES[devices]
+    bonus_lines = (
+        f"1 мес. — {bonus_by_months[1]} ГБ · 3 мес. — {bonus_by_months[3]} ГБ\\n"
+        f"6 мес. — {bonus_by_months[6]} ГБ · 12 мес. — {bonus_by_months[12]} ГБ"
     )
     text = (
-        "<b>Выберите срок подписки</b>\n\n"
-        f"<blockquote>🔑 Безлимитный трафик · до {devices} устройств.</blockquote>\n\n"
-        "🎁 <b>Бесплатные ГБ для белых списков</b>\n"
-        f"<blockquote>{bonus_lines}</blockquote>\n\n"
+        "<b>Выберите срок подписки</b>\\n"
+        f"🔑 Безлимитный трафик · до {devices} устр.\\n\\n"
+        "🎁 <b>Бесплатные ГБ для БС</b>\\n"
+        f"{bonus_lines}\\n\\n"
         "💎 Чем дольше срок, тем ниже цена за месяц."
     )
     if promo_binding in (1, 3, 6, 12):
-        text += f"\nПромокод: тариф {promo_binding} мес."
+        text += f"\\nПромокод: тариф {promo_binding} мес."
     return text
-
 
 def _checkout_summary_text(data: dict) -> str:
     """Compact order summary shown before any payment invoice is created."""
@@ -2427,13 +2425,12 @@ async def _show_whitelist_invoice(
 async def cb_whitelist_view(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
-        "🌐 <b>Белые списки</b>\n\n"
-        "<blockquote>Белые списки — доступ к выбранным сервисам при глушении мобильного интернета.\n"
-        "Основной VPN остаётся безлимитным.</blockquote>\n"
-        "Выберите объём пакета. Нужна активная подписка."
+        "🌐 <b>Белые списки</b>\\n"
+        "Доступ к выбранным сервисам при глушении мобильного интернета.\\n"
+        "Основной VPN — безлимитный.\\n\\n"
+        "Выберите пакет · нужна активная подписка."
     )
     await send_with_photo(bot, callback, text, whitelist_plans_kb(), photo=PLANS)
-
 
 @router.callback_query(F.data.startswith("whitelist_buy:"))
 async def cb_whitelist_buy(callback: CallbackQuery, bot: Bot):
