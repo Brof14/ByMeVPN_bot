@@ -29,6 +29,19 @@ def callbacks(markup):
 
 
 class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
+    async def test_about_is_compact_and_founder_link_is_clickable(self):
+        from handlers.start import cb_about
+        callback = SimpleNamespace(from_user=SimpleNamespace(id=123))
+        with (
+            patch("handlers.start.safe_answer", new=AsyncMock()),
+            patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
+        ):
+            await cb_about(callback, object())
+        text = send.await_args.args[2]
+        self.assertTrue(text.startswith("<b>ByMeVPN</b>\\n<blockquote>"))
+        self.assertIn("Основатель — <a href='https://t.me/A7seniy'>@A7seniy</a>.", text)
+        self.assertNotIn("<b>ByMeVPN</b>\\n\\n", text)
+
     def test_purchase_and_renewal_copy_is_clear_for_all_device_tiers(self):
         for devices in (2, 5, 10):
             for renewal in (False, True):
