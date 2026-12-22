@@ -92,7 +92,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         intro = _tariff_intro(10, renewal=True)
         self.assertIn("<b>Выберите срок подписки</b>", intro)
         self.assertIn("Чем дольше срок, тем ниже цена за месяц.", intro)
-        self.assertIn("Безлимитный трафик · до 10 устр.", intro)
+        self.assertIn("Безлимитный трафик · до 10 устройств.", intro)
         self.assertNotIn("Белые списки —", intro)
         self.assertIn("Бесплатные ГБ для БС", intro)
         self.assertNotIn("Оплачивая заказ", intro)
@@ -125,7 +125,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         }
         for devices, values in expected.items():
             intro = _tariff_intro(devices)
-            self.assertIn(f"до {devices} устр.", intro)
+            self.assertIn(f"до {devices} устройств", intro)
             self.assertIn("🎁 <b>Бесплатные ГБ для БС</b>", intro)
             for months, amount in zip((1, 3, 6, 12), values):
                 self.assertIn(f"{months} мес. — {amount} ГБ", intro)
