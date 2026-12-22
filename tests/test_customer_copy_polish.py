@@ -38,7 +38,7 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(any("⭐" in button.text for button in buttons(kb)))
         self.assertEqual(
             [button.text for button in buttons(kb) if (button.callback_data or "").startswith("tariff_")],
-            ["2 устройства", "5 устройств", "10 устройств"],
+            ["2 устр.", "5 устр.", "10 устр."],
         )
 
     def test_device_chooser_has_no_checkmarks_and_stars_has_no_duplicate_star(self):
@@ -47,7 +47,7 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
         kb = payment_provider_kb(357, months=3, devices=10)
         self.assertFalse(any("✓" in button.text for button in buttons(kb)))
         by_label = {button.text: button for button in buttons(kb)}
-        self.assertEqual([by_label[x].style for x in ("2 устройства", "5 устройств", "10 устройств")], ["primary"] * 3)
+        self.assertEqual([by_label[x].style for x in ("2 устр.", "5 устр.", "10 устр.")], ["primary"] * 3)
         self.assertTrue(all(button.style == "primary" for button in buttons(kb)))
 
     async def test_checkout_prefetches_provider_urls_into_same_screen(self):
@@ -78,7 +78,7 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<blockquote>", text)
         self.assertIn("Безлимитный трафик.", text)
         self.assertNotIn("90 дней · безлимитный трафик", text)
-        self.assertIn("🌐 Белые списки · 35 ГБ бесплатно.", text)
+        self.assertIn("🌐 Белые списки · 80 ГБ бесплатно.", text)
         self.assertIn("Оплачивая заказ, вы принимаете", text)
         self.assertIn(">оферту</a>", text)
         self.assertIn(">политику конфиденциальности</a>", text)
