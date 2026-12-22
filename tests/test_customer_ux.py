@@ -36,7 +36,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
                     text = _tariff_intro(devices, renewal=renewal)
                     self.assertIn("<b>Выберите срок подписки</b>", text)
                     self.assertIn("Чем дольше срок, тем ниже цена за месяц.", text)
-                    self.assertIn(f"Безлимитный трафик · до {devices} устр.", text)
+                    self.assertIn(f"Безлимитный трафик · до {devices} устройств.", text)
                     self.assertIn("Бесплатные ГБ для БС", text)
                     self.assertNotIn("Белые списки —", text)
                     self.assertNotIn("Оплачивая заказ", text)
