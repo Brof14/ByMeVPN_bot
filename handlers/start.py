@@ -329,7 +329,7 @@ async def _send_main_menu(
             "</blockquote>",
             "",
             "🎁 <b>Пробный доступ — 7 дней за 10 ₽</b>",
-            "<blockquote>1 ГБ для белых списков — бесплатно.</blockquote>",
+            "<blockquote>3 ГБ для белых списков — бесплатно.</blockquote>",
         ]
         if is_new_referral:
             welcome_lines.insert(2, "Вас пригласил друг.")
