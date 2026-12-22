@@ -233,6 +233,7 @@ class TestGiveawayAutomation(unittest.IsolatedAsyncioTestCase):
         self.assertIn("новых пользователей по своей ссылке", text)
         self.assertIn("первые оплаченные подписки", text)
         self.assertIn("пробный платёж не учитывается", text)
+        self.assertIn("наибольшим числом оплативших друзей", text)
         self.assertIn("1-е — +90 · 2-е — +60 · 3-е — +45 · 4-е — +30 · 5-е — +15 дней VPN", text)
         self.assertIn("До <b>", text)
         self.assertIn("итоги <b>", text)
