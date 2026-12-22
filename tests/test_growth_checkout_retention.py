@@ -43,7 +43,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Чем дольше срок, тем ниже цена за месяц.", intro)
         self.assertIn("Безлимитный трафик · до 10 устройств.", intro)
         self.assertNotIn("Белые списки —", intro)
-        self.assertNotIn("<blockquote>", intro)
+        self.assertIn("<blockquote>", intro)
         self.assertNotIn("3+1", intro)
         self.assertEqual(len(kb.inline_keyboard), 6)
 
@@ -56,18 +56,18 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         }
         text = _checkout_confirmation_text(base)
         self.assertNotIn("90 дней · безлимитный трафик", text)
-        self.assertIn("Подписка на 3 месяца · до 2 устройств", text)
+        self.assertIn("3 месяца · до 2 устройств", text)
         self.assertIn("🔑 Безлимитный трафик.", text)
         self.assertIn("327 ₽", text)
         self.assertNotIn("90 дней", text)
-        self.assertIn("Автопродление через ЮKassa: 327 ₽ раз в 3 месяца.", text)
-        self.assertIn("Отключение — в разделе «Подписка».", text)
-        self.assertIn("Оплачивая заказ, вы принимаете", text)
+        self.assertIn("Автопродление ЮKassa: 327 ₽/3 мес.", text)
+        self.assertIn("Отмена — в «Подписке».", text)
+        self.assertIn("При оплате вы принимаете", text)
         self.assertIn("политику конфиденциальности", text)
-        self.assertNotIn("Telegram Stars и CryptoBot", text)
+        self.assertIn("Stars и CryptoBot — разово.", text)
         self.assertNotIn("условия автоматического продления", text)
         legacy_display = _checkout_confirmation_text({**base, "autorenew_enabled": False})
-        self.assertIn("Разовая оплата · без автопродления.", legacy_display)
+        self.assertIn("Разовая оплата · без автосписаний.", legacy_display)
         self.assertIn("<blockquote>", legacy_display)
 
     def test_promo_disclosure_shows_regular_future_billing_amount(self):
