@@ -257,7 +257,7 @@ class TestGiveawayAutomation(unittest.IsolatedAsyncioTestCase):
         self.assertIn("В зачёт — первый запуск бота по ссылке и первая оплаченная подписка.", text)
         self.assertIn("Пробник не учитывается.", text)
         self.assertIn("Рейтинг — по числу оплативших друзей.", text)
-        self.assertIn("🥇 90 · 🥈 60 · 🥉 45 · 4-е — 30 · 5-е — 15 дней VPN", text)
+        self.assertIn("1-е — 90 · 2-е — 60 · 3-е — 45 · 4-е — 30 · 5-е — 15 дней VPN", text)
         self.assertIn("До <b>31.12.2026 в 23:59 МСК</b> · итоги <b>01.01.2027 в 00:00 МСК</b>.", text)
         self.assertIn("При равном числе приглашений — жребий.", text)
         self.assertIn("Начисление автоматически.", text)
