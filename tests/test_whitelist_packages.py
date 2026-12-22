@@ -257,10 +257,10 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
             WHITELIST_BONUS_GB_BY_DAYS_AND_DEVICES,
             {
                 7: {2: 1},
-                30: {2: 5, 5: 7, 10: 10},
-                90: {2: 20, 5: 25, 10: 35},
-                180: {2: 45, 5: 55, 10: 75},
-                360: {2: 100, 5: 125, 10: 160},
+                30: {2: 5, 5: 5, 10: 5},
+                90: {2: 20, 5: 20, 10: 20},
+                180: {2: 45, 5: 45, 10: 45},
+                360: {2: 100, 5: 100, 10: 100},
             },
         )
         bot = SimpleNamespace(send_message=AsyncMock())
@@ -283,7 +283,7 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
             ))
             self.assertTrue(await whitelist_packages.grant_subscription_whitelist_bonus(
                 bot, 777, days=30, method="cryptobot", amount=119,
-                is_paid=True, source_ref="monthly-invoice-777",
+                is_paid=True, source_ref="monthly-invoice-777", devices=10,
             ))
             # A duplicate payment webhook must not add another gigabyte.
             self.assertTrue(await whitelist_packages.grant_subscription_whitelist_bonus(
@@ -304,6 +304,20 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(bot.send_message.await_count, 2)
         self.assertIn("+1 ГБ в подарок", bot.send_message.await_args_list[0].args[1])
         self.assertIn("+5 ГБ в подарок", bot.send_message.await_args_list[1].args[1])
+
+    async def test_existing_payment_grant_keeps_its_original_amount_after_policy_change(self):
+        grant_id = "wlbonus_legacy_policy_retry"
+        source_ref = "yookassa:legacy-policy-retry"
+        self.assertTrue(await whitelist_packages.create_free_bonus_grant(
+            grant_id, 777, 25, "subscription", source_ref,
+        ))
+        # A retry after the allowance policy changed must preserve the amount
+        # attached to the original payment, rather than strand the grant.
+        self.assertTrue(await whitelist_packages.create_free_bonus_grant(
+            grant_id, 777, 20, "subscription", source_ref,
+        ))
+        stored = await whitelist_packages.get_bonus_grant(grant_id)
+        self.assertEqual(stored["bonus_gb"], 25)
 
     async def test_bonus_ledger_migrates_to_accept_new_device_tier_quotas(self):
         db = await database.get_db()
