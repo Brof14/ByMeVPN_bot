@@ -229,19 +229,19 @@ class TestGiveawayAutomation(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("YouTube", bot.send_message.await_args.args[1])
         self.assertNotIn("Instagram", bot.send_message.await_args.args[1])
         text = bot.send_message.await_args.args[1]
-        self.assertIn("участие бесплатное", text)
-        self.assertIn("впервые запустил бота", text)
-        self.assertIn("оплатил первую подписку", text)
-        self.assertIn("Нажмите «Участвовать», чтобы получить личную ссылку и посмотреть свой результат.", text)
-        self.assertIn("5 призовых мест", text)
-        self.assertIn("1 место — 90 дней VPN", text)
-        self.assertIn("5 место — 15 дней VPN", text)
-        self.assertIn("Пробный доступ не учитывается", text)
-        self.assertIn("наибольшим числом оплаченных приглашений", text)
-        self.assertIn("При равном числе приглашений места распределяются жребием", text)
+        self.assertIn("Участие бесплатное.", text)
+        self.assertIn("новых пользователей по своей ссылке", text)
+        self.assertIn("первые оплаченные подписки", text)
+        self.assertIn("пробный платёж не учитывается", text)
+        self.assertIn("1-е — +90 · 2-е — +60 · 3-е — +45 · 4-е — +30 · 5-е — +15 дней VPN", text)
+        self.assertIn("До <b>", text)
+        self.assertIn("итоги <b>", text)
+        self.assertIn("пробный платёж не учитывается", text)
+        self.assertIn("первая оплата", text)
+        self.assertNotIn("Рейтинг —", text)
         buttons = bot.send_message.await_args.kwargs["reply_markup"].inline_keyboard
         self.assertIn(
-            "Отключить промоуведомления",
+            "Не присылать акции",
             [button.text for row in buttons for button in row],
         )
 
@@ -254,14 +254,12 @@ class TestGiveawayAutomation(unittest.IsolatedAsyncioTestCase):
             "end_date": end_date,
             "automation_key": "auto-monthly-2026-12",
         })
-        self.assertIn("В зачёт — первый запуск бота по ссылке и первая оплаченная подписка.", text)
-        self.assertIn("Пробник не учитывается.", text)
-        self.assertIn("Рейтинг — по числу оплативших друзей.", text)
-        self.assertIn("1-е — 90 · 2-е — 60 · 3-е — 45 · 4-е — 30 · 5-е — 15 дней VPN", text)
+        self.assertIn("Участие бесплатное.", text)
+        self.assertIn("первые оплаты новых пользователей по вашей ссылке", text)
+        self.assertIn("Пробный доступ не учитывается.", text)
+        self.assertIn("<blockquote>1-е — +90 · 2-е — +60 · 3-е — +45 · 4-е — +30 · 5-е — +15 дней VPN</blockquote>", text)
         self.assertIn("До <b>31.12.2026 в 23:59 МСК</b> · итоги <b>01.01.2027 в 00:00 МСК</b>.", text)
-        self.assertIn("При равном числе приглашений — жребий.", text)
-        self.assertIn("Начисление автоматически.", text)
-        self.assertNotIn("<blockquote>", text)
+        self.assertIn("При равенстве — жребий.", text)
 
     async def test_promotion_skips_active_paying_customers_without_referral_interest(self):
         # Already paying users without recent referral activity should not
