@@ -120,16 +120,16 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
     def test_tariff_intro_and_checkout_show_free_white_list_allowance(self):
         for devices in (2, 5, 10):
             intro = _tariff_intro(devices)
-            self.assertIn("1 мес. — 5 ГБ", intro)
-            self.assertIn("3 мес. — 20 ГБ", intro)
-            self.assertIn("6 мес. — 45 ГБ", intro)
-            self.assertIn("12 мес. — 100 ГБ", intro)
+            self.assertIn("1 мес. — 10 ГБ", intro)
+            self.assertIn("3 мес. — 35 ГБ", intro)
+            self.assertIn("6 мес. — 75 ГБ", intro)
+            self.assertIn("12 мес. — 160 ГБ", intro)
             self.assertNotIn("обход глушилок", intro)
             self.assertNotIn("Оплачивая заказ", intro)
         summary = _checkout_summary_text({
             "months": 3, "devices": 5, "price_rub": 417, "days": 90,
         })
-        self.assertIn("Белые списки · +20 ГБ бесплатно", summary)
+        self.assertIn("Белые списки · +35 ГБ бесплатно", summary)
 
     def test_payment_provider_screen_shows_compact_order_and_exact_fees(self):
         message = _payment_method_text({
@@ -138,7 +138,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("90 дней", message)
         self.assertIn("<b>Подписка на 3 месяца · до 5 устройств</b>", message)
         self.assertIn("🔑 Безлимитный трафик.", message)
-        self.assertIn("🌐 Белые списки · 20 ГБ бесплатно.", message)
+        self.assertIn("🌐 Белые списки · 35 ГБ бесплатно.", message)
         self.assertIn("<b>К оплате: 417 ₽</b>", message)
         self.assertNotIn("комиссия", message.lower())
         self.assertIn("<blockquote>", message)
