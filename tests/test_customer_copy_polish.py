@@ -5,7 +5,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from bot_style import ICON_IDS, themed_button
+from bot_style import ICON_IDS, PREMIUM_EMOJI_IDS, themed_button
 from keyboards import key_detail_kb, payment_provider_kb
 
 
@@ -142,13 +142,15 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         text = send.await_args.args[2]
         self.assertIn("🔑 Безлимитный трафик.", text)
         self.assertIn("📱 До 10 устройств в одной подписке.", text)
-        self.assertIn("🌐 Белые списки для доступа к нужным сервисам.", text)
-        self.assertIn("Историю посещений не сохраняем.", text)
+        self.assertIn("🌐 Белые списки помогают открывать нужные сервисы при ограничениях мобильного интернета.", text)
+        self.assertIn("🔒 Историю посещений не сохраняем.", text)
         self.assertIn("Бесплатные ГБ для БС включены в тарифы.", text)
+        self.assertEqual(ICON_IDS["privacy"], "5879895758202735862")
+        self.assertEqual(PREMIUM_EMOJI_IDS["🔒"], ICON_IDS["privacy"])
         self.assertIn("Пробный доступ — 7 дней за 10 ₽.", text)
         self.assertNotIn("VPN для телефона и компьютера", text)
         self.assertNotIn("∞", text)
-        self.assertNotIn("🔒", text)
+        self.assertNotIn("🛡", text)
         self.assertIn("<blockquote>", text)
         self.assertNotIn("⚡", text)
         self.assertNotIn("Скорость. Анонимность. Честность.", text)
