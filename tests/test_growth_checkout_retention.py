@@ -56,7 +56,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         }
         text = _checkout_confirmation_text(base)
         self.assertNotIn("90 дней · безлимитный трафик", text)
-        self.assertIn("Подписка на 3 месяца · 2 устройства", text)
+        self.assertIn("Подписка на 3 месяца · до 2 устройств", text)
         self.assertIn("🔑 Безлимитный трафик.", text)
         self.assertIn("327 ₽", text)
         self.assertNotIn("90 дней", text)
