@@ -78,7 +78,7 @@ async def _send_autorenew_upcoming(bot: Bot, item: dict, sub: dict) -> None:
         f"{date_str} · <b>{charge_label}</b>\n"
         f"{sub.get('days') or 30} дней · до {devices} устройств · {pm_title}"
         "</blockquote>\n"
-        "Сумма спишется автоматически. Отключить — в «Подписке»; оплаченный доступ сохранится."
+        "Сумма спишется автоматически. Автопродление можно отключить в «Подписке». Оплаченный доступ сохранится до конца периода."
     )
     key_id = int(sub.get("key_id") or item.get("key_id") or 0)
     kb = InlineKeyboardMarkup(inline_keyboard=[
