@@ -111,11 +111,11 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn(f"<b>К оплате: {formatted} ₽</b>", message)
                 self.assertNotIn("комиссия", message.lower())
                 self.assertNotIn("К оплате через", message)
-                self.assertIn("Автопродление через ЮKassa:", message)
+                self.assertIn("Автопродление ЮKassa:", message)
                 self.assertIn("раз в", message)
-                self.assertIn("Отключение — в разделе «Подписка».", message)
+                self.assertIn("Отмена — в «Подписке».", message)
                 self.assertNotIn("каждые", message)
-                self.assertNotIn("Telegram Stars и CryptoBot", message)
+                self.assertIn("Stars и CryptoBot — разово.", message)
 
     def test_tariff_intro_and_checkout_show_free_white_list_allowance(self):
         expected = {
@@ -126,10 +126,10 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         for devices, values in expected.items():
             intro = _tariff_intro(devices)
             self.assertIn(f"до {devices} устройств", intro)
-            self.assertIn("🎁 <b>Бесплатные ГБ для БС</b>", intro)
+            self.assertIn("🎁 Бесплатные ГБ для БС", intro)
             for months, amount in zip((1, 3, 6, 12), values):
                 self.assertIn(f"{months} мес. — {amount} ГБ", intro)
-            self.assertNotIn("<blockquote>", intro)
+            self.assertIn("<blockquote>", intro)
             self.assertNotIn("обход глушилок", intro)
             self.assertNotIn("Оплачивая заказ", intro)
         summary = _checkout_summary_text({
@@ -142,20 +142,20 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             "months": 3, "devices": 5, "price_rub": 417, "days": 90,
         })
         self.assertNotIn("90 дней", message)
-        self.assertIn("<b>Подписка на 3 месяца · до 5 устройств</b>", message)
+        self.assertIn("<b>3 месяца · до 5 устройств</b>", message)
         self.assertIn("🔑 Безлимитный трафик.", message)
-        self.assertIn("🌐 Белые списки · 40 ГБ бесплатно.", message)
+        self.assertIn("🌐 БС · +40 ГБ бесплатно.", message)
         self.assertIn("<b>К оплате: 417 ₽</b>", message)
         self.assertNotIn("комиссия", message.lower())
         self.assertIn("<blockquote>", message)
         self.assertLess(message.index("</b>"), message.index("🔑 Безлимитный трафик."))
-        self.assertIn("Автопродление через ЮKassa: 417 ₽ раз в 3 месяца.", message)
-        self.assertIn("Отключение — в разделе «Подписка».", message)
-        self.assertIn("Оплачивая заказ, вы принимаете", message)
+        self.assertIn("Автопродление ЮKassa: 417 ₽/3 мес.", message)
+        self.assertIn("Отмена — в «Подписке».", message)
+        self.assertIn("При оплате вы принимаете", message)
         self.assertIn(">оферту</a>", message)
         self.assertIn(">политику конфиденциальности</a>", message)
         self.assertNotIn("Белые списки — обход глушилок", message)
-        self.assertNotIn("Telegram Stars и CryptoBot", message)
+        self.assertIn("Stars и CryptoBot — разово.", message)
 
     def test_promo_discount_does_not_change_future_billing_disclosure(self):
         message = _checkout_confirmation_text({
