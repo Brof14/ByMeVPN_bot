@@ -244,14 +244,14 @@ body{background:var(--bg)}
 .garland-top .wire path{stroke:#92764d;stroke-width:1.35;opacity:.86}
 .garland-top .xbulb{width:7px;height:10px;margin-left:-3.5px;border-radius:48% 48% 44% 44%;filter:none;box-shadow:0 0 5px var(--g),0 0 10px rgba(255,194,88,.13);animation:bulbGlow 4.2s ease-in-out infinite}
 .garland-top .xbulb::before{top:-3px;width:3px;height:4px;margin-left:-1.5px;border-radius:1px;background:linear-gradient(90deg,#6e624d,#c4a574,#6e624d)}
-.garland-top .xbulb::after{width:24px;height:24px;margin:-12px 0 0 -12px;opacity:.25;filter:blur(2px)}
+.garland-top .xbulb::after{width:24px;height:24px;margin:-12px 0 0 -12px;opacity:.22;filter:none}
 .garland-top .xbulb.warm{--b:#ffcf79;--c:#a86425;--g:rgba(255,190,92,.5)}
 .garland-top .xbulb.red{--b:#f27d70;--c:#8f3030;--g:rgba(242,125,112,.36)}
 .garland-top .xbulb.mint{--b:#72d7a5;--c:#246c4d;--g:rgba(114,215,165,.36)}
 .garland-top .xbulb.blue{--b:#78bde0;--c:#2d6384;--g:rgba(120,189,224,.34)}
 .garland-top .xbulb:nth-of-type(3n){animation-duration:5.1s;animation-delay:-1.9s}
 .garland-top .xbulb:nth-of-type(3n + 1){animation-duration:4.6s;animation-delay:-.8s}
-@keyframes bulbGlow{0%,100%{opacity:.82;filter:brightness(.88)}48%{opacity:1;filter:brightness(1.12)}54%{opacity:.91;filter:brightness(.96)}}
+@keyframes bulbGlow{0%,100%{opacity:.84}48%{opacity:1}54%{opacity:.92}}
 .hero .hero-top,.hero .hero-main,.hero .hero-bottom,.hero .hero-foot{position:relative;z-index:1}
 .hero-foot{justify-content:flex-end}
 .link-btn{font-size:12px}
@@ -266,8 +266,6 @@ html{scroll-behavior:smooth}
 .brand img{mix-blend-mode:normal;background:transparent;border-radius:0;box-shadow:none;object-fit:contain}
 .brand-name{padding-right:0}
 .brand-vpn{position:relative;display:inline-block}
-.santa-hat{position:absolute;top:-18px;right:-7px;width:29px;height:24px;overflow:visible;transform:rotate(8deg);transform-origin:75% 100%;filter:drop-shadow(0 2px 3px rgba(0,0,0,.24));animation:hat-sway 5.8s var(--motion-smooth) infinite}
-@keyframes hat-sway{0%,100%{transform:rotate(7deg)}50%{transform:rotate(11deg) translateY(-1px)}}
 .newyear-countdown{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 13px;padding:12px 13px;border:1px solid rgba(220,184,121,.32);border-radius:17px;background:linear-gradient(112deg,rgba(32,74,50,.72),rgba(22,39,48,.94) 56%,rgba(54,39,31,.7));box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 8px 24px rgba(0,0,0,.14)}
 .newyear-countdown[hidden]{display:none}
 .countdown-label{display:flex;flex-direction:column;gap:3px;min-width:110px}
@@ -278,34 +276,6 @@ html{scroll-behavior:smooth}
 .countdown-unit b{font-size:17px;font-weight:780;font-variant-numeric:tabular-nums;line-height:1.05;color:#fff0d1;transition:color .45s var(--motion-smooth),transform .55s var(--motion-smooth)}
 .countdown-unit small{color:#aeb8ac;font-size:9px;line-height:1.3}
 .countdown-unit b.tick{color:#fff;transform:translateY(-1px)}
-.santa-flight{position:fixed;left:0;top:calc(86px + env(safe-area-inset-top));z-index:12;width:min(700px,136vw);height:auto;opacity:0;pointer-events:none;filter:drop-shadow(0 10px 16px rgba(0,0,0,.34));will-change:transform,opacity;animation:santa-fly-by 40s linear infinite;animation-delay:1.5s}
-.santa-flight svg{display:block;width:100%;height:auto;overflow:visible}
-@keyframes santa-fly-by{
-  0%,5%{opacity:0;transform:translate3d(-120%,0,0)}
-  6%{opacity:1;transform:translate3d(-120%,0,0)}
-  66%{opacity:1;transform:translate3d(calc(100vw + 140%),0,0)}
-  67%,100%{opacity:0;transform:translate3d(calc(100vw + 140%),0,0)}
-}
-.reindeer{transform-box:fill-box;transform-origin:50% 54%;animation:deer-flight 1.35s ease-in-out infinite}
-@keyframes deer-flight{0%,100%{transform:translateY(0) rotate(-.4deg)}50%{transform:translateY(-2px) rotate(.6deg)}}
-.reindeer .deer-front-legs{transform-box:fill-box;transform-origin:50% 0;animation:deer-front-stride .62s cubic-bezier(.36,0,.64,1) infinite alternate}
-.reindeer .deer-hind-legs{transform-box:fill-box;transform-origin:50% 0;animation:deer-hind-stride .62s cubic-bezier(.36,0,.64,1) infinite alternate}
-@keyframes deer-front-stride{from{transform:rotate(-16deg) translateY(-2px)}to{transform:rotate(14deg) translateY(2px)}}
-@keyframes deer-hind-stride{from{transform:rotate(13deg) translateY(2px)}to{transform:rotate(-15deg) translateY(-2px)}}
-.reindeer-middle .deer-front-legs{animation-delay:-.18s}
-.reindeer-middle .deer-hind-legs{animation-delay:-.5s}
-.reindeer-back .deer-front-legs{animation-delay:-.34s}
-.reindeer-back .deer-hind-legs{animation-delay:-.02s}
-.reindeer-lead .deer-front-legs{animation-delay:-.28s}
-.reindeer-lead .deer-hind-legs{animation-delay:-.58s}
-.reindeer-fourth .deer-front-legs{animation-delay:-.44s}
-.reindeer-fourth .deer-hind-legs{animation-delay:-.14s}
-.reindeer .reindeer-head{transform-box:fill-box;transform-origin:18% 82%;animation:deer-head-bob 1.8s ease-in-out infinite}
-@keyframes deer-head-bob{0%,100%{transform:rotate(-1deg)}50%{transform:rotate(2deg)}}
-.sleigh-scene{transform-box:fill-box;transform-origin:50% 55%;animation:sleigh-bob 2.45s ease-in-out infinite}
-@keyframes sleigh-bob{0%,100%{transform:translateY(0) rotate(-.3deg)}50%{transform:translateY(-2.2px) rotate(.35deg)}}
-.santa-wave{transform-box:fill-box;transform-origin:16% 85%;animation:santa-wave .95s cubic-bezier(.45,0,.55,1) infinite}
-@keyframes santa-wave{0%,100%{transform:rotate(-18deg)}50%{transform:rotate(34deg)}}
 .page.active{animation:page-arrive .82s var(--motion-smooth) both!important}
 .page.active .hero{animation:hero-arrive .96s var(--motion-smooth) both!important}
 .page.active .apps,.page.active #share-panel,.page.active #alternatives{animation:surface-arrive .82s var(--motion-smooth) both}
@@ -348,13 +318,52 @@ html{scroll-behavior:smooth}
 .support-footer{display:flex;justify-content:center;margin:15px 0 2px;padding:10px 0 5px}
 .support-footer a{color:#b6c8d6;font-size:12px;font-weight:650;transition:color .4s var(--motion-smooth),opacity .4s var(--motion-smooth)}
 .support-footer a:hover{color:#f2d5a0}
-@media(max-width:390px){.newyear-countdown{gap:7px;padding:10px}.countdown-label{min-width:94px}.countdown-label strong{font-size:12px}.countdown-unit b{font-size:15px}.countdown-unit small{font-size:8px}.santa-flight{width:138vw;top:calc(82px + env(safe-area-inset-top))}.other-app-grid{gap:6px}.other-app{column-gap:6px;padding:8px}.other-app-actions{gap:4px}.other-app-actions button,.other-app-actions a{min-width:52px;padding:5px 6px;font-size:9px}}
+@media(max-width:390px){.newyear-countdown{gap:7px;padding:10px}.countdown-label{min-width:94px}.countdown-label strong{font-size:12px}.countdown-unit b{font-size:15px}.countdown-unit small{font-size:8px}.other-app-grid{gap:6px}.other-app{column-gap:6px;padding:8px}.other-app-actions{gap:4px}.other-app-actions button,.other-app-actions a{min-width:52px;padding:5px 6px;font-size:9px}}
 @media(max-width:340px){.newyear-countdown{align-items:flex-start;flex-direction:column}.countdown-units{width:100%}.other-app-copy strong{font-size:10px}.other-app-actions button,.other-app-actions a{padding:5px 6px;font-size:9px}}
 @media(prefers-reduced-motion:reduce){
-  .santa-flight{display:none!important}
-  .santa-hat,.reindeer,.reindeer .deer-front-legs,.reindeer .deer-hind-legs,.reindeer .reindeer-head,.sleigh-scene,.santa-wave{animation:none!important}
   .page.active,.page.active .hero,.page.active .apps,.page.active #share-panel,.sheet{animation:none!important}
   *,*::before,*::after{transition:none!important;scroll-behavior:auto!important}
+}
+
+
+/* Lightweight rendering and resilient responsive layout. */
+.shell{width:min(100%,540px);padding-left:clamp(12px,4vw,22px);padding-right:clamp(12px,4vw,22px)}
+.page,.panel,.hero,.apps,.share,.device-row,.other-app,.client-card,.download-row>*{min-width:0}
+.tabs{left:50%;right:auto;width:min(100%,540px);transform:translateX(-50%);background:rgba(5,12,20,.98);backdrop-filter:none;-webkit-backdrop-filter:none}
+.sheet-backdrop{backdrop-filter:none;-webkit-backdrop-filter:none}
+:where(button,a,summary,.panel,.client-card,.platform,.device-row,.pay-option,.other-app,.tabs button){transition-duration:.14s!important}
+.page.active{animation:page-arrive .18s ease-out both!important}
+.page.active .hero{animation:hero-arrive .2s ease-out both!important}
+.page.active .apps,.page.active #share-panel,.page.active #alternatives{animation:surface-arrive .18s ease-out both!important}
+.page.active .apps,.page.active #share-panel{animation-delay:0s!important}
+.sheet{animation:sheet-enter .18s ease-out!important}
+@keyframes page-arrive{from{opacity:.82;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@keyframes hero-arrive{from{opacity:.9;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@keyframes surface-arrive{from{opacity:.9;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@keyframes sheet-enter{from{opacity:.85;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.link-copy-row>span{text-align:left}
+.platform-choice{min-width:0;gap:3px}
+.platform{min-width:0;flex:1 1 0;padding-left:6px;padding-right:6px}
+.platform[aria-pressed=true]{padding-left:7px;padding-right:7px}
+.client-card,.other-app,.device-row{overflow-wrap:anywhere}
+.other-app-actions button,.other-app-actions a{min-width:48px}
+@media(max-width:360px){
+  .shell{padding-left:12px;padding-right:12px}
+  .page-title{font-size:25px}
+  .hero{padding-left:13px!important;padding-right:13px!important}
+  .hero-main{gap:8px}.remaining{font-size:31px}
+  .date-box{max-width:128px}.date-box strong{font-size:12px}
+  .share-actions{gap:6px}
+  .share-actions .primary,.share-actions .secondary{min-width:0;padding-left:7px;padding-right:7px;font-size:11px}
+  .client-card{padding:7px;gap:7px}.client-meta strong{font-size:12px}
+  .other-app{column-gap:6px;padding:8px}.other-app-actions{gap:4px}
+  .other-app-actions button,.other-app-actions a{min-width:46px;padding:5px;font-size:9px}
+  .link-copy-row{align-items:stretch;flex-direction:column}
+  .link-copy-row .copy-link-button{width:100%}
+}
+@media(min-width:700px){.shell{padding-top:32px}}
+@media(hover:none){
+  .primary:hover,.open-app:hover,.secondary:hover,.client-card:hover,.platform:hover,.other-app:hover{transform:none}
 }
 
 </style>
@@ -366,161 +375,12 @@ html{scroll-behavior:smooth}
   <div class="brand">
     <img src="/app/assets/bymevpn-logo.png?v=20261219" alt="ByMeVPN" width="38" height="38" fetchpriority="high">
     <div class="brand-name">
-      ByMe<span class="brand-vpn">VPN
-      <svg class="santa-hat" viewBox="0 0 64 48" aria-hidden="true">
-        <defs>
-          <linearGradient id="brand-hat-red" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7770"/><stop offset="1" stop-color="#b71f35"/></linearGradient>
-          <linearGradient id="brand-hat-fur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#dce8ee"/></linearGradient>
-        </defs>
-        <path d="M7 36 C12 18 27 5 45 6 C52 6 57 10 58 16 C50 13 47 17 42 23 C36 30 31 35 26 39 L8 40 Z" fill="url(#brand-hat-red)"/>
-        <path d="M8 36 C20 32 43 31 57 34 C62 35 62 42 57 44 C43 47 20 47 8 44 C2 42 3 37 8 36 Z" fill="url(#brand-hat-fur)"/>
-        <circle cx="58" cy="16" r="6" fill="url(#brand-hat-fur)"/>
-        <path d="M16 34 C26 31 42 31 52 33" fill="none" stroke="#fff" stroke-opacity=".48" stroke-width="1.5" stroke-linecap="round"/>
-      </svg>
+      ByMe<span >VPN
+      
       </span>
     </div>
   </div>
 </header>
-<div class="santa-flight" id="santa-flight" aria-hidden="true">
-  <svg viewBox="0 0 640 160" role="presentation">
-    <defs>
-      <linearGradient id="sleigh-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e45c56"/><stop offset=".48" stop-color="#b82f3d"/><stop offset="1" stop-color="#671e2b"/></linearGradient>
-      <linearGradient id="sleigh-gold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#98632c"/><stop offset=".45" stop-color="#ffe2a0"/><stop offset="1" stop-color="#9f6b2e"/></linearGradient>
-      <linearGradient id="deer-coat" x1="0" y1="0" x2=".2" y2="1"><stop offset="0" stop-color="#d5aa78"/><stop offset=".48" stop-color="#a8754d"/><stop offset="1" stop-color="#583827"/></linearGradient>
-      <linearGradient id="deer-neck" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cf9b6b"/><stop offset="1" stop-color="#67432f"/></linearGradient>
-      <linearGradient id="santa-coat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff6964"/><stop offset=".52" stop-color="#d63b47"/><stop offset="1" stop-color="#7e1d31"/></linearGradient>
-      <linearGradient id="santa-fur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffdf3"/><stop offset="1" stop-color="#cbd3d2"/></linearGradient>
-      <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4c7a6"/><stop offset="1" stop-color="#c9876c"/></linearGradient>
-      <linearGradient id="antler" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2dfbd"/><stop offset="1" stop-color="#a98a60"/></linearGradient>
-      <filter id="character-shadow" x="-25%" y="-35%" width="150%" height="180%"><feGaussianBlur in="SourceAlpha" stdDeviation="2.1" result="blur"/><feOffset dy="2.2" result="offset"/><feComponentTransfer><feFuncA type="linear" slope=".28"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-    </defs>
-
-    <path d="M10 55 Q91 24 177 54" fill="none" stroke="#d7b16f" stroke-opacity=".62" stroke-width="1.7" stroke-dasharray="3 5"/>
-    <rect x="8" y="40" width="190" height="46" rx="15" fill="#10251f" fill-opacity=".96" stroke="#dfbd80" stroke-opacity=".82"/>
-    <path d="M20 47 Q100 31 186 48" fill="none" stroke="#fff1c8" stroke-opacity=".25" stroke-width="1.2"/>
-    <path d="M19 79 Q103 91 187 78" fill="none" stroke="#7ea58e" stroke-opacity=".13" stroke-width="1"/>
-    <text id="santa-message" x="103" y="67" fill="#ffe5b1" text-anchor="middle" font-size="12" font-weight="750" letter-spacing=".1" font-family="system-ui, sans-serif">Скоро Новый год!</text>
-
-    <path d="M191 65 C215 57 230 58 253 66" fill="none" stroke="#e1bd7b" stroke-width="1.7" stroke-linecap="round"/>
-    <path d="M250 70 C290 79 310 76 342 66" fill="none" stroke="#c9954e" stroke-width="2.2" stroke-linecap="round"/>
-    <path d="M250 76 C289 85 315 82 345 72" fill="none" stroke="#f4d493" stroke-opacity=".65" stroke-width="1.1"/>
-
-    <path d="M326 72 C347 66 354 39 374 31 M326 92 C347 100 354 128 374 135 M332 75 C376 67 407 40 448 31 M332 89 C376 101 407 129 448 135" fill="none" stroke="url(#sleigh-gold)" stroke-width="1.8" stroke-linecap="round" opacity=".92"/> 
-    <g class="reindeer reindeer-back" transform="translate(378 47) scale(.55)" filter="url(#character-shadow)">
-      <g class="deer-hind-legs" fill="none" stroke="#593a2a" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"><path d="M-25 12 Q-35 22 -33 36 L-38 44"/><path d="M-12 15 Q-8 26 -11 38 L-8 45"/></g>
-      <path d="M-37 1 C-32 -13 -10 -19 12 -14 C29 -11 37 2 28 16 C14 27 -17 23 -34 13Z" fill="url(#deer-coat)" stroke="#593b29" stroke-width="1.8"/>
-      <path d="M-29 3 Q-17 -2 -5 2 M-23 11 Q-17 8 -11 12 M-18 -9 Q-11 -16 -4 -13 M4 -11 Q12 -15 20 -7" fill="none" stroke="#f2d3a9" stroke-opacity=".42" stroke-width="2.5" stroke-linecap="round"/>
-      <path d="M16 -8 Q29 -17 35 -35 L45 -37 Q49 -24 38 -7 L31 8Z" fill="url(#deer-neck)" stroke="#6b4730" stroke-width="1.5"/>
-      <g class="reindeer-head">
-        <path d="M34 -36 Q39 -47 37 -56 M38 -48 L27 -53 M37 -55 L44 -66 M41 -45 L54 -51 M46 -55 L55 -63" fill="none" stroke="url(#antler)" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
-        <ellipse cx="46" cy="-27" rx="17" ry="12" fill="url(#deer-coat)" stroke="#62412d" stroke-width="1.6"/>
-        <path d="M48 -22 Q61 -24 64 -17 Q59 -8 48 -13 L41 -18Z" fill="#d5a77c"/><ellipse cx="62" cy="-17" rx="4.3" ry="3.2" fill="#2c1e19"/>
-        <path d="M45 -35 Q50 -40 55 -34" fill="none" stroke="#5b3928" stroke-width="1.8" stroke-linecap="round"/>
-        <circle cx="49" cy="-29" r="2" fill="#201914"/><circle cx="49.6" cy="-29.7" r=".65" fill="#fff5e8"/>
-        <path d="M31 -35 Q23 -46 19 -38 Q24 -30 34 -29" fill="#9b6a49" stroke="#65452e" stroke-width="1.4"/>
-        <path d="M43 -13 Q55 -7 62 -13" fill="none" stroke="#65412c" stroke-width="1.7" stroke-linecap="round"/>
-      </g>
-      <g class="deer-front-legs" fill="none" stroke="#593a2a" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12 Q15 23 10 36 L13 44"/><path d="M21 11 Q29 23 28 35 L32 43"/></g>
-      <path d="M-35 8 Q-45 0 -48 -8" fill="none" stroke="#6b4730" stroke-width="3.2" stroke-linecap="round"/>
-      <path d="M-13 12 L14 18 L18 22 L-11 20Z" fill="#9a2533" stroke="#e7b86d" stroke-width="1.2"/><circle cx="18" cy="21" r="2.2" fill="#e8c47e"/>
-      <path d="M-38 44 L-42 45 M-8 45 L-12 46 M13 44 L9 46 M32 43 L28 45" stroke="#30231c" stroke-width="3.6" stroke-linecap="round"/>
-    </g>
-
-    <g class="reindeer reindeer-middle" transform="translate(452 47) scale(.55)" filter="url(#character-shadow)">
-      <g class="deer-hind-legs" fill="none" stroke="#593a2a" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"><path d="M-25 12 Q-35 22 -33 36 L-38 44"/><path d="M-12 15 Q-8 26 -11 38 L-8 45"/></g>
-      <path d="M-37 1 C-32 -13 -10 -19 12 -14 C29 -11 37 2 28 16 C14 27 -17 23 -34 13Z" fill="url(#deer-coat)" stroke="#593b29" stroke-width="1.8"/>
-      <path d="M-29 3 Q-17 -2 -5 2 M-23 11 Q-17 8 -11 12" fill="none" stroke="#f2d3a9" stroke-opacity=".42" stroke-width="2.5" stroke-linecap="round"/>
-      <path d="M16 -8 Q29 -17 35 -35 L45 -37 Q49 -24 38 -7 L31 8Z" fill="url(#deer-neck)" stroke="#6b4730" stroke-width="1.5"/>
-      <g class="reindeer-head">
-        <path d="M34 -36 Q39 -47 37 -56 M38 -48 L27 -53 M37 -55 L44 -66 M41 -45 L54 -51 M46 -55 L55 -63" fill="none" stroke="url(#antler)" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
-        <ellipse cx="46" cy="-27" rx="17" ry="12" fill="url(#deer-coat)" stroke="#62412d" stroke-width="1.6"/>
-        <path d="M48 -22 Q61 -24 64 -17 Q59 -8 48 -13 L41 -18Z" fill="#d5a77c"/><ellipse cx="62" cy="-17" rx="4.3" ry="3.2" fill="#2c1e19"/>
-        <circle cx="49" cy="-29" r="2" fill="#201914"/><circle cx="49.6" cy="-29.7" r=".65" fill="#fff5e8"/>
-        <path d="M31 -35 Q23 -46 19 -38 Q24 -30 34 -29" fill="#9b6a49" stroke="#65452e" stroke-width="1.4"/>
-        <path d="M43 -13 Q55 -7 62 -13" fill="none" stroke="#65412c" stroke-width="1.7" stroke-linecap="round"/>
-      </g>
-      <g class="deer-front-legs" fill="none" stroke="#593a2a" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12 Q15 23 10 36 L13 44"/><path d="M21 11 Q29 23 28 35 L32 43"/></g>
-      <path d="M-35 8 Q-45 0 -48 -8" fill="none" stroke="#6b4730" stroke-width="3.2" stroke-linecap="round"/>
-      <path d="M-13 12 L14 18 L18 22 L-11 20Z" fill="#9a2533" stroke="#e7b86d" stroke-width="1.2"/>
-      <path d="M-38 44 L-42 45 M-8 45 L-12 46 M13 44 L9 46 M32 43 L28 45" stroke="#30231c" stroke-width="3.6" stroke-linecap="round"/>
-    </g>
-
-    <g class="reindeer reindeer-lead" transform="translate(452 116) scale(.55)" filter="url(#character-shadow)">
-      <g class="deer-hind-legs" fill="none" stroke="#593a2a" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"><path d="M-25 12 Q-35 22 -33 36 L-38 44"/><path d="M-12 15 Q-8 26 -11 38 L-8 45"/></g>
-      <path d="M-37 1 C-32 -13 -10 -19 12 -14 C29 -11 37 2 28 16 C14 27 -17 23 -34 13Z" fill="url(#deer-coat)" stroke="#593b29" stroke-width="1.8"/>
-      <path d="M-29 3 Q-17 -2 -5 2 M-23 11 Q-17 8 -11 12 M-18 -9 Q-11 -16 -4 -13" fill="none" stroke="#f2d3a9" stroke-opacity=".42" stroke-width="2.5" stroke-linecap="round"/>
-      <path d="M16 -8 Q29 -17 35 -35 L45 -37 Q49 -24 38 -7 L31 8Z" fill="url(#deer-neck)" stroke="#6b4730" stroke-width="1.5"/>
-      <g class="reindeer-head">
-        <path d="M34 -36 Q39 -47 37 -56 M38 -48 L27 -53 M37 -55 L44 -66 M41 -45 L54 -51 M46 -55 L55 -63" fill="none" stroke="url(#antler)" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
-        <ellipse cx="46" cy="-27" rx="17" ry="12" fill="url(#deer-coat)" stroke="#62412d" stroke-width="1.6"/>
-        <path d="M48 -22 Q61 -24 64 -17 Q59 -8 48 -13 L41 -18Z" fill="#d5a77c"/><ellipse cx="62" cy="-17" rx="4.3" ry="3.2" fill="#2c1e19"/>
-        <circle cx="49" cy="-29" r="2" fill="#201914"/><circle cx="49.6" cy="-29.7" r=".65" fill="#fff5e8"/>
-        <path d="M31 -35 Q23 -46 19 -38 Q24 -30 34 -29" fill="#9b6a49" stroke="#65452e" stroke-width="1.4"/>
-        <circle cx="62" cy="-17" r="4.8" fill="#ce3440" stroke="#ffd4ac" stroke-width="1.2"/><circle cx="60.6" cy="-18.4" r="1.15" fill="#fff0d6"/>
-        <path d="M43 -13 Q55 -7 62 -13" fill="none" stroke="#65412c" stroke-width="1.7" stroke-linecap="round"/>
-      </g>
-      <g class="deer-front-legs" fill="none" stroke="#593a2a" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12 Q15 23 10 36 L13 44"/><path d="M21 11 Q29 23 28 35 L32 43"/></g>
-      <path d="M-35 8 Q-45 0 -48 -8" fill="none" stroke="#6b4730" stroke-width="3.2" stroke-linecap="round"/>
-      <path d="M-13 12 L14 18 L18 22 L-11 20Z" fill="#9a2533" stroke="#e7b86d" stroke-width="1.2"/>
-      <path d="M-38 44 L-42 45 M-8 45 L-12 46 M13 44 L9 46 M32 43 L28 45" stroke="#30231c" stroke-width="3.6" stroke-linecap="round"/>
-    </g>
-
-    <g class="reindeer reindeer-fourth" transform="translate(378 116) scale(.55)" filter="url(#character-shadow)">
-      <g class="deer-hind-legs" fill="none" stroke="#593a2a" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"><path d="M-25 12 Q-35 22 -33 36 L-38 44"/><path d="M-12 15 Q-8 26 -11 38 L-8 45"/></g>
-      <path d="M-37 1 C-32 -13 -10 -19 12 -14 C29 -11 37 2 28 16 C14 27 -17 23 -34 13Z" fill="url(#deer-coat)" stroke="#593b29" stroke-width="1.8"/>
-      <path d="M-29 3 Q-17 -2 -5 2 M-23 11 Q-17 8 -11 12" fill="none" stroke="#f2d3a9" stroke-opacity=".42" stroke-width="2.5" stroke-linecap="round"/>
-      <path d="M16 -8 Q29 -17 35 -35 L45 -37 Q49 -24 38 -7 L31 8Z" fill="url(#deer-neck)" stroke="#6b4730" stroke-width="1.5"/>
-      <g class="reindeer-head">
-        <path d="M34 -36 Q39 -47 37 -56 M38 -48 L27 -53 M37 -55 L44 -66 M41 -45 L54 -51 M46 -55 L55 -63" fill="none" stroke="url(#antler)" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
-        <ellipse cx="46" cy="-27" rx="17" ry="12" fill="url(#deer-coat)" stroke="#62412d" stroke-width="1.6"/>
-        <path d="M48 -22 Q61 -24 64 -17 Q59 -8 48 -13 L41 -18Z" fill="#d5a77c"/><ellipse cx="62" cy="-17" rx="4.3" ry="3.2" fill="#2c1e19"/>
-        <circle cx="49" cy="-29" r="2" fill="#201914"/><circle cx="49.6" cy="-29.7" r=".65" fill="#fff5e8"/>
-        <path d="M31 -35 Q23 -46 19 -38 Q24 -30 34 -29" fill="#9b6a49" stroke="#65452e" stroke-width="1.4"/>
-        <path d="M43 -13 Q55 -7 62 -13" fill="none" stroke="#65412c" stroke-width="1.7" stroke-linecap="round"/>
-      </g>
-      <g class="deer-front-legs" fill="none" stroke="#593a2a" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12 Q15 23 10 36 L13 44"/><path d="M21 11 Q29 23 28 35 L32 43"/></g>
-      <path d="M-35 8 Q-45 0 -48 -8" fill="none" stroke="#6b4730" stroke-width="3.2" stroke-linecap="round"/>
-      <path d="M-13 12 L14 18 L18 22 L-11 20Z" fill="#9a2533" stroke="#e7b86d" stroke-width="1.2"/>
-      <path d="M-38 44 L-42 45 M-8 45 L-12 46 M13 44 L9 46 M32 43 L28 45" stroke="#30231c" stroke-width="3.6" stroke-linecap="round"/>
-    </g>
-
-    <g class="sleigh-scene" filter="url(#character-shadow)">
-      <path d="M206 99 Q245 117 306 101 Q333 94 339 76" fill="none" stroke="url(#sleigh-gold)" stroke-width="4.4" stroke-linecap="round"/>
-      <path d="M212 76 C239 91 290 91 325 68 L335 76 C303 107 239 108 208 87Z" fill="url(#sleigh-red)" stroke="#f3c878" stroke-width="2"/>
-      <path d="M219 77 C252 90 293 85 325 70" fill="none" stroke="#ffe2a2" stroke-opacity=".92" stroke-width="2.3" stroke-linecap="round"/>
-      <path d="M219 98 Q266 115 320 97" fill="none" stroke="#986a39" stroke-width="3.2" stroke-linecap="round"/>
-      <path d="M233 73 L227 61 M307 74 L316 61" stroke="#e7bd77" stroke-width="3.2" stroke-linecap="round"/>
-      <path d="M266 71 C253 60 255 40 270 34 C287 28 306 39 304 56 L300 78Z" fill="url(#santa-coat)" stroke="#741c2e" stroke-width="1.8"/>
-      <path d="M263 66 Q283 60 304 68 L303 78 L264 78Z" fill="url(#santa-fur)" stroke="#d8d8ca" stroke-width=".8"/>
-      <path d="M269 72 L298 72 L297 76 L270 76Z" fill="#2b2521"/><rect x="281" y="71" width="7" height="5" rx="1" fill="#d5b06b"/>
-      <path d="M258 53 Q247 61 246 77" fill="none" stroke="url(#santa-coat)" stroke-width="10" stroke-linecap="round"/>
-      <path d="M252 72 Q249 79 245 77" fill="none" stroke="url(#santa-fur)" stroke-width="5.5" stroke-linecap="round"/>
-      <g class="santa-wave">
-        <path d="M299 55 Q311 45 314 32" fill="none" stroke="url(#santa-coat)" stroke-width="9" stroke-linecap="round"/>
-        <path d="M311 35 Q316 30 318 24" fill="none" stroke="url(#santa-fur)" stroke-width="5.5" stroke-linecap="round"/>
-        <path d="M317 24 Q325 19 327 26 Q328 32 322 35 L316 32Z" fill="#b87858" stroke="#80503b" stroke-width="1"/>
-      </g>
-      <ellipse cx="283" cy="43" rx="16.5" ry="17" fill="url(#skin)" stroke="#9e6752" stroke-width="1"/>
-      <path d="M268 42 Q272 28 287 28 Q301 31 302 43 Q294 39 284 40 Q275 39 268 46Z" fill="#f3eee1"/>
-      <path d="M268 45 Q273 38 282 42 Q292 38 300 44 Q298 59 286 66 Q275 63 268 45Z" fill="url(#santa-fur)" stroke="#d0d5d0" stroke-width="1"/>
-      <path d="M269 43 Q263 49 269 58 M298 43 Q304 49 298 58" fill="none" stroke="url(#santa-fur)" stroke-width="5.2" stroke-linecap="round"/>
-      <path d="M271 49 Q274 47 277 49 M290 49 Q293 47 296 49" fill="none" stroke="#8f6351" stroke-opacity=".48" stroke-width="1.1" stroke-linecap="round"/>
-      <path d="M272 51 Q282 58 296 51 M274 57 Q282 64 291 58 M278 62 Q285 67 289 61" fill="none" stroke="#c2cbc7" stroke-width="1.2" stroke-linecap="round"/>
-      <path d="M272 42 Q276 39 279 42 M288 42 Q292 39 296 42" fill="none" stroke="#65483a" stroke-width="1.4" stroke-linecap="round"/>
-      <ellipse cx="276" cy="46" rx="2.2" ry="1.3" fill="#46332c"/><ellipse cx="291" cy="46" rx="2.2" ry="1.3" fill="#46332c"/>
-      <path d="M282 45 Q279 50 284 51" fill="none" stroke="#a95f51" stroke-width="1.6" stroke-linecap="round"/>
-      <path d="M270 46 Q267 48 269 51 M296 46 Q299 48 297 51" fill="none" stroke="#9e6752" stroke-opacity=".62" stroke-width="1.15" stroke-linecap="round"/>
-      <path d="M275 41 Q278 39 281 41 M287 41 Q291 39 294 41" fill="none" stroke="#f8eee0" stroke-width="2.4" stroke-linecap="round"/>
-      <path d="M278 55 Q284 58 290 55" fill="none" stroke="#a45b4e" stroke-opacity=".72" stroke-width="1.1" stroke-linecap="round"/>
-      <path d="M283 51 Q276 47 271 51 Q274 59 281 55 Q284 54 284 51 Q286 54 290 55 Q297 59 299 51 Q294 47 287 51 Q285 52 283 51Z" fill="#f5f1e7" stroke="#c6d0ce" stroke-width=".8" stroke-linejoin="round"/>
-      <circle cx="272" cy="49" r="3" fill="#d9796e" opacity=".34"/><circle cx="295" cy="49" r="3" fill="#d9796e" opacity=".34"/>
-      <path d="M268 37 Q279 20 295 31 L304 43 Q292 35 271 42Z" fill="#bd2639" stroke="#781c2a" stroke-width="1.2"/>
-      <path d="M269 38 Q284 31 302 41" fill="none" stroke="url(#santa-fur)" stroke-width="5.3" stroke-linecap="round"/>
-      <path d="M270 36 Q277 20 292 21 L302 35 Q287 30 273 41Z" fill="#c72d40"/>
-      <circle cx="302" cy="32" r="5.7" fill="url(#santa-fur)" stroke="#d2d7cf" stroke-width=".7"/>
-    </g>
-  </svg>
-</div>
 <h1 class="page-title" id="connection-title">Подключение VPN</h1>
 <p class="family-note" id="family-note" hidden></p>
 
@@ -582,16 +442,7 @@ html{scroll-behavior:smooth}
           <a class="open-app" id="connect-action" href="#">Подключиться</a>
         </div>
         <p class="note" id="client-note"></p>
-        <details class="details" id="installation-guide">
-          <summary>Как подключить VPN?</summary>
-          <div class="details-body" id="guide-body">
-            <ol>
-              <li>Установите выбранное приложение.</li>
-              <li>Нажмите «Добавить», чтобы импортировать подключение.</li>
-              <li>Разрешите VPN-подключение и включите его в приложении.</li>
-            </ol>
-          </div>
-        </details>
+details>
         <details class="alternatives" id="alternatives" hidden>
           <summary><span>Другие приложения</span></summary>
           <div class="other-app-grid" id="other-apps"></div>
@@ -942,42 +793,22 @@ function renderClients(){
   downloadHelp.hidden=true;
 
   const connect=$("connect-action");
-  if(app.deep){
+  if(app.deep&&!app.manual){
     connect.href=app.deep;
     connect.textContent="Добавить в "+app.name;
     connect.onclick=null;
   }else{
-    connect.href="#installation-guide";
-    connect.textContent="Открыть инструкцию";
-    connect.onclick=e=>{
+    connect.href="#copy-subscription";
+    connect.textContent="Скопировать ссылку";
+    connect.onclick=async e=>{
       e.preventDefault();
-      const guide=$("installation-guide");
-      if(guide){
-        guide.open=true;
-        guide.scrollIntoView({behavior:"smooth",block:"center"});
-      }
+      if(await copy(subscriptionUrl))toast("Ссылка подписки скопирована");
+      else toast("Не удалось скопировать ссылку",true);
     };
   }
   $("client-note").textContent=app.note||(
     "Нажмите «Добавить в "+app.name+"». После импорта включите VPN в приложении."
   );
-
-  const guide=$("guide-body");
-  if(guide){
-    if(app.manual||!app.deep){
-      guide.innerHTML='<ol>'+
-        '<li>Скопируйте ссылку подписки кнопкой ниже.</li>'+
-        '<li>В '+esc(app.name)+' откройте добавление подписки или профиля и вставьте ссылку.</li>'+
-        '<li>Сохраните профиль и включите VPN.</li>'+
-        '</ol>';
-    }else{
-      guide.innerHTML='<ol>'+
-        '<li>Установите '+esc(app.name)+'.</li>'+
-        '<li>Нажмите «Добавить в '+esc(app.name)+'» — приложение откроет импорт профиля.</li>'+
-        '<li>Подтвердите добавление и включите VPN.</li>'+
-        '</ol>';
-    }
-  }
 
   const alternatives=$("alternatives"),host=$("other-apps");
   const others=list.filter(item=>!shown.some(primary=>primary.name===item.name));
@@ -1047,7 +878,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closePayModal()});
 
 
 
-/* ---------- New Year countdown and sleigh flight ---------- */
+/* ---------- New Year countdown ---------- */
 function initNewYearCountdown(){
   const panel=$("newyear-countdown");
   if(!panel)return;
@@ -1092,150 +923,63 @@ function initNewYearCountdown(){
   });
 }
 
-function initSantaFlight(){
-  const scene=$("santa-flight"),message=$("santa-message");
-  if(!scene||!message)return;
-  if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches){
-    scene.hidden=true;
-    return;
-  }
-  const phrases=[
-    "Скоро Новый год!",
-    "Пусть сбываются мечты!",
-    "Тепла, уюта и чудес!",
-    "С наступающим!",
-    "Пусть год будет удачным!",
-    "Время загадывать желания!",
-    "Пусть дома будет тепло!",
-    "Больше радостных моментов!"
-  ];
-  let previous=-1;
-  const nextPhrase=()=>{
-    let index=Math.floor(Math.random()*phrases.length);
-    if(phrases.length>1)while(index===previous)index=(index+1)%phrases.length;
-    previous=index;
-    message.textContent=phrases[index];
-  };
-  nextPhrase();
-  scene.addEventListener("animationiteration",event=>{
-    if(event.target!==scene||event.animationName!=="santa-fly-by")return;
-    nextPhrase();
-  });
-}
-
 /* ---------- Live snowfall ---------- */
 function initSnowfall(){
   const canvas=$("snow-canvas");
   if(!canvas)return;
   const reduce=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if(reduce){canvas.hidden=true;return}
-  const ctx=canvas.getContext("2d",{alpha:true});
-  if(!ctx)return;
   const coarse=window.matchMedia&&window.matchMedia("(pointer: coarse)").matches;
   const lowPower=Number(navigator.hardwareConcurrency||8)<=4;
-  const count=coarse||lowPower?46:78;
+  const count=coarse||lowPower?16:26;
+  const ctx=canvas.getContext("2d",{alpha:true,desynchronized:true});
+  if(!ctx)return;
   const flakes=[];
-  let width=1,height=1,dpr=1,wind=0,elapsed=0,lastTime=0,frame=0;
+  let width=1,height=1,lastDraw=0,frame=0,resizeTimer=0;
   const random=(min,max)=>min+Math.random()*(max-min);
   function makeFlake(randomY){
     const depth=Math.random();
-    return {
-      x:random(0,width),
-      y:randomY?random(0,height):-random(8,80),
-      radius:.65+depth*2.15,
-      speed:18+depth*42,
-      drift:random(7,22)*(Math.random()<.5?-1:1),
-      phase:random(0,Math.PI*2),
-      phaseSpeed:random(.3,1.05),
-      rotation:random(0,Math.PI*2),
-      spin:random(-.32,.32),
-      opacity:.2+depth*.52
-    };
+    return {x:random(0,width),y:randomY?random(0,height):-random(8,60),radius:.6+depth*1.35,
+      speed:12+depth*18,drift:3+depth*7,phase:random(0,Math.PI*2),
+      phaseSpeed:random(.25,.65),opacity:.18+depth*.42};
   }
   function resize(){
-    width=Math.max(1,window.innerWidth);
-    height=Math.max(1,window.innerHeight);
-    dpr=Math.min(window.devicePixelRatio||1,1.5);
-    canvas.width=Math.round(width*dpr);
-    canvas.height=Math.round(height*dpr);
-    canvas.style.width=width+"px";
-    canvas.style.height=height+"px";
-    ctx.setTransform(dpr,0,0,dpr,0,0);
-    flakes.length=0;
+    width=Math.max(1,window.innerWidth);height=Math.max(1,window.innerHeight);
+    canvas.width=width;canvas.height=height;
+    canvas.style.width=width+"px";canvas.style.height=height+"px";
+    ctx.setTransform(1,0,0,1,0,0);flakes.length=0;
     for(let i=0;i<count;i++)flakes.push(makeFlake(true));
+    lastDraw=0;
   }
   function draw(delta){
-    const targetWind=Math.sin(elapsed*.11)*10+Math.cos(elapsed*.045)*5;
-    wind+=(targetWind-wind)*Math.min(1,delta*.32);
-    ctx.clearRect(0,0,width,height);
+    ctx.clearRect(0,0,width,height);ctx.fillStyle="#f3f8fc";
     for(const flake of flakes){
       flake.phase+=delta*flake.phaseSpeed;
-      flake.rotation+=delta*flake.spin;
-      flake.x+=(wind+Math.sin(flake.phase)*flake.drift)*delta;
-      flake.y+=flake.speed*delta;
-      if(flake.y>height+12)Object.assign(flake,makeFlake(false))
-      if(flake.x<-30)flake.x=width+20;
-      else if(flake.x>width+30)flake.x=-20;
-      const shimmer=.92+.08*Math.sin(flake.phase*1.7);
-      ctx.globalAlpha=flake.opacity*shimmer;
-      ctx.fillStyle="#f3f8fc";
-      if(flake.radius<1.6){
-        ctx.beginPath();
-        ctx.arc(flake.x,flake.y,flake.radius,0,Math.PI*2);
-        ctx.fill();
-      }else{
-        ctx.save();
-        ctx.translate(flake.x,flake.y);
-        ctx.rotate(flake.rotation);
-        ctx.lineWidth=Math.max(.55,flake.radius*.34);
-        ctx.lineCap="round";
-        ctx.strokeStyle="#f3f8fc";
-        ctx.shadowColor="rgba(220,239,255,.38)";
-        ctx.shadowBlur=flake.radius*1.15;
-        ctx.beginPath();
-        for(let arm=0;arm<6;arm++){
-          const angle=arm*Math.PI/3;
-          const x=Math.cos(angle)*flake.radius;
-          const y=Math.sin(angle)*flake.radius;
-          ctx.moveTo(0,0);
-          ctx.lineTo(x,y);
-          const branch=flake.radius*.34;
-          const bx=Math.cos(angle)*flake.radius*.62;
-          const by=Math.sin(angle)*flake.radius*.62;
-          ctx.moveTo(bx,by);
-          ctx.lineTo(bx-Math.cos(angle-.72)*branch,by-Math.sin(angle-.72)*branch);
-          ctx.moveTo(bx,by);
-          ctx.lineTo(bx-Math.cos(angle+.72)*branch,by-Math.sin(angle+.72)*branch);
-        }
-        ctx.stroke();
-        ctx.restore();
-      }
+      flake.x+=Math.sin(flake.phase)*flake.drift*delta;flake.y+=flake.speed*delta;
+      if(flake.y>height+8)Object.assign(flake,makeFlake(false));
+      if(flake.x<-12)flake.x=width+8;else if(flake.x>width+12)flake.x=-8;
+      ctx.globalAlpha=flake.opacity;ctx.beginPath();
+      ctx.arc(flake.x,flake.y,flake.radius,0,Math.PI*2);ctx.fill();
     }
     ctx.globalAlpha=1;
   }
   function tick(now){
-    if(document.hidden){frame=0;lastTime=0;return}
-    const delta=lastTime?Math.min((now-lastTime)/1000,.05):0;
-    lastTime=now;
-    elapsed+=delta;
-    draw(delta);
+    if(document.hidden){frame=0;lastDraw=0;return}
+    if(!lastDraw||now-lastDraw>=50){
+      const delta=lastDraw?Math.min((now-lastDraw)/1000,.12):.05;
+      lastDraw=now;draw(delta);
+    }
     frame=window.requestAnimationFrame(tick);
   }
-  function start(){
-    if(!frame&&!document.hidden)frame=window.requestAnimationFrame(tick);
-  }
-  function stop(){
-    if(frame)window.cancelAnimationFrame(frame);
-    frame=0;lastTime=0;
-  }
+  function start(){if(!frame&&!document.hidden)frame=window.requestAnimationFrame(tick)}
+  function stop(){if(frame)window.cancelAnimationFrame(frame);frame=0;lastDraw=0}
+  function scheduleResize(){window.clearTimeout(resizeTimer);resizeTimer=window.setTimeout(resize,120)}
   resize();
-  window.addEventListener("resize",resize,{passive:true});
+  window.addEventListener("resize",scheduleResize,{passive:true});
   document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();else start()});
   start();
 }
-
 initNewYearCountdown();
-initSantaFlight();
 initSnowfall();
 renderExpiry();renderDevices();renderPlatforms();renderClients();
 window.addEventListener("load",()=>window.setTimeout(()=>{const n=performance.getEntriesByType("navigation")[0];if(!n)return;try{navigator.sendBeacon("/connect/metrics",new Blob([JSON.stringify({type:"connect_page",ttfb:n.responseStart,dom:n.domContentLoadedEventEnd,load:n.loadEventEnd})],{type:"application/json"}))}catch(_){}},0));
