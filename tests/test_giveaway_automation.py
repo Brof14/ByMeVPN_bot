@@ -245,6 +245,24 @@ class TestGiveawayAutomation(unittest.IsolatedAsyncioTestCase):
             [button.text for row in buttons for button in row],
         )
 
+    def test_monthly_contest_details_are_compact_and_complete(self):
+        from datetime import datetime, timezone
+        from giveaway_automation import format_giveaway_terms
+
+        end_date = int(datetime(2026, 12, 31, 21, 0, tzinfo=timezone.utc).timestamp())
+        text = format_giveaway_terms({
+            "end_date": end_date,
+            "automation_key": "auto-monthly-2026-12",
+        })
+        self.assertIn("В зачёт — первый запуск бота по ссылке и первая оплаченная подписка.", text)
+        self.assertIn("Пробник не учитывается.", text)
+        self.assertIn("Рейтинг — по числу оплативших друзей.", text)
+        self.assertIn("🥇 90 · 🥈 60 · 🥉 45 · 4-е — 30 · 5-е — 15 дней VPN", text)
+        self.assertIn("До <b>31.12.2026 в 23:59 МСК</b> · итоги <b>01.01.2027 в 00:00 МСК</b>.", text)
+        self.assertIn("При равном числе приглашений — жребий.", text)
+        self.assertIn("Начисление автоматически.", text)
+        self.assertNotIn("<blockquote>", text)
+
     async def test_promotion_skips_active_paying_customers_without_referral_interest(self):
         # Already paying users without recent referral activity should not
         # receive unsolicited monthly promotional announcements.
