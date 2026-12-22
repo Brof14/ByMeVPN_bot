@@ -365,8 +365,8 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("Размер бонуса зависит от числа подписчиков канала.", text)
         self.assertNotIn("Пробник", text)
         self.assertNotIn("Telegram Stars", text)
-        self.assertEqual(len(buttons), 3)
-        self.assertEqual(buttons[0].callback_data, "partner")
+        self.assertEqual(len(buttons), 4)
+        self.assertTrue(buttons[0].url.startswith("https://t.me/"))
         self.assertEqual(callbacks(markup), ["partner", "ad_program", "back_to_menu"])
         self.assertFalse(any("giveaway" in (button.callback_data or "") for button in buttons))
         self.assertNotIn("channel_bonus_check", callbacks(markup))
@@ -386,7 +386,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         text = send.await_args.args[2]
         markup = send.await_args.args[3]
         self.assertNotIn("Ежемесячный конкурс", text)
-        self.assertFalse(any("giveaway" in (button.callback_data or "") for button in buttons(markup)))
+        self.assertFalse(any("giveaway" in (button.callback_data or "") for button in [b for row in markup.inline_keyboard for b in row]))
         self.assertEqual(callbacks(markup), ["partner", "ad_program", "back_to_menu"])
 
 
