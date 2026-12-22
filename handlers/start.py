@@ -858,7 +858,7 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
         "🔒 Историю посещений не сохраняем.\n"
         "🎁 Бесплатные ГБ для БС включены в тарифы.\n"
         "🎫 Пробный доступ — 7 дней за 10 ₽."
-        "</blockquote>\n"
+        "</blockquote>\n\n"
         "Основатель — <a href='https://t.me/A7seniy'>@A7seniy</a>."
     )
     from aiogram.types import InlineKeyboardMarkup
