@@ -241,7 +241,7 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertIn("play.google.com/store/apps/details?id=llc.itdev.incy", page)
         self.assertIn("files-hub.com/?p=android", page)
 
-    def test_connection_page_shows_subscription_expiry_and_second_device_qr(self):
+    def test_connection_page_shows_subscription_expiry_and_import_link(self):
         page = render_connection_choice_page(
             "https://sub.example/private-profile",
             expires_at=1_900_000_000,
