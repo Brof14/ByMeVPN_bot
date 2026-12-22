@@ -70,10 +70,10 @@ class WhiteListCopyTests(unittest.IsolatedAsyncioTestCase):
 
         text = send.await_args.args[2]
         self.assertIn("<b>Белые списки</b>", text)
-        self.assertIn("Доступ к выбранным сервисам при глушении мобильного интернета.", text)
+        self.assertIn("Доступ к нужным сервисам при глушении мобильного интернета.", text)
         self.assertIn("Основной VPN — безлимитный.", text)
         self.assertIn("Выберите пакет · нужна активная подписка.", text)
-        self.assertNotIn("<blockquote>", text)
+        self.assertIn("<blockquote>", text)
         self.assertIn("whitelist_buy:10", [b.callback_data for b in buttons(send.await_args.args[3])])
 
     async def test_white_list_checkout_copy_keeps_all_three_payment_providers(self):
