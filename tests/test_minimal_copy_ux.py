@@ -93,12 +93,11 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<b>Выберите срок подписки</b>", intro)
         self.assertIn("Чем дольше срок, тем ниже цена за месяц.", intro)
         self.assertIn("Безлимитный трафик · до 10 устройств.", intro)
-        self.assertIn("Белые списки — обход глушилок мобильного интернета для доступа к нужным сервисам.", intro)
-        self.assertNotIn("отдельный профиль со своим лимитом ГБ", intro)
-        self.assertIn("<blockquote>", intro)
-        self.assertNotIn("Остаток переносится", intro)
-        self.assertIn(">оферту</a>", intro)
-        self.assertIn(">политику конфиденциальности</a>", intro)
+        self.assertNotIn("Белые списки —", intro)
+        self.assertIn("Бесплатные ГБ для белых списков", intro)
+        self.assertNotIn("Оплачивая заказ", intro)
+        self.assertNotIn(">оферту</a>", intro)
+        self.assertNotIn(">политику конфиденциальности</a>", intro)
         self.assertNotIn("условия автопродления", intro)
 
     def test_full_checkout_discloses_recurring_charge_and_documents(self):
@@ -119,30 +118,37 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 self.assertNotIn("Telegram Stars и CryptoBot", message)
 
     def test_tariff_intro_and_checkout_show_free_white_list_allowance(self):
-        intro = _tariff_intro(5)
-        self.assertIn("1 мес. — 7 ГБ", intro)
-        self.assertIn("3 мес. — 25 ГБ", intro)
-        self.assertIn("6 мес. — 55 ГБ", intro)
-        self.assertIn("12 мес. — 125 ГБ", intro)
+        for devices in (2, 5, 10):
+            intro = _tariff_intro(devices)
+            self.assertIn("1 мес. — 5 ГБ", intro)
+            self.assertIn("3 мес. — 20 ГБ", intro)
+            self.assertIn("6 мес. — 45 ГБ", intro)
+            self.assertIn("12 мес. — 100 ГБ", intro)
+            self.assertNotIn("обход глушилок", intro)
+            self.assertNotIn("Оплачивая заказ", intro)
         summary = _checkout_summary_text({
             "months": 3, "devices": 5, "price_rub": 417, "days": 90,
         })
-        self.assertIn("Белые списки · +25 ГБ бесплатно", summary)
+        self.assertIn("Белые списки · +20 ГБ бесплатно", summary)
 
     def test_payment_provider_screen_shows_compact_order_and_exact_fees(self):
         message = _payment_method_text({
             "months": 3, "devices": 5, "price_rub": 417, "days": 90,
         })
         self.assertNotIn("90 дней", message)
-        self.assertIn("<b>Подписка на 3 месяца · 5 устройств</b>", message)
+        self.assertIn("<b>Подписка на 3 месяца · до 5 устройств</b>", message)
         self.assertIn("🔑 Безлимитный трафик.", message)
-        self.assertIn("🌐 Белые списки · +25 ГБ в подарок.", message)
+        self.assertIn("🌐 Белые списки · 20 ГБ бесплатно.", message)
         self.assertIn("<b>К оплате: 417 ₽</b>", message)
         self.assertNotIn("комиссия", message.lower())
         self.assertIn("<blockquote>", message)
         self.assertLess(message.index("</b>"), message.index("🔑 Безлимитный трафик."))
         self.assertIn("Автопродление через ЮKassa: 417 ₽ раз в 3 месяца.", message)
-        self.assertIn("Отключить можно в разделе «Подписка».", message)
+        self.assertIn("Отключение — в разделе «Подписка».", message)
+        self.assertIn("Оплачивая заказ, вы принимаете", message)
+        self.assertIn(">оферту</a>", message)
+        self.assertIn(">политику конфиденциальности</a>", message)
+        self.assertNotIn("Белые списки — обход глушилок", message)
         self.assertNotIn("Telegram Stars и CryptoBot", message)
 
     def test_promo_discount_does_not_change_future_billing_disclosure(self):
