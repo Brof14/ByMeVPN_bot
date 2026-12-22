@@ -201,7 +201,7 @@ class CheckoutPreferenceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Stars и CryptoBot — разово.", text)
         self.assertIn("При оплате вы принимаете", text)
         self.assertIn("политику конфиденциальности", text)
-        self.assertIn("Отключение — в разделе «Подписка».", text)
+        self.assertIn("Отмена — в «Подписке».", text)
         self.assertNotIn("Автопродление выключено.", text)
         callbacks = [button.callback_data for row in payment_kb(119, 30).inline_keyboard for button in row]
         self.assertNotIn("checkout_autorenew_toggle", callbacks)
