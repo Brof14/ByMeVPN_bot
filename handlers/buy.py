@@ -113,18 +113,18 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
     devices = validate_device_limit(devices)
     bonus_by_months = WHITELIST_SUBSCRIPTION_BONUS_GB_BY_DEVICES[devices]
     bonus_lines = (
-        f"1 мес. — {bonus_by_months[1]} ГБ · 3 мес. — {bonus_by_months[3]} ГБ\\n"
+        f"1 мес. — {bonus_by_months[1]} ГБ · 3 мес. — {bonus_by_months[3]} ГБ\n"
         f"6 мес. — {bonus_by_months[6]} ГБ · 12 мес. — {bonus_by_months[12]} ГБ"
     )
     text = (
-        "<b>Выберите срок подписки</b>\\n"
-        f"🔑 Безлимитный трафик · до {devices} устр.\\n\\n"
-        "🎁 <b>Бесплатные ГБ для БС</b>\\n"
-        f"{bonus_lines}\\n\\n"
+        "<b>Выберите срок подписки</b>\n"
+        f"🔑 Безлимитный трафик · до {devices} устр.\n\n"
+        "🎁 <b>Бесплатные ГБ для БС</b>\n"
+        f"{bonus_lines}\n\n"
         "💎 Чем дольше срок, тем ниже цена за месяц."
     )
     if promo_binding in (1, 3, 6, 12):
-        text += f"\\nПромокод: тариф {promo_binding} мес."
+        text += f"\nПромокод: тариф {promo_binding} мес."
     return text
 
 def _checkout_summary_text(data: dict) -> str:
@@ -2425,9 +2425,9 @@ async def _show_whitelist_invoice(
 async def cb_whitelist_view(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
-        "🌐 <b>Белые списки</b>\\n"
-        "Доступ к выбранным сервисам при глушении мобильного интернета.\\n"
-        "Основной VPN — безлимитный.\\n\\n"
+        "🌐 <b>Белые списки</b>\n"
+        "Доступ к выбранным сервисам при глушении мобильного интернета.\n"
+        "Основной VPN — безлимитный.\n\n"
         "Выберите пакет · нужна активная подписка."
     )
     await send_with_photo(bot, callback, text, whitelist_plans_kb(), photo=PLANS)
