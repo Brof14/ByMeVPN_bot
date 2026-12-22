@@ -41,7 +41,7 @@ logger = logging.getLogger(__name__)
 MONTHLY_PRIZES = (90, 60, 45, 30, 15)
 MONTHLY_WINNERS = len(MONTHLY_PRIZES)
 MONTHLY_PRIZE_DAYS = max(MONTHLY_PRIZES)
-MONTHLY_ANNOUNCEMENT_VERSION = 7
+MONTHLY_ANNOUNCEMENT_VERSION = 8
 ANNOUNCEMENT_BATCH = 50
 REWARD_RETRY_SECONDS = 15 * 60
 
@@ -196,7 +196,7 @@ async def _send_campaign_announcements(bot: Bot, giveaway: dict) -> None:
         f"<blockquote>{prizes} дней VPN</blockquote>\n"
         "Участие бесплатное. Приглашайте новых пользователей по своей ссылке.\n"
         "В рейтинг попадут их первые оплаченные подписки; пробный платёж не учитывается.\n"
-        "Побеждают участники с наибольшим числом оплативших друзей.\n"
+        "Побеждают участники с наибольшим числом оплативших друзей. При равенстве — жребий.\n"
         f"До <b>{deadline}</b> · итоги <b>{results}</b>."
     )
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
