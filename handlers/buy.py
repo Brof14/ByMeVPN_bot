@@ -113,20 +113,20 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
     devices = validate_device_limit(devices)
     bonus_by_months = WHITELIST_SUBSCRIPTION_BONUS_GB_BY_DEVICES[devices]
     bonus_lines = (
-        f"1 мес. — {bonus_by_months[1]} ГБ · 3 мес. — {bonus_by_months[3]} ГБ\\n"
+        f"1 мес. — {bonus_by_months[1]} ГБ · 3 мес. — {bonus_by_months[3]} ГБ\n"
         f"6 мес. — {bonus_by_months[6]} ГБ · 12 мес. — {bonus_by_months[12]} ГБ"
     )
     text = (
-        "<b>Выберите срок подписки</b>\\n"
+        "<b>Выберите срок подписки</b>\n"
         "<blockquote>"
-        f"🔑 Безлимитный трафик · до {devices} устройств.\\n"
-        "🎁 Бесплатные ГБ для БС\\n"
+        f"🔑 Безлимитный трафик · до {devices} устройств.\n"
+        "🎁 Бесплатные ГБ для БС\n"
         f"{bonus_lines}"
-        "</blockquote>\\n"
+        "</blockquote>\n"
         "💎 Чем дольше срок, тем ниже цена за месяц."
     )
     if promo_binding in (1, 3, 6, 12):
-        text += f"\\nПромокод: тариф {promo_binding} мес."
+        text += f"\nПромокод: тариф {promo_binding} мес."
     return text
 
 def _checkout_summary_text(data: dict) -> str:
@@ -198,13 +198,13 @@ def _payment_method_text(data: dict) -> str:
     else:
         order_lines.append("Разовая оплата · без автосписаний.")
 
-    order_text = "<blockquote>" + "\\n".join(order_lines) + "</blockquote>"
+    order_text = "<blockquote>" + "\n".join(order_lines) + "</blockquote>"
     legal_text = (
         "🧾 При оплате вы принимаете "
         "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a> и "
         "<a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a>."
     )
-    return order_text + "\\n" + legal_text
+    return order_text + "\n" + legal_text
 
 def _checkout_confirmation_text(data: dict) -> str:
     """Compatibility wrapper for callers using the previous helper name."""
@@ -1002,7 +1002,7 @@ async def _show_paid_trial_checkout(bot: Bot, callback: CallbackQuery, checkout:
     provider = str(checkout.get("provider") or "")
     url = str(checkout.get("payment_url") or "")
     if not url.startswith("https://"):
-        text = "<b>Оплата пока не открылась</b>\\nПопробуйте ещё раз или напишите в поддержку."
+        text = "<b>Оплата пока не открылась</b>\nПопробуйте ещё раз или напишите в поддержку."
         keyboard = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="Поддержка", url=support_url("payment"))],
             [InlineKeyboardButton(text="← Назад", callback_data="back_to_menu", icon_custom_emoji_id=ICON_IDS["back"])],
@@ -1032,10 +1032,10 @@ async def _show_paid_trial_checkout(bot: Bot, callback: CallbackQuery, checkout:
         )
 
     text = (
-        "<b>Пробный доступ · 7 дней за 10 ₽</b>\\n"
-        "<blockquote>🔑 До 2 устройств · безлимитный трафик.\\n"
-        "🎁 Белые списки · +3 ГБ.</blockquote>\\n"
-        f"<blockquote>{price_line}\\n{terms}</blockquote>\\n"
+        "<b>Пробный доступ · 7 дней за 10 ₽</b>\n"
+        "<blockquote>🔑 До 2 устройств · безлимитный трафик.\n"
+        "🎁 Белые списки · +3 ГБ.</blockquote>\n"
+        f"<blockquote>{price_line}\n{terms}</blockquote>\n"
         "Доступ включится автоматически после оплаты."
     )
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
@@ -1063,12 +1063,12 @@ async def _edit_paid_trial_screen(bot: Bot, callback: CallbackQuery, text: str, 
 
 async def _show_paid_trial_methods(bot: Bot, callback: CallbackQuery) -> None:
     text = (
-        "<b>Пробный доступ · 7 дней за 10 ₽</b>\\n"
-        "<blockquote>🔑 До 2 устройств · безлимитный трафик.\\n"
-        "🎁 Белые списки · +3 ГБ в подарок.</blockquote>\\n"
-        "<blockquote><b>К оплате сейчас — 10 ₽.</b>\\n"
-        "ЮKassa: затем 119 ₽/30 дней при сохранении способа оплаты. Отмена — в «Подписке».\\n"
-        "Stars и CryptoBot — разовая оплата.</blockquote>\\n"
+        "<b>Пробный доступ · 7 дней за 10 ₽</b>\n"
+        "<blockquote>🔑 До 2 устройств · безлимитный трафик.\n"
+        "🎁 Белые списки · +3 ГБ в подарок.</blockquote>\n"
+        "<blockquote><b>К оплате сейчас — 10 ₽.</b>\n"
+        "ЮKassa: затем 119 ₽/30 дней при сохранении способа оплаты. Отмена — в «Подписке».\n"
+        "Stars и CryptoBot — разовая оплата.</blockquote>\n"
         "Выберите способ оплаты."
     )
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
@@ -2424,9 +2424,9 @@ async def _show_whitelist_invoice(
 async def cb_whitelist_view(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
-        "🌐 <b>Белые списки</b>\\n"
-        "<blockquote>Доступ к нужным сервисам при глушении мобильного интернета.\\n"
-        "Основной VPN — безлимитный.</blockquote>\\n"
+        "🌐 <b>Белые списки</b>\n"
+        "<blockquote>Доступ к нужным сервисам при глушении мобильного интернета.\n"
+        "Основной VPN — безлимитный.</blockquote>\n"
         "Выберите пакет · нужна активная подписка."
     )
     await send_with_photo(bot, callback, text, whitelist_plans_kb(), photo=PLANS)
