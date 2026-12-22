@@ -673,43 +673,6 @@ def render_connection_choice_page(
         safe_return_path = _safe_return_path(return_path)
     except ValueError:
         safe_return_path = ""
-    qr_markup = '<div class="qr-placeholder">QR-код временно недоступен</div>'
-    try:
-        import io
-        import qrcode
-        from qrcode.image.svg import SvgPathImage
-
-        qr = qrcode.QRCode(
-            version=None,
-            error_correction=qrcode.constants.ERROR_CORRECT_H,
-            box_size=8,
-            border=2,
-        )
-        qr.add_data("happ://add/" + subscription_url)
-        qr.make(fit=True)
-        buffer = io.BytesIO()
-        qr.make_image(
-            image_factory=SvgPathImage,
-            fill_color="#168CCB",
-            back_color="#F3FBFF",
-        ).save(buffer)
-        qr_svg = buffer.getvalue().decode("utf-8")
-        qr_svg = qr_svg[qr_svg.find("<svg"):]
-        qr_svg = qr_svg.replace('fill="#000000"', 'fill="url(#qrInk)"', 1)
-        gradient = (
-            '<defs><linearGradient id="qrInk" x1="0" y1="0" x2="1" y2="1">'
-            '<stop offset="0" stop-color="#1d7ff0"/>'
-            '<stop offset=".55" stop-color="#22b8e6"/>'
-            '<stop offset="1" stop-color="#25d9a4"/>'
-            '</linearGradient></defs>'
-        )
-        marker = qr_svg.find(">") + 1
-        qr_svg = qr_svg[:marker] + gradient + qr_svg[marker:]
-        qr_markup = qr_svg
-    except Exception:
-        # Keep the existing manual import route available if the QR renderer is unavailable.
-        pass
-
     encoded_sub = quote(subscription_url, safe="")
     tun = {
         "name": "v2rayTun", "icon": "v2raytun",
@@ -968,5 +931,4 @@ def render_connection_choice_page(
         .replace("__INVITER_NAME__", _js_string(safe_inviter_name), 1)
         .replace("__FAMILY_URL__", _js_string(safe_family_url), 1)
         .replace("__SUB__", sub, 1)
-        .replace("__QR_SVG__", qr_markup, 1)
     )
