@@ -164,7 +164,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         })
         self.assertIn("<b>К оплате: 230 ₽</b>", message)
         self.assertIn("Промокод: −97 ₽", message)
-        self.assertIn("327 ₽ раз в 3 месяца", message)
+        self.assertIn("327 ₽/3 мес.", message)
 
     def test_provider_link_cache_key_changes_with_order(self):
         from handlers.buy import _provider_link_cache_key
