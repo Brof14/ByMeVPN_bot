@@ -118,7 +118,7 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
     )
     text = (
         "<b>Выберите срок подписки</b>\n"
-        f"🔑 Безлимитный трафик · до {devices} устройств\n\n"
+        f"🔑 Безлимитный трафик · до {devices} устройств.\n\n"
         "🎁 <b>Бесплатные ГБ для БС</b>\n"
         f"{bonus_lines}\n\n"
         "💎 Чем дольше срок, тем ниже цена за месяц."
