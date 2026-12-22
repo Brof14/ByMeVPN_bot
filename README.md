@@ -15,9 +15,9 @@ A Python Telegram bot project for VPN subscriptions and account operations. Its 
   - 10 devices: 249 / 239 / 219 / 199 RUB per month for 1 / 3 / 6 / 12 months
 - Complimentary white-list traffic by device tier and subscription period:
   - 2 devices: 5 / 20 / 45 / 100 GB
-  - 5 devices: 7 / 25 / 55 / 125 GB
-  - 10 devices: 10 / 35 / 75 / 160 GB
-  - Trial (7 days, 2 devices): 1 GB
+  - 5 devices: 10 / 40 / 90 / 200 GB
+  - 10 devices: 20 / 80 / 180 / 400 GB
+  - Trial (7 days, 2 devices): 3 GB
 - VPN access provisioning through 3x-ui
 - YooKassa payment processing and webhook handling
 - Referral bonuses and renewal reminders
