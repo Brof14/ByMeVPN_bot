@@ -69,6 +69,11 @@ async def start_device_monitor(bot: Bot) -> None:
         started = time.monotonic()
         try:
             online_ids = await get_xui_online_user_ids()
+            try:
+                from vpn_analytics import record_daily_vpn_activity
+                await record_daily_vpn_activity(online_ids)
+            except Exception:
+                logger.warning("Could not record aggregate daily VPN activity", exc_info=True)
             semaphore = asyncio.Semaphore(_MAX_CONCURRENT_PROFILES)
             ordered_ids = sorted(online_ids)
             for offset in range(0, len(ordered_ids), 50):

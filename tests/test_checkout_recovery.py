@@ -23,6 +23,10 @@ class CheckoutRecoveryTests(unittest.IsolatedAsyncioTestCase):
             "UPDATE checkout_drafts SET updated_at=? WHERE user_id=?",
             (self.now - 2 * 86400, 501),
         )
+        await db.execute(
+            "UPDATE analytics_events SET timestamp=? WHERE user_id=? AND event_type='checkout_started'",
+            (self.now - 2 * 86400, 501),
+        )
         await db.commit()
 
     async def asyncTearDown(self):
@@ -38,6 +42,48 @@ class CheckoutRecoveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(await self.db.claim_checkout_recovery_delivery(501, updated_at, now=self.now))
         await self.db.finish_checkout_recovery_delivery(501, updated_at, "sent", now=self.now)
         self.assertEqual(await self.db.get_due_checkout_recovery_candidates(now=self.now), [])
+
+    async def test_default_recovery_delay_is_one_hour_after_real_checkout(self):
+        await self.db.ensure_user(503)
+        await self.db.save_checkout_draft(503, 1, 2)
+        await self.db.log_analytics_event(503, "checkout_started")
+        db = await self.db.get_db()
+        await db.execute(
+            "UPDATE checkout_drafts SET updated_at=? WHERE user_id=?",
+            (self.now - 2 * 3600, 503),
+        )
+        await db.execute(
+            "UPDATE analytics_events SET timestamp=? WHERE user_id=? AND event_type='checkout_started'",
+            (self.now - 2 * 3600, 503),
+        )
+        await db.commit()
+        candidates = await self.db.get_due_checkout_recovery_candidates(now=self.now)
+        self.assertIn(503, [row["user_id"] for row in candidates])
+
+    async def test_recent_invoice_waits_even_when_saved_tariff_is_old(self):
+        await self.db.ensure_user(504)
+        await self.db.save_checkout_draft(504, 1, 2)
+        db = await self.db.get_db()
+        await db.execute(
+            "UPDATE checkout_drafts SET updated_at=? WHERE user_id=?",
+            (self.now - 2 * 86400, 504),
+        )
+        await self.db.commit()
+        await self.db.log_analytics_event(504, "checkout_started")
+        candidates = await self.db.get_due_checkout_recovery_candidates(now=self.now)
+        self.assertNotIn(504, [row["user_id"] for row in candidates])
+
+    async def test_tariff_selection_without_prepared_checkout_does_not_trigger_reminder(self):
+        await self.db.ensure_user(502)
+        await self.db.save_checkout_draft(502, 1, 2)
+        db = await self.db.get_db()
+        await db.execute(
+            "UPDATE checkout_drafts SET updated_at=? WHERE user_id=?",
+            (self.now - 2 * 86400, 502),
+        )
+        await db.commit()
+        candidates = await self.db.get_due_checkout_recovery_candidates(now=self.now)
+        self.assertNotIn(502, [row["user_id"] for row in candidates])
 
     async def test_successful_payment_excludes_customer(self):
         await self.db.record_payment_idempotent(

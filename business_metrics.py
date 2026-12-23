@@ -50,11 +50,21 @@ async def economic_overview(days: int = 30) -> dict:
 
     cur = await db.execute(
         """SELECT currency, COUNT(*), COALESCE(SUM(amount),0)
-           FROM payments WHERE status='success' AND amount>0 AND created>=?
+           FROM payments WHERE status='success' AND amount>0 AND days>7 AND created>=?
            GROUP BY currency ORDER BY currency""",
         (cutoff,),
     )
     payments = {
+        str(currency): {"count": int(count), "gross": int(total)}
+        for currency, count, total in await cur.fetchall()
+    }
+    cur = await db.execute(
+        """SELECT currency, COUNT(*), COALESCE(SUM(amount),0)
+           FROM payments WHERE status='success' AND amount>0 AND days=7 AND created>=?
+           GROUP BY currency ORDER BY currency""",
+        (cutoff,),
+    )
+    trial_payments = {
         str(currency): {"count": int(count), "gross": int(total)}
         for currency, count, total in await cur.fetchall()
     }
@@ -109,6 +119,7 @@ async def economic_overview(days: int = 30) -> dict:
     return {
         "days": days,
         "payments": payments,
+        "trial_payments": trial_payments,
         "average_ticket_by_currency": average_ticket_by_currency,
         "recorded_refunds": refunds,
         "referral_commission_count": referral_commission_count,

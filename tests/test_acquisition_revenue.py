@@ -1,10 +1,14 @@
 """Marketing report keeps currencies separate and avoids synthetic profit."""
+import json
 import os
 import tempfile
+import time
 import unittest
+from unittest.mock import patch
 
 import database
 from acquisition_revenue import source_revenue_snapshot
+from acquisition_analytics import record_user_attribution, campaign_economics_snapshot
 
 
 class SourceRevenueTests(unittest.IsolatedAsyncioTestCase):
@@ -21,6 +25,32 @@ class SourceRevenueTests(unittest.IsolatedAsyncioTestCase):
         await database.close_db()
         database.DB_FILE = self.old
         self.tmp.cleanup()
+
+    async def test_campaign_cac_uses_only_explicit_spend_and_full_payers(self):
+        await database.ensure_user(10014)
+        now = int(time.time())
+        await record_user_attribution(
+            10014, "tiktok", "launch01", "video03", acquired_at=now - 60,
+        )
+        await database.record_payment_idempotent(
+            user_id=10014, amount=119, currency="RUB", method="yookassa",
+            days=30, payload="campaign-full-1", status="success",
+            tariff="1 month", devices=2, provider="yookassa",
+            provider_payment_id="campaign-full-1",
+        )
+        spend = json.dumps([{
+            "source": "tiktok", "campaign": "launch01", "creative": "video03",
+            "start_ts": now - 3600, "end_ts": now + 3600,
+            "spend_rub": 1000,
+        }])
+        with patch.dict(os.environ, {"BYMEVPN_CAMPAIGN_SPEND_JSON": spend}):
+            report = await campaign_economics_snapshot(days=30, now=now)
+        row = next(item for item in report["by_campaign"] if item["campaign"] == "launch01")
+        self.assertEqual(row["registrations"], 1)
+        self.assertEqual(row["full_payers"], 1)
+        self.assertEqual(row["gross_full_by_currency"], {"RUB": 119})
+        self.assertEqual(row["cac_rub"], 1000.0)
+        self.assertEqual(row["observed_net_revenue_per_payer_rub"], 119.0)
 
     async def test_rub_and_stars_are_never_combined(self):
         await database.set_user_source(10012, "telegram_ad_001")
@@ -40,6 +70,45 @@ class SourceRevenueTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(cohort["gross_by_currency"], {"RUB": 200, "XTR": 150})
         self.assertNotIn("profit", cohort)
         self.assertNotIn("net_revenue", cohort)
+
+
+class AcquisitionAttributionTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.old_path, self.old_pool = database.DB_FILE, database._db_pool
+        self.tmp = tempfile.TemporaryDirectory()
+        database.DB_FILE = str(Path(self.tmp.name) / "acquisition-attribution.sqlite3")
+        database._db_pool = None
+        await database.init_db()
+        await database.ensure_user(10015)
+
+    async def asyncTearDown(self):
+        await database.close_db()
+        database.DB_FILE, database._db_pool = self.old_path, self.old_pool
+        self.tmp.cleanup()
+
+    async def test_source_campaign_creative_are_validated_and_first_touch_is_immutable(self):
+        from acquisition_analytics import parse_start_source_parameter, record_user_attribution
+
+        parsed = parse_start_source_parameter("src_tiktok_launch01_video03")
+        self.assertEqual(parsed, {
+            "source": "tiktok", "campaign": "launch01", "creative": "video03",
+        })
+        self.assertEqual(
+            parse_start_source_parameter("src_Instagram_launch01_video03")["source"],
+            "instagram",
+        )
+        self.assertTrue(await record_user_attribution(
+            10015, "tiktok", "launch01", "video03",
+        ))
+        self.assertFalse(await record_user_attribution(
+            10015, "instagram", "campaign02", "reel02",
+        ))
+        db = await database.get_db()
+        row = await (await db.execute(
+            "SELECT source,campaign,creative FROM user_acquisition_attribution WHERE user_id=?",
+            (10015,),
+        )).fetchone()
+        self.assertEqual(tuple(row), ("tiktok", "launch01", "video03"))
 
 
 if __name__ == "__main__":

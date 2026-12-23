@@ -43,7 +43,7 @@ async def referral_growth_snapshot(*, days: int = 30, now: int | None = None) ->
         WHERE r.created >= ? AND r.created <= ? AND EXISTS (
             SELECT 1 FROM payments p
             WHERE p.user_id=r.referred_id
-              AND p.status='success' AND p.amount>0 AND p.created <= ?
+              AND p.status='success' AND p.amount>0 AND p.days>7 AND p.created <= ?
         )""",
         (cutoff, snapshot_time, snapshot_time),
     )
@@ -113,7 +113,7 @@ async def referral_risk_snapshot(*, days: int = 1, min_invites: int = 5, limit: 
            JOIN payments p ON p.id=(
                SELECT first.id FROM payments first
                WHERE first.user_id=r.referred_id
-                 AND first.status='success' AND first.amount>0
+                 AND first.status='success' AND first.amount>0 AND first.days>7
                ORDER BY first.created, first.id LIMIT 1
            )
            WHERE p.currency='RUB' AND p.amount<=?

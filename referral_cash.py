@@ -86,9 +86,10 @@ async def record_payment_commission(
         await db.execute("BEGIN IMMEDIATE")
         prior_paid_subscription = await (await db.execute(
             """SELECT 1 FROM payments
-            WHERE user_id=? AND status='success' AND amount>0 AND days>0
+            WHERE user_id=? AND status='success' AND amount>0 AND days>7
               AND UPPER(COALESCE(currency, ''))='RUB'
               AND COALESCE(tariff, '') NOT LIKE 'Подарок%'
+              AND COALESCE(tariff, '') NOT LIKE 'Пробный%'
               AND NOT (
                   (COALESCE(provider, '')=? AND COALESCE(provider_payment_id, '')=?)
                   OR COALESCE(payload, '')=?

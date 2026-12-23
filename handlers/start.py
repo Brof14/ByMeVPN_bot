@@ -319,6 +319,12 @@ async def _send_main_menu(
         return
 
     if state == "new":
+        trial_button_label = "Попробовать · 7 дней за 10 ₽"
+        try:
+            from growth_experiments import record_trial_cta_exposure
+            trial_button_label = (await record_trial_cta_exposure(user_id))["label"]
+        except Exception as exc:
+            logger.debug("Trial CTA experiment unavailable (%s)", type(exc).__name__)
         welcome_lines = [
             "<b>Добро пожаловать в ByMeVPN</b>",
             "",
@@ -334,7 +340,7 @@ async def _send_main_menu(
         if is_new_referral:
             welcome_lines.insert(2, "Вас пригласил друг.")
         text = "\n".join(welcome_lines)
-        kb = main_menu_new_user()
+        kb = main_menu_new_user(trial_button_label=trial_button_label)
     elif state == "existing":
         text = (
             "<b>С возвращением в ByMeVPN</b>\n\n"
@@ -485,18 +491,31 @@ async def cmd_start(
     referral_processed = False
 
     start_source = "direct"
+    acquisition = {"source": "direct", "campaign": "", "creative": ""}
     if len(args) > 1:
         start_param = args[1].strip()
         if start_param.startswith("src_") and start_param[4:]:
-            start_source = start_param[4:][:80]
+            from acquisition_analytics import parse_start_source_parameter
+            acquisition = parse_start_source_parameter(start_param)
+            start_source = acquisition["source"]
         elif start_param.lower().startswith("promo_"):
             start_source = "promo"
+            acquisition["source"] = start_source
         elif start_param.startswith(("gw_", "giveaway_")):
             start_source = "giveaway"
+            acquisition["source"] = start_source
         elif start_param.isdigit() or (start_param.startswith("ref_") and start_param[4:].isdigit()):
             start_source = "referral"
+            acquisition["source"] = start_source
     if is_first_start:
         from database import log_analytics_event
+        from acquisition_analytics import record_user_attribution
+        await record_user_attribution(
+            user_id,
+            acquisition["source"],
+            acquisition["campaign"],
+            acquisition["creative"],
+        )
         await log_analytics_event(user_id, "bot_started", source=start_source)
 
     if len(args) > 1 and args[1].strip().lower() == "login":
@@ -686,11 +705,17 @@ async def cmd_start(
 
         # Source tracking: /start src_<source> (vk, tiktok, website, telegram, etc.)
         if param.startswith("src_"):
-            source = param[4:].strip()
+            source = acquisition["source"]
             if source:
                 from database import set_user_source, log_analytics_event
                 await set_user_source(user_id, source)
-                await log_analytics_event(user_id=user_id, event_type="source_visit", source=source)
+                details = (
+                    f"campaign={acquisition['campaign']};creative={acquisition['creative']}"
+                )
+                await log_analytics_event(
+                    user_id=user_id, event_type="source_visit",
+                    source=source, details=details,
+                )
                 logger.info("User %d attributed to source: %s", user_id, source)
 
         # Giveaway link: /start gw_<id> or /start giveaway_<id>

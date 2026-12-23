@@ -5482,7 +5482,8 @@ async def get_extended_stats() -> dict:
 
     # Paid users are unique customers with a positive, successful payment.
     cur = await db.execute(
-        "SELECT COUNT(DISTINCT user_id) FROM payments WHERE status='success' AND amount>0"
+        "SELECT COUNT(DISTINCT user_id) FROM payments "
+        "WHERE status='success' AND amount>0 AND days>7"
     )
     paid_users = (await cur.fetchone())[0]
 
@@ -5493,14 +5494,15 @@ async def get_extended_stats() -> dict:
         """WITH trial_cohort AS (
              SELECT user_id,MIN(timestamp) AS trial_at
              FROM analytics_events
-             WHERE event_type='free_trial_activated' AND timestamp>=?
+             WHERE event_type IN ('free_trial_activated','paid_trial_activated')
+               AND timestamp>=?
              GROUP BY user_id
            )
            SELECT COUNT(*),
                   COUNT(CASE WHEN EXISTS (
                     SELECT 1 FROM payments p
                     WHERE p.user_id=t.user_id AND p.status='success'
-                      AND p.amount>0 AND p.created>=t.trial_at
+                      AND p.amount>0 AND p.days>7 AND p.created>=t.trial_at
                   ) THEN 1 END)
            FROM trial_cohort t""",
         (current_time - 30 * 86400,),
@@ -6881,7 +6883,7 @@ async def get_retention_snapshot(days: int = 60, *, now: int | None = None) -> d
 
 
 async def get_due_checkout_recovery_candidates(
-    *, now: int | None = None, delay_seconds: int = 86400,
+    *, now: int | None = None, delay_seconds: int = 3600,
     window_days: int = 7, limit: int = 100,
 ) -> list[dict]:
     """Find genuinely stalled, unpaid checkouts without active access or open invoices.
@@ -6909,6 +6911,16 @@ async def get_due_checkout_recovery_candidates(
         LEFT JOIN checkout_recovery_deliveries r ON r.user_id=d.user_id
         WHERE d.updated_at <= ? AND d.updated_at >= ?
           AND COALESCE(u.is_banned,0)=0
+          AND COALESCE((
+            SELECT MAX(e.timestamp) FROM analytics_events e
+            WHERE e.user_id=d.user_id AND e.event_type='checkout_started'
+              AND e.timestamp>=d.updated_at
+          ),0) > 0
+          AND (
+            SELECT MAX(e.timestamp) FROM analytics_events e
+            WHERE e.user_id=d.user_id AND e.event_type='checkout_started'
+              AND e.timestamp>=d.updated_at
+          ) <= ?
           AND NOT EXISTS (
             SELECT 1 FROM keys k
             WHERE k.user_id=d.user_id AND k.expiry>?
@@ -6941,7 +6953,7 @@ async def get_due_checkout_recovery_candidates(
         ORDER BY d.updated_at ASC
         LIMIT ?""",
         (
-            clock - delay, clock - window, clock,
+            clock - delay, clock - window, clock - delay, clock,
             clock - 6 * 3600, clock - 30 * 86400,
             max(1, min(int(limit), 500)),
         ),
@@ -6973,6 +6985,8 @@ async def claim_checkout_recovery_delivery(
                 """SELECT
                     EXISTS(SELECT 1 FROM users WHERE user_id=? AND COALESCE(is_banned,0)=0),
                     EXISTS(SELECT 1 FROM checkout_drafts WHERE user_id=? AND updated_at=?),
+                    EXISTS(SELECT 1 FROM analytics_events WHERE user_id=? AND event_type='checkout_started' AND timestamp>=? AND timestamp<=?),
+                    EXISTS(SELECT 1 FROM analytics_events WHERE user_id=? AND event_type='checkout_started' AND timestamp>=? AND timestamp>?),
                     EXISTS(SELECT 1 FROM keys WHERE user_id=? AND expiry>?),
                     EXISTS(SELECT 1 FROM payments
                            WHERE user_id=? AND status='success' AND amount>0 AND created>=?),
@@ -6980,6 +6994,8 @@ async def claim_checkout_recovery_delivery(
                     EXISTS(SELECT 1 FROM crypto_pending WHERE user_id=? AND created>=?)""",
                 (
                     user_id, user_id, checkout_updated_at,
+                    user_id, checkout_updated_at, clock - 3600,
+                    user_id, checkout_updated_at, clock - 3600,
                     user_id, clock,
                     user_id, checkout_updated_at,
                     user_id, checkout_updated_at,
@@ -6992,8 +7008,10 @@ async def claim_checkout_recovery_delivery(
                 or not guard_row
                 or not bool(guard_row[0])
                 or not bool(guard_row[1])
-                or bool(guard_row[2])
-                or any(bool(value) for value in guard_row[3:])
+                or not bool(guard_row[2])
+                or bool(guard_row[3])
+                or bool(guard_row[4])
+                or any(bool(value) for value in guard_row[5:])
             ):
                 await db.rollback()
                 return False
@@ -7068,7 +7086,8 @@ async def get_checkout_conversion_snapshot(days: int = 30) -> dict:
     cur = await db.execute(
         """SELECT COUNT(DISTINCT p.user_id)
         FROM payments p JOIN users u ON u.user_id=p.user_id
-        WHERE u.created>=? AND p.created>=u.created AND p.status='success' AND p.amount>0""",
+        WHERE u.created>=? AND p.created>=u.created AND p.status='success' AND p.amount>0
+          AND p.days>7""",
         (cutoff,),
     )
     paid = int((await cur.fetchone())[0])
@@ -7076,6 +7095,7 @@ async def get_checkout_conversion_snapshot(days: int = 30) -> dict:
         """SELECT COUNT(DISTINCT p.user_id)
         FROM payments p JOIN users u ON u.user_id=p.user_id
         WHERE u.created>=? AND p.created>=u.created AND p.status='success' AND p.amount>0
+          AND p.days>7
           AND EXISTS (
             SELECT 1 FROM analytics_events e
             WHERE e.user_id=p.user_id AND e.event_type='tariffs_viewed'
@@ -7088,10 +7108,23 @@ async def get_checkout_conversion_snapshot(days: int = 30) -> dict:
         """SELECT p.currency, COUNT(*), COALESCE(SUM(p.amount),0)
         FROM payments p JOIN users u ON u.user_id=p.user_id
         WHERE u.created>=? AND p.created>=u.created AND p.status='success' AND p.amount>0
+          AND p.days>7
         GROUP BY p.currency ORDER BY p.currency""",
         (cutoff,),
     )
     by_currency = {
+        str(currency): {"payments": int(count), "gross_amount": int(amount)}
+        for currency, count, amount in await cur.fetchall()
+    }
+    cur = await db.execute(
+        """SELECT p.currency, COUNT(*), COALESCE(SUM(p.amount),0)
+        FROM payments p JOIN users u ON u.user_id=p.user_id
+        WHERE u.created>=? AND p.created>=u.created AND p.status='success'
+          AND p.amount=10 AND p.days=7
+        GROUP BY p.currency ORDER BY p.currency""",
+        (cutoff,),
+    )
+    trial_by_currency = {
         str(currency): {"payments": int(count), "gross_amount": int(amount)}
         for currency, count, amount in await cur.fetchall()
     }
@@ -7129,11 +7162,18 @@ async def get_checkout_conversion_snapshot(days: int = 30) -> dict:
                   AND e.timestamp>=s.selected_at) AS checkout_at
              FROM selected s WHERE s.selected_at IS NOT NULL
            ),
+           trial_paid AS (
+             SELECT c.*,
+               (SELECT MIN(p.created) FROM payments p
+                WHERE p.user_id=c.user_id AND p.created>=c.checkout_at
+                  AND p.status='success' AND p.amount=10 AND p.days=7) AS trial_paid_at
+             FROM checkout c WHERE c.checkout_at IS NOT NULL
+           ),
            paid AS (
              SELECT c.*,
                (SELECT MIN(p.created) FROM payments p
                 WHERE p.user_id=c.user_id AND p.created>=c.checkout_at
-                  AND p.status='success' AND p.amount>0) AS paid_at
+                  AND p.status='success' AND p.amount>0 AND p.days>7) AS paid_at
              FROM checkout c WHERE c.checkout_at IS NOT NULL
            )
            SELECT
@@ -7141,6 +7181,7 @@ async def get_checkout_conversion_snapshot(days: int = 30) -> dict:
              (SELECT COUNT(*) FROM viewed WHERE viewed_at IS NOT NULL),
              (SELECT COUNT(*) FROM selected WHERE selected_at IS NOT NULL),
              (SELECT COUNT(*) FROM checkout WHERE checkout_at IS NOT NULL),
+             (SELECT COUNT(*) FROM trial_paid WHERE trial_paid_at IS NOT NULL),
              (SELECT COUNT(*) FROM paid WHERE paid_at IS NOT NULL)""",
         (cutoff,),
     )
@@ -7150,7 +7191,8 @@ async def get_checkout_conversion_snapshot(days: int = 30) -> dict:
         "viewed": int(journey_row[1] or 0),
         "selected": int(journey_row[2] or 0),
         "checkout": int(journey_row[3] or 0),
-        "paid": int(journey_row[4] or 0),
+        "trial_paid": int(journey_row[4] or 0),
+        "paid": int(journey_row[5] or 0),
     }
     return {
         "days": days, "registered": registered, "views": views,
@@ -7158,6 +7200,7 @@ async def get_checkout_conversion_snapshot(days: int = 30) -> dict:
         "paid_from_views": paid_from_views,
         "purchase_pct": 100 * paid_from_views / views if views else None,
         "by_currency": by_currency,
+        "trial_by_currency": trial_by_currency,
         "journey": journey,
     }
 
@@ -7183,11 +7226,16 @@ async def get_conversion_funnel(days: int = 30) -> dict:
         )
         SELECT c.start_source AS source,
           COUNT(DISTINCT c.user_id),
-          COUNT(DISTINCT CASE WHEN e.event_type IN ('trial_started', 'free_trial_activated') THEN c.user_id END),
+          COUNT(DISTINCT CASE WHEN e.event_type IN ('trial_started', 'free_trial_activated', 'paid_trial_activated') THEN c.user_id END),
+          COUNT(DISTINCT CASE WHEN EXISTS (
+            SELECT 1 FROM payments p
+            WHERE p.user_id=c.user_id AND p.status='success' AND p.amount=10
+              AND p.days=7 AND p.created>=c.started_at
+          ) THEN c.user_id END),
           COUNT(DISTINCT CASE WHEN EXISTS (
             SELECT 1 FROM payments p
             WHERE p.user_id=c.user_id AND p.status='success' AND p.amount>0
-              AND p.created>=c.started_at
+              AND p.days>7 AND p.created>=c.started_at
           ) THEN c.user_id END),
           COUNT(DISTINCT CASE WHEN e.event_type='first_connection' THEN c.user_id END),
           COUNT(DISTINCT CASE WHEN e.event_type='subscription_renewed'
@@ -7199,7 +7247,7 @@ async def get_conversion_funnel(days: int = 30) -> dict:
         (since,),
     )
     rows = await cur.fetchall()
-    columns = ("started", "trial", "paid", "connected", "renewed")
+    columns = ("started", "trial", "trial_paid", "paid", "connected", "renewed")
     by_source = {
         row[0]: dict(zip(columns, (int(value or 0) for value in row[1:])))
         for row in rows

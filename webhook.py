@@ -1682,7 +1682,11 @@ async def _process_payment(bot: Bot, payment_id: str, verified_payment: Optional
         )
 
         # Idempotent DB record
-        tariff_name = f"Подписка {days} дней ({devices} устр.)"
+        tariff_name = (
+            "Пробный доступ · 7 дней"
+            if metadata.get("paid_trial") == "1"
+            else f"Подписка {days} дней ({devices} устр.)"
+        )
         is_new, pay_db_id = await record_payment_idempotent(
             user_id=user_id,
             amount=amount_rub,
@@ -1778,6 +1782,11 @@ async def _process_payment(bot: Bot, payment_id: str, verified_payment: Optional
                 return
             await update_payment_status(pay_db_id, "success")
             await mark_yookassa_processed(payment_id)
+            if metadata.get("paid_trial") == "1":
+                from database import log_analytics_event_once
+                await log_analytics_event_once(
+                    user_id, "paid_trial_activated", details=str(payment_id),
+                )
             try:
                 await delete_yookassa_pending(payment_id)
             except Exception:
@@ -1887,7 +1896,7 @@ async def _process_payment(bot: Bot, payment_id: str, verified_payment: Optional
     except Exception as e:
         logger.exception("Webhook: unexpected error processing payment %s: %s", payment_id, e)
         try:
-            await _notify_admin(bot, f"Webhook error for payment {payment_id}: {str(e)[:300]}")
+            await _notify_admin(bot, _format_admin_processing_error("YooKassa", payment_id, e))
         except Exception:
             pass
 
@@ -2077,7 +2086,11 @@ async def _process_crypto_invoice(bot: Bot, invoice: dict) -> None:
         ):
             return
 
-        tariff_name = f"Подписка {days} дней ({devices} устр.)"
+        tariff_name = (
+            "Пробный доступ · 7 дней"
+            if trial_claim_id
+            else f"Подписка {days} дней ({devices} устр.)"
+        )
         is_new, pay_db_id = await record_payment_idempotent(
             user_id=user_id,
             amount=amount_rub,
@@ -2155,6 +2168,11 @@ async def _process_crypto_invoice(bot: Bot, invoice: dict) -> None:
                     )
                     return
             await update_payment_status(pay_db_id, "success")
+            if trial_claim_id:
+                from database import log_analytics_event_once
+                await log_analytics_event_once(
+                    user_id, "paid_trial_activated", details=str(invoice_id),
+                )
             promo_code = _crypto_pending_promo(pending)
             if promo_code:
                 from payments import record_fulfilled_promo
@@ -2181,9 +2199,24 @@ async def _process_crypto_invoice(bot: Bot, invoice: dict) -> None:
     except Exception as e:
         logger.exception("Crypto monitor: unexpected error processing invoice %s: %s", invoice_id, e)
         try:
-            await _notify_admin(bot, f"Crypto Bot processing error for invoice {invoice_id}: {str(e)[:300]}")
+            await _notify_admin(bot, _format_admin_processing_error("CryptoBot", invoice_id, e))
         except Exception:
             pass
+
+
+def _format_admin_processing_error(provider: str, payment_id: str, error: Exception) -> str:
+    """Build a bounded operator alert without disclosing raw exception/provider data."""
+    from html import escape
+
+    safe_provider = escape(str(provider)[:32])
+    safe_payment_id = escape(str(payment_id)[:96])
+    safe_error_type = escape(type(error).__name__[:64])
+    return (
+        f"⚠️ Ошибка обработки платежа {safe_provider} "
+        f"<code>{safe_payment_id}</code>. "
+        f"Тип ошибки: <code>{safe_error_type}</code>. "
+        "Подробности доступны только в серверном логе."
+    )
 
 
 async def _notify_admin(bot: Bot, text: str) -> None:

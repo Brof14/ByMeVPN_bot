@@ -49,6 +49,24 @@ class TestReferralCash(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(balance["balance"], 99)
         self.assertEqual(balance["total_earned"], 99)
 
+    async def test_paid_trial_does_not_block_first_full_subscription_commission(self):
+        await database.record_payment_idempotent(
+            user_id=202, amount=10, currency="RUB", method="yookassa",
+            days=7, payload="paid-trial", status="success",
+            tariff="Пробный доступ · 7 дней", devices=2,
+            provider="yookassa", provider_payment_id="paid-trial",
+        )
+        self.assertEqual(
+            await record_payment_commission(101, 202, "yookassa", "full-subscription", 119),
+            59,
+        )
+        self.assertEqual(
+            await record_payment_commission(101, 202, "yookassa", "full-subscription", 119),
+            0,
+        )
+        balance = await database.get_referral_balance(101)
+        self.assertEqual(balance["balance"], 59)
+
     async def test_confirmed_refund_reverses_commission_once(self):
         await record_payment_commission(101, 202, "yookassa", "refund-me", 400)
         payout_id = await create_payout_request(101, 200, "card", "4111111111111111")

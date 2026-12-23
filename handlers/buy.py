@@ -1351,15 +1351,6 @@ async def cb_paid_trial_provider(callback: CallbackQuery, bot: Bot):
             if not payment_url or not invoice_id:
                 raise RuntimeError("YooKassa checkout URL or invoice ID unavailable")
             auto_renew = bool(recurring)
-            if not await finish_trial_claim_checkout(
-                user_id,
-                claim_id,
-                provider,
-                payment_url,
-                provider_payment_id=invoice_id,
-                auto_renew=auto_renew,
-            ):
-                raise RuntimeError("YooKassa trial checkout was not durably saved")
 
         elif provider == "cryptobot":
             from payments import create_crypto_payment, CryptoPayCreateError
@@ -1456,6 +1447,11 @@ async def cb_paid_trial(callback: CallbackQuery, bot: Bot):
     """Offer one 7-day paid introductory period with three payment methods."""
     await safe_answer(callback)
     user_id = int(callback.from_user.id)
+    try:
+        from growth_experiments import record_trial_cta_click
+        await record_trial_cta_click(user_id)
+    except Exception as exc:
+        logger.debug("Trial CTA click analytics unavailable (%s)", type(exc).__name__)
     if await _block_unresolved_access_payment(callback, bot):
         return
 
@@ -2039,6 +2035,10 @@ async def _process_paid_trial_stars_payment(
         return
 
     await update_payment_status(pay_db_id, "success")
+    from database import log_analytics_event_once
+    await log_analytics_event_once(
+        user_id, "paid_trial_activated", details=str(charge_id),
+    )
     try:
         await message.delete()
     except Exception:

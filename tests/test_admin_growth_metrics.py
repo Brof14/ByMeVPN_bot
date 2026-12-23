@@ -18,13 +18,19 @@ class AdminGrowthMetricTests(unittest.IsolatedAsyncioTestCase):
         db = await database.get_db()
         await db.execute("UPDATE users SET trial_used=1 WHERE user_id IN (801,802)")
         await db.commit()
-        await database.log_analytics_event(801, "free_trial_activated")
-        await database.log_analytics_event(802, "free_trial_activated")
+        await database.log_analytics_event(801, "paid_trial_activated")
+        await database.log_analytics_event(802, "paid_trial_activated")
         await database.record_payment_idempotent(
-            user_id=801, amount=89, currency="RUB", method="test",
-            days=30, payload="trial-paid-801", status="success",
-            tariff="1 month", devices=2, provider="test",
+            user_id=801, amount=10, currency="RUB", method="yookassa",
+            days=7, payload="trial-paid-801", status="success",
+            tariff="Пробный доступ · 7 дней", devices=2, provider="yookassa",
             provider_payment_id="trial-paid-801",
+        )
+        await database.record_payment_idempotent(
+            user_id=801, amount=119, currency="RUB", method="yookassa",
+            days=30, payload="full-paid-801", status="success",
+            tariff="1 month", devices=2, provider="yookassa",
+            provider_payment_id="full-paid-801",
         )
 
     async def asyncTearDown(self):

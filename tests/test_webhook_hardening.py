@@ -98,6 +98,17 @@ class TestYooKassaWebhookHardening(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 400)
 
 
+    def test_admin_processing_alert_omits_raw_exception_details(self):
+        message = webhook._format_admin_processing_error(
+            "YooKassa", "payment-123", RuntimeError("secret=do-not-send; private response body"),
+        )
+        self.assertIn("payment-123", message)
+        self.assertIn("RuntimeError", message)
+        self.assertNotIn("do-not-send", message)
+        self.assertNotIn("private response body", message)
+        self.assertNotIn("secret=", message)
+
+
 class TestTelegramWebhookHardening(unittest.TestCase):
     def setUp(self):
         from fastapi.testclient import TestClient

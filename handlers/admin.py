@@ -169,21 +169,51 @@ async def cb_admin_source_revenue(callback: CallbackQuery):
         await callback.message.answer("Не удалось получить статистику источников.")
         return
     lines = ["<b>Источники привлечения · 30 дней</b>", "",
-             "Выручка валовая, без комиссий, возвратов, VPS и рекламных затрат.",
-             "Telegram Stars не пересчитываются в рубли.",
-             "CAC по источникам не рассчитан: рекламные расходы пока не распределены по каналам."]
+             "Полноценные подписки показаны отдельно от платных пробников.",
+             "Stars не пересчитываются в рубли. CAC рассчитывается только при наличии фактического бюджета кампании."]
     for name, row in list(cohorts["by_source"].items())[:15]:
         gross = row["gross_by_currency"]
+        trial_gross = row.get("gross_trial_by_currency", {})
         money = ", ".join(
             f"{amount} {escape(currency)}" for currency, amount in sorted(gross.items())
         ) or "0"
+        trial_money = ", ".join(
+            f"{amount} {escape(currency)}" for currency, amount in sorted(trial_gross.items())
+        ) or "0"
         lines.append(
             f"\n<b>{escape(name)}</b>: пользователей {row['started']}; "
-            f"подключились {row['connected']}; оплатили {row['paid']}; "
-            f"валовая выручка {money}"
+            f"подключились {row['connected']}; начали пробник {row.get('trial', 0)}; "
+            f"оплатили пробник {row.get('trial_paid', 0)}; полноценных оплат {row['paid']}; "
+            f"выручка подписок {money}; пробники {trial_money}"
         )
     if not cohorts["by_source"]:
         lines.append("\nНет событий за выбранный период.")
+    lines.extend(["", "<b>Кампании и креативы</b>"])
+    campaign_rows = cohorts.get("by_campaign") or []
+    for row in campaign_rows[:15]:
+        full = ", ".join(
+            f"{value} {escape(currency)}"
+            for currency, value in sorted(row["gross_full_by_currency"].items())
+        ) or "0"
+        trial = ", ".join(
+            f"{value} {escape(currency)}"
+            for currency, value in sorted(row["gross_trial_by_currency"].items())
+        ) or "0"
+        cac = f"{row['cac_rub']:.2f} ₽" if row["cac_rub"] is not None else "нет подтверждённого бюджета"
+        observed = (
+            f"{row['observed_net_revenue_per_payer_rub']:.2f} ₽/плательщика"
+            if row["observed_net_revenue_per_payer_rub"] is not None else "нет полноценных оплат"
+        )
+        label = " / ".join(part for part in (row["source"], row["campaign"], row["creative"]) if part)
+        lines.append(
+            f"\n<b>{escape(label or row['source'])}</b>: "
+            f"{row['registrations']} регистраций · {row['trial_users']} пробников · "
+            f"{row['full_payers']} полноценных плательщиков"
+            f"\nВыручка подписок: {full} · пробники: {trial}"
+            f"\nCAC: {cac} · наблюдаемая выручка на плательщика: {observed}"
+        )
+    if not campaign_rows:
+        lines.append("Нет first-touch записей по кампаниям за период.")
     await callback.message.edit_text(
         "\n".join(lines), parse_mode="HTML",
         reply_markup=_growth_kb(),
@@ -221,7 +251,14 @@ async def cb_admin_economics(callback: CallbackQuery):
             f"{escape(currency)}: <b>{summary['gross']}</b> · {summary['count']} платежей{average_label}"
         )
     if not data["payments"]:
-        lines.append("Нет подтверждённых платежей за период.")
+        lines.append("Нет подтверждённых полноценных подписок за период.")
+    lines += ["", "<b>Платные пробники отдельно</b>"]
+    for currency, summary in data.get("trial_payments", {}).items():
+        lines.append(
+            f"{escape(currency)}: <b>{summary['gross']}</b> · {summary['count']} пробников"
+        )
+    if not data.get("trial_payments"):
+        lines.append("Нет подтверждённых оплат пробника за период.")
     lines += ["", "<b>Возвраты в учёте</b>"]
     for currency, summary in data["recorded_refunds"].items():
         lines.append(f"{escape(currency)}: <b>{summary['recorded_amount']}</b> · {summary['count']} операций")
@@ -526,8 +563,12 @@ async def cb_admin_growth(callback: CallbackQuery):
     await safe_answer(callback)
     try:
         from database import get_checkout_conversion_snapshot, get_retention_snapshot
+        from vpn_analytics import vpn_retention_snapshot
+        from growth_experiments import trial_cta_experiment_snapshot
         report = await get_checkout_conversion_snapshot(30)
         retention = (await get_retention_snapshot(60)).get("bot_return") or {}
+        vpn_retention = (await vpn_retention_snapshot(days=60)).get("vpn_online_presence") or {}
+        cta_experiment = (await trial_cta_experiment_snapshot(days=30)).get("variants") or {}
         journey = report.get("journey") or {}
         def _rate(key: str) -> str:
             metric = retention.get(key) or {}
@@ -537,6 +578,23 @@ async def cb_admin_growth(callback: CallbackQuery):
                 if rate is not None else "—"
             )
         retention_line = f"D1 {_rate('d1')} · D7 {_rate('d7')} · D30 {_rate('d30')}"
+        def _vpn_rate(key: str) -> str:
+            metric = vpn_retention.get(key) or {}
+            rate = metric.get("rate")
+            return (
+                f"{rate:.1f}% ({metric.get('returned', 0)}/{metric.get('eligible', 0)})"
+                if rate is not None else "—"
+            )
+        vpn_retention_line = (
+            f"D1 {_vpn_rate('d1')} · D7 {_vpn_rate('d7')} · D30 {_vpn_rate('d30')}"
+        )
+        def _cta_line(key: str) -> str:
+            metric = cta_experiment.get(key) or {}
+            return (
+                f"показов {metric.get('exposed', 0)}, кликов {metric.get('clicked', 0)}, "
+                f"пробник {metric.get('paid_trial_activated', 0)}, "
+                f"полных оплат {metric.get('full_payers', 0)}"
+            )
         focus, _ = _growth_focus(journey)
         registered = int(journey.get("registered", 0))
         viewed = int(journey.get("viewed", 0))
@@ -549,11 +607,15 @@ async def cb_admin_growth(callback: CallbackQuery):
             f"Открыли тарифы: <b>{viewed}</b>\n"
             f"Выбрали тариф: <b>{selected}</b>\n"
             f"Создали счёт: <b>{checkout}</b>\n"
-            f"Оплатили после счёта: <b>{paid}</b>\n"
-            f"Возврат в бот: <b>{retention_line}</b>\n\n"
+            f"Оплатили пробник после счёта: <b>{int(journey.get('trial_paid', 0))}</b>\n"
+            f"Купили подписку после счёта: <b>{paid}</b>\n"
+            f"Возврат в бот: <b>{retention_line}</b>\n"
+            f"Повторное online-присутствие VPN: <b>{vpn_retention_line}</b>\n\n"
+            f"<b>Тест кнопки пробника · 30 дней</b>\n"
+            f"A · {_cta_line('A')}\n"
+            f"B · {_cta_line('B')}\n\n"
             f"<b>Главный фокус</b>\n{escape(focus)}\n\n"
-            "Этапы идут в порядке реальных событий одного пользователя. "
-            "Возврат измеряет активность в боте, не VPN-трафик. "
+            "Возврат в бот и повторное online-присутствие VPN — разные показатели. "
             "Рекомендация — ориентир для проверки, не доказательство причины."
         )
     except Exception as exc:
@@ -575,9 +637,9 @@ async def cb_admin_funnel(callback: CallbackQuery):
         "Число пользователей, впервые пришедших за период, и достигнутые ими этапы:",
         "",
     ]
-    for name, label in (("started", "Пришли"), ("trial", "Запустили пробный тариф"),
-                        ("paid", "Оплатили подписку"), ("connected", "Подключились"),
-                        ("renewed", "Продлили")):
+    for name, label in (("started", "Пришли"), ("trial", "Начали оформление пробника"),
+                        ("trial_paid", "Оплатили пробник"), ("paid", "Купили полноценную подписку"),
+                        ("connected", "Подключились"), ("renewed", "Продлили")):
         lines.append(f"{label}: <b>{totals.get(name, 0)}</b>")
     sources = funnel.get("by_source", {})
     if sources:
@@ -585,7 +647,8 @@ async def cb_admin_funnel(callback: CallbackQuery):
         for source, values in sorted(sources.items(), key=lambda item: item[1].get("started", 0), reverse=True)[:8]:
             lines.append(
                 f"• {escape(str(source))}: {values.get('started', 0)} → {values.get('trial', 0)} → "
-                f"{values.get('paid', 0)} → {values.get('connected', 0)} → {values.get('renewed', 0)}"
+                f"{values.get('trial_paid', 0)} → {values.get('paid', 0)} → "
+                f"{values.get('connected', 0)} → {values.get('renewed', 0)}"
             )
     lines.extend(["", "Этапы подключения считаются по первому подтверждённому признаку активности в 3x-ui."])
     await callback.message.edit_text("\n".join(lines), parse_mode="HTML", reply_markup=_growth_kb())
@@ -608,12 +671,13 @@ async def cb_admin_checkout_funnel(callback: CallbackQuery):
         f"Открыли тарифы: <b>{journey.get('viewed', 0)}</b>",
         f"Выбрали тариф: <b>{journey.get('selected', 0)}</b>",
         f"Создали счёт: <b>{journey.get('checkout', 0)}</b>",
-        f"Оплатили после счёта: <b>{journey.get('paid', 0)}</b>",
+        f"Оплатили пробник после счёта: <b>{journey.get('trial_paid', 0)}</b>",
+        f"Купили подписку после счёта: <b>{journey.get('paid', 0)}</b>",
     ]
     for label, source, target in (
         ("Тарифы → выбор", "viewed", "selected"),
         ("Выбор → счёт", "selected", "checkout"),
-        ("Счёт → оплата", "checkout", "paid"),
+        ("Счёт → полноценная подписка", "checkout", "paid"),
     ):
         denominator = int(journey.get(source, 0))
         numerator = int(journey.get(target, 0))

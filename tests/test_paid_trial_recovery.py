@@ -260,5 +260,35 @@ class PaidTrialReservationRecoveryTests(unittest.IsolatedAsyncioTestCase):
         )
 
 
+    async def test_yookassa_trial_checkout_is_finalized_once_and_shown(self):
+        from handlers.buy import cb_paid_trial_provider
+
+        callback = SimpleNamespace(
+            from_user=SimpleNamespace(id=777),
+            data="paid_trial_provider:yookassa",
+            message=SimpleNamespace(),
+        )
+        with (
+            patch("handlers.buy.safe_answer", new=AsyncMock()),
+            patch("handlers.buy._block_unresolved_access_payment", new=AsyncMock(return_value=False)),
+            patch("database.get_trial_claim_reservation", new=AsyncMock(return_value={"claim_id": "claim-y"})),
+            patch("database.begin_trial_claim_checkout", new=AsyncMock(return_value={
+                "newly_created": True, "provider": "yookassa", "status": "creating",
+            })),
+            patch("handlers.buy._create_yookassa_checkout_link", new=AsyncMock(
+                return_value=("https://pay.example/trial", True, "yk-trial-1")
+            )),
+            patch("database.finish_trial_claim_checkout", new=AsyncMock(return_value=True)) as finish,
+            patch("handlers.buy._show_paid_trial_checkout", new=AsyncMock()) as show,
+        ):
+            await cb_paid_trial_provider(callback, object())
+
+        finish.assert_awaited_once_with(
+            777, "claim-y", "yookassa", "https://pay.example/trial",
+            provider_payment_id="yk-trial-1", auto_renew=True,
+        )
+        show.assert_awaited_once()
+
+
 if __name__ == "__main__":
     unittest.main()

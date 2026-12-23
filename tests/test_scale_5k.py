@@ -60,7 +60,7 @@ class FiveThousandUserSmokeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(report["registered"], 5000)
         self.assertEqual(report["journey"], {
             "registered": 5000, "viewed": 1000, "selected": 500,
-            "checkout": 200, "paid": 100,
+            "checkout": 200, "trial_paid": 0, "paid": 100,
         })
         self.assertEqual(len(candidates), 100)
         self.assertLess(elapsed, 10.0, f"5k-user analytics queries took {elapsed:.2f}s")
