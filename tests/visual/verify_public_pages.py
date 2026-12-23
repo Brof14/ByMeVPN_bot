@@ -85,7 +85,9 @@ def test_connection(browser, *, name, width, height, ua, selected):
     assert page.locator("#installation-guide").count() == 0
     assert page.locator("#guide-body").count() == 0
     assert page.get_by_text("Как подключить VPN", exact=False).count() == 0
-    assert page.locator("#support-footer").count() == 1
+    assert page.locator("#support-footer").count() == 0
+    assert page.get_by_text("Поддержка в Telegram", exact=True).count() == 0
+    assert page.locator(".brand-hat").count() == 1
     assert page.locator("#page-traffic").count() == 0
     assert page.locator('[data-tab="traffic"]').count() == 0
     assert page.locator('[data-tab="connection"]').is_visible()
@@ -117,6 +119,15 @@ def test_connection(browser, *, name, width, height, ua, selected):
     assert "happ://add/" in page.locator("#connect-action").get_attribute("href")
     assert page.locator("#copy-subscription").is_visible()
     assert page.locator("#copy-subscription").inner_text() == "Скопировать ссылку"
+    copy_box = page.locator("#copy-subscription").bounding_box()
+    row_box = page.locator(".link-copy-row").bounding_box()
+    assert copy_box and row_box and copy_box["width"] >= row_box["width"] - 1
+    assert page.locator(".manual-import-note").count() == 1
+    assert page.evaluate("""() => {
+      const button = document.querySelector('#copy-subscription');
+      const note = document.querySelector('.manual-import-note');
+      return Boolean(button && note && (button.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING));
+    }""")
     alternatives = page.locator("#alternatives")
     assert alternatives.is_visible()
     alternatives.locator("summary").click()
