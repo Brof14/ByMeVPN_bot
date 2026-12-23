@@ -252,6 +252,19 @@ async def cb_admin_economics(callback: CallbackQuery):
         )
     if not data["payments"]:
         lines.append("Нет подтверждённых полноценных подписок за период.")
+    lines += ["", "<b>По способу оплаты</b>"]
+    for method, currencies in data.get("payments_by_method", {}).items():
+        parts = []
+        for currency, values in sorted(currencies.items()):
+            parts.append(
+                f"{values['full_gross']} {escape(currency)} подписки · "
+                f"{values['full_count']} оплат; "
+                f"{values['trial_gross']} {escape(currency)} пробники · "
+                f"{values['trial_count']} оплат"
+            )
+        lines.append(f"{escape(method)}: " + "; ".join(parts))
+    if not data.get("payments_by_method"):
+        lines.append("Нет данных по способам оплаты.")
     lines += ["", "<b>Платные пробники отдельно</b>"]
     for currency, summary in data.get("trial_payments", {}).items():
         lines.append(
@@ -264,6 +277,15 @@ async def cb_admin_economics(callback: CallbackQuery):
         lines.append(f"{escape(currency)}: <b>{summary['recorded_amount']}</b> · {summary['count']} операций")
     if not data["recorded_refunds"]:
         lines.append("Записанных возвратов нет.")
+    lines.append("<b>Возвраты по способу оплаты</b>")
+    for method, currencies in data.get("refunds_by_method", {}).items():
+        parts = [
+            f"{values['recorded_amount']} {escape(currency)} · {values['count']} операций"
+            for currency, values in sorted(currencies.items())
+        ]
+        lines.append(f"{escape(method)}: " + "; ".join(parts))
+    if not data.get("refunds_by_method"):
+        lines.append("Нет записанных возвратов по способам оплаты.")
     lines += ["", "<b>Учтённые расходы (₽)</b>"]
     labels = {"vps": "Серверы", "marketing": "Реклама", "staff": "Сотрудники",
               "processing": "Комиссии", "other": "Прочее"}
@@ -292,7 +314,7 @@ async def cb_admin_economics(callback: CallbackQuery):
     lines += [
         "",
         "Этапы воронки — независимые события, не обязательная последовательность.",
-        "Звёзды не переводятся в рубли. Возвраты — только записанные в базе.",
+        "Звёзды не переводятся в рубли. Возвраты — только записанные в базе; chargeback/споры провайдера отдельно не синхронизируются.",
         "Частичный RUB-результат не является полной чистой прибылью.",
     ]
     await callback.message.edit_text(

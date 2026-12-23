@@ -69,6 +69,39 @@ async def economic_overview(days: int = 30) -> dict:
         for currency, count, total in await cur.fetchall()
     }
     cur = await db.execute(
+        """SELECT method,currency,
+                  SUM(CASE WHEN days>7 THEN 1 ELSE 0 END),
+                  SUM(CASE WHEN days>7 THEN amount ELSE 0 END),
+                  SUM(CASE WHEN days=7 THEN 1 ELSE 0 END),
+                  SUM(CASE WHEN days=7 THEN amount ELSE 0 END)
+           FROM payments
+           WHERE status='success' AND amount>0 AND created>=? AND days>=7
+           GROUP BY method,currency ORDER BY method,currency""",
+        (cutoff,),
+    )
+    payments_by_method: dict[str, dict[str, dict[str, int]]] = {}
+    for method, currency, full_count, full_gross, trial_count, trial_gross in await cur.fetchall():
+        method_key, currency_key = str(method or "unknown"), str(currency)
+        payments_by_method.setdefault(method_key, {})[currency_key] = {
+            "full_count": int(full_count or 0),
+            "full_gross": int(full_gross or 0),
+            "trial_count": int(trial_count or 0),
+            "trial_gross": int(trial_gross or 0),
+        }
+    cur = await db.execute(
+        """SELECT method,currency,COUNT(*),COALESCE(SUM(amount),0)
+           FROM refunds WHERE created>=?
+           GROUP BY method,currency ORDER BY method,currency""",
+        (cutoff,),
+    )
+    refunds_by_method: dict[str, dict[str, dict[str, int]]] = {}
+    for method, currency, count, amount in await cur.fetchall():
+        method_key, currency_key = str(method or "unknown"), str(currency)
+        refunds_by_method.setdefault(method_key, {})[currency_key] = {
+            "count": int(count or 0),
+            "recorded_amount": int(amount or 0),
+        }
+    cur = await db.execute(
         """SELECT currency, COUNT(*), COALESCE(SUM(amount),0)
            FROM refunds WHERE created>=?
            GROUP BY currency ORDER BY currency""",
@@ -126,6 +159,8 @@ async def economic_overview(days: int = 30) -> dict:
         "days": days,
         "payments": payments,
         "trial_payments": trial_payments,
+        "payments_by_method": payments_by_method,
+        "refunds_by_method": refunds_by_method,
         "average_ticket_by_currency": average_ticket_by_currency,
         "recorded_refunds": refunds,
         "referral_commission_count": referral_commission_count,
@@ -147,7 +182,8 @@ async def economic_overview(days: int = 30) -> dict:
         "ltv_rub": None,  # Requires actual time-based customer cohorts.
         "warnings": (
             "RUB balance is not company net profit: XTR is not converted; "
-            "refunds are only those recorded locally; other real-world costs "
-            "and unrecorded provider fees may exist."
+            "refunds are only those recorded locally; provider disputes/chargebacks "
+            "are not independently synchronized; other real-world costs and "
+            "unrecorded provider fees may exist."
         ),
     }

@@ -32,6 +32,20 @@ class BusinessMetricsTrialTests(unittest.IsolatedAsyncioTestCase):
             tariff="1 month", devices=2,
             provider="yookassa", provider_payment_id="bm-full",
         )
+        await self.db.record_payment_idempotent(
+            user_id=90901, amount=200, currency="XTR", method="stars",
+            days=30, payload="bm-stars", status="success",
+            tariff="1 month", devices=2,
+            provider="stars", provider_payment_id="bm-stars",
+        )
+        await self.db.add_refund(
+            user_id=90901, amount=119, currency="RUB", method="yookassa",
+            reason="test refund", original_payload="bm-full", refunded_by=90901,
+        )
+        await self.db.add_refund(
+            user_id=90901, amount=50, currency="XTR", method="stars",
+            reason="test refund", original_payload="bm-stars", refunded_by=90901,
+        )
         db = await self.db.get_db()
         await db.execute(
             "UPDATE payments SET created=? WHERE provider_payment_id IN ('bm-trial','bm-full')",
@@ -57,7 +71,21 @@ class BusinessMetricsTrialTests(unittest.IsolatedAsyncioTestCase):
             report = await economic_overview()
         self.assertEqual(report["payments"]["RUB"]["gross"], 119)
         self.assertEqual(report["trial_payments"]["RUB"]["gross"], 10)
-        self.assertEqual(report["known_rub_balance"], 129)
+        self.assertEqual(report["known_rub_balance"], 10)
+        self.assertEqual(
+            report["payments_by_method"]["yookassa"]["RUB"],
+            {"full_count": 1, "full_gross": 119, "trial_count": 1, "trial_gross": 10},
+        )
+        self.assertEqual(
+            report["payments_by_method"]["stars"]["XTR"]["full_gross"], 200,
+        )
+        self.assertEqual(
+            report["refunds_by_method"]["yookassa"]["RUB"]["recorded_amount"], 119,
+        )
+        self.assertEqual(
+            report["refunds_by_method"]["stars"]["XTR"]["recorded_amount"], 50,
+        )
+        self.assertIn("chargebacks", report["warnings"])
 
 
 if __name__ == "__main__":
