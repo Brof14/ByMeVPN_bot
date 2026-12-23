@@ -31,8 +31,8 @@ class ConnectionPagePolishTests(unittest.TestCase):
         self.assertNotIn("ByMeVPNSupportBot?start=help_connection", PAGE)
 
     def test_snowfall_has_more_depth_and_motion_than_static_dots(self):
-        self.assertIn("coarse?42:52", PAGE)
-        self.assertIn("coarse?62:86", PAGE)
+        self.assertIn("coarse?72:88", PAGE)
+        self.assertIn("coarse?118:160", PAGE)
         for token in ("windFactor", "rotationSpeed", "shadowBlur", "Math.PI/3"):
             self.assertIn(token, PAGE)
 

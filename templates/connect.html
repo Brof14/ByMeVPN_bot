@@ -930,7 +930,7 @@ function initSnowfall(){
   if(reduce){canvas.hidden=true;return}
   const coarse=window.matchMedia&&window.matchMedia("(pointer: coarse)").matches;
   const lowPower=Number(navigator.hardwareConcurrency||8)<=4;
-  const count=lowPower?(coarse?42:52):(coarse?62:86);
+  const count=lowPower?(coarse?72:88):(coarse?118:160);
   const ctx=canvas.getContext("2d",{alpha:true,desynchronized:true});
   if(!ctx)return;
   const flakes=[];
@@ -941,7 +941,7 @@ function initSnowfall(){
     return {
       x:random(0,width),
       y:randomY?random(0,height):-random(12,90),
-      radius:.42+depth*2.45,
+      radius:.55+depth*3.1,
       speed:9+depth*25,
       drift:3+depth*10,
       windFactor:.25+depth*.95,
@@ -949,7 +949,7 @@ function initSnowfall(){
       phaseSpeed:random(.28,.8),
       rotation:random(0,Math.PI*2),
       rotationSpeed:random(-.55,.55),
-      opacity:.14+depth*.5
+      opacity:.22+depth*.58
     };
   }
   function resize(){
@@ -974,9 +974,9 @@ function initSnowfall(){
       else if(flake.x>width+14)flake.x=-10;
 
       ctx.globalAlpha=flake.opacity*(.9+Math.sin(flake.phase*1.7)*.1);
-      if(flake.radius>2.25){
-        ctx.shadowColor="rgba(239,247,255,.55)";
-        ctx.shadowBlur=3.5;
+      if(flake.radius>2.35){
+        ctx.shadowColor="rgba(239,247,255,.62)";
+        ctx.shadowBlur=4.5;
       }
 
       if(flake.radius>1.8){
