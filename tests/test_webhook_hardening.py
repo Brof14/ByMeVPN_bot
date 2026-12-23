@@ -119,7 +119,9 @@ class TestYooKassaWebhookHardening(unittest.IsolatedAsyncioTestCase):
             'card=4111111111111111'
         ))
         self.assertIn("access_token=<redacted>", message)
-        self.assertIn("Bearer <redacted>", message)
+        self.assertIn("Authorization: <redacted>", message)
+        bearer_message = webhook._redact_payment_exception(RuntimeError("Bearer standalone.secret"))
+        self.assertIn("Bearer <redacted>", bearer_message)
         self.assertIn("<redacted-number>", message)
         self.assertNotIn("abcdef", message)
         self.assertNotIn("abc.xyz", message)

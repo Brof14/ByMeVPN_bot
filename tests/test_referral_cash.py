@@ -61,6 +61,12 @@ class TestReferralCash(unittest.IsolatedAsyncioTestCase):
                 provider=provider, provider_payment_id=f"paid-trial-{provider}",
             )
             full_payment_id = f"full-subscription-{provider}"
+            await database.record_payment_idempotent(
+                user_id=referred_id, amount=119, currency="RUB", method=provider,
+                days=30, payload=full_payment_id, status="success",
+                tariff="1 месяц", devices=2, provider=provider,
+                provider_payment_id=full_payment_id,
+            )
             self.assertEqual(
                 await record_payment_commission(101, referred_id, provider, full_payment_id, 119),
                 59,

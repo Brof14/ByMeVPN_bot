@@ -68,7 +68,7 @@ class _BackgroundUvicornServer(uvicorn.Server):
 
 _PAYMENT_SECRET_FIELD_RE = re.compile(
     r"""(?ix)
-    (["']?(?:authorization|token|secret|password|api[_-]?key|access[_-]?key|
+    (["']?(?:authorization|token|secret|password|api[_-]?key|access[_-]?(?:key|token)|
        refresh[_-]?token|client[_-]?secret)["']?\s*[:=]\s*["']?)
     [^"'&,\s}]+
     """
