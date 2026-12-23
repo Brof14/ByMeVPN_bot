@@ -4,6 +4,7 @@ import os
 import tempfile
 import time
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import database
@@ -44,7 +45,7 @@ class SourceRevenueTests(unittest.IsolatedAsyncioTestCase):
             "spend_rub": 1000,
         }])
         with patch.dict(os.environ, {"BYMEVPN_CAMPAIGN_SPEND_JSON": spend}):
-            report = await campaign_economics_snapshot(days=30, now=now)
+            report = await campaign_economics_snapshot(days=30, now=int(time.time()) + 60)
         row = next(item for item in report["by_campaign"] if item["campaign"] == "launch01")
         self.assertEqual(row["registrations"], 1)
         self.assertEqual(row["full_payers"], 1)
@@ -74,7 +75,9 @@ class SourceRevenueTests(unittest.IsolatedAsyncioTestCase):
 
 class AcquisitionAttributionTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        self.old_path, self.old_pool = database.DB_FILE, database._db_pool
+        self.old_path = database.DB_FILE
+        await database.close_db()
+        self.old_pool = database._db_pool
         self.tmp = tempfile.TemporaryDirectory()
         database.DB_FILE = str(Path(self.tmp.name) / "acquisition-attribution.sqlite3")
         database._db_pool = None

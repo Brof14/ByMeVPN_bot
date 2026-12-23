@@ -97,8 +97,14 @@ async def economic_overview(days: int = 30) -> dict:
         currency: round(summary["gross"] / summary["count"], 2)
         for currency, summary in payments.items() if summary["count"] > 0
     }
-    rub_balance = (
+    # Paid trials are RUB sales too; keep them separate for reporting but
+    # include them in the known RUB cash balance, net of recorded refunds.
+    rub_gross_all = (
         payments.get("RUB", {}).get("gross", 0)
+        + trial_payments.get("RUB", {}).get("gross", 0)
+    )
+    rub_balance = (
+        rub_gross_all
         - refunds.get("RUB", {}).get("recorded_amount", 0)
         - recorded_expense_total
     ) if known_costs else None
