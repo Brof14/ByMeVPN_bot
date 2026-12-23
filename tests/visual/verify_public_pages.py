@@ -173,9 +173,8 @@ def test_connection(browser, *, name, width, height, ua, selected):
     )
     page.locator('[data-tab="connection"]').click()
     assert page.locator("#page-connection").is_visible()
-    footer_top = page.locator("#support-footer").bounding_box()["y"]
-    share_top = page.locator("#share-panel").bounding_box()["y"]
-    assert footer_top > share_top
+    assert page.locator("#support-footer").count() == 0
+    assert page.locator("#share-panel").is_visible()
     if width <= 430:
         download_top = page.locator("#download-action").bounding_box()["y"]
         connect_top = page.locator("#connect-action").bounding_box()["y"]
