@@ -171,7 +171,7 @@ h3{font-size:14px}
 .pay-option small{display:block;margin-top:2px;color:var(--muted);font-size:11px}
 @media(min-width:520px){.shell{padding-left:22px;padding-right:22px}.hero{padding:20px}.qr-panel{grid-template-columns:132px 1fr}.qr-image{width:132px}.packages{grid-template-columns:1fr 1fr}.sheet-backdrop{align-items:center;padding:16px}.sheet{border-bottom:1px solid var(--line-strong);border-radius:22px;padding-bottom:18px}}
 @media(max-width:430px){.download-row{grid-template-columns:1fr}}
-@media(max-width:350px){.qr-panel{grid-template-columns:98px minmax(0,1fr);gap:10px}.qr-image{width:98px}.remaining{font-size:33px}.hero-headline{font-size:14px}.client-card{padding:7px 8px;gap:7px}.brand-name{font-size:18px}.platform{padding:6px 8px;min-width:38px}.platform[aria-pressed=true]{padding-left:9px;padding-right:10px}}
+@media(max-width:350px){.qr-panel{grid-template-columns:98px minmax(0,1fr);gap:10px}.qr-image{width:98px}.remaining{font-size:33px}.hero-headline{font-size:14px}.client-card{padding:7px 8px;gap:7px}.brand-name{font-size:18px}.brand-hat{width:32px;height:23px;top:-13px}.platform{padding:6px 8px;min-width:38px}.platform[aria-pressed=true]{padding-left:9px;padding-right:10px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
 
@@ -238,7 +238,7 @@ body{background:var(--bg)}
 
 /* Winter details: one restrained garland and live, depth-based snowfall. */
 .shell{padding-top:calc(27px + env(safe-area-inset-top))}
-.snow-layer{position:fixed;inset:0;z-index:0;width:100%;height:100%;pointer-events:none;opacity:.76}
+.snow-layer{position:fixed;inset:0;z-index:0;width:100%;height:100%;pointer-events:none;opacity:.88}
 .hero{padding-top:39px!important;background:radial-gradient(110% 100% at 0% 0%,rgba(38,113,73,.22),transparent 66%),linear-gradient(145deg,#13271f,#142332 68%,#1d222b)!important;border-color:rgba(207,174,113,.38)!important;box-shadow:0 14px 32px rgba(0,0,0,.26),inset 0 1px 0 rgba(255,255,255,.055)!important}
 .garland-top{position:absolute;top:0;left:16px;right:16px;height:34px;z-index:3;pointer-events:none}
 .garland-top .wire path{stroke:#92764d;stroke-width:1.35;opacity:.86}
@@ -266,6 +266,10 @@ html{scroll-behavior:smooth}
 .brand img{mix-blend-mode:normal;background:transparent;border-radius:0;box-shadow:none;object-fit:contain}
 .brand-name{padding-right:0}
 .brand-vpn{position:relative;display:inline-block}
+.brand-hat{position:absolute;z-index:3;left:0;top:-14px;width:35px;height:25px;overflow:visible;pointer-events:none;transform:rotate(-11deg);transform-origin:75% 90%;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.42))}
+.brand-hat .hat-fabric{fill:#c9343f}
+.brand-hat .hat-trim{fill:#f4f1e9}
+.brand-hat .hat-highlight{fill:none;stroke:#ffaaa1;stroke-width:1.15;stroke-linecap:round;opacity:.72}
 .newyear-countdown{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 13px;padding:12px 13px;border:1px solid rgba(220,184,121,.32);border-radius:17px;background:linear-gradient(112deg,rgba(32,74,50,.72),rgba(22,39,48,.94) 56%,rgba(54,39,31,.7));box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 8px 24px rgba(0,0,0,.14)}
 .newyear-countdown[hidden]{display:none}
 .countdown-label{display:flex;flex-direction:column;gap:3px;min-width:110px}
@@ -293,9 +297,9 @@ html{scroll-behavior:smooth}
 .garland-top .xbulb{animation-duration:5.8s;animation-timing-function:ease-in-out}
 .garland-top .xbulb:nth-of-type(3n){animation-duration:6.4s}
 .garland-top .xbulb:nth-of-type(3n + 1){animation-duration:5.1s}
-.link-copy-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 0 2px;border-top:1px solid var(--line)}
-.link-copy-row>span{color:var(--quiet);font-size:10px;line-height:1.35;text-align:right}
-.copy-link-button{min-height:37px;font-size:12px}
+.link-copy-row{display:block;margin-top:12px;padding:10px 0 0;border-top:1px solid var(--line)}
+.copy-link-button{display:flex;width:100%;min-height:46px;margin:0;justify-content:center;font-size:13px}
+.manual-import-note{margin-top:7px;color:var(--quiet);font-size:11px;line-height:1.4;text-align:center}
 .alternatives{margin-top:13px;padding-top:10px;border-top:1px solid var(--line)}
 .alternatives>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:30px;list-style:none;cursor:pointer;font-size:13px;font-weight:760;color:#dbe5ed}
 .alternatives>summary::-webkit-details-marker{display:none}
@@ -315,9 +319,6 @@ html{scroll-behavior:smooth}
 .other-app-actions button,.other-app-actions a{display:inline-flex;align-items:center;justify-content:center;min-height:31px;min-width:58px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.04);font-size:10px;font-weight:700;white-space:nowrap}
 .other-app-actions a{color:#bdd8ed;border-color:rgba(112,165,203,.24)}
 .other-app-actions button{color:#e6d3ac;border-color:rgba(220,184,121,.24)}
-.support-footer{display:flex;justify-content:center;margin:15px 0 2px;padding:10px 0 5px}
-.support-footer a{color:#b6c8d6;font-size:12px;font-weight:650;transition:color .4s var(--motion-smooth),opacity .4s var(--motion-smooth)}
-.support-footer a:hover{color:#f2d5a0}
 @media(max-width:390px){.newyear-countdown{gap:7px;padding:10px}.countdown-label{min-width:94px}.countdown-label strong{font-size:12px}.countdown-unit b{font-size:15px}.countdown-unit small{font-size:8px}.other-app-grid{gap:6px}.other-app{column-gap:6px;padding:8px}.other-app-actions{gap:4px}.other-app-actions button,.other-app-actions a{min-width:52px;padding:5px 6px;font-size:9px}}
 @media(max-width:340px){.newyear-countdown{align-items:flex-start;flex-direction:column}.countdown-units{width:100%}.other-app-copy strong{font-size:10px}.other-app-actions button,.other-app-actions a{padding:5px 6px;font-size:9px}}
 @media(prefers-reduced-motion:reduce){
@@ -375,9 +376,12 @@ html{scroll-behavior:smooth}
   <div class="brand">
     <img src="/app/assets/bymevpn-logo.png?v=20261219" alt="ByMeVPN" width="38" height="38" fetchpriority="high">
     <div class="brand-name">
-      ByMe<span >VPN
-      
-      </span>
+      ByMe<span class="brand-accent"><span class="brand-vpn">VPN<svg class="brand-hat" viewBox="0 0 42 30" aria-hidden="true" focusable="false">
+        <path class="hat-fabric" d="M5 23C9 14 14 6 24 2.8C22 11 27 17 37 20L36 24C26 21 14 22 5 26Z"/>
+        <path class="hat-trim" d="M5.2 22.7C14 19.5 26.5 19.3 37 21.3L39 24.7C28.8 22.6 15.1 22.9 5.2 26.2C2.9 25.3 3.1 23.6 5.2 22.7Z"/>
+        <path class="hat-highlight" d="M11 17C15.2 9.2 19.1 6 23.3 4.3"/>
+        <circle class="hat-trim" cx="24.8" cy="3.2" r="3.5"/>
+      </svg></span></span>
     </div>
   </div>
 </header>
@@ -442,7 +446,6 @@ html{scroll-behavior:smooth}
           <a class="open-app" id="connect-action" href="#">Подключиться</a>
         </div>
         <p class="note" id="client-note"></p>
-details>
         <details class="alternatives" id="alternatives" hidden>
           <summary><span>Другие приложения</span></summary>
           <div class="other-app-grid" id="other-apps"></div>
@@ -451,8 +454,8 @@ details>
       </div>
       <div class="link-copy-row">
         <button class="primary copy-link-button" id="copy-subscription" type="button" aria-label="Скопировать ссылку подписки">Скопировать ссылку</button>
-        <span>Для ручного импорта в другие приложения</span>
       </div>
+      <p class="manual-import-note">Для ручного импорта в другие приложения</p>
     </section>
   </div>
 
@@ -466,10 +469,6 @@ details>
       <button class="secondary" id="copy-family-link" type="button">Скопировать приглашение</button>
     </div>
   </section>
-  <footer class="support-footer" id="support-footer">
-    <a href="https://t.me/ByMeVPNSupportBot?start=help_connection" target="_blank" rel="noopener noreferrer">Поддержка в Telegram</a>
-  </footer>
-
 </section>
 
 <section class="page" id="page-devices" aria-labelledby="devices-title">
@@ -931,7 +930,7 @@ function initSnowfall(){
   if(reduce){canvas.hidden=true;return}
   const coarse=window.matchMedia&&window.matchMedia("(pointer: coarse)").matches;
   const lowPower=Number(navigator.hardwareConcurrency||8)<=4;
-  const count=coarse||lowPower?16:26;
+  const count=lowPower?(coarse?42:52):(coarse?62:86);
   const ctx=canvas.getContext("2d",{alpha:true,desynchronized:true});
   if(!ctx)return;
   const flakes=[];
@@ -939,9 +938,19 @@ function initSnowfall(){
   const random=(min,max)=>min+Math.random()*(max-min);
   function makeFlake(randomY){
     const depth=Math.random();
-    return {x:random(0,width),y:randomY?random(0,height):-random(8,60),radius:.6+depth*1.35,
-      speed:12+depth*18,drift:3+depth*7,phase:random(0,Math.PI*2),
-      phaseSpeed:random(.25,.65),opacity:.18+depth*.42};
+    return {
+      x:random(0,width),
+      y:randomY?random(0,height):-random(12,90),
+      radius:.42+depth*2.45,
+      speed:9+depth*25,
+      drift:3+depth*10,
+      windFactor:.25+depth*.95,
+      phase:random(0,Math.PI*2),
+      phaseSpeed:random(.28,.8),
+      rotation:random(0,Math.PI*2),
+      rotationSpeed:random(-.55,.55),
+      opacity:.14+depth*.5
+    };
   }
   function resize(){
     width=Math.max(1,window.innerWidth);height=Math.max(1,window.innerHeight);
@@ -951,15 +960,57 @@ function initSnowfall(){
     for(let i=0;i<count;i++)flakes.push(makeFlake(true));
     lastDraw=0;
   }
-  function draw(delta){
-    ctx.clearRect(0,0,width,height);ctx.fillStyle="#f3f8fc";
+  function draw(delta,now){
+    const wind=Math.sin(now*.00019)*5+Math.sin(now*.000071)*2.5;
+    ctx.clearRect(0,0,width,height);
+    ctx.fillStyle="#f5f9ff";
     for(const flake of flakes){
       flake.phase+=delta*flake.phaseSpeed;
-      flake.x+=Math.sin(flake.phase)*flake.drift*delta;flake.y+=flake.speed*delta;
-      if(flake.y>height+8)Object.assign(flake,makeFlake(false));
-      if(flake.x<-12)flake.x=width+8;else if(flake.x>width+12)flake.x=-8;
-      ctx.globalAlpha=flake.opacity;ctx.beginPath();
-      ctx.arc(flake.x,flake.y,flake.radius,0,Math.PI*2);ctx.fill();
+      flake.rotation+=delta*flake.rotationSpeed;
+      flake.x+=(Math.sin(flake.phase)*flake.drift+wind*flake.windFactor)*delta;
+      flake.y+=flake.speed*delta;
+      if(flake.y>height+12)Object.assign(flake,makeFlake(false));
+      if(flake.x<-14)flake.x=width+10;
+      else if(flake.x>width+14)flake.x=-10;
+
+      ctx.globalAlpha=flake.opacity*(.9+Math.sin(flake.phase*1.7)*.1);
+      if(flake.radius>2.25){
+        ctx.shadowColor="rgba(239,247,255,.55)";
+        ctx.shadowBlur=3.5;
+      }
+
+      if(flake.radius>1.8){
+        ctx.save();
+        ctx.translate(flake.x,flake.y);
+        ctx.rotate(flake.rotation);
+        ctx.lineWidth=Math.max(.4,flake.radius*.22);
+        ctx.lineCap="round";
+        ctx.strokeStyle="#f5f9ff";
+        ctx.beginPath();
+        for(let arm=0;arm<6;arm++){
+          const angle=arm*Math.PI/3;
+          const dx=Math.cos(angle),dy=Math.sin(angle);
+          const length=flake.radius*1.8;
+          ctx.moveTo(0,0);
+          ctx.lineTo(dx*length,dy*length);
+          const branchX=dx*length*.68,branchY=dy*length*.68;
+          const branch=flake.radius*.42;
+          for(const side of [-1,1]){
+            ctx.moveTo(branchX,branchY);
+            ctx.lineTo(
+              branchX-Math.cos(angle+side*.78)*branch,
+              branchY-Math.sin(angle+side*.78)*branch
+            );
+          }
+        }
+        ctx.stroke();
+        ctx.restore();
+      }else{
+        ctx.beginPath();
+        ctx.arc(flake.x,flake.y,flake.radius,0,Math.PI*2);
+        ctx.fill();
+      }
+      ctx.shadowBlur=0;
     }
     ctx.globalAlpha=1;
   }
@@ -967,7 +1018,7 @@ function initSnowfall(){
     if(document.hidden){frame=0;lastDraw=0;return}
     if(!lastDraw||now-lastDraw>=50){
       const delta=lastDraw?Math.min((now-lastDraw)/1000,.12):.05;
-      lastDraw=now;draw(delta);
+      lastDraw=now;draw(delta,now);
     }
     frame=window.requestAnimationFrame(tick);
   }
