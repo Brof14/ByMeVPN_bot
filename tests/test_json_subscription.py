@@ -47,6 +47,10 @@ MOBILE_BURST_OBSERVATORY = {
         "sampling": 2,
     },
 }
+BALANCER_SETTINGS = {
+    "maxRTT": "2s",
+    "tolerance": 0.5,
+}
 BALANCER = {
     "tag": "least-ping",
     "selector": ["node-"],
@@ -54,9 +58,18 @@ BALANCER = {
     "strategy": {
         "type": "leastLoad",
         "settings": {
+            "expected": 3,
+            **BALANCER_SETTINGS,
+        },
+    },
+}
+MOBILE_BALANCER = {
+    **BALANCER,
+    "strategy": {
+        "type": "leastLoad",
+        "settings": {
             "expected": 1,
-            "maxRTT": "2s",
-            "tolerance": 0.5,
+            **BALANCER_SETTINGS,
         },
     },
 }
@@ -401,7 +414,7 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
         self.assertEqual(mobile["burstObservatory"], MOBILE_BURST_OBSERVATORY)
         self.assertEqual(mobile["routing"]["domainStrategy"], "IPIfNonMatch")
         self.assertEqual(mobile["log"], {"loglevel": "none"})
-        self.assertEqual(mobile["routing"]["balancers"], [BALANCER])
+        self.assertEqual(mobile["routing"]["balancers"], [MOBILE_BALANCER])
         self.assertEqual(mobile["routing"]["rules"], BALANCED_RULES)
         self.assertEqual(mobile["dns"], DNS)
         for inbound in mobile["inbounds"]:
@@ -467,8 +480,50 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
             json_subscription._fallback_tag(nodes, "sub-abc"),
         )
         self.assertEqual(
+            auto["routing"]["balancers"][0]["strategy"],
+            {
+                "type": "leastLoad",
+                "settings": {"expected": 3, **BALANCER_SETTINGS},
+            },
+        )
+        self.assertEqual(
+            auto["routing"]["balancers"][0]["fallbackTag"],
+            json_subscription._fallback_tag(nodes, "sub-abc"),
+        )
+        self.assertEqual(
             auto,
             json_subscription.build_least_ping_config(nodes, "sub-abc"),
+        )
+
+    def test_balancer_expected_count_spreads_but_stays_within_pool(self):
+        auto = json_subscription.build_least_ping_config(self.nodes)
+        settings = auto["routing"]["balancers"][0]["strategy"]["settings"]
+        self.assertGreater(settings["expected"], 1)
+        self.assertEqual(settings["expected"], 3)
+
+        mobile = json_subscription.build_mobile_config(self.nodes)
+        self.assertEqual(
+            mobile["routing"]["balancers"][0]["strategy"]["settings"]["expected"],
+            1,
+        )
+
+        nodes = json_subscription.parse_supported_nodes(
+            _base64_body(
+                _link("es.example.com", "🇪🇸Spain", network="xhttp"),
+                _link("pl.example.com", "🇵🇱Poland", network="xhttp"),
+                _link("se.example.com", "🇸🇪Sweden", network="xhttp"),
+                _link("de.example.com", "🇩🇪Germany", network="xhttp"),
+            )
+        )
+        mobile = json_subscription.build_mobile_config(nodes)
+        self.assertEqual(
+            mobile["routing"]["balancers"][0]["strategy"]["settings"]["expected"],
+            2,
+        )
+        auto = json_subscription.build_least_ping_config(nodes)
+        self.assertEqual(
+            auto["routing"]["balancers"][0]["strategy"]["settings"]["expected"],
+            3,
         )
 
     def test_profiles_keep_fallback_stable_for_same_subscription(self):
@@ -758,9 +813,17 @@ class JsonSubscriptionEndpointTests(unittest.IsolatedAsyncioTestCase):
         request = _request({"User-Agent": "INCY/2.1.0/Android"})
 
         fallback = AsyncMock(return_value=links)
+        metadata = AsyncMock(return_value={
+            "up": 1024,
+            "down": 2048,
+            "total_bytes": 1073741824,
+            "expiry_ts": 1800000000,
+            "enable": True,
+        })
         with patch.object(json_subscription.httpx, "AsyncClient",
                           return_value=FakeClient(response, calls)), \
-                patch("xui_client.get_sub_server_links", new=fallback):
+                patch("xui_client.get_sub_server_links", new=fallback), \
+                patch("xui_client.get_subscription_client_metadata", new=metadata):
             result = await json_subscription.json_subscription(SUB_ID, request)
 
         self.assertEqual(result.status_code, 200)
@@ -768,12 +831,49 @@ class JsonSubscriptionEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             result.headers["cache-control"], "no-cache, no-store, must-revalidate",
         )
+        self.assertEqual(
+            result.headers["subscription-userinfo"],
+            "upload=1024; download=2048; total=1073741824; expire=1800000000",
+        )
+        self.assertEqual(result.headers["profile-update-interval"], "1")
+        self.assertEqual(
+            result.headers["profile-title"],
+            "base64:" + base64.b64encode(b"ByMeVPN").decode("ascii"),
+        )
+        self.assertEqual(result.headers["support-url"], "https://t.me/ByMeVPNbot")
+        self.assertEqual(
+            result.headers["profile-web-page-url"], "https://t.me/ByMeVPNbot",
+        )
         profiles = json.loads(result.body)
         self.assertEqual(
             [profile["remarks"] for profile in profiles],
             ["🇪🇺Авто · Самый быстрый", "🇪🇺Авто · Мобильный интернет", "🇵🇱Poland"],
         )
         fallback.assert_awaited_once_with(SUB_ID)
+        metadata.assert_awaited_once_with(SUB_ID)
+
+    async def test_missing_hwid_fallback_keeps_refresh_headers_without_panel_metadata(self):
+        response = FakeResponse(
+            status_code=404,
+            headers={
+                "X-Hwid-Active": "true",
+                "X-Hwid-Not-Supported": "true",
+            },
+        )
+        request = _request({"User-Agent": "INCY/2.1.0/Android"})
+        links = [_link("pl.example.com", "🇵🇱Poland")]
+        with patch.object(json_subscription.httpx, "AsyncClient",
+                          return_value=FakeClient(response, [])), \
+                patch("xui_client.get_sub_server_links",
+                      new=AsyncMock(return_value=links)), \
+                patch("xui_client.get_subscription_client_metadata",
+                      new=AsyncMock(return_value=None)):
+            result = await json_subscription.json_subscription(SUB_ID, request)
+
+        self.assertEqual(result.status_code, 200)
+        self.assertNotIn("subscription-userinfo", result.headers)
+        self.assertEqual(result.headers["profile-update-interval"], "1")
+        self.assertEqual(result.headers["support-url"], "https://t.me/ByMeVPNbot")
 
     async def test_missing_hwid_fallback_failure_is_retryable(self):
         calls = []
@@ -786,6 +886,8 @@ class JsonSubscriptionEndpointTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(json_subscription.httpx, "AsyncClient",
                           return_value=FakeClient(response, calls)), \
                 patch("xui_client.get_sub_server_links",
+                      new=AsyncMock(return_value=None)), \
+                patch("xui_client.get_subscription_client_metadata",
                       new=AsyncMock(return_value=None)):
             result = await json_subscription.json_subscription(SUB_ID, request)
 
@@ -848,6 +950,144 @@ class JsonSubscriptionEndpointTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(result.status_code, 502)
         self.assertEqual(json.loads(result.body), {"error": "no_supported_nodes"})
+
+    def test_http_subscription_response_is_gzip_compressed(self):
+        import gzip
+        from fastapi.testclient import TestClient
+
+        import webhook
+
+        response = FakeResponse(
+            status_code=200,
+            text=_base64_body(
+                _link("pl.example.com", "🇵🇱Poland"),
+                _link("es.example.com", "🇪🇸Spain", network="xhttp"),
+            ),
+            headers={
+                "Subscription-Userinfo": "upload=1; download=2; total=0; expire=1800000000",
+                "Profile-Update-Interval": "1",
+                "Support-Url": "https://t.me/ByMeVPNbot",
+            },
+        )
+        with patch.object(json_subscription.httpx, "AsyncClient",
+                          return_value=FakeClient(response, [])):
+            result = TestClient(webhook.app).get(
+                f"/sub/{SUB_ID}",
+                headers={"X-HWID": "gzip-test-device", "Accept-Encoding": "gzip"},
+            )
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.headers.get("content-encoding"), "gzip")
+        self.assertEqual(result.headers.get("profile-update-interval"), "1")
+        self.assertEqual(result.headers.get("support-url"), "https://t.me/ByMeVPNbot")
+        profiles = json.loads(result.content)
+        self.assertEqual(profiles[0]["remarks"], "🇪🇺Авто · Самый быстрый")
+
+
+class SubscriptionClientMetadataTests(unittest.IsolatedAsyncioTestCase):
+    async def test_metadata_uses_single_subscription_lookup(self):
+        paths = []
+
+        class Response:
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return {
+                    "success": True,
+                    "obj": [{
+                        "client": {
+                            "subId": SUB_ID,
+                            "totalGB": 0,
+                            "expiryTime": 1800000000123,
+                            "enable": True,
+                        },
+                        "usedTraffic": 27060856992,
+                    }],
+                }
+
+        class Client:
+            def _url(self, path):
+                return "http://panel/" + path
+
+            async def _get(self, url, headers):
+                paths.append(url)
+                return Response()
+
+        class Api:
+            client = Client()
+
+        with patch.object(xui_client, "_get_api", new=AsyncMock(return_value=Api())):
+            metadata = await xui_client.get_subscription_client_metadata(SUB_ID)
+
+        self.assertEqual(
+            paths,
+            [f"http://panel/panel/api/clients/get/subId/{SUB_ID}"],
+        )
+        self.assertEqual(
+            metadata,
+            {
+                "up": 0,
+                "down": 27060856992,
+                "total_bytes": 0,
+                "expiry_ts": 1800000000,
+                "enable": True,
+            },
+        )
+
+    async def test_metadata_falls_back_to_client_list_and_keeps_bytes(self):
+        paths = []
+
+        class Response:
+            def __init__(self, payload):
+                self.payload = payload
+
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return self.payload
+
+        class Client:
+            def _url(self, path):
+                return "http://panel/" + path
+
+            async def _get(self, url, headers):
+                paths.append(url)
+                if "get/subId/" in url:
+                    return Response({"success": True, "obj": []})
+                return Response({
+                    "success": True,
+                    "obj": [{
+                        "subId": SUB_ID,
+                        "enable": True,
+                        "totalGB": 1073741824,
+                        "expiryTime": 1800000000000,
+                        "traffic": {
+                            "up": 5,
+                            "down": 7,
+                            "total": 1073741824,
+                            "expiryTime": 1800000000000,
+                        },
+                    }],
+                })
+
+        class Api:
+            client = Client()
+
+        with patch.object(xui_client, "_get_api", new=AsyncMock(return_value=Api())):
+            metadata = await xui_client.get_subscription_client_metadata(SUB_ID)
+
+        self.assertEqual(
+            paths,
+            [
+                f"http://panel/panel/api/clients/get/subId/{SUB_ID}",
+                "http://panel/panel/api/clients/list",
+            ],
+        )
+        self.assertEqual(metadata["up"], 5)
+        self.assertEqual(metadata["down"], 7)
+        self.assertEqual(metadata["total_bytes"], 1073741824)
+        self.assertEqual(metadata["expiry_ts"], 1800000000)
 
 
 class PublicSubscriptionUrlTests(unittest.TestCase):

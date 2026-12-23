@@ -1635,6 +1635,96 @@ async def _fetch_sub_links(client_api, sub_id: str) -> List[str]:
     )
 
 
+async def get_subscription_client_metadata(sub_id: str) -> Optional[Dict[str, Any]]:
+    """Return traffic and expiry metadata for one subscription id.
+
+    The public 3x-ui feed refuses requests without a registered HWID, while the
+    authenticated panel API has the same client row.  Callers use this to keep
+    ``Subscription-Userinfo`` available on the no-HWID fallback path without
+    ever exposing the subscription id or client credentials in logs.
+    """
+    clean_id = str(sub_id or "").strip()
+    if not clean_id:
+        return None
+    try:
+        api = await _get_api()
+        client_api = api.client
+
+        async def fetch_json(path: str):
+            async def request():
+                url = client_api._url(path)
+                response = await client_api._get(url, {"Accept": "application/json"})
+                response.raise_for_status()
+                payload = response.json()
+                if not isinstance(payload, dict) or not payload.get("success"):
+                    raise RuntimeError("3x-ui client metadata request failed")
+                return payload.get("obj")
+
+            return await _api_call_with_retry(request)
+
+        # The subscription-scoped endpoint returns one ~1 KB record instead of
+        # streaming every panel client on each subscription refresh. Fall back
+        # to the full list only if an older panel lacks the dedicated route.
+        try:
+            obj = await fetch_json(
+                f"panel/api/clients/get/subId/{quote(clean_id, safe='')}"
+            )
+            candidates = obj if isinstance(obj, list) else [obj] if isinstance(obj, dict) else []
+            for candidate in candidates:
+                if not isinstance(candidate, dict):
+                    continue
+                client = candidate.get("client") if isinstance(candidate.get("client"), dict) else candidate
+                row_sub_id = str(client.get("subId") or "")
+                if row_sub_id != clean_id:
+                    continue
+                traffic = client.get("traffic") if isinstance(client.get("traffic"), dict) else {}
+                used = max(0, int(candidate.get("usedTraffic") or 0))
+                total_bytes = max(0, int(client.get("totalGB") or traffic.get("total") or 0))
+                expiry_raw = int(client.get("expiryTime") or traffic.get("expiryTime") or 0)
+                expiry_ts = expiry_raw // 1000 if expiry_raw >= 10**11 else expiry_raw
+                return {
+                    "up": max(0, int(traffic.get("up") or 0)),
+                    "down": max(0, int(traffic.get("down") or used)),
+                    "total_bytes": total_bytes,
+                    "expiry_ts": max(0, expiry_ts),
+                    "enable": bool(client.get("enable", True)),
+                }
+        except Exception:
+            pass
+
+        items = await fetch_json("panel/api/clients/list")
+    except Exception as exc:
+        logger.warning(
+            "get_subscription_client_metadata failed for sub=%s (%s)",
+            clean_id[:4], type(exc).__name__,
+        )
+        return None
+
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
+            continue
+        traffic = item.get("traffic") if isinstance(item.get("traffic"), dict) else {}
+        row_sub_id = str(item.get("subId") or traffic.get("subId") or "")
+        if row_sub_id != clean_id:
+            continue
+        uploaded = max(0, int(traffic.get("up") or 0))
+        downloaded = max(0, int(traffic.get("down") or 0))
+        total_bytes = max(0, int(traffic.get("total") or 0))
+        if total_bytes <= 0:
+            total_bytes = max(0, int(item.get("totalGB") or 0))
+        expiry_raw = int(item.get("expiryTime") or traffic.get("expiryTime") or 0)
+        # Newer panels report milliseconds; older rows used Unix seconds.
+        expiry_ts = expiry_raw // 1000 if expiry_raw >= 10**11 else expiry_raw
+        return {
+            "up": uploaded,
+            "down": downloaded,
+            "total_bytes": total_bytes,
+            "expiry_ts": max(0, expiry_ts),
+            "enable": bool(item.get("enable", True)),
+        }
+    return None
+
+
 async def get_sub_server_links(sub_id: str) -> Optional[List[str]]:
     """Return share links for a subscription id without the HWID gate.
 

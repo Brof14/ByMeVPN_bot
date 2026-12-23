@@ -62,20 +62,26 @@ PROBE_SAMPLING = 2
 MOBILE_PROBE_SAMPLING = 2
 PROBE_METHOD = "GET"
 DOMAIN_STRATEGY = "IPIfNonMatch"
-# leastLoad chooses the node with the lowest RTT deviation (the most stable
-# path), not just the lowest single ping. leastPing used to hop between nodes
-# whenever jitter reordered two nearly equal results, which changed the exit
-# IP during a browsing session. `expected: 1` pins the balancer to one node
-# until that node genuinely becomes unstable or exceeds maxRTT.
+# Xray's leastLoad strategy picks uniformly at random among the selected
+# candidates on each new connection while keeping established connections on
+# their already-chosen outbound.  ``expected: 1`` therefore sent every client
+# to the single fastest node.  Selecting the fastest stable group instead
+# spreads new connections across several healthy servers without allowing a
+# slow or unstable node into the pool.
+AUTO_EXPECTED_NODES = 3
+MOBILE_EXPECTED_NODES = 2
+BALANCER_BASE_SETTINGS = {
+    # Two samples are kept, so allow one transient probe failure. A 5%
+    # tolerance disqualified a node after a single lost probe and made the
+    # balancer reconnect to another server during an active session.
+    "maxRTT": "2s",
+    "tolerance": 0.5,
+}
 BALANCER_STRATEGY = {
     "type": "leastLoad",
     "settings": {
-        "expected": 1,
-        # Two samples are kept, so allow one transient probe failure. A 5%
-        # tolerance disqualified a node after a single lost probe and made the
-        # balancer reconnect to another server during an active session.
-        "maxRTT": "2s",
-        "tolerance": 0.5,
+        "expected": AUTO_EXPECTED_NODES,
+        **BALANCER_BASE_SETTINGS,
     },
 }
 # Happ ships a trimmed ``geosite.dat`` with a few hundred brand sections only;
@@ -414,6 +420,58 @@ _PASSTHROUGH_HEADERS = (
     "Announce",
     "Cache-Control",
 )
+_PROFILE_TITLE = "base64:" + base64.b64encode(b"ByMeVPN").decode("ascii")
+_PROFILE_UPDATE_INTERVAL = "1"
+_PROFILE_SUPPORT_URL = "https://t.me/ByMeVPNbot"
+
+
+def _default_subscription_headers() -> Dict[str, str]:
+    """Client refresh metadata, also used when the HWID-gated feed is bypassed."""
+    return {
+        "Profile-Title": _PROFILE_TITLE,
+        "Profile-Update-Interval": _PROFILE_UPDATE_INTERVAL,
+        "Support-Url": _PROFILE_SUPPORT_URL,
+        "Profile-Web-Page-Url": _PROFILE_SUPPORT_URL,
+        "Cache-Control": "no-cache, no-store, must-revalidate",
+    }
+
+
+def _with_subscription_defaults(headers: Dict[str, str]) -> Dict[str, str]:
+    merged = _default_subscription_headers()
+    merged.update(headers)
+    return merged
+
+
+async def _fallback_subscription_headers(sub_id: str) -> Dict[str, str]:
+    """Refresh headers for subscriptions returned without the panel feed."""
+    headers = _default_subscription_headers()
+    try:
+        from xui_client import get_subscription_client_metadata
+
+        metadata = await get_subscription_client_metadata(sub_id)
+    except Exception as exc:
+        logger.warning("Subscription metadata fallback failed (%s)", type(exc).__name__)
+        metadata = None
+    if metadata:
+        headers["Subscription-Userinfo"] = (
+            f"upload={int(metadata.get('up') or 0)}; "
+            f"download={int(metadata.get('down') or 0)}; "
+            f"total={int(metadata.get('total_bytes') or 0)}; "
+            f"expire={int(metadata.get('expiry_ts') or 0)}"
+        )
+    return headers
+
+
+def _balancer_strategy(expected: int, pool_size: int) -> Dict[str, Any]:
+    """Keep the fastest stable nodes eligible while spreading new connections."""
+    eligible = max(1, min(int(expected), max(1, int(pool_size))))
+    return {
+        "type": "leastLoad",
+        "settings": {
+            "expected": eligible,
+            **BALANCER_BASE_SETTINGS,
+        },
+    }
 _HWID_HEADERS = (
     "X-Hwid-Active",
     "X-Hwid-Blocked",
@@ -852,6 +910,7 @@ def _balanced_config(
     probe_interval: str = PROBE_INTERVAL,
     probe_sampling: int = PROBE_SAMPLING,
     fallback_seed: str = "",
+    expected_nodes: int = AUTO_EXPECTED_NODES,
 ) -> Dict[str, Any]:
     """Shared builder for the automatic profiles."""
     config = _base_config(remarks)
@@ -895,7 +954,7 @@ def _balanced_config(
                 "tag": "least-ping",
                 "selector": ["node-"],
                 "fallbackTag": _fallback_tag(nodes, fallback_seed),
-                "strategy": copy.deepcopy(BALANCER_STRATEGY),
+                "strategy": _balancer_strategy(expected_nodes, len(nodes)),
             }
         ],
         "rules": rules,
@@ -908,8 +967,12 @@ def build_least_ping_config(
     nodes: List[Dict[str, Any]], fallback_seed: str = "",
 ) -> Dict[str, Any]:
     """Full client config with every fast node behind a leastLoad balancer."""
+    pool = auto_nodes(nodes)
     return _balanced_config(
-        auto_nodes(nodes), AUTO_REMARKS, fallback_seed=fallback_seed,
+        pool,
+        AUTO_REMARKS,
+        fallback_seed=fallback_seed,
+        expected_nodes=min(AUTO_EXPECTED_NODES, len(pool)),
     )
 
 
@@ -926,6 +989,7 @@ def build_mobile_config(
         probe_interval=MOBILE_PROBE_INTERVAL,
         probe_sampling=MOBILE_PROBE_SAMPLING,
         fallback_seed=fallback_seed,
+        expected_nodes=min(MOBILE_EXPECTED_NODES, len(pool)),
     )
 
 
@@ -1100,11 +1164,11 @@ async def json_subscription(sub_id: str, request: Request):
     # Announce is also understood by clients that support subscription notices.
     # No real inbound/server configuration is ever returned to an over-limit HWID.
     if _max_hwid_limit_reached(response):
-        headers = {
+        headers = _with_subscription_defaults({
             name: response.headers[name]
             for name in _PASSTHROUGH_HEADERS
             if name in response.headers
-        }
+        })
         headers.update(_hwid_rejection_headers(response))
         headers["Announce"] = _device_limit_announce_header()
         headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
@@ -1123,7 +1187,7 @@ async def json_subscription(sub_id: str, request: Request):
         if nodes:
             return JSONResponse(
                 content=build_profiles(nodes, sub_id),
-                headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+                headers=await _fallback_subscription_headers(sub_id),
             )
         if nodes is None:
             return JSONResponse({"error": "panel_unavailable"}, status_code=502)
@@ -1136,11 +1200,11 @@ async def json_subscription(sub_id: str, request: Request):
             headers=_hwid_rejection_headers(response),
         )
 
-    headers = {
+    headers = _with_subscription_defaults({
         name: response.headers[name]
         for name in _PASSTHROUGH_HEADERS
         if name in response.headers
-    }
+    })
     nodes = parse_supported_nodes(response.text)
     if not nodes:
         return JSONResponse(

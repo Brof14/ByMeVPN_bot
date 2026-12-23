@@ -33,6 +33,7 @@ from typing import Optional
 from urllib.parse import urlencode
 
 import httpx
+from starlette.middleware.gzip import GZipMiddleware
 from yookassa_http import yookassa_client
 import uvicorn
 from aiogram import Bot, Dispatcher
@@ -89,6 +90,10 @@ def _is_allowed_yookassa_source(source_ip: str | None) -> bool:
 # Disable the schema endpoint as well as the interactive documentation pages.
 # Setting only docs_url/redoc_url to None still leaves /openapi.json public.
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+# Subscriptions carry full inline Russian routing rules (several MB before
+# compression). Compress JSON responses when the client advertises gzip so
+# clients refresh subscriptions quickly without hitting response-size limits.
+app.add_middleware(GZipMiddleware, minimum_size=500, compresslevel=6)
 
 
 @app.on_event("startup")
