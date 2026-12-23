@@ -603,11 +603,12 @@ async def cb_admin_growth(callback: CallbackQuery):
     await safe_answer(callback)
     try:
         from database import get_checkout_conversion_snapshot, get_retention_snapshot
-        from vpn_analytics import vpn_retention_snapshot
+        from vpn_analytics import vpn_retention_snapshot, vpn_traffic_snapshot
         from growth_experiments import trial_cta_experiment_snapshot
         report = await get_checkout_conversion_snapshot(30)
         retention = (await get_retention_snapshot(60)).get("bot_return") or {}
         vpn_retention = (await vpn_retention_snapshot(days=60)).get("vpn_online_presence") or {}
+        vpn_usage = await vpn_traffic_snapshot(days=30)
         cta_snapshot = await trial_cta_experiment_snapshot(days=30)
         cta_experiment = cta_snapshot.get("variants") or {}
         cta_mode = cta_snapshot.get("mode") or "label"
@@ -629,6 +630,11 @@ async def cb_admin_growth(callback: CallbackQuery):
             )
         vpn_retention_line = (
             f"D1 {_vpn_rate('d1')} · D7 {_vpn_rate('d7')} · D30 {_vpn_rate('d30')}"
+        )
+        usage_gb = int(vpn_usage.get("observed_bytes") or 0) / (1024 ** 3)
+        vpn_usage_line = (
+            f"{usage_gb:.2f} ГБ · профилей {vpn_usage.get('users', 0)} · "
+            f"интервалов с приростом {vpn_usage.get('active_intervals', 0)}"
         )
         def _cta_line(key: str) -> str:
             metric = cta_experiment.get(key) or {}
@@ -655,7 +661,8 @@ async def cb_admin_growth(callback: CallbackQuery):
             f"Пробник после счёта: <b>{int(journey.get('trial_paid', 0))}</b> · "
             f"полноценная подписка: <b>{int(journey.get('full_paid', 0))}</b>\n"
             f"Возврат в бот: <b>{retention_line}</b>\n"
-            f"Повторное online-присутствие VPN: <b>{vpn_retention_line}</b>\n\n"
+            f"Повторное online-присутствие VPN: <b>{vpn_retention_line}</b>\n"
+            f"Прирост трафика между снимками 3x-ui: <b>{vpn_usage_line}</b>\n\n"
             f"<b>CTA-эксперимент · {escape(cta_mode)} · 30 дней</b>\n"
             f"A · {_cta_line('A')}\n"
             f"B · {_cta_line('B')}\n\n"

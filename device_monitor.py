@@ -10,7 +10,7 @@ from aiogram.types import (
 )
 
 from database import get_user_keys, remember_hwid_devices, mark_hwid_device_notified
-from xui_client import get_xui_devices, get_xui_online_user_ids
+from xui_client import get_xui_devices, get_xui_online_user_ids, get_xui_user
 from bot_style import themed_button as InlineKeyboardButton
 
 logger = logging.getLogger(__name__)
@@ -63,6 +63,45 @@ async def _check_user(bot: Bot, user_id: int, semaphore: asyncio.Semaphore) -> N
             logger.debug("Could not inspect devices for online user %s", user_id, exc_info=True)
 
 
+async def _record_daily_usage_for_online(user_ids) -> int:
+    """Sample cumulative traffic once per UTC day for profiles currently online."""
+    from vpn_analytics import (
+        users_missing_daily_traffic_sample,
+        record_daily_vpn_traffic,
+    )
+
+    due = sorted(await users_missing_daily_traffic_sample(user_ids))
+    if not due:
+        return 0
+    semaphore = asyncio.Semaphore(_MAX_CONCURRENT_PROFILES)
+
+    async def sample(user_id: int) -> bool:
+        async with semaphore:
+            try:
+                profile = await get_xui_user(user_id)
+                if not profile or profile.get("used_traffic") is None:
+                    return False
+                result = await record_daily_vpn_traffic(
+                    user_id, int(profile["used_traffic"]),
+                )
+                return result is not None
+            except Exception as exc:
+                logger.debug(
+                    "Could not record daily VPN traffic for user %s (%s)",
+                    user_id, type(exc).__name__,
+                )
+                return False
+
+    recorded = 0
+    for offset in range(0, len(due), 50):
+        results = await asyncio.gather(
+            *(sample(user_id) for user_id in due[offset:offset + 50]),
+            return_exceptions=True,
+        )
+        recorded += sum(result is True for result in results)
+    return recorded
+
+
 async def start_device_monitor(bot: Bot) -> None:
     """Poll only online subscriptions, limiting panel calls and parallelism."""
     while True:
@@ -74,6 +113,12 @@ async def start_device_monitor(bot: Bot) -> None:
                 await record_daily_vpn_activity(online_ids)
             except Exception:
                 logger.warning("Could not record aggregate daily VPN activity", exc_info=True)
+            try:
+                sampled = await _record_daily_usage_for_online(online_ids)
+                if sampled:
+                    logger.debug("Recorded daily VPN traffic snapshots for %d profiles", sampled)
+            except Exception:
+                logger.warning("Could not record aggregate daily VPN traffic", exc_info=True)
             semaphore = asyncio.Semaphore(_MAX_CONCURRENT_PROFILES)
             ordered_ids = sorted(online_ids)
             for offset in range(0, len(ordered_ids), 50):

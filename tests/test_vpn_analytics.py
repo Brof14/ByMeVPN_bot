@@ -54,6 +54,40 @@ class VpnAnalyticsTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(source == "xui_online" for source, _ in rows))
         self.assertTrue(all(len(details) == 10 for _, details in rows))
 
+    async def test_daily_traffic_samples_are_idempotent_and_counter_reset_safe(self):
+        from vpn_analytics import (
+            users_missing_daily_traffic_sample,
+            record_daily_vpn_traffic,
+            vpn_traffic_snapshot,
+        )
+
+        start = 1_800_000_000
+        self.assertEqual(await users_missing_daily_traffic_sample([700, 700, 0], now=start), {700})
+        first = await record_daily_vpn_traffic(700, 1_000, now=start)
+        self.assertIsNone(first["delta_bytes"])
+        self.assertIsNone(first["interval_seconds"])
+        self.assertEqual(await users_missing_daily_traffic_sample([700], now=start + 60), set())
+        self.assertIsNone(await record_daily_vpn_traffic(700, 1_200, now=start + 120))
+
+        second_at = start + 86400 + 60
+        self.assertEqual(await users_missing_daily_traffic_sample([700], now=second_at), {700})
+        second = await record_daily_vpn_traffic(700, 1_600, now=second_at)
+        self.assertEqual(second["delta_bytes"], 600)
+        self.assertEqual(second["interval_seconds"], 86460)
+
+        third_at = start + 2 * 86400 + 60
+        third = await record_daily_vpn_traffic(700, 100, now=third_at)
+        self.assertEqual(third["delta_bytes"], 100)
+        self.assertEqual(third["interval_seconds"], 86400)
+        self.assertIsNone(await record_daily_vpn_traffic(700, 200, now=third_at + 60))
+
+        report = await vpn_traffic_snapshot(days=5, now=third_at + 60)
+        self.assertEqual(report["samples"], 3)
+        self.assertEqual(report["interval_samples"], 2)
+        self.assertEqual(report["users"], 1)
+        self.assertEqual(report["observed_bytes"], 700)
+        self.assertEqual(report["active_intervals"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()
