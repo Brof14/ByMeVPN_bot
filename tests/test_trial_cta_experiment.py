@@ -20,6 +20,45 @@ class TrialCtaExperimentTests(unittest.IsolatedAsyncioTestCase):
         self.db.DB_FILE, self.db._db_pool = self.old_path, self.old_pool
         self.tmp.cleanup()
 
+    async def test_outcomes_after_snapshot_end_are_not_counted(self):
+        import time
+        from growth_experiments import (
+            trial_cta_assignment,
+            record_trial_cta_exposure,
+            record_trial_cta_click,
+            trial_cta_experiment_snapshot,
+        )
+        await self.db.ensure_user(812)
+        variant = trial_cta_assignment(812)
+        await record_trial_cta_exposure(812)
+        await record_trial_cta_click(812)
+        await self.db.log_analytics_event_once(812, "paid_trial_activated", details="future-trial")
+        await self.db.record_payment_idempotent(
+            user_id=812, amount=119, currency="RUB", method="yookassa",
+            days=30, payload="future-full", status="success",
+            tariff="1 month", devices=2, provider="yookassa",
+            provider_payment_id="future-full",
+        )
+        end = int(time.time()) + 5
+        future = end + 3600
+        db = await self.db.get_db()
+        await db.execute(
+            """UPDATE analytics_events SET timestamp=?
+               WHERE user_id=? AND event_type IN ('trial_cta_clicked','paid_trial_activated')""",
+            (future, 812),
+        )
+        await db.execute(
+            "UPDATE payments SET created=? WHERE provider_payment_id='future-full'",
+            (future,),
+        )
+        await db.commit()
+        snapshot = await trial_cta_experiment_snapshot(days=30, now=end)
+        row = snapshot["variants"][variant]
+        self.assertEqual(row["exposed"], 1)
+        self.assertEqual(row["clicked"], 0)
+        self.assertEqual(row["paid_trial_activated"], 0)
+        self.assertEqual(row["full_payers"], 0)
+
     async def test_assignment_is_stable_and_tracks_full_payment_separately(self):
         from growth_experiments import (
             trial_cta_assignment,

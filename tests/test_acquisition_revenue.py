@@ -50,8 +50,30 @@ class SourceRevenueTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(row["registrations"], 1)
         self.assertEqual(row["full_payers"], 1)
         self.assertEqual(row["gross_full_by_currency"], {"RUB": 119})
+        self.assertEqual(row["full_payers_in_spend_window"], 1)
         self.assertEqual(row["cac_rub"], 1000.0)
         self.assertEqual(row["observed_net_revenue_per_payer_rub"], 119.0)
+
+    async def test_campaign_cohort_exceeding_sqlite_parameter_limit(self):
+        from acquisition_analytics import ensure_attribution_schema
+
+        now = int(time.time())
+        await ensure_attribution_schema()
+        db = await database.get_db()
+        rows = [
+            (20_000 + i, "tiktok", "bulk01", "batch01", now - 60)
+            for i in range(1_100)
+        ]
+        await db.executemany(
+            """INSERT INTO user_acquisition_attribution
+               (user_id,source,campaign,creative,acquired_at) VALUES(?,?,?,?,?)""",
+            rows,
+        )
+        await db.commit()
+        snapshot = await campaign_economics_snapshot(days=30, now=now)
+        row = next(item for item in snapshot["by_campaign"] if item["campaign"] == "bulk01")
+        self.assertEqual(row["registrations"], 1_100)
+        self.assertEqual(row["full_payers"], 0)
 
     async def test_rub_and_stars_are_never_combined(self):
         await database.set_user_source(10012, "telegram_ad_001")

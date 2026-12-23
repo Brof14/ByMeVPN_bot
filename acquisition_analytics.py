@@ -137,15 +137,15 @@ async def campaign_economics_snapshot(
         return {"days": int(days), "by_campaign": []}
 
     refs = {int(row[0]): row for row in attribution}
-    user_ids = list(refs)
-    placeholders = ",".join("?" for _ in user_ids)
     cursor = await db.execute(
-        f"""SELECT id,user_id,amount,currency,created,payload,provider_payment_id,days
-            FROM payments
-            WHERE user_id IN ({placeholders}) AND status='success'
-              AND amount>0 AND created<=?
-            ORDER BY created,id""",
-        (*user_ids, end),
+        """SELECT p.id,p.user_id,p.amount,p.currency,p.created,p.payload,
+                  p.provider_payment_id,p.days
+           FROM payments p
+           JOIN user_acquisition_attribution a ON a.user_id=p.user_id
+           WHERE a.acquired_at BETWEEN ? AND ?
+             AND p.status='success' AND p.amount>0 AND p.created<=?
+           ORDER BY p.created,p.id""",
+        (cutoff, end, end),
     )
     payment_rows = await cursor.fetchall()
     cursor = await db.execute(
@@ -210,6 +210,13 @@ async def campaign_economics_snapshot(
         net_rub = gross_rub - refund_rub
         payer_count = len(group["full_payers"])
         spend = int(spend_row["spend_rub"]) if spend_row else None
+        spend_payers = (
+            sum(
+                1 for uid in group["full_payers"]
+                if spend_row["start_ts"] <= int(refs[uid][4]) <= spend_row["end_ts"]
+            )
+            if spend_row else None
+        )
         output.append({
             "source": source,
             "campaign": campaign,
@@ -222,7 +229,8 @@ async def campaign_economics_snapshot(
             "refunds_by_currency": dict(group["refunds_by_currency"]),
             "net_full_rub_recorded": net_rub,
             "spend_rub": spend,
-            "cac_rub": round(spend / payer_count, 2) if spend is not None and payer_count else None,
+            "full_payers_in_spend_window": spend_payers,
+            "cac_rub": round(spend / spend_payers, 2) if spend is not None and spend_payers else None,
             "observed_net_revenue_per_payer_rub": round(net_rub / payer_count, 2) if payer_count else None,
             "spend_configured": spend_row is not None,
         })

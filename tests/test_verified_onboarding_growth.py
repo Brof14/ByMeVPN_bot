@@ -100,6 +100,13 @@ class VerifiedOnboardingTests(unittest.IsolatedAsyncioTestCase):
         await db.commit()
         self.assertEqual(await self.db.get_due_referral_nudges(), [])
 
+    async def test_account_without_new_telegram_start_is_not_an_acquisition(self):
+        await self.db.ensure_user(322)
+        await self.db.log_analytics_event(322, "trial_started")
+        result = await self.db.get_conversion_funnel(30)
+        self.assertEqual(result["totals"]["started"], 0)
+        self.assertEqual(result["by_source"], {})
+
     async def test_repeated_start_is_not_an_acquisition(self):
         old = int(time.time()) - 40 * 86400
         await self.db.ensure_user(321)

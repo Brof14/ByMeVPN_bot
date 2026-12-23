@@ -55,17 +55,19 @@ async def trial_cta_experiment_snapshot(*, days: int = 30, now: int | None = Non
                   COUNT(DISTINCT CASE WHEN EXISTS (
                     SELECT 1 FROM payments p
                     WHERE p.user_id=e.user_id AND p.status='success'
-                      AND p.amount>0 AND p.days>7 AND p.created>=e.exposed_at
+                      AND p.amount>0 AND p.days>7
+                      AND p.created>=e.exposed_at AND p.created<=?
                   ) THEN e.user_id END)
            FROM exposure e
            LEFT JOIN analytics_events click
              ON click.user_id=e.user_id AND click.event_type='trial_cta_clicked'
-             AND click.details=e.details AND click.timestamp>=e.exposed_at
+             AND click.details=e.details
+             AND click.timestamp>=e.exposed_at AND click.timestamp<=?
            LEFT JOIN analytics_events trial
              ON trial.user_id=e.user_id AND trial.event_type='paid_trial_activated'
-             AND trial.timestamp>=e.exposed_at
+             AND trial.timestamp>=e.exposed_at AND trial.timestamp<=?
            GROUP BY e.details""",
-        (cutoff, end),
+        (cutoff, end, end, end, end),
     )
     result = {
         "A": {"exposed": 0, "clicked": 0, "paid_trial_activated": 0, "full_payers": 0},
