@@ -230,19 +230,24 @@ async def campaign_economics_snapshot(
             continue
         _, source, campaign, creative, _ = refs[user_id]
         group = groups[(str(source), str(campaign), str(creative))]
-        variant = str(details or "").rsplit(":", 1)[-1]
+        details_value = str(details or "")
+        experiment_version, separator, variant = details_value.rpartition(":")
+        variant_key = (
+            f"{experiment_version}:{variant}" if separator and experiment_version
+            else details_value or "unknown"
+        )
         if event_type == "trial_cta_exposed":
             group["cta_exposed_users"].add(user_id)
-            group["cta_variants"][variant]["exposed"].add(user_id)
+            group["cta_variants"][variant_key]["exposed"].add(user_id)
         else:
             group["cta_clicked_users"].add(user_id)
-            group["cta_variants"][variant]["clicked"].add(user_id)
+            group["cta_variants"][variant_key]["clicked"].add(user_id)
             if event_type == "trial_cta_tariffs_clicked":
                 group["cta_tariffs_clicked_users"].add(user_id)
-                group["cta_variants"][variant]["tariffs_clicked"].add(user_id)
+                group["cta_variants"][variant_key]["tariffs_clicked"].add(user_id)
             else:
                 group["cta_trial_clicked_users"].add(user_id)
-                group["cta_variants"][variant]["trial_clicked"].add(user_id)
+                group["cta_variants"][variant_key]["trial_clicked"].add(user_id)
 
     spend_config = _campaign_spend_config()
     output = []

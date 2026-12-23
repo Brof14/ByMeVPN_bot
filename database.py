@@ -6752,6 +6752,29 @@ async def log_analytics_event(
         logger.debug("Failed to log analytics event %s: %s", event_type, e)
 
 
+async def log_analytics_event_version_once(
+    user_id: int, event_type: str, details: str,
+) -> bool:
+    """Insert a milestone once per explicit experiment/version detail value."""
+    user_id, event_type, details = int(user_id), str(event_type), str(details or "").strip()
+    if user_id <= 0 or not event_type or not details:
+        return False
+    try:
+        db = await get_db()
+        async with _db_semaphore:
+            cur = await db.execute(
+                "INSERT INTO analytics_events(user_id,event_type,timestamp,details) "
+                "SELECT ?,?,strftime('%s','now'),? WHERE NOT EXISTS "
+                "(SELECT 1 FROM analytics_events WHERE user_id=? AND event_type=? AND details=?)",
+                (user_id, event_type, details, user_id, event_type, details),
+            )
+            await db.commit()
+            return cur.rowcount == 1
+    except Exception as exc:
+        logger.debug("Failed to record versioned milestone %s: %s", event_type, type(exc).__name__)
+        return False
+
+
 async def log_analytics_event_once(
     user_id: int, event_type: str, details: Optional[str] = None,
 ) -> bool:

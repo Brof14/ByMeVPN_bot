@@ -5,7 +5,7 @@ import hashlib
 import os
 import time
 
-from database import get_db, log_analytics_event_once
+from database import get_db, log_analytics_event_version_once
 
 
 _EXPERIMENTS = {
@@ -51,7 +51,7 @@ def trial_cta_assignment(user_id: int) -> str:
 async def record_trial_cta_exposure(user_id: int) -> dict[str, str]:
     experiment, mode = _active_experiment()
     variant = trial_cta_assignment(user_id)
-    await log_analytics_event_once(
+    await log_analytics_event_version_once(
         int(user_id), "trial_cta_exposed", details=f"{experiment}:{variant}",
     )
     action = "buy_vpn" if mode == "route" and variant == "B" else "paid_trial"
@@ -78,7 +78,7 @@ async def record_trial_cta_click(user_id: int, *, target: str = "trial") -> bool
         event_type = "trial_cta_tariffs_clicked"
     else:
         return False
-    return await log_analytics_event_once(
+    return await log_analytics_event_version_once(
         int(user_id), event_type, details=f"{experiment}:{variant}",
     )
 

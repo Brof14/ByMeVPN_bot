@@ -142,5 +142,38 @@ class TrialCtaExperimentTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(exposure["label"])
 
 
+    async def test_experiment_versions_have_independent_exposure_and_click_deduplication(self):
+        import os
+        from unittest.mock import patch
+        from growth_experiments import record_trial_cta_exposure, record_trial_cta_click
+        user_id = 814
+        await self.db.ensure_user(user_id)
+        with patch.dict(os.environ, {"BYMEVPN_TRIAL_CTA_EXPERIMENT": "label"}):
+            first = await record_trial_cta_exposure(user_id)
+            self.assertTrue(await record_trial_cta_click(user_id))
+            self.assertFalse(await record_trial_cta_click(user_id))
+        with patch.dict(os.environ, {"BYMEVPN_TRIAL_CTA_EXPERIMENT": "benefit"}):
+            second = await record_trial_cta_exposure(user_id)
+            self.assertTrue(await record_trial_cta_click(user_id))
+            self.assertFalse(await record_trial_cta_click(user_id))
+        self.assertNotEqual(first["experiment"], second["experiment"])
+        db = await self.db.get_db()
+        rows = await (await db.execute(
+            """SELECT event_type,details FROM analytics_events
+               WHERE user_id=? AND event_type IN ('trial_cta_exposed','trial_cta_clicked')
+               ORDER BY event_type,details""",
+            (user_id,),
+        )).fetchall()
+        self.assertEqual(len(rows), 4)
+        self.assertEqual(
+            {details for event, details in rows if event == "trial_cta_exposed"},
+            {f"{first['experiment']}:{first['variant']}", f"{second['experiment']}:{second['variant']}"},
+        )
+        self.assertEqual(
+            {details for event, details in rows if event == "trial_cta_clicked"},
+            {f"{first['experiment']}:{first['variant']}", f"{second['experiment']}:{second['variant']}"},
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -77,7 +77,7 @@ class SourceRevenueTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(row["average_full_ticket_by_currency"], {"RUB": 104.0})
         self.assertEqual(row["cta_exposed_users"], 1)
         self.assertEqual(row["cta_clicked_users"], 1)
-        self.assertEqual(row["cta_variants"]["A"]["click_rate_pct"], 100.0)
+        self.assertEqual(row["cta_variants"]["trial_cta_v1:A"]["click_rate_pct"], 100.0)
         self.assertEqual(row["full_payers_in_spend_window"], 1)
         self.assertEqual(row["cac_rub"], 1000.0)
         self.assertEqual(row["observed_roas_multiple"], 0.208)
