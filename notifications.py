@@ -533,16 +533,31 @@ async def _connection_reminder_pass(bot: Bot) -> None:
 
 
 async def _connection_reminder_scheduler(bot: Bot) -> None:
-    """Check due keys every five minutes; pending items survive restarts."""
+    """Check due keys and 24-hour checkout recovery every five minutes."""
     while True:
         try:
             await _connection_reminder_pass(bot)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("First-connection reminder pass failed")
+        try:
+            recovered = await _checkout_recovery_pass(bot)
+            if recovered:
+                logger.info("Checkout recovery reminders delivered: %s", recovered)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Checkout recovery reminder pass failed")
+        try:
             # Optional marketing is sent only during daytime in Moscow.
             moscow_hour = (datetime.now(timezone.utc) + timedelta(hours=3)).hour
             if 10 <= moscow_hour < 20:
                 await _referral_nudge_pass(bot)
+        except asyncio.CancelledError:
+            raise
         except Exception:
-            logger.exception("First-connection reminder pass failed")
+            logger.exception("Referral nudge pass failed")
         await asyncio.sleep(300)
 
 
@@ -682,8 +697,7 @@ async def _expiry_notification_scheduler(bot: Bot) -> None:
         try:
             await _wait_until_10_00_moscow()
             await _send_expiry_notifications(bot)
-            recovered = await _checkout_recovery_pass(bot)
-            logger.info("Daily notifications completed; checkout recovery reminders=%s", recovered)
+            logger.info("Daily expiry notifications completed")
         except asyncio.CancelledError:
             raise
         except Exception:
