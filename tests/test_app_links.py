@@ -264,17 +264,16 @@ class TestAppOpenPage(unittest.TestCase):
         encoded = re.search(r'const apps=JSON.parse\(("(?:\\.|[^"\\])*")\)', page)
         self.assertIsNotNone(encoded)
         apps = json.loads(json.loads(encoded.group(1)))
-        self.assertEqual([a["name"] for a in apps["android"]], ["Happ", "INCY", "v2rayTun", "v2rayNG", "Hiddify", "sing-box", "V2Box"])
+        self.assertEqual([a["name"] for a in apps["android"]], ["Happ", "INCY", "v2rayTun", "Hiddify", "V2Box"])
         self.assertNotIn("ByMeVPN", [app["name"] for app in apps["android"]])
+        self.assertNotIn("v2rayNG", [app["name"] for app in apps["android"]])
+        self.assertNotIn("sing-box", [app["name"] for app in apps["android"]])
         android = {app["name"]: app for app in apps["android"]}
         self.assertTrue(all(
             urlsplit(app["download"]).hostname == "play.google.com"
             for name, app in android.items() if name not in {"v2rayNG", "Happ"}
         ))
         self.assertEqual(urlsplit(android["Happ"]["download"]).hostname, "files-hub.com")
-        self.assertIn("v2rayng://install-config/?url=", android["v2rayNG"]["deep"])
-        self.assertIn("sub.example", android["v2rayNG"]["deep"])
-        self.assertEqual(urlsplit(android["v2rayNG"]["download"]).hostname, "2dust.org")
         self.assertTrue(apps["android"][0]["deep"].startswith("happ://add/"))
         self.assertIn("sub.example", apps["android"][0]["deep"])
         self.assertEqual(urlsplit(apps["android"][0]["download"]).scheme, "https")
@@ -500,8 +499,8 @@ class TestConnectionPageHttp(unittest.TestCase):
         android = {a["name"]: a for a in apps["android"]}
         self.assertEqual(parse_qs(urlsplit(android["Hiddify"]["deep"]).query)["url"], ["https://sub.example/abc?x=1&y=2"])
         self.assertIn("v2raytun://import/https://sub.example/abc?x=1&y=2", android["v2rayTun"]["deep"])
-        self.assertTrue(android["sing-box"]["manual"])
-        self.assertIn("JSON", android["sing-box"]["note"])
+        self.assertNotIn("v2rayNG", android)
+        self.assertNotIn("sing-box", android)
 
     def test_valid_and_expired_tickets_keep_existing_security_contract(self):
         from fastapi.testclient import TestClient

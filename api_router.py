@@ -3515,7 +3515,7 @@ async def miniapp_connection(
         incy_link = "incy://import/" + sub_url
         try:
             from app_links import build_user_connect_page_url
-            connect_page_url = build_user_connect_page_url(
+            connect_page_url = await build_user_connect_page_url(
                 sub_url, user_name="", user_id=user_id,
             )
         except Exception as exc:

@@ -158,7 +158,8 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("Скорость. Анонимность. Честность.", text)
         markup = send.await_args.args[3]
         self.assertNotIn("buy_vpn", callbacks(markup))
-        self.assertEqual(markup.inline_keyboard[0][0].text, "Документы")
+        self.assertEqual([b.text for b in markup.inline_keyboard[0]], ["Документы", "Новости"])
+        self.assertFalse(any(b.text == "Сайт" for b in markup.inline_keyboard[0]))
         self.assertNotIn("@ByMeVPNSupportBot", text)
         self.assertIn("Основатель — <a href='https://t.me/A7seniy'>@A7seniy</a>.", text)
         self.assertNotIn("3 дня бесплатно", text)

@@ -134,7 +134,7 @@ class TestTelegramMiniAppConnection(unittest.IsolatedAsyncioTestCase):
             ),
             patch(
                 "app_links.build_user_connect_page_url",
-                new=MagicMock(return_value="https://vpn.example.test/connect?u=123&k=1&s=" + "a" * 64),
+                new=AsyncMock(return_value="https://vpn.example.test/connect?u=123&k=1&s=" + "a" * 64),
             ),
         ):
             result = await api_router.miniapp_connection(_request(), Response(), user_id=123)

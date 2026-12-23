@@ -896,10 +896,9 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="Документы", callback_data="legal")],
         [
+            InlineKeyboardButton(text="Документы", callback_data="legal"),
             InlineKeyboardButton(text="Новости", url="https://t.me/ByMeVPN", icon_custom_emoji_id=ICON_IDS["ads"]),
-            InlineKeyboardButton(text="Сайт", url="https://bymevpn.duckdns.org", icon_custom_emoji_id=ICON_IDS["site"]),
         ],
         [InlineKeyboardButton(text="← Назад", callback_data="back_to_menu")],
     ])

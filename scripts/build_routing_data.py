@@ -37,6 +37,11 @@ SUPPLEMENTAL_RU_DOMAINS = [
     # Marketplaces, banks and payment services that use .com/.bank/.cloud
     # domains or foreign CDNs outside the upstream category-ru snapshot.
     "wildberries.com",
+    "sber.com",
+    "sberbank.com",
+    "domclick.com",
+    "yoomoney.com",
+    "qiwi.com",
     "wbbasket.net",
     "wbbasket.com",
     "wbcdn.net",

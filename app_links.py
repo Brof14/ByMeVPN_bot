@@ -700,12 +700,6 @@ def render_connection_choice_page(
         **hiddify,
         "download": "https://apps.apple.com/us/app/hiddify-proxy-vpn/id6596777532",
     }
-    v2rayng = {
-        "name": "v2rayNG", "icon": "v2rayng",
-        "deep": "v2rayng://install-config/?url=" + encoded_sub,
-        "download": "https://2dust.org/en/",
-        "note": "Ссылка откроет импорт подписки в v2rayNG. Доступно для Android.",
-    }
     v2box = {
         "name": "V2Box", "icon": "v2box", "manual": True,
         "note": "Скопируйте ссылку. В V2Box откройте Configs → + → Add Subscription и вставьте её.",
@@ -720,11 +714,6 @@ def render_connection_choice_page(
         "name": "Streisand", "icon": "streisand", "manual": True,
         "note": "Скопируйте ссылку. В Streisand нажмите + — приложение добавит профиль из буфера обмена.",
         "download": "https://apps.apple.com/us/app/streisand/id6450534064",
-    }
-    singbox = {
-        "name": "sing-box", "icon": "singbox", "manual": True,
-        "note": "Для sing-box нужна отдельная конфигурация JSON.",
-        "download": "https://play.google.com/store/apps/details?id=io.nekohasekai.sfa",
     }
     v2rayn = {
         "name": "v2rayN", "icon": "v2rayn", "manual": True,
@@ -741,9 +730,7 @@ def render_connection_choice_page(
             {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://files-hub.com/?p=android"},
             {"name": "INCY", "icon": "incy", "deep": "incy://import/" + subscription_url, "download": "https://play.google.com/store/apps/details?id=llc.itdev.incy"},
             tun_android,
-            v2rayng,
             hiddify_android,
-            singbox,
             v2box_android,
         ],
         "ios": [

@@ -278,12 +278,11 @@ class AdForwardingTests(unittest.IsolatedAsyncioTestCase):
             if handler is cb_about:
                 self.assertEqual(
                     [[b.text for b in row] for row in kb.inline_keyboard],
-                    [["Документы"], ["Новости", "Сайт"], ["← Назад"]],
+                    [["Документы", "Новости"], ["← Назад"]],
                 )
                 self.assertEqual(kb.inline_keyboard[0][0].callback_data, "legal")
-                self.assertEqual(kb.inline_keyboard[1][0].url, "https://t.me/ByMeVPN")
-                self.assertEqual(kb.inline_keyboard[1][1].url, "https://bymevpn.duckdns.org")
-                self.assertEqual(kb.inline_keyboard[1][1].icon_custom_emoji_id, "5879585266426973039")
+                self.assertEqual(kb.inline_keyboard[0][1].url, "https://t.me/ByMeVPN")
+                self.assertFalse(any(b.text == "Сайт" for b in buttons(kb)))
                 self.assertFalse(any(b.text == "Поддержка" for b in buttons(kb)))
 
 

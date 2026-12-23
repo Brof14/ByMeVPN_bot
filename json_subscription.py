@@ -11,8 +11,8 @@ from the raw 3x-ui feed:
 * ``/api/v1/servers`` and ``/api/v1/vpn/session`` keep using the raw feed and
   the existing parser, so native clients are unchanged.
 
-The subscription exposes exactly two automatic profiles (fast mixed TCP
-Reality + XHTTP and mobile XHTTP) plus one single-node profile per country from
+The subscription exposes exactly two automatic profiles (fast TCP Reality plus
+gRPC Reality and mobile XHTTP) plus one single-node profile per country from
 the TCP Reality pool. All profiles share clean remote DNS for foreign domains,
 local DNS for Russian domains, explicit Meta/Instagram plus QUIC handling,
 inlined Russian/private routing data (no client geosite/geoip sections are
@@ -23,9 +23,12 @@ from __future__ import annotations
 import base64
 import binascii
 import copy
+import gzip
 import hashlib
+import json
 import logging
 import re
+from collections import OrderedDict
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
 
@@ -52,23 +55,23 @@ MOBILE_REMARKS = "🇪🇺Авто · Мобильный интернет"
 COUNTRY_PROFILE_RANK = {"de": 0, "se": 1, "pl": 2, "es": 3}
 PROBE_URL = "https://www.gstatic.com/generate_204"
 # Xray clamps burstObservatory intervals below 10s, so 10s is the fastest real
-# cadence. Two samples give leastLoad enough data to measure jitter instead of
-# reacting to a single noisy ping. Desktop and mobile use the same cadence; the
-# mobile profile still contains only XHTTP nodes, which is what saves battery.
+# cadence. With one sample per round Xray's leastLoad deviation equals half of
+# the measured RTT, so its candidate order is by real ping speed instead of by
+# a noisy jitter average. Desktop and mobile use the same cadence; the mobile
+# profile still contains only XHTTP nodes, which is what saves battery.
 PROBE_INTERVAL = "10s"
 MOBILE_PROBE_INTERVAL = "10s"
 PROBE_TIMEOUT = "3s"
-PROBE_SAMPLING = 2
-MOBILE_PROBE_SAMPLING = 2
+PROBE_SAMPLING = 1
+MOBILE_PROBE_SAMPLING = 1
 PROBE_METHOD = "GET"
 DOMAIN_STRATEGY = "IPIfNonMatch"
-# Xray's leastLoad strategy picks uniformly at random among the selected
-# candidates on each new connection while keeping established connections on
-# their already-chosen outbound.  ``expected: 1`` therefore sent every client
-# to the single fastest node.  Selecting the fastest stable group instead
-# spreads new connections across several healthy servers without allowing a
-# slow or unstable node into the pool.
-AUTO_EXPECTED_NODES = 3
+# Xray's leastLoad strategy orders candidates by measured health-ping latency
+# (with one probe sample) and picks uniformly at random among the first
+# ``expected`` nodes on each new connection, while established connections stay
+# on their chosen outbound. Keeping the fastest two candidates balances speed
+# first and spreads new connections across the two fastest servers.
+AUTO_EXPECTED_NODES = 2
 MOBILE_EXPECTED_NODES = 2
 BALANCER_BASE_SETTINGS = {
     # Two samples are kept, so allow one transient probe failure. A 5%
@@ -764,24 +767,27 @@ def xhttp_nodes(nodes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 def auto_nodes(nodes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Nodes eligible for the automatic fastest profile.
 
-    Measured on the production pool, XHTTP/CDN nodes answer in roughly half the
-    time and deliver about 1.5x the throughput of TCP Reality, so they must
-    compete in the leastLoad pool instead of being skipped. TCP Reality nodes
-    stay in the pool as a resilient fallback for networks where XHTTP is
-    filtered. Other Reality transports such as the Sweden gRPC inbound also
-    compete in the automatic pool; non-Reality transports are still left out.
+    The fastest profile uses direct Reality transports only: TCP Reality from
+    Germany, Poland and Spain plus the Sweden gRPC Reality inbound. XHTTP nodes
+    belong to the separate mobile profile, so they never compete here. If an
+    installation has no Reality transport at all, fall back to non-XHTTP regular
+    nodes so the profile still works.
     """
-    selected = list(fast_nodes(nodes))
-    for node in xhttp_nodes(nodes):
-        if node not in selected:
-            selected.append(node)
-    for node in _regular_nodes(nodes):
-        if node in selected:
-            continue
+    regular = _regular_nodes(nodes)
+    selected = []
+    for node in regular:
         config = node.get("config") or {}
-        if str(config.get("security") or "").lower() == "reality":
+        network = str(config.get("network") or "").lower()
+        security = str(config.get("security") or "").lower()
+        if network != "xhttp" and security == "reality":
             selected.append(node)
-    return selected
+    if selected:
+        return selected
+    non_xhttp = [
+        node for node in regular
+        if str((node.get("config") or {}).get("network") or "").lower() != "xhttp"
+    ]
+    return non_xhttp or regular
 
 
 def _country_profile_rank(node: Dict[str, Any]) -> int:
@@ -1066,6 +1072,59 @@ def build_profiles(
 # Route
 # ---------------------------------------------------------------------------
 
+# Serialized profiles are large (several MB before compression). Keep a small
+# bounded cache keyed by subscription feed content so repeated client refreshes
+# and multiple devices reuse the exact JSON/gzip body without rebuilding it.
+_PROFILE_RESPONSE_CACHE: "OrderedDict[tuple[str, str], tuple[bytes, bytes]]" = OrderedDict()
+_PROFILE_RESPONSE_CACHE_MAX = 256
+
+
+def _profiles_response(
+    nodes: List[Dict[str, Any]],
+    sub_id: str,
+    headers: Dict[str, str],
+    request: Request,
+    *,
+    cache_key: Optional[str] = None,
+) -> Response:
+    """Build or reuse the JSON subscription body, compressed when requested."""
+    cached = None
+    if cache_key is not None:
+        cached = _PROFILE_RESPONSE_CACHE.get((sub_id, cache_key))
+    if cached is None:
+        payload = json.dumps(
+            build_profiles(nodes, sub_id),
+            ensure_ascii=False,
+            allow_nan=False,
+            separators=(",", ":"),
+        ).encode("utf-8")
+        compressed = gzip.compress(payload, compresslevel=6)
+        cached = (payload, compressed)
+        if cache_key is not None:
+            _PROFILE_RESPONSE_CACHE[(sub_id, cache_key)] = cached
+            _PROFILE_RESPONSE_CACHE.move_to_end((sub_id, cache_key))
+            while len(_PROFILE_RESPONSE_CACHE) > _PROFILE_RESPONSE_CACHE_MAX:
+                _PROFILE_RESPONSE_CACHE.popitem(last=False)
+    elif cache_key is not None:
+        _PROFILE_RESPONSE_CACHE.move_to_end((sub_id, cache_key))
+    payload, compressed = cached
+    accept_encoding = request.headers.get("accept-encoding", "").lower()
+    if len(payload) >= 500 and "gzip" in accept_encoding:
+        response_headers = dict(headers)
+        response_headers["Content-Encoding"] = "gzip"
+        response_headers["Vary"] = "Accept-Encoding"
+        return Response(
+            content=compressed,
+            media_type="application/json",
+            headers=response_headers,
+        )
+    return Response(
+        content=payload,
+        media_type="application/json",
+        headers=headers,
+    )
+
+
 def _hwid_rejection_headers(response: httpx.Response) -> Dict[str, str]:
     return {
         name: response.headers[name]
@@ -1197,9 +1256,11 @@ async def json_subscription(sub_id: str, request: Request):
     if _missing_hwid_rejection(response):
         nodes = await _fallback_nodes(sub_id)
         if nodes:
-            return JSONResponse(
-                content=build_profiles(nodes, sub_id),
-                headers=await _fallback_subscription_headers(sub_id),
+            return _profiles_response(
+                nodes,
+                sub_id,
+                await _fallback_subscription_headers(sub_id),
+                request,
             )
         if nodes is None:
             return JSONResponse({"error": "panel_unavailable"}, status_code=502)
@@ -1222,4 +1283,7 @@ async def json_subscription(sub_id: str, request: Request):
         return JSONResponse(
             {"error": "no_supported_nodes"}, status_code=502, headers=headers,
         )
-    return JSONResponse(content=build_profiles(nodes, sub_id), headers=headers)
+    feed_hash = hashlib.sha256(response.text.encode("utf-8")).hexdigest()
+    return _profiles_response(
+        nodes, sub_id, headers, request, cache_key=feed_hash,
+    )

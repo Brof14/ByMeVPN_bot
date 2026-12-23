@@ -34,7 +34,7 @@ BURST_OBSERVATORY = {
         "destination": "https://www.gstatic.com/generate_204",
         "connectivity": "",
         "interval": "10s",
-        "sampling": 2,
+        "sampling": 1,
         "timeout": "3s",
         "httpMethod": "GET",
     },
@@ -44,7 +44,7 @@ MOBILE_BURST_OBSERVATORY = {
     "pingConfig": {
         **BURST_OBSERVATORY["pingConfig"],
         "interval": "10s",
-        "sampling": 2,
+        "sampling": 1,
     },
 }
 BALANCER_SETTINGS = {
@@ -58,7 +58,7 @@ BALANCER = {
     "strategy": {
         "type": "leastLoad",
         "settings": {
-            "expected": 3,
+            "expected": 2,
             **BALANCER_SETTINGS,
         },
     },
@@ -280,10 +280,10 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
 
         auto = profiles[0]
         self.assertEqual(auto["remarks"], "🇪🇺Авто · Самый быстрый")
-        # TCP Reality, XHTTP and gRPC Reality compete in the probe pool.
+        # TCP Reality and gRPC Reality compete in the auto pool; XHTTP is mobile only.
         self.assertEqual(
             [item["tag"] for item in auto["outbounds"]],
-            ["node-0", "node-1", "node-2", "direct", "block"],
+            ["node-0", "node-1", "direct", "block"],
         )
         self.assertEqual(auto["burstObservatory"], BURST_OBSERVATORY)
         self.assertNotIn("observatory", auto)
@@ -291,7 +291,7 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
         self.assertEqual(auto["log"], {"loglevel": "none"})
         self.assertEqual(
             auto["routing"]["balancers"],
-            [{**BALANCER, "fallbackTag": "node-1"}],
+            [{**BALANCER, "fallbackTag": "node-0"}],
         )
         self.assertEqual(auto["routing"]["rules"], BALANCED_RULES)
         self.assertEqual(auto["dns"], DNS)
@@ -332,7 +332,7 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
             auto["burstObservatory"]["pingConfig"]["interval"], "10s"
         )
         self.assertEqual(
-            auto["burstObservatory"]["pingConfig"]["sampling"], 2
+            auto["burstObservatory"]["pingConfig"]["sampling"], 1
         )
 
     def test_no_unsupported_geoip_negation_or_localhost_dns(self):
@@ -420,19 +420,19 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
         for inbound in mobile["inbounds"]:
             self.assertEqual(inbound["sniffing"], SNIFFING)
 
-    def test_fastest_pool_combines_xhttp_and_tcp_reality(self):
+    def test_fastest_pool_uses_tcp_and_grpc_reality_without_xhttp(self):
         auto = json_subscription.build_least_ping_config(self.nodes)
         self.assertEqual(
             [item["tag"] for item in auto["outbounds"]],
-            ["node-0", "node-1", "node-2", "direct", "block"],
+            ["node-0", "node-1", "direct", "block"],
         )
         self.assertEqual(
-            [item["streamSettings"]["network"] for item in auto["outbounds"][:3]],
-            ["tcp", "xhttp", "grpc"],
+            [item["streamSettings"]["network"] for item in auto["outbounds"][:2]],
+            ["tcp", "grpc"],
         )
-        # XHTTP survives network changes, so it is the balancer fallback.
+        # The XHTTP-only node belongs to the mobile profile, not the auto pool.
         self.assertEqual(
-            auto["routing"]["balancers"][0]["fallbackTag"], "node-1"
+            auto["routing"]["balancers"][0]["fallbackTag"], "node-0"
         )
 
     def test_mobile_profile_is_skipped_without_xhttp_nodes(self):
@@ -483,7 +483,7 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
             auto["routing"]["balancers"][0]["strategy"],
             {
                 "type": "leastLoad",
-                "settings": {"expected": 3, **BALANCER_SETTINGS},
+                "settings": {"expected": 2, **BALANCER_SETTINGS},
             },
         )
         self.assertEqual(
@@ -499,7 +499,7 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
         auto = json_subscription.build_least_ping_config(self.nodes)
         settings = auto["routing"]["balancers"][0]["strategy"]["settings"]
         self.assertGreater(settings["expected"], 1)
-        self.assertEqual(settings["expected"], 3)
+        self.assertEqual(settings["expected"], 2)
 
         mobile = json_subscription.build_mobile_config(self.nodes)
         self.assertEqual(
@@ -523,7 +523,7 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
         auto = json_subscription.build_least_ping_config(nodes)
         self.assertEqual(
             auto["routing"]["balancers"][0]["strategy"]["settings"]["expected"],
-            3,
+            2,
         )
 
     def test_profiles_keep_fallback_stable_for_same_subscription(self):
@@ -630,7 +630,7 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
             ["🇪🇸Spain", "🇳🇱Netherlands"],
         )
 
-    def test_least_ping_falls_back_to_all_nodes_without_tcp_reality(self):
+    def test_least_ping_keeps_only_non_xhttp_reality_without_tcp_nodes(self):
         nodes = json_subscription.parse_supported_nodes(
             _base64_body(
                 _link("es.example.com", "🇪🇸Spain", network="grpc"),
@@ -640,10 +640,10 @@ class JsonSubscriptionBuilderTests(unittest.TestCase):
         auto = json_subscription.build_least_ping_config(nodes)
         self.assertEqual(
             [item["tag"] for item in auto["outbounds"]],
-            ["node-0", "node-1", "direct", "block"],
+            ["node-0", "direct", "block"],
         )
         self.assertEqual(
-            auto["routing"]["balancers"][0]["fallbackTag"], "node-1"
+            auto["routing"]["balancers"][0]["fallbackTag"], "node-0"
         )
 
     def test_individual_profile_uses_original_remark_and_one_node(self):
