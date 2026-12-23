@@ -66,6 +66,26 @@ class _BackgroundUvicornServer(uvicorn.Server):
         # each other, making a normal container stop look like worker failure.
         yield
 
+_PAYMENT_SECRET_FIELD_RE = re.compile(
+    r"""(?ix)
+    (["']?(?:authorization|token|secret|password|api[_-]?key|access[_-]?key|
+       refresh[_-]?token|client[_-]?secret)["']?\s*[:=]\s*["']?)
+    [^"'&,\s}]+
+    """
+)
+_PAYMENT_BEARER_RE = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/-]+=*")
+_PAYMENT_CARD_RE = re.compile(r"\b(?:\d[ -]*?){13,19}\b")
+
+
+def _redact_payment_exception(error: Exception, *, limit: int = 1000) -> str:
+    """Keep useful provider diagnostics in server logs while masking secrets."""
+    message = str(error or "")[:max(0, int(limit))]
+    message = _PAYMENT_BEARER_RE.sub("Bearer <redacted>", message)
+    message = _PAYMENT_SECRET_FIELD_RE.sub(r"\1<redacted>", message)
+    message = _PAYMENT_CARD_RE.sub("<redacted-number>", message)
+    return message or "(empty exception message)"
+
+
 MAX_YOOKASSA_WEBHOOK_BYTES = 64 * 1024
 MAX_TELEGRAM_WEBHOOK_BYTES = 1024 * 1024
 YOOKASSA_PAYMENT_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
@@ -1897,8 +1917,8 @@ async def _process_payment(bot: Bot, payment_id: str, verified_payment: Optional
     except Exception as e:
         correlation_id = uuid.uuid4().hex[:12]
         logger.error(
-            "Webhook payment processing failed: provider=YooKassa payment_id=%s correlation_id=%s error_type=%s",
-            payment_id, correlation_id, type(e).__name__,
+            "Webhook payment processing failed: provider=YooKassa payment_id=%s correlation_id=%s error_type=%s error_detail=%s",
+            payment_id, correlation_id, type(e).__name__, _redact_payment_exception(e),
         )
         try:
             await _notify_admin(
@@ -2211,8 +2231,8 @@ async def _process_crypto_invoice(bot: Bot, invoice: dict) -> None:
     except Exception as e:
         correlation_id = uuid.uuid4().hex[:12]
         logger.error(
-            "CryptoBot invoice processing failed: payment_id=%s correlation_id=%s error_type=%s",
-            invoice_id, correlation_id, type(e).__name__,
+            "CryptoBot invoice processing failed: payment_id=%s correlation_id=%s error_type=%s error_detail=%s",
+            invoice_id, correlation_id, type(e).__name__, _redact_payment_exception(e),
         )
         try:
             await _notify_admin(

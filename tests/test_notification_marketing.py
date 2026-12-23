@@ -105,4 +105,4 @@ class TestNotificationMarketing(unittest.IsolatedAsyncioTestCase):
         claim.assert_awaited_once_with(
             992, 12347, delay_seconds=3600, require_provider_cancellation=True,
         )
-        self.assertIn("Оплата не завершена", bot.send_message.await_args.args[1])
+        self.assertIn("Счёт отменён или истёк", bot.send_message.await_args.args[1])

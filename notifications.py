@@ -475,8 +475,9 @@ async def _checkout_recovery_pass(bot: Bot) -> int:
         try:
             await bot.send_message(
                 user_id,
-                "🛒 <b>Оплата не завершена</b>\n"
-                f"<blockquote>{period} · до {devices} устройств{price_line}</blockquote>\n"
+                ("🛒 <b>Счёт отменён или истёк</b>\n" if provider_cancelled
+                 else "🛒 <b>Оплата не завершена</b>\n")
+                + f"<blockquote>{period} · до {devices} устройств{price_line}</blockquote>\n"
                 "Продолжите с того же шага. Если уже оплатили — дождитесь подтверждения.",
                 parse_mode="HTML",
                 reply_markup=keyboard,

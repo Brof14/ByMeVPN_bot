@@ -113,6 +113,18 @@ class TestYooKassaWebhookHardening(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("<script>", message)
         self.assertNotIn("secret=", message)
 
+    def test_server_log_payment_exception_redactor_masks_credentials_and_cards(self):
+        message = webhook._redact_payment_exception(RuntimeError(
+            'request failed: access_token=abcdef Authorization: Bearer abc.xyz '
+            'card=4111111111111111'
+        ))
+        self.assertIn("access_token=<redacted>", message)
+        self.assertIn("Bearer <redacted>", message)
+        self.assertIn("<redacted-number>", message)
+        self.assertNotIn("abcdef", message)
+        self.assertNotIn("abc.xyz", message)
+        self.assertNotIn("4111111111111111", message)
+
 
 class TestTelegramWebhookHardening(unittest.TestCase):
     def setUp(self):
