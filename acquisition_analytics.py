@@ -227,11 +227,11 @@ async def campaign_economics_snapshot(
             "gross_full_by_currency": dict(group["gross_full_by_currency"]),
             "gross_trial_by_currency": dict(group["gross_trial_by_currency"]),
             "refunds_by_currency": dict(group["refunds_by_currency"]),
-            "net_full_rub_recorded": net_rub,
+            "full_rub_after_recorded_refunds": net_rub,
             "spend_rub": spend,
             "full_payers_in_spend_window": spend_payers,
             "cac_rub": round(spend / spend_payers, 2) if spend is not None and spend_payers else None,
-            "observed_net_revenue_per_payer_rub": round(net_rub / payer_count, 2) if payer_count else None,
+            "observed_rub_after_recorded_refunds_per_payer": round(net_rub / payer_count, 2) if payer_count else None,
             "spend_configured": spend_row is not None,
         })
     return {"days": int(days), "by_campaign": output}

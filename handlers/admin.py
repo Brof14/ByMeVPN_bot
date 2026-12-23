@@ -201,7 +201,7 @@ async def cb_admin_source_revenue(callback: CallbackQuery):
         ) or "0"
         cac = f"{row['cac_rub']:.2f} ₽" if row["cac_rub"] is not None else "нет подтверждённого бюджета"
         observed = (
-            f"{row['observed_net_revenue_per_payer_rub']:.2f} ₽/плательщика"
+            f"{row['observed_rub_after_recorded_refunds_per_payer']:.2f} ₽/плательщика после возвратов"
             if row["observed_net_revenue_per_payer_rub"] is not None else "нет полноценных оплат"
         )
         label = " / ".join(part for part in (row["source"], row["campaign"], row["creative"]) if part)

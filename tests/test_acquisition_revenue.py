@@ -75,9 +75,22 @@ class SourceRevenueTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(row["registrations"], 1_100)
         self.assertEqual(row["full_payers"], 0)
 
+    async def test_api_account_payment_is_not_attributed_to_telegram_source(self):
+        await database.ensure_user(10016)
+        await database.set_user_source(10016, "android_api")
+        await database.record_payment_idempotent(
+            user_id=10016, amount=119, currency="RUB", method="yookassa",
+            days=30, payload="api-full", status="success", tariff="basic",
+            devices=2, provider="yookassa", provider_payment_id="api-full",
+        )
+        report = await source_revenue_snapshot()
+        self.assertNotIn("android_api", report["by_source"])
+
     async def test_rub_and_stars_are_never_combined(self):
         await database.set_user_source(10012, "telegram_ad_001")
         await database.set_user_source(10013, "telegram_ad_001")
+        await database.log_analytics_event(10012, "bot_started", source="telegram_ad_001")
+        await database.log_analytics_event(10013, "bot_started", source="telegram_ad_001")
         await database.record_payment_idempotent(
             user_id=10012, amount=200, currency="RUB", method="test",
             days=30, payload="rub-1", status="success", tariff="basic",

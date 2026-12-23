@@ -23,7 +23,15 @@ async def source_revenue_snapshot(days: int = 30, now: int | None = None) -> dic
                   ORDER BY first_event.timestamp ASC, first_event.id ASC LIMIT 1),
                  NULLIF(u.source,''), 'direct'
                ) AS src
-            FROM users u WHERE u.created BETWEEN ? AND ?
+            FROM users u
+            WHERE u.created BETWEEN ? AND ?
+              AND EXISTS (
+                SELECT 1 FROM analytics_events first_event
+                WHERE first_event.user_id=u.user_id
+                  AND first_event.event_type='bot_started'
+                  AND first_event.timestamp>=u.created
+                  AND first_event.timestamp<=u.created+86400
+              )
         )
         SELECT c.src, p.currency, COUNT(*), COALESCE(SUM(p.amount),0)
         FROM cohort c JOIN payments p ON p.user_id=c.user_id
@@ -59,7 +67,15 @@ async def source_revenue_snapshot(days: int = 30, now: int | None = None) -> dic
                   ORDER BY first_event.timestamp ASC,first_event.id ASC LIMIT 1),
                  NULLIF(u.source,''),'direct'
                ) AS src
-            FROM users u WHERE u.created BETWEEN ? AND ?
+            FROM users u
+            WHERE u.created BETWEEN ? AND ?
+              AND EXISTS (
+                SELECT 1 FROM analytics_events first_event
+                WHERE first_event.user_id=u.user_id
+                  AND first_event.event_type='bot_started'
+                  AND first_event.timestamp>=u.created
+                  AND first_event.timestamp<=u.created+86400
+              )
         )
         SELECT c.src,p.currency,COUNT(*),COALESCE(SUM(p.amount),0)
         FROM cohort c JOIN payments p ON p.user_id=c.user_id
