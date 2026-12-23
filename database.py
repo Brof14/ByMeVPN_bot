@@ -6883,7 +6883,7 @@ async def get_retention_snapshot(days: int = 60, *, now: int | None = None) -> d
 
 
 async def get_due_checkout_recovery_candidates(
-    *, now: int | None = None, delay_seconds: int = 3600,
+    *, now: int | None = None, delay_seconds: int = 86400,
     window_days: int = 7, limit: int = 100,
 ) -> list[dict]:
     """Find genuinely stalled, unpaid checkouts without active access or open invoices.
@@ -6911,16 +6911,6 @@ async def get_due_checkout_recovery_candidates(
         LEFT JOIN checkout_recovery_deliveries r ON r.user_id=d.user_id
         WHERE d.updated_at <= ? AND d.updated_at >= ?
           AND COALESCE(u.is_banned,0)=0
-          AND COALESCE((
-            SELECT MAX(e.timestamp) FROM analytics_events e
-            WHERE e.user_id=d.user_id AND e.event_type='checkout_started'
-              AND e.timestamp>=d.updated_at
-          ),0) > 0
-          AND (
-            SELECT MAX(e.timestamp) FROM analytics_events e
-            WHERE e.user_id=d.user_id AND e.event_type='checkout_started'
-              AND e.timestamp>=d.updated_at
-          ) <= ?
           AND NOT EXISTS (
             SELECT 1 FROM keys k
             WHERE k.user_id=d.user_id AND k.expiry>?
@@ -6953,7 +6943,7 @@ async def get_due_checkout_recovery_candidates(
         ORDER BY d.updated_at ASC
         LIMIT ?""",
         (
-            clock - delay, clock - window, clock - delay, clock,
+            clock - delay, clock - window, clock,
             clock - 6 * 3600, clock - 30 * 86400,
             max(1, min(int(limit), 500)),
         ),
@@ -6985,8 +6975,6 @@ async def claim_checkout_recovery_delivery(
                 """SELECT
                     EXISTS(SELECT 1 FROM users WHERE user_id=? AND COALESCE(is_banned,0)=0),
                     EXISTS(SELECT 1 FROM checkout_drafts WHERE user_id=? AND updated_at=?),
-                    EXISTS(SELECT 1 FROM analytics_events WHERE user_id=? AND event_type='checkout_started' AND timestamp>=? AND timestamp<=?),
-                    EXISTS(SELECT 1 FROM analytics_events WHERE user_id=? AND event_type='checkout_started' AND timestamp>=? AND timestamp>?),
                     EXISTS(SELECT 1 FROM keys WHERE user_id=? AND expiry>?),
                     EXISTS(SELECT 1 FROM payments
                            WHERE user_id=? AND status='success' AND amount>0 AND created>=?),
@@ -6994,8 +6982,6 @@ async def claim_checkout_recovery_delivery(
                     EXISTS(SELECT 1 FROM crypto_pending WHERE user_id=? AND created>=?)""",
                 (
                     user_id, user_id, checkout_updated_at,
-                    user_id, checkout_updated_at, clock - 3600,
-                    user_id, checkout_updated_at, clock - 3600,
                     user_id, clock,
                     user_id, checkout_updated_at,
                     user_id, checkout_updated_at,
@@ -7008,10 +6994,8 @@ async def claim_checkout_recovery_delivery(
                 or not guard_row
                 or not bool(guard_row[0])
                 or not bool(guard_row[1])
-                or not bool(guard_row[2])
-                or bool(guard_row[3])
-                or bool(guard_row[4])
-                or any(bool(value) for value in guard_row[5:])
+                or bool(guard_row[2])
+                or any(bool(value) for value in guard_row[3:])
             ):
                 await db.rollback()
                 return False
