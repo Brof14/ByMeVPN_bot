@@ -28,6 +28,7 @@ import hashlib
 import json
 import logging
 import re
+import time
 from collections import OrderedDict
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
@@ -1075,8 +1076,23 @@ def build_profiles(
 # Serialized profiles are large (several MB before compression). Keep a small
 # bounded cache keyed by subscription feed content so repeated client refreshes
 # and multiple devices reuse the exact JSON/gzip body without rebuilding it.
-_PROFILE_RESPONSE_CACHE: "OrderedDict[tuple[str, str], tuple[bytes, bytes]]" = OrderedDict()
+_PROFILE_RESPONSE_CACHE: "OrderedDict[tuple[str, str], tuple[float, bytes, bytes]]" = OrderedDict()
 _PROFILE_RESPONSE_CACHE_MAX = 256
+_PROFILE_RESPONSE_CACHE_TTL = 120.0
+
+
+def _profiles_cache_key(nodes: List[Dict[str, Any]]) -> str:
+    """Hash stable node fields, ignoring the random SNI/shortId pick per feed."""
+    canonical = []
+    for node in nodes:
+        config = dict(node.get("config") or {})
+        config.pop("server_name", None)
+        config.pop("short_id", None)
+        canonical.append({"remark": node.get("remark"), "config": config})
+    seed = json.dumps(
+        canonical, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    )
+    return hashlib.sha256(seed.encode("utf-8")).hexdigest()
 
 
 def _profiles_response(
@@ -1088,9 +1104,12 @@ def _profiles_response(
     cache_key: Optional[str] = None,
 ) -> Response:
     """Build or reuse the JSON subscription body, compressed when requested."""
-    cached = None
-    if cache_key is not None:
-        cached = _PROFILE_RESPONSE_CACHE.get((sub_id, cache_key))
+    cache_token = (sub_id, cache_key) if cache_key is not None else None
+    cached = _PROFILE_RESPONSE_CACHE.get(cache_token) if cache_token else None
+    now = time.monotonic()
+    if cached is not None and now - cached[0] > _PROFILE_RESPONSE_CACHE_TTL:
+        _PROFILE_RESPONSE_CACHE.pop(cache_token, None)
+        cached = None
     if cached is None:
         payload = json.dumps(
             build_profiles(nodes, sub_id),
@@ -1099,15 +1118,15 @@ def _profiles_response(
             separators=(",", ":"),
         ).encode("utf-8")
         compressed = gzip.compress(payload, compresslevel=6)
-        cached = (payload, compressed)
-        if cache_key is not None:
-            _PROFILE_RESPONSE_CACHE[(sub_id, cache_key)] = cached
-            _PROFILE_RESPONSE_CACHE.move_to_end((sub_id, cache_key))
+        cached = (now, payload, compressed)
+        if cache_token is not None:
+            _PROFILE_RESPONSE_CACHE[cache_token] = cached
+            _PROFILE_RESPONSE_CACHE.move_to_end(cache_token)
             while len(_PROFILE_RESPONSE_CACHE) > _PROFILE_RESPONSE_CACHE_MAX:
                 _PROFILE_RESPONSE_CACHE.popitem(last=False)
-    elif cache_key is not None:
-        _PROFILE_RESPONSE_CACHE.move_to_end((sub_id, cache_key))
-    payload, compressed = cached
+    elif cache_token is not None:
+        _PROFILE_RESPONSE_CACHE.move_to_end(cache_token)
+    _, payload, compressed = cached
     accept_encoding = request.headers.get("accept-encoding", "").lower()
     if len(payload) >= 500 and "gzip" in accept_encoding:
         response_headers = dict(headers)
@@ -1283,7 +1302,6 @@ async def json_subscription(sub_id: str, request: Request):
         return JSONResponse(
             {"error": "no_supported_nodes"}, status_code=502, headers=headers,
         )
-    feed_hash = hashlib.sha256(response.text.encode("utf-8")).hexdigest()
     return _profiles_response(
-        nodes, sub_id, headers, request, cache_key=feed_hash,
+        nodes, sub_id, headers, request, cache_key=_profiles_cache_key(nodes),
     )
