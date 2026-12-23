@@ -423,6 +423,15 @@ _PASSTHROUGH_HEADERS = (
 _PROFILE_TITLE = "base64:" + base64.b64encode(b"ByMeVPN").decode("ascii")
 _PROFILE_UPDATE_INTERVAL = "1"
 _PROFILE_SUPPORT_URL = "https://t.me/ByMeVPNbot"
+_PROFILE_WEB_PAGE_URL = _PROFILE_SUPPORT_URL
+
+# Happ subscription MetaParams headers required for proxy-based ping.
+# Without server-address-resolve-* the Happ client skips its proxy ping probe
+# entirely (qn1.a() returns null when pref_resolve_server_before_start_dns_domain
+# is unset), so no ping result is ever broadcast and the ping stays unmeasured.
+_HAPP_RESOLVE_SERVER_ADDRESS_ENABLE = "true"
+_HAPP_RESOLVE_SERVER_ADDRESS_DNS_DOMAIN = "https://cloudflare-dns.com/dns-query"
+_HAPP_RESOLVE_SERVER_ADDRESS_DNS_IP = "1.1.1.1"
 
 
 def _default_subscription_headers() -> Dict[str, str]:
@@ -431,8 +440,11 @@ def _default_subscription_headers() -> Dict[str, str]:
         "Profile-Title": _PROFILE_TITLE,
         "Profile-Update-Interval": _PROFILE_UPDATE_INTERVAL,
         "Support-Url": _PROFILE_SUPPORT_URL,
-        "Profile-Web-Page-Url": _PROFILE_SUPPORT_URL,
+        "Profile-Web-Page-Url": _PROFILE_WEB_PAGE_URL,
         "Cache-Control": "no-cache, no-store, must-revalidate",
+        "server-address-resolve-enable": _HAPP_RESOLVE_SERVER_ADDRESS_ENABLE,
+        "server-address-resolve-dns-domain": _HAPP_RESOLVE_SERVER_ADDRESS_DNS_DOMAIN,
+        "server-address-resolve-dns-ip": _HAPP_RESOLVE_SERVER_ADDRESS_DNS_IP,
     }
 
 

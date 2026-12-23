@@ -982,6 +982,71 @@ class JsonSubscriptionEndpointTests(unittest.IsolatedAsyncioTestCase):
         profiles = json.loads(result.content)
         self.assertEqual(profiles[0]["remarks"], "🇪🇺Авто · Самый быстрый")
 
+    async def test_default_subscription_headers_include_happ_resolve_headers(self):
+        """Verify _default_subscription_headers() includes the Happ server-address-resolve headers."""
+        headers = json_subscription._default_subscription_headers()
+        self.assertIn("server-address-resolve-enable", headers)
+        self.assertIn("server-address-resolve-dns-domain", headers)
+        self.assertIn("server-address-resolve-dns-ip", headers)
+        self.assertEqual(headers["server-address-resolve-enable"], "true")
+        self.assertEqual(headers["server-address-resolve-dns-domain"], "https://cloudflare-dns.com/dns-query")
+        self.assertEqual(headers["server-address-resolve-dns-ip"], "1.1.1.1")
+
+    async def test_subscription_headers_include_happ_resolve_headers_in_response(self):
+        """Verify that the Happ resolve headers are included in the /sub response headers."""
+        response = FakeResponse(
+            status_code=200,
+            text=_base64_body(_link("pl.example.com", "🇵🇱Poland")),
+        )
+        request = _request()
+        with patch.object(json_subscription.httpx, "AsyncClient",
+                          return_value=FakeClient(response, [])):
+            result = await json_subscription.json_subscription(SUB_ID, request)
+
+        # Verify the new headers are present in the response
+        self.assertIn("server-address-resolve-enable", result.headers)
+        self.assertIn("server-address-resolve-dns-domain", result.headers)
+        self.assertIn("server-address-resolve-dns-ip", result.headers)
+        self.assertEqual(result.headers["server-address-resolve-enable"], "true")
+        self.assertEqual(result.headers["server-address-resolve-dns-domain"], "https://cloudflare-dns.com/dns-query")
+        self.assertEqual(result.headers["server-address-resolve-dns-ip"], "1.1.1.1")
+
+        # Also verify other existing headers are still there
+        self.assertEqual(result.headers["profile-update-interval"], "1")
+        self.assertEqual(result.headers["support-url"], "https://t.me/ByMeVPNbot")
+
+    async def test_subscription_headers_include_happ_resolve_headers_in_hwid_fallback(self):
+        """Verify that the Happ resolve headers are included in fallback path headers."""
+        response = FakeResponse(
+            status_code=404,
+            headers={
+                "X-Hwid-Active": "true",
+                "X-Hwid-Not-Supported": "true",
+            },
+        )
+        request = _request({"User-Agent": "INCY/2.1.0/Android"})
+        links = [_link("pl.example.com", "🇵🇱Poland")]
+
+        with patch.object(json_subscription.httpx, "AsyncClient",
+                          return_value=FakeClient(response, [])), \
+                patch("xui_client.get_sub_server_links",
+                      new=AsyncMock(return_value=links)), \
+                patch("xui_client.get_subscription_client_metadata",
+                      new=AsyncMock(return_value=None)):
+            result = await json_subscription.json_subscription(SUB_ID, request)
+
+        # Verify the new headers are present in the fallback response
+        self.assertIn("server-address-resolve-enable", result.headers)
+        self.assertIn("server-address-resolve-dns-domain", result.headers)
+        self.assertIn("server-address-resolve-dns-ip", result.headers)
+        self.assertEqual(result.headers["server-address-resolve-enable"], "true")
+        self.assertEqual(result.headers["server-address-resolve-dns-domain"], "https://cloudflare-dns.com/dns-query")
+        self.assertEqual(result.headers["server-address-resolve-dns-ip"], "1.1.1.1")
+
+        # Also verify other fallback-specific headers are still there
+        self.assertEqual(result.headers["profile-update-interval"], "1")
+        self.assertEqual(result.headers["support-url"], "https://t.me/ByMeVPNbot")
+
 
 class SubscriptionClientMetadataTests(unittest.IsolatedAsyncioTestCase):
     async def test_metadata_uses_single_subscription_lookup(self):
