@@ -115,5 +115,87 @@ class CheckoutRecoveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.db.get_due_checkout_recovery_candidates(now=self.now), [])
 
 
+    async def test_provider_confirmed_cancellation_allows_one_hour_recovery(self):
+        uid = 505
+        await self.db.ensure_user(uid)
+        await self.db.save_checkout_draft(uid, 3, 5)
+        db = await self.db.get_db()
+        checkout_at = self.now - 2 * 3600
+        failed_at = self.now - 90 * 60
+        await db.execute(
+            "UPDATE checkout_drafts SET updated_at=? WHERE user_id=?",
+            (checkout_at, uid),
+        )
+        await self.db.log_analytics_event(uid, "checkout_started", tariff="3m", devices=5)
+        await db.execute(
+            "UPDATE analytics_events SET timestamp=? WHERE user_id=? AND event_type='checkout_started'",
+            (checkout_at + 60, uid),
+        )
+        await db.commit()
+
+        self.assertTrue(await self.db.record_checkout_provider_failure(
+            uid, "yookassa", "confirmed-cancel-505", "canceled",
+            invoice_created_at=checkout_at + 60, now=failed_at,
+        ))
+        early = await self.db.get_due_checkout_recovery_candidates(
+            now=self.now, delay_seconds=3600, require_provider_cancellation=True,
+        )
+        item = next(row for row in early if row["user_id"] == uid)
+        self.assertTrue(item["provider_cancelled"])
+        self.assertTrue(await self.db.claim_checkout_recovery_delivery(
+            uid, item["updated_at"], now=self.now,
+            delay_seconds=3600, require_provider_cancellation=True,
+        ))
+        self.assertFalse(await self.db.claim_checkout_recovery_delivery(
+            uid, item["updated_at"], now=self.now,
+            delay_seconds=3600, require_provider_cancellation=True,
+        ))
+
+    async def test_unconfirmed_or_still_pending_checkout_never_gets_early_recovery(self):
+        self.assertEqual(await self.db.get_due_checkout_recovery_candidates(
+            now=self.now, delay_seconds=3600, require_provider_cancellation=True,
+        ), [])
+        self.assertFalse(await self.db.record_checkout_provider_failure(
+            501, "yookassa", "not-canceled", "pending",
+            invoice_created_at=self.now - 2 * 86400, now=self.now - 90 * 60,
+        ))
+        await self.db.add_yookassa_pending("still-open", 501, 90, 5, 307)
+        self.assertEqual(await self.db.get_due_checkout_recovery_candidates(
+            now=self.now, delay_seconds=3600, require_provider_cancellation=True,
+        ), [])
+
+    async def test_new_checkout_invalidates_old_provider_cancellation(self):
+        uid = 506
+        await self.db.ensure_user(uid)
+        await self.db.save_checkout_draft(uid, 1, 2)
+        db = await self.db.get_db()
+        checkout_at = self.now - 3 * 3600
+        failed_at = self.now - 2 * 3600
+        await db.execute(
+            "UPDATE checkout_drafts SET updated_at=? WHERE user_id=?",
+            (checkout_at, uid),
+        )
+        await self.db.log_analytics_event(uid, "checkout_started")
+        await db.execute(
+            "UPDATE analytics_events SET timestamp=? WHERE user_id=? AND event_type='checkout_started'",
+            (checkout_at + 60, uid),
+        )
+        await db.commit()
+        self.assertTrue(await self.db.record_checkout_provider_failure(
+            uid, "cryptobot", "expired-506", "expired",
+            invoice_created_at=checkout_at + 60, now=failed_at,
+        ))
+        candidates = await self.db.get_due_checkout_recovery_candidates(
+            now=self.now, delay_seconds=3600, require_provider_cancellation=True,
+        )
+        item = next(row for row in candidates if row["user_id"] == uid)
+        await self.db.save_checkout_draft(uid, 6, 5)
+        await self.db.log_analytics_event(uid, "checkout_started")
+        self.assertFalse(await self.db.claim_checkout_recovery_delivery(
+            uid, item["updated_at"], now=self.now,
+            delay_seconds=3600, require_provider_cancellation=True,
+        ))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -89,5 +89,58 @@ class TrialCtaExperimentTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(row["full_payers"], 1)
 
 
+    async def test_route_experiment_uses_distinct_primary_actions_and_click_events(self):
+        import os
+        from unittest.mock import patch
+        from growth_experiments import (
+            record_trial_cta_exposure,
+            record_trial_cta_click,
+            trial_cta_experiment_snapshot,
+        )
+        with patch.dict(os.environ, {"BYMEVPN_TRIAL_CTA_EXPERIMENT": "route"}):
+            # Find a stable B assignment without assuming a specific Telegram ID.
+            user_id = next(uid for uid in range(90_000, 90_200)
+                           if __import__("growth_experiments").trial_cta_assignment(uid) == "B")
+            await self.db.ensure_user(user_id)
+            exposure = await record_trial_cta_exposure(user_id)
+            self.assertEqual(exposure["experiment"], "trial_cta_route_v1")
+            self.assertEqual(exposure["action"], "buy_vpn")
+            self.assertEqual(exposure["label"], "Выбрать подписку")
+            from keyboards import main_menu_new_user
+            keyboard = main_menu_new_user(
+                trial_button_label=exposure["label"],
+                trial_button_action=exposure["action"],
+            )
+            buttons = [
+                button for row in keyboard.inline_keyboard for button in row
+            ]
+            self.assertEqual(buttons[0].text, "Выбрать подписку")
+            self.assertEqual(buttons[0].callback_data, "buy_vpn")
+            self.assertFalse(any(button.callback_data == "paid_trial" for button in buttons))
+            self.assertFalse(await record_trial_cta_click(user_id, target="trial"))
+            self.assertTrue(await record_trial_cta_click(user_id, target="tariffs"))
+            snapshot = await trial_cta_experiment_snapshot(days=30)
+        row = snapshot["variants"]["B"]
+        self.assertEqual(snapshot["mode"], "route")
+        self.assertEqual(row["exposed"], 1)
+        self.assertEqual(row["clicked"], 1)
+        self.assertEqual(row["trial_cta_clicked"], 0)
+        self.assertEqual(row["tariffs_clicked"], 1)
+
+
+    async def test_benefit_experiment_changes_only_offer_framing(self):
+        import os
+        from unittest.mock import patch
+        from growth_experiments import record_trial_cta_exposure
+        await self.db.ensure_user(813)
+        with patch.dict(os.environ, {"BYMEVPN_TRIAL_CTA_EXPERIMENT": "benefit"}):
+            exposure = await record_trial_cta_exposure(813)
+        self.assertEqual(exposure["experiment"], "trial_cta_benefit_v1")
+        self.assertEqual(exposure["mode"], "benefit")
+        self.assertEqual(exposure["action"], "paid_trial")
+        self.assertIn("3 ГБ", exposure["offer_copy"])
+        self.assertTrue(exposure["label"])
+
+
 if __name__ == "__main__":
     unittest.main()

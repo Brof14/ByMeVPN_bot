@@ -92,6 +92,7 @@ class CheckoutPersistenceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(snapshot["selections"], 1)
         self.assertEqual(snapshot["started"], 1)
         self.assertEqual(snapshot["paid"], 2)
+        self.assertEqual(snapshot["paid_including_trial"], 2)
         self.assertEqual(snapshot["paid_from_views"], 1)
         self.assertAlmostEqual(snapshot["purchase_pct"], 50)
         self.assertEqual(snapshot["by_currency"]["RUB"]["gross_amount"], 552)

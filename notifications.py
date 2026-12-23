@@ -438,14 +438,26 @@ async def _checkout_recovery_pass(bot: Bot) -> int:
         finish_checkout_recovery_delivery,
     )
 
-    candidates = await get_due_checkout_recovery_candidates(limit=100)
+    # Only a provider-confirmed canceled/expired invoice is eligible for
+    # the faster 60-minute recovery. Still-open invoices never reach this path.
+    early_candidates = await get_due_checkout_recovery_candidates(
+        limit=100, delay_seconds=3600, require_provider_cancellation=True,
+    )
+    standard_candidates = await get_due_checkout_recovery_candidates(limit=100)
+    candidates_by_user = {int(item["user_id"]): item for item in standard_candidates}
+    candidates_by_user.update({int(item["user_id"]): item for item in early_candidates})
     delivered = 0
-    for item in candidates:
+    for item in candidates_by_user.values():
         user_id = int(item["user_id"])
         updated_at = int(item["updated_at"])
+        provider_cancelled = bool(item.get("provider_cancelled"))
         if await is_promotional_opted_out(user_id):
             continue
-        if not await claim_checkout_recovery_delivery(user_id, updated_at):
+        if not await claim_checkout_recovery_delivery(
+            user_id, updated_at,
+            delay_seconds=3600 if provider_cancelled else 86400,
+            require_provider_cancellation=provider_cancelled,
+        ):
             continue
         months = int(item.get("months") or 1)
         devices = int(item.get("devices") or 2)

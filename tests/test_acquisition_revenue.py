@@ -34,10 +34,28 @@ class SourceRevenueTests(unittest.IsolatedAsyncioTestCase):
             10014, "tiktok", "launch01", "video03", acquired_at=now - 60,
         )
         await database.record_payment_idempotent(
+            user_id=10014, amount=10, currency="RUB", method="yookassa",
+            days=7, payload="campaign-trial", status="success",
+            tariff="Пробный доступ · 7 дней", devices=2, provider="yookassa",
+            provider_payment_id="campaign-trial",
+        )
+        await database.record_payment_idempotent(
             user_id=10014, amount=119, currency="RUB", method="yookassa",
             days=30, payload="campaign-full-1", status="success",
             tariff="1 month", devices=2, provider="yookassa",
             provider_payment_id="campaign-full-1",
+        )
+        await database.record_payment_idempotent(
+            user_id=10014, amount=89, currency="RUB", method="yookassa",
+            days=90, payload="campaign-full-2", status="success",
+            tariff="3 months", devices=2, provider="yookassa",
+            provider_payment_id="campaign-full-2",
+        )
+        await database.log_analytics_event_once(
+            10014, "trial_cta_exposed", details="trial_cta_v1:A",
+        )
+        await database.log_analytics_event_once(
+            10014, "trial_cta_clicked", details="trial_cta_v1:A",
         )
         spend = json.dumps([{
             "source": "tiktok", "campaign": "launch01", "creative": "video03",
@@ -49,10 +67,23 @@ class SourceRevenueTests(unittest.IsolatedAsyncioTestCase):
         row = next(item for item in report["by_campaign"] if item["campaign"] == "launch01")
         self.assertEqual(row["registrations"], 1)
         self.assertEqual(row["full_payers"], 1)
-        self.assertEqual(row["gross_full_by_currency"], {"RUB": 119})
+        self.assertEqual(row["gross_full_by_currency"], {"RUB": 208})
+        self.assertEqual(row["gross_trial_by_currency"], {"RUB": 10})
+        self.assertEqual(row["trial_to_full_users"], 1)
+        self.assertEqual(row["trial_to_full_conversion_pct"], 100.0)
+        self.assertEqual(row["full_payment_count"], 2)
+        self.assertEqual(row["repeat_buyers"], 1)
+        self.assertEqual(row["repeat_purchase_count"], 1)
+        self.assertEqual(row["average_full_ticket_by_currency"], {"RUB": 104.0})
+        self.assertEqual(row["cta_exposed_users"], 1)
+        self.assertEqual(row["cta_clicked_users"], 1)
+        self.assertEqual(row["cta_variants"]["A"]["click_rate_pct"], 100.0)
         self.assertEqual(row["full_payers_in_spend_window"], 1)
         self.assertEqual(row["cac_rub"], 1000.0)
-        self.assertEqual(row["observed_net_revenue_per_payer_rub"], 119.0)
+        self.assertEqual(row["observed_roas_multiple"], 0.208)
+        self.assertEqual(row["observed_rub_after_recorded_refunds_per_payer"], 208.0)
+        self.assertEqual(row["realized_ltv_rub_to_date_per_full_payer"], 208.0)
+        self.assertEqual(row["ltv_status"], "observed_to_date_not_forecast")
 
     async def test_campaign_cohort_exceeding_sqlite_parameter_limit(self):
         from acquisition_analytics import ensure_attribution_schema

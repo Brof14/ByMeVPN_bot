@@ -96,7 +96,16 @@ class PaymentMonitor:
                     status = verified.get("status")
                     if status != "succeeded":
                         if status == "canceled":
-                            from database import delete_yookassa_pending
+                            from database import (
+                                delete_yookassa_pending, get_yookassa_pending,
+                                record_checkout_provider_failure,
+                            )
+                            pending = await get_yookassa_pending(payment_id)
+                            if pending:
+                                await record_checkout_provider_failure(
+                                    pending["user_id"], "yookassa", payment_id, "canceled",
+                                    invoice_created_at=pending["created"],
+                                )
                             await delete_yookassa_pending(payment_id)
                         else:
                             from database import defer_yookassa_pending_check
@@ -203,10 +212,20 @@ class CryptoPaymentMonitor:
 
             # Expired invoices can no longer be paid; remove them from the
             # reconciliation queue so old abandoned checkouts do not add work.
-            from database import delete_crypto_pending
+            from database import (
+                delete_crypto_pending, get_crypto_pending,
+                record_checkout_provider_failure,
+            )
             for invoice in invoices:
                 if invoice.get("status") == "expired" and invoice.get("invoice_id") is not None:
-                    await delete_crypto_pending(invoice["invoice_id"])
+                    invoice_id = str(invoice["invoice_id"])
+                    pending = await get_crypto_pending(invoice_id)
+                    if pending:
+                        await record_checkout_provider_failure(
+                            pending["user_id"], "cryptobot", invoice_id, "expired",
+                            invoice_created_at=pending["created"],
+                        )
+                    await delete_crypto_pending(invoice_id)
 
             logger.info("Crypto monitor: reconciling %d locally tracked invoice(s)", len(invoices))
 

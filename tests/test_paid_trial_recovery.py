@@ -290,5 +290,38 @@ class PaidTrialReservationRecoveryTests(unittest.IsolatedAsyncioTestCase):
         show.assert_awaited_once()
 
 
+    async def test_ready_yookassa_checkout_is_reused_on_second_tap(self):
+        from handlers.buy import cb_paid_trial_provider
+
+        callback = SimpleNamespace(
+            from_user=SimpleNamespace(id=778),
+            data="paid_trial_provider:yookassa",
+            message=SimpleNamespace(),
+        )
+        ready = {
+            "newly_created": False,
+            "provider": "yookassa",
+            "status": "ready",
+            "payment_url": "https://pay.example/already-created",
+            "provider_payment_id": "yk-existing",
+            "auto_renew": True,
+        }
+        with (
+            patch("handlers.buy.safe_answer", new=AsyncMock()),
+            patch("handlers.buy._block_unresolved_access_payment", new=AsyncMock(return_value=False)),
+            patch("database.get_trial_claim_reservation", new=AsyncMock(return_value={"claim_id": "claim-existing"})),
+            patch("database.begin_trial_claim_checkout", new=AsyncMock(return_value=ready)),
+            patch("handlers.buy._create_yookassa_checkout_link", new=AsyncMock()) as create,
+            patch("database.finish_trial_claim_checkout", new=AsyncMock()) as finish,
+            patch("handlers.buy._show_paid_trial_checkout", new=AsyncMock()) as show,
+        ):
+            await cb_paid_trial_provider(callback, object())
+
+        create.assert_not_awaited()
+        finish.assert_not_awaited()
+        show.assert_awaited_once()
+        self.assertEqual(show.await_args.args[2], ready)
+
+
 if __name__ == "__main__":
     unittest.main()

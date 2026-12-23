@@ -86,3 +86,23 @@ class TestNotificationMarketing(unittest.IsolatedAsyncioTestCase):
         text = bot.send_message.await_args.args[1]
         self.assertIn("Подписка действует до", text)
         self.assertNotIn("30% скидки", text)
+    
+    async def test_provider_canceled_checkout_uses_sixty_minute_atomic_claim(self):
+        bot = SimpleNamespace(send_message=AsyncMock())
+        item = {
+            "user_id": 992, "months": 1, "devices": 2,
+            "updated_at": 12347, "provider_cancelled": True,
+        }
+        with (
+            patch("database.get_due_checkout_recovery_candidates",
+                  new=AsyncMock(side_effect=[[item], []])) as candidates,
+            patch("database.claim_checkout_recovery_delivery", new=AsyncMock(return_value=True)) as claim,
+            patch("database.finish_checkout_recovery_delivery", new=AsyncMock()),
+            patch("notifications.is_promotional_opted_out", new=AsyncMock(return_value=False)),
+        ):
+            self.assertEqual(await _checkout_recovery_pass(bot), 1)
+        self.assertEqual(candidates.await_count, 2)
+        claim.assert_awaited_once_with(
+            992, 12347, delay_seconds=3600, require_provider_cancellation=True,
+        )
+        self.assertIn("Оплата не завершена", bot.send_message.await_args.args[1])

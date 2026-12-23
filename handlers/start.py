@@ -320,9 +320,14 @@ async def _send_main_menu(
 
     if state == "new":
         trial_button_label = "Попробовать · 7 дней за 10 ₽"
+        trial_button_action = "paid_trial"
+        trial_offer_copy = "<blockquote>3 ГБ для белых списков — бесплатно.</blockquote>"
         try:
             from growth_experiments import record_trial_cta_exposure
-            trial_button_label = (await record_trial_cta_exposure(user_id))["label"]
+            exposure = await record_trial_cta_exposure(user_id)
+            trial_button_label = exposure["label"]
+            trial_button_action = exposure["action"]
+            trial_offer_copy = exposure["offer_copy"] or trial_offer_copy
         except Exception as exc:
             logger.debug("Trial CTA experiment unavailable (%s)", type(exc).__name__)
         welcome_lines = [
@@ -335,12 +340,15 @@ async def _send_main_menu(
             "</blockquote>",
             "",
             "🎁 <b>Пробный доступ — 7 дней за 10 ₽</b>",
-            "<blockquote>3 ГБ для белых списков — бесплатно.</blockquote>",
+            trial_offer_copy,
         ]
         if is_new_referral:
             welcome_lines.insert(2, "Вас пригласил друг.")
         text = "\n".join(welcome_lines)
-        kb = main_menu_new_user(trial_button_label=trial_button_label)
+        kb = main_menu_new_user(
+            trial_button_label=trial_button_label,
+            trial_button_action=trial_button_action,
+        )
     elif state == "existing":
         text = (
             "<b>С возвращением в ByMeVPN</b>\n\n"

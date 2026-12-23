@@ -119,6 +119,19 @@ CREATE TABLE IF NOT EXISTS checkout_recovery_deliveries (
 CREATE INDEX IF NOT EXISTS idx_checkout_recovery_status
     ON checkout_recovery_deliveries(status, last_attempt_at);
 
+-- Provider-confirmed cancellation/expiry supports a faster, safe recovery message.
+CREATE TABLE IF NOT EXISTS checkout_provider_failures (
+    provider TEXT NOT NULL CHECK(provider IN ('yookassa','cryptobot')),
+    payment_id TEXT NOT NULL,
+    user_id INTEGER NOT NULL,
+    checkout_updated_at INTEGER NOT NULL,
+    provider_status TEXT NOT NULL CHECK(provider_status IN ('canceled','expired')),
+    failed_at INTEGER NOT NULL,
+    PRIMARY KEY(provider, payment_id)
+);
+CREATE INDEX IF NOT EXISTS idx_checkout_provider_failures_customer
+    ON checkout_provider_failures(user_id, checkout_updated_at, failed_at);
+
 -- Minimal daily bot activity: one row per user/day, no message content.
 CREATE TABLE IF NOT EXISTS user_activity_daily (
     user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
@@ -6882,9 +6895,67 @@ async def get_retention_snapshot(days: int = 60, *, now: int | None = None) -> d
     return {"days": days, "bot_return": result, "as_of_utc": today}
 
 
+async def record_checkout_provider_failure(
+    user_id: int, provider: str, payment_id: str, provider_status: str,
+    *, invoice_created_at: int, now: int | None = None,
+) -> bool:
+    """Persist only provider-confirmed cancellation/expiry for a real bot checkout."""
+    uid = int(user_id)
+    provider = str(provider or "").strip().lower()
+    payment_id = str(payment_id or "").strip()
+    provider_status = str(provider_status or "").strip().lower()
+    if (
+        uid <= 0 or provider not in {"yookassa", "cryptobot"}
+        or provider_status not in {"canceled", "expired"}
+        or not payment_id or len(payment_id) > 128
+    ):
+        return False
+
+    clock = int(time.time() if now is None else now)
+    db = await get_db()
+    async with _db_semaphore:
+        await db.execute("BEGIN IMMEDIATE")
+        try:
+            draft = await db.execute(
+                "SELECT updated_at FROM checkout_drafts WHERE user_id=?",
+                (uid,),
+            )
+            draft_row = await draft.fetchone()
+            if not draft_row:
+                await db.rollback()
+                return False
+            checkout_updated_at = int(draft_row[0])
+            invoice_created_at = int(invoice_created_at)
+            if invoice_created_at < checkout_updated_at or invoice_created_at > clock:
+                await db.rollback()
+                return False
+            started = await db.execute(
+                """SELECT MAX(timestamp) FROM analytics_events
+                   WHERE user_id=? AND event_type='checkout_started'
+                     AND timestamp>=? AND timestamp<=?""",
+                (uid, checkout_updated_at, invoice_created_at),
+            )
+            started_row = await started.fetchone()
+            if not started_row or started_row[0] is None:
+                await db.rollback()
+                return False
+            cur = await db.execute(
+                """INSERT OR IGNORE INTO checkout_provider_failures
+                   (provider,payment_id,user_id,checkout_updated_at,provider_status,failed_at)
+                   VALUES(?,?,?,?,?,?)""",
+                (provider, payment_id, uid, checkout_updated_at, provider_status, clock),
+            )
+            await db.commit()
+            return cur.rowcount == 1
+        except Exception:
+            await db.rollback()
+            raise
+
+
 async def get_due_checkout_recovery_candidates(
     *, now: int | None = None, delay_seconds: int = 86400,
     window_days: int = 7, limit: int = 100,
+    require_provider_cancellation: bool = False,
 ) -> list[dict]:
     """Find genuinely stalled, unpaid checkouts without active access or open invoices.
 
@@ -6943,6 +7014,14 @@ async def get_due_checkout_recovery_candidates(
             WHERE m.user_id=d.user_id AND m.promotional_opt_out=1
           )
           AND (
+            ?=0 OR EXISTS (
+              SELECT 1 FROM checkout_provider_failures f
+              WHERE f.user_id=d.user_id
+                AND f.checkout_updated_at=d.updated_at
+                AND f.failed_at>=d.updated_at AND f.failed_at<=?
+            )
+          )
+          AND (
             r.user_id IS NULL
             OR (r.status='failed' AND r.last_attempt_at<=?)
                         OR (
@@ -6954,13 +7033,15 @@ async def get_due_checkout_recovery_candidates(
         LIMIT ?""",
         (
             clock - delay, clock - window, clock - delay, clock,
+            int(bool(require_provider_cancellation)), clock - delay,
             clock - 6 * 3600, clock - 30 * 86400,
             max(1, min(int(limit), 500)),
         ),
     )
     return [
         {"user_id": int(row[0]), "months": int(row[1]),
-         "devices": int(row[2]), "updated_at": int(row[3])}
+         "devices": int(row[2]), "updated_at": int(row[3]),
+         "provider_cancelled": bool(require_provider_cancellation)}
         for row in await cur.fetchall()
     ]
 
@@ -6968,6 +7049,7 @@ async def get_due_checkout_recovery_candidates(
 async def claim_checkout_recovery_delivery(
     user_id: int, checkout_updated_at: int, *,
     now: int | None = None, delay_seconds: int = 86400,
+    require_provider_cancellation: bool = False,
 ) -> bool:
     """Atomically claim a recovery reminder with a 30-day customer cooldown."""
     clock = int(time.time() if now is None else now)
@@ -6997,7 +7079,10 @@ async def claim_checkout_recovery_delivery(
                     EXISTS(SELECT 1 FROM payments
                            WHERE user_id=? AND status='success' AND amount>0 AND created>=?),
                     EXISTS(SELECT 1 FROM yookassa_pending WHERE user_id=? AND created>=?),
-                    EXISTS(SELECT 1 FROM crypto_pending WHERE user_id=? AND created>=?)""",
+                    EXISTS(SELECT 1 FROM crypto_pending WHERE user_id=? AND created>=?),
+                    EXISTS(SELECT 1 FROM checkout_provider_failures
+                           WHERE user_id=? AND checkout_updated_at=?
+                             AND failed_at>=? AND failed_at<=?)""",
                 (
                     user_id, user_id, checkout_updated_at,
                     user_id, checkout_updated_at, clock - delay,
@@ -7006,6 +7091,7 @@ async def claim_checkout_recovery_delivery(
                     user_id, checkout_updated_at,
                     user_id, checkout_updated_at,
                     user_id, checkout_updated_at,
+                    user_id, checkout_updated_at, checkout_updated_at, clock - delay,
                 ),
             )
             guard_row = await guards.fetchone()
@@ -7017,7 +7103,8 @@ async def claim_checkout_recovery_delivery(
                 or not bool(guard_row[2])
                 or bool(guard_row[3])
                 or bool(guard_row[4])
-                or any(bool(value) for value in guard_row[5:])
+                or any(bool(value) for value in guard_row[5:8])
+                or (require_provider_cancellation and not bool(guard_row[8]))
             ):
                 await db.rollback()
                 return False
@@ -7092,14 +7179,23 @@ async def get_checkout_conversion_snapshot(days: int = 30) -> dict:
     cur = await db.execute(
         """SELECT COUNT(DISTINCT p.user_id)
         FROM payments p JOIN users u ON u.user_id=p.user_id
-        WHERE u.created>=? AND p.created>=u.created AND p.status='success' AND p.amount>0""",
+        WHERE u.created>=? AND p.created>=u.created AND p.status='success'
+          AND p.amount>0 AND p.days>7""",
         (cutoff,),
     )
     paid = int((await cur.fetchone())[0])
     cur = await db.execute(
         """SELECT COUNT(DISTINCT p.user_id)
         FROM payments p JOIN users u ON u.user_id=p.user_id
-        WHERE u.created>=? AND p.created>=u.created AND p.status='success' AND p.amount>0
+        WHERE u.created>=? AND p.created>=u.created AND p.status='success' AND p.amount>0""",
+        (cutoff,),
+    )
+    paid_including_trial = int((await cur.fetchone())[0])
+    cur = await db.execute(
+        """SELECT COUNT(DISTINCT p.user_id)
+        FROM payments p JOIN users u ON u.user_id=p.user_id
+        WHERE u.created>=? AND p.created>=u.created AND p.status='success'
+          AND p.amount>0 AND p.days>7
           AND EXISTS (
             SELECT 1 FROM analytics_events e
             WHERE e.user_id=p.user_id AND e.event_type='tariffs_viewed'
@@ -7111,7 +7207,8 @@ async def get_checkout_conversion_snapshot(days: int = 30) -> dict:
     cur = await db.execute(
         """SELECT p.currency, COUNT(*), COALESCE(SUM(p.amount),0)
         FROM payments p JOIN users u ON u.user_id=p.user_id
-        WHERE u.created>=? AND p.created>=u.created AND p.status='success' AND p.amount>0
+        WHERE u.created>=? AND p.created>=u.created AND p.status='success'
+          AND p.amount>0 AND p.days>7
         GROUP BY p.currency ORDER BY p.currency""",
         (cutoff,),
     )
@@ -7176,7 +7273,14 @@ async def get_checkout_conversion_snapshot(days: int = 30) -> dict:
              SELECT c.*,
                (SELECT MIN(p.created) FROM payments p
                 WHERE p.user_id=c.user_id AND p.created>=c.checkout_at
-                  AND p.status='success' AND p.amount>0) AS paid_at
+                  AND p.status='success' AND p.amount>0 AND p.days>7) AS paid_at
+             FROM checkout c WHERE c.checkout_at IS NOT NULL
+           ),
+           any_paid AS (
+             SELECT c.*,
+               (SELECT MIN(p.created) FROM payments p
+                WHERE p.user_id=c.user_id AND p.created>=c.checkout_at
+                  AND p.status='success' AND p.amount>0) AS any_paid_at
              FROM checkout c WHERE c.checkout_at IS NOT NULL
            ),
            full_paid AS (
@@ -7193,6 +7297,7 @@ async def get_checkout_conversion_snapshot(days: int = 30) -> dict:
              (SELECT COUNT(*) FROM checkout WHERE checkout_at IS NOT NULL),
              (SELECT COUNT(*) FROM trial_paid WHERE trial_paid_at IS NOT NULL),
              (SELECT COUNT(*) FROM paid WHERE paid_at IS NOT NULL),
+             (SELECT COUNT(*) FROM any_paid WHERE any_paid_at IS NOT NULL),
              (SELECT COUNT(*) FROM full_paid WHERE full_paid_at IS NOT NULL)""",
         (cutoff,),
     )
@@ -7204,11 +7309,13 @@ async def get_checkout_conversion_snapshot(days: int = 30) -> dict:
         "checkout": int(journey_row[3] or 0),
         "trial_paid": int(journey_row[4] or 0),
         "paid": int(journey_row[5] or 0),
-        "full_paid": int(journey_row[6] or 0),
+        "paid_including_trial": int(journey_row[6] or 0),
+        "full_paid": int(journey_row[7] or 0),
     }
     return {
         "days": days, "registered": registered, "views": views,
         "selections": selections, "started": started, "paid": paid,
+        "paid_including_trial": paid_including_trial,
         "paid_from_views": paid_from_views,
         "purchase_pct": 100 * paid_from_views / views if views else None,
         "by_currency": by_currency,

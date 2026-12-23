@@ -119,7 +119,11 @@ def _campaign_spend_config() -> list[dict]:
 async def campaign_economics_snapshot(
     *, days: int = 30, now: int | None = None,
 ) -> dict:
-    """Return acquisition cohorts, actual RUB CAC where spend is assigned, and observed payer revenue."""
+    """Return observed campaign funnel, repeat purchases and CAC where spend is explicit.
+
+    Revenue is reported after locally recorded refunds only. It is not net profit,
+    and observed revenue per payer is not a forecast of lifetime value.
+    """
     if not 1 <= int(days) <= 365:
         raise ValueError("days must be between 1 and 365")
     end = int(time.time() if now is None else now)
@@ -160,18 +164,30 @@ async def campaign_economics_snapshot(
 
     groups = {}
     for row in attribution:
-        uid, source, campaign, creative, acquired_at = int(row[0]), str(row[1]), str(row[2]), str(row[3]), int(row[4])
+        source, campaign, creative = str(row[1]), str(row[2]), str(row[3])
         key = (source, campaign, creative)
         group = groups.setdefault(key, {
             "source": source, "campaign": campaign, "creative": creative,
-            "registrations": 0, "trial_users": set(), "full_payers": set(),
+            "registrations": 0,
+            "trial_users": set(), "trial_paid_at": {},
+            "trial_to_full_users": set(),
+            "full_payers": set(), "full_purchase_counts": defaultdict(int),
+            "full_payment_count": 0,
             "gross_full_by_currency": defaultdict(int),
+            "full_payment_count_by_currency": defaultdict(int),
             "gross_trial_by_currency": defaultdict(int),
             "refunds_by_currency": defaultdict(int),
-            "net_full_rub": 0,
+            "cta_exposed_users": set(), "cta_clicked_users": set(),
+            "cta_trial_clicked_users": set(), "cta_tariffs_clicked_users": set(),
+            "cta_variants": defaultdict(lambda: {
+                "exposed": set(), "clicked": set(),
+                "trial_clicked": set(), "tariffs_clicked": set(),
+            }),
         })
         group["registrations"] += 1
 
+    # Rows are ordered chronologically, so a full purchase is a trial conversion
+    # only when the user's recorded paid trial preceded that full payment.
     for row in payment_rows:
         _payment_id, user_id, amount, currency, created, payload, provider_payment_id, days_paid = row
         user_id, amount, created, days_paid = int(user_id), int(amount), int(created), int(days_paid)
@@ -180,15 +196,53 @@ async def campaign_economics_snapshot(
         _, source, campaign, creative, _acquired_at = refs[user_id]
         group = groups[(str(source), str(campaign), str(creative))]
         currency = str(currency)
-        ref = str(provider_payment_id or payload or "")
+        payment_ref = str(provider_payment_id or payload or "")
         if days_paid == 7 and amount == 10:
             group["trial_users"].add(user_id)
+            group["trial_paid_at"].setdefault(user_id, created)
             group["gross_trial_by_currency"][currency] += amount
         elif days_paid > 7:
             group["full_payers"].add(user_id)
+            group["full_payment_count"] += 1
+            group["full_purchase_counts"][user_id] += 1
             group["gross_full_by_currency"][currency] += amount
-            refunded = refunds_by_ref.get(ref, {}).get(currency, 0)
+            group["full_payment_count_by_currency"][currency] += 1
+            if user_id in group["trial_paid_at"] and created >= group["trial_paid_at"][user_id]:
+                group["trial_to_full_users"].add(user_id)
+            refunded = refunds_by_ref.get(payment_ref, {}).get(currency, 0)
             group["refunds_by_currency"][currency] += refunded
+
+    # Count experiment exposure/clicks inside the same first-touch cohort.
+    cursor = await db.execute(
+        """SELECT e.user_id,e.event_type,e.details
+           FROM analytics_events e
+           JOIN user_acquisition_attribution a ON a.user_id=e.user_id
+           WHERE a.acquired_at BETWEEN ? AND ?
+             AND e.timestamp>=a.acquired_at AND e.timestamp<=?
+             AND e.event_type IN (
+               'trial_cta_exposed','trial_cta_clicked','trial_cta_tariffs_clicked'
+             )""",
+        (cutoff, end, end),
+    )
+    for user_id, event_type, details in await cursor.fetchall():
+        user_id = int(user_id)
+        if user_id not in refs:
+            continue
+        _, source, campaign, creative, _ = refs[user_id]
+        group = groups[(str(source), str(campaign), str(creative))]
+        variant = str(details or "").rsplit(":", 1)[-1]
+        if event_type == "trial_cta_exposed":
+            group["cta_exposed_users"].add(user_id)
+            group["cta_variants"][variant]["exposed"].add(user_id)
+        else:
+            group["cta_clicked_users"].add(user_id)
+            group["cta_variants"][variant]["clicked"].add(user_id)
+            if event_type == "trial_cta_tariffs_clicked":
+                group["cta_tariffs_clicked_users"].add(user_id)
+                group["cta_variants"][variant]["tariffs_clicked"].add(user_id)
+            else:
+                group["cta_trial_clicked_users"].add(user_id)
+                group["cta_variants"][variant]["trial_clicked"].add(user_id)
 
     spend_config = _campaign_spend_config()
     output = []
@@ -207,7 +261,7 @@ async def campaign_economics_snapshot(
         ), None)
         gross_rub = int(group["gross_full_by_currency"].get("RUB", 0))
         refund_rub = int(group["refunds_by_currency"].get("RUB", 0))
-        net_rub = gross_rub - refund_rub
+        after_recorded_refunds_rub = gross_rub - refund_rub
         payer_count = len(group["full_payers"])
         spend = int(spend_row["spend_rub"]) if spend_row else None
         spend_payers = (
@@ -217,21 +271,68 @@ async def campaign_economics_snapshot(
             )
             if spend_row else None
         )
+        trial_count = len(group["trial_users"])
+        trial_to_full_count = len(group["trial_to_full_users"])
+        exposed_count = len(group["cta_exposed_users"])
+        clicked_count = len(group["cta_clicked_users"])
+        repeat_buyers = sum(1 for count in group["full_purchase_counts"].values() if count > 1)
+        repeat_purchase_count = sum(max(0, count - 1) for count in group["full_purchase_counts"].values())
+        average_ticket = {
+            currency: round(
+                int(group["gross_full_by_currency"][currency]) / count, 2,
+            )
+            for currency, count in group["full_payment_count_by_currency"].items()
+            if count > 0
+        }
+        variant_metrics = {}
+        for variant, values in group["cta_variants"].items():
+            exposed = len(values["exposed"])
+            clicked = len(values["clicked"])
+            variant_metrics[variant] = {
+                "exposed": exposed,
+                "clicked": clicked,
+                "trial_clicked": len(values["trial_clicked"]),
+                "tariffs_clicked": len(values["tariffs_clicked"]),
+                "click_rate_pct": round(100 * clicked / exposed, 1) if exposed else None,
+            }
         output.append({
             "source": source,
             "campaign": campaign,
             "creative": creative,
             "registrations": int(group["registrations"]),
-            "trial_users": len(group["trial_users"]),
+            "trial_users": trial_count,
             "full_payers": payer_count,
+            "trial_to_full_users": trial_to_full_count,
+            "trial_to_full_conversion_pct": (
+                round(100 * trial_to_full_count / trial_count, 1) if trial_count else None
+            ),
+            "full_payment_count": int(group["full_payment_count"]),
+            "repeat_buyers": repeat_buyers,
+            "repeat_purchase_count": repeat_purchase_count,
+            "average_full_ticket_by_currency": average_ticket,
+            "cta_exposed_users": exposed_count,
+            "cta_clicked_users": clicked_count,
+            "cta_trial_clicked_users": len(group["cta_trial_clicked_users"]),
+            "cta_tariffs_clicked_users": len(group["cta_tariffs_clicked_users"]),
+            "cta_click_rate_pct": round(100 * clicked_count / exposed_count, 1) if exposed_count else None,
+            "cta_variants": variant_metrics,
             "gross_full_by_currency": dict(group["gross_full_by_currency"]),
             "gross_trial_by_currency": dict(group["gross_trial_by_currency"]),
             "refunds_by_currency": dict(group["refunds_by_currency"]),
-            "full_rub_after_recorded_refunds": net_rub,
+            "full_rub_after_recorded_refunds": after_recorded_refunds_rub,
             "spend_rub": spend,
             "full_payers_in_spend_window": spend_payers,
             "cac_rub": round(spend / spend_payers, 2) if spend is not None and spend_payers else None,
-            "observed_rub_after_recorded_refunds_per_payer": round(net_rub / payer_count, 2) if payer_count else None,
+            "observed_roas_multiple": (
+                round(after_recorded_refunds_rub / spend, 3) if spend else None
+            ),
+            "observed_rub_after_recorded_refunds_per_payer": (
+                round(after_recorded_refunds_rub / payer_count, 2) if payer_count else None
+            ),
+            "realized_ltv_rub_to_date_per_full_payer": (
+                round(after_recorded_refunds_rub / payer_count, 2) if payer_count else None
+            ),
+            "ltv_status": "observed_to_date_not_forecast",
             "spend_configured": spend_row is not None,
         })
     return {"days": int(days), "by_campaign": output}

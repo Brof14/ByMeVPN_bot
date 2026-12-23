@@ -1,8 +1,9 @@
 """Read-only, cohort-based referral analytics without schema migrations.
 
-A referral counts as paid after any successful positive payment. Cash
-commission totals are reported separately and only include settled RUB
-transactions; they are not net profit.
+A referral counts as a paid subscriber only after a successful full
+subscription payment. A paid 7-day trial is reported separately and does not
+block the referral commission on the first full purchase. Settled RUB
+commission totals are not net profit.
 """
 import time
 

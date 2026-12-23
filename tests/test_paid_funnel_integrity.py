@@ -60,13 +60,15 @@ class ConfirmedPaymentFunnelTests(unittest.IsolatedAsyncioTestCase):
             provider="yookassa", provider_payment_id="paid-trial",
         )
         report = await self.database.get_checkout_conversion_snapshot(30)
-        self.assertEqual(report["paid"], 1)
-        self.assertEqual(report["paid_from_views"], 1)
+        self.assertEqual(report["paid"], 0)
+        self.assertEqual(report["paid_including_trial"], 1)
+        self.assertEqual(report["paid_from_views"], 0)
         self.assertEqual(report["journey"]["trial_paid"], 1)
-        self.assertEqual(report["journey"]["paid"], 1)
+        self.assertEqual(report["journey"]["paid"], 0)
+        self.assertEqual(report["journey"]["paid_including_trial"], 1)
         self.assertEqual(report["journey"]["full_paid"], 0)
         self.assertEqual(report["trial_by_currency"]["RUB"]["gross_amount"], 10)
-        self.assertEqual(report["by_currency"]["RUB"]["gross_amount"], 10)
+        self.assertEqual(report["by_currency"], {})
 
     async def test_verified_positive_payment_counts_once(self):
         await self.database.log_analytics_event(721, "subscription_created", amount=0)
@@ -83,7 +85,7 @@ class ConfirmedPaymentFunnelTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(report["paid_from_views"], 1)
         self.assertEqual(report["journey"], {
             "registered": 1, "viewed": 1, "selected": 1, "checkout": 1,
-            "trial_paid": 0, "paid": 1, "full_paid": 1,
+            "trial_paid": 0, "paid": 1, "paid_including_trial": 1, "full_paid": 1,
         })
         self.assertEqual(report["by_currency"]["RUB"]["payments"], 2)
         self.assertEqual(report["by_currency"]["RUB"]["gross_amount"], 178)

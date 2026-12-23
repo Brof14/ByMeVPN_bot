@@ -28,6 +28,7 @@ import logging
 import re
 import traceback
 import time
+import uuid
 from decimal import Decimal, InvalidOperation
 from typing import Optional
 from urllib.parse import urlencode
@@ -1894,11 +1895,22 @@ async def _process_payment(bot: Bot, payment_id: str, verified_payment: Optional
             await _notify_admin(bot, f"⚠️ Не удалось выдать VPN по платежу YooKassa {payment_id} (user {user_id}). Статус помечен как failed.")
 
     except Exception as e:
-        logger.exception("Webhook: unexpected error processing payment %s: %s", payment_id, e)
+        correlation_id = uuid.uuid4().hex[:12]
+        logger.error(
+            "Webhook payment processing failed: provider=YooKassa payment_id=%s correlation_id=%s error_type=%s",
+            payment_id, correlation_id, type(e).__name__,
+        )
         try:
-            await _notify_admin(bot, _format_admin_processing_error("YooKassa", payment_id, e))
-        except Exception:
-            pass
+            await _notify_admin(
+                bot, _format_admin_processing_error(
+                    "YooKassa", payment_id, e, correlation_id=correlation_id,
+                ),
+            )
+        except Exception as notify_error:
+            logger.warning(
+                "Could not send YooKassa processing alert: correlation_id=%s error_type=%s",
+                correlation_id, type(notify_error).__name__,
+            )
 
 
 def _crypto_invoice_matches_pending(invoice: dict, pending: dict) -> bool:
@@ -2197,24 +2209,40 @@ async def _process_crypto_invoice(bot: Bot, invoice: dict) -> None:
             await _notify_admin(bot, f"⚠️ Не удалось выдать VPN по CryptoBot инвойсу {invoice_id} (user {user_id}). Статус помечен как failed.")
 
     except Exception as e:
-        logger.exception("Crypto monitor: unexpected error processing invoice %s: %s", invoice_id, e)
+        correlation_id = uuid.uuid4().hex[:12]
+        logger.error(
+            "CryptoBot invoice processing failed: payment_id=%s correlation_id=%s error_type=%s",
+            invoice_id, correlation_id, type(e).__name__,
+        )
         try:
-            await _notify_admin(bot, _format_admin_processing_error("CryptoBot", invoice_id, e))
-        except Exception:
-            pass
+            await _notify_admin(
+                bot, _format_admin_processing_error(
+                    "CryptoBot", invoice_id, e, correlation_id=correlation_id,
+                ),
+            )
+        except Exception as notify_error:
+            logger.warning(
+                "Could not send CryptoBot processing alert: correlation_id=%s error_type=%s",
+                correlation_id, type(notify_error).__name__,
+            )
 
 
-def _format_admin_processing_error(provider: str, payment_id: str, error: Exception) -> str:
-    """Build a bounded operator alert without disclosing raw exception/provider data."""
+def _format_admin_processing_error(
+    provider: str, payment_id: str, error: Exception, *,
+    correlation_id: str | None = None,
+) -> str:
+    """Build a bounded operator alert without raw exception/provider data."""
     from html import escape
 
     safe_provider = escape(str(provider)[:32])
     safe_payment_id = escape(str(payment_id)[:96])
     safe_error_type = escape(type(error).__name__[:64])
+    safe_correlation_id = escape(str(correlation_id or uuid.uuid4().hex[:12])[:24])
     return (
         f"⚠️ Ошибка обработки платежа {safe_provider} "
         f"<code>{safe_payment_id}</code>. "
         f"Тип ошибки: <code>{safe_error_type}</code>. "
+        f"ID для поиска: <code>{safe_correlation_id}</code>. "
         "Подробности доступны только в серверном логе."
     )
 

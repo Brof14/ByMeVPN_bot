@@ -28,6 +28,7 @@ def _device_option_button(months: int, count: int) -> InlineKeyboardButton:
 def _customer_menu(
     *, has_subscription: bool, trial_used: bool,
     trial_button_label: str = "Попробовать · 7 дней за 10 ₽",
+    trial_button_action: str = "paid_trial",
 ) -> InlineKeyboardMarkup:
     """One dominant action per home state; secondary navigation stays neutral."""
     kb = InlineKeyboardBuilder()
@@ -35,8 +36,13 @@ def _customer_menu(
         kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys", style="primary"))
         kb.row(InlineKeyboardButton(text="Тарифы и цены", callback_data="buy_vpn"))
     elif not trial_used:
-        kb.row(InlineKeyboardButton(text=trial_button_label, callback_data="paid_trial", style="primary", icon_custom_emoji_id=ICON_IDS["coupon"]))
-        kb.row(InlineKeyboardButton(text="Тарифы и цены", callback_data="buy_vpn"))
+        action = trial_button_action if trial_button_action in {"paid_trial", "buy_vpn"} else "paid_trial"
+        kb.row(InlineKeyboardButton(
+            text=trial_button_label, callback_data=action, style="primary",
+            icon_custom_emoji_id=ICON_IDS["coupon"] if action == "paid_trial" else ICON_IDS["device_option"],
+        ))
+        if action != "buy_vpn":
+            kb.row(InlineKeyboardButton(text="Тарифы и цены", callback_data="buy_vpn"))
     else:
         kb.row(InlineKeyboardButton(text="Выбрать подписку", callback_data="buy_vpn", style="primary"))
     kb.row(InlineKeyboardButton(text="Бонусные дни", callback_data="free_vpn", style="primary"))
@@ -49,10 +55,12 @@ def _customer_menu(
 
 def main_menu_new_user(
     trial_button_label: str = "Попробовать · 7 дней за 10 ₽",
+    trial_button_action: str = "paid_trial",
 ) -> InlineKeyboardMarkup:
     return _customer_menu(
         has_subscription=False, trial_used=False,
         trial_button_label=trial_button_label,
+        trial_button_action=trial_button_action,
     )
 
 

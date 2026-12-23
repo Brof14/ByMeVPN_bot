@@ -269,6 +269,11 @@ async def cb_enter_promo(callback: CallbackQuery, bot: Bot, state: FSMContext):
 @router.callback_query(F.data == "buy_vpn")
 async def cb_buy_vpn(callback: CallbackQuery, bot: Bot, state: FSMContext):
     await safe_answer(callback)
+    try:
+        from growth_experiments import record_trial_cta_click
+        await record_trial_cta_click(int(callback.from_user.id), target="tariffs")
+    except Exception as exc:
+        logger.debug("Tariff CTA experiment analytics unavailable (%s)", type(exc).__name__)
     if await _block_unresolved_access_payment(callback, bot):
         return
     await state.set_state(BuyFlow.choosing_period)

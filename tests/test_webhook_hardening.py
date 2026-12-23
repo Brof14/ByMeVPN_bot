@@ -98,14 +98,19 @@ class TestYooKassaWebhookHardening(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 400)
 
 
-    def test_admin_processing_alert_omits_raw_exception_details(self):
+    def test_admin_processing_alert_omits_raw_exception_and_escapes_dynamic_fields(self):
         message = webhook._format_admin_processing_error(
-            "YooKassa", "payment-123", RuntimeError("secret=do-not-send; private response body"),
+            "Yoo&Kassa", "payment<123>",
+            RuntimeError("secret=do-not-send; private response body <script>"),
+            correlation_id="corr-123",
         )
-        self.assertIn("payment-123", message)
+        self.assertIn("Yoo&amp;Kassa", message)
+        self.assertIn("payment&lt;123&gt;", message)
+        self.assertIn("corr-123", message)
         self.assertIn("RuntimeError", message)
         self.assertNotIn("do-not-send", message)
         self.assertNotIn("private response body", message)
+        self.assertNotIn("<script>", message)
         self.assertNotIn("secret=", message)
 
 
