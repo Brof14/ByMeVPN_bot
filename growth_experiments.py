@@ -9,7 +9,7 @@ from database import get_db, log_analytics_event_once
 EXPERIMENT = "trial_cta_v1"
 _VARIANTS = {
     "A": "Попробовать · 7 дней за 10 ₽",
-    "B": "7 дней VPN + 3 ГБ БС · 10 ₽",
+    "B": "Начать · 7 дней за 10 ₽",
 }
 
 

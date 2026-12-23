@@ -608,7 +608,7 @@ async def cb_admin_growth(callback: CallbackQuery):
             f"Выбрали тариф: <b>{selected}</b>\n"
             f"Создали счёт: <b>{checkout}</b>\n"
             f"Успешно оплатили после счёта: <b>{paid}</b>\n"
-            f"Из них пробник: <b>{int(journey.get('trial_paid', 0))}</b> · "
+            f"Пробник после счёта: <b>{int(journey.get('trial_paid', 0))}</b> · "
             f"полноценная подписка: <b>{int(journey.get('full_paid', 0))}</b>\n"
             f"Возврат в бот: <b>{retention_line}</b>\n"
             f"Повторное online-присутствие VPN: <b>{vpn_retention_line}</b>\n\n"
@@ -673,8 +673,8 @@ async def cb_admin_checkout_funnel(callback: CallbackQuery):
         f"Выбрали тариф: <b>{journey.get('selected', 0)}</b>",
         f"Создали счёт: <b>{journey.get('checkout', 0)}</b>",
         f"Успешно оплатили после счёта: <b>{journey.get('paid', 0)}</b>",
-        f"Из них пробник: <b>{journey.get('trial_paid', 0)}</b>",
-        f"Полноценная подписка: <b>{journey.get('full_paid', 0)}</b>",
+        f"Пробник после счёта: <b>{journey.get('trial_paid', 0)}</b>",
+        f"Полноценная подписка после счёта: <b>{journey.get('full_paid', 0)}</b>",
     ]
     for label, source, target in (
         ("Тарифы → выбор", "viewed", "selected"),

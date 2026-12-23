@@ -71,6 +71,7 @@ class TrialCtaExperimentTests(unittest.IsolatedAsyncioTestCase):
         exposure = await record_trial_cta_exposure(811)
         self.assertEqual(exposure["variant"], variant)
         self.assertTrue(exposure["label"])
+        self.assertNotIn("БС", exposure["label"])
         self.assertTrue(await record_trial_cta_click(811))
         self.assertFalse(await record_trial_cta_click(811))
         await self.db.log_analytics_event_once(811, "paid_trial_activated", details="trial-811")
