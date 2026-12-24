@@ -742,7 +742,7 @@ function renderDevices(){
 let platform=/Android/i.test(navigator.userAgent)?"android":/iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Macintosh/i.test(navigator.userAgent)&&navigator.maxTouchPoints>1)?"ios":/Windows/i.test(navigator.userAgent)?"windows":/Macintosh/i.test(navigator.userAgent)?"macos":/Linux/i.test(navigator.userAgent)?"linux":"";
 let platformManual=false;
 let selectedClient="happ";
-const primaryNames=["happ","incy"];
+const primaryNames=platform==="windows"?["happ","v2raytun"]:["happ","incy"];
 function currentApps(){return apps[platform]||apps.android||[]}
 function renderPlatforms(){
   $("detected-platform").textContent=platformManual?"Выбрано вручную":(platformLabels[platform]||"Выберите устройство");
@@ -763,7 +763,7 @@ function renderClients(){
   }
   const app=list.find(a=>a.name.toLowerCase()===selectedClient)||preferred[0]||list[0];
   if(!app)return;
-  const shown=[app,...preferred.filter(item=>item.name.toLowerCase()!==selectedClient&&(item.name.toLowerCase()!=="happ"||selectedClient==="happ"||selectedClient==="incy"))].slice(0,2);
+  const shown=[app,...preferred.filter(item=>item.name.toLowerCase()!==selectedClient&&(platform==="windows"||item.name.toLowerCase()!=="happ"||selectedClient==="happ"||selectedClient==="incy"))].slice(0,2);
 
   $("client-choices").innerHTML=shown.map(item=>{
     const id=item.name.toLowerCase(),chosen=id===selectedClient;

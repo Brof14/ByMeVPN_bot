@@ -184,7 +184,7 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         text = send.await_args.args[2]
         self.assertIn("Друг впервые запустил бота — вам +5 дней.", text)
         self.assertIn("50% от первой полноценной оплаты подписки друга — на баланс.", text)
-        self.assertIn("Пробный период не учитывается.", text)
+        self.assertNotIn("Пробный период не учитывается.", text)
         self.assertNotIn("от 200 ₽ через СБП или на карту", text)
         self.assertIn("<blockquote>📊 Приглашено: <b>2</b> · оплатили: <b>1</b>\n💰 Баланс: <b>45 ₽</b></blockquote>", text)
         self.assertNotIn("Баланс можно использовать для продления", text)

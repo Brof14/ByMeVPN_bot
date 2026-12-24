@@ -94,7 +94,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Чем дольше срок, тем ниже цена за месяц.", intro)
         self.assertIn("Безлимитный трафик · до 10 устройств.", intro)
         self.assertNotIn("Белые списки —", intro)
-        self.assertIn("Бесплатный трафик для белых списков", intro)
+        self.assertIn("Белые списки бесплатно", intro)
         self.assertNotIn("Оплачивая заказ", intro)
         self.assertNotIn(">оферту</a>", intro)
         self.assertNotIn(">политику конфиденциальности</a>", intro)
@@ -127,11 +127,11 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         for devices, values in expected.items():
             intro = _tariff_intro(devices)
             self.assertIn(f"до {devices} устройств", intro)
-            self.assertIn("🎁 Бесплатный трафик для белых списков:", intro)
-            bonus_rows = intro.split("🎁 Бесплатный трафик для белых списков:", 1)[1].split("</blockquote>", 1)[0].strip().splitlines()
-            self.assertEqual(len(bonus_rows), 2)
-            self.assertEqual(bonus_rows[0], f"1 мес. — {values[0]} ГБ · 3 мес. — {values[1]} ГБ")
-            self.assertEqual(bonus_rows[1], f"6 мес. — {values[2]} ГБ · 12 мес. — {values[3]} ГБ")
+            self.assertIn(
+                f"🎁 Белые списки бесплатно: 1 / 3 / 6 / 12 мес. — "
+                f"{values[0]} / {values[1]} / {values[2]} / {values[3]} ГБ",
+                intro,
+            )
             self.assertIn("<blockquote>", intro)
             self.assertNotIn("обход глушилок", intro)
             self.assertNotIn("Оплачивая заказ", intro)

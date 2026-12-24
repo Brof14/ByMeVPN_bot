@@ -301,7 +301,12 @@ class TestAppOpenPage(unittest.TestCase):
         macos = {a["name"]: a for a in apps["macos"]}
         self.assertEqual(urlsplit(macos["Happ"]["download"]).hostname, "apps.apple.com")
         self.assertEqual(urlsplit(macos["INCY"]["download"]).hostname, "apps.apple.com")
-        self.assertIn("v2rayTun", {app["name"] for app in apps["windows"]})
+        windows = {app["name"]: app for app in apps["windows"]}
+        self.assertIn("v2rayTun", windows)
+        self.assertEqual(windows["v2rayTun"]["icon"], "v2raytun")
+        self.assertEqual(windows["v2rayTun"]["deep"], "v2raytun://import/https://sub.example/abc")
+        self.assertIn('const primaryNames=platform==="windows"?["happ","v2raytun"]:["happ","incy"];', page)
+        self.assertIn('platform==="windows"||item.name.toLowerCase()!=="happ"', page)
         self.assertIn("v2rayTun", {app["name"] for app in apps["macos"]})
         for platform in ("windows", "macos", "linux"):
             self.assertIn("v2rayN", [a["name"] for a in apps[platform]])

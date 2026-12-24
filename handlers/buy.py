@@ -112,16 +112,16 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
 
     devices = validate_device_limit(devices)
     bonus_by_months = WHITELIST_SUBSCRIPTION_BONUS_GB_BY_DEVICES[devices]
-    bonus_lines = (
-        f"1 мес. — {bonus_by_months[1]} ГБ · 3 мес. — {bonus_by_months[3]} ГБ\n"
-        f"6 мес. — {bonus_by_months[6]} ГБ · 12 мес. — {bonus_by_months[12]} ГБ"
+    bonus_line = (
+        "🎁 Белые списки бесплатно: 1 / 3 / 6 / 12 мес. — "
+        f"{bonus_by_months[1]} / {bonus_by_months[3]} / "
+        f"{bonus_by_months[6]} / {bonus_by_months[12]} ГБ"
     )
     text = (
         "<b>Выберите срок подписки</b>\n"
         "<blockquote>"
         f"🔑 Безлимитный трафик · до {devices} устройств.\n"
-        "🎁 Бесплатный трафик для белых списков:\n"
-        f"{bonus_lines}"
+        f"{bonus_line}"
         "</blockquote>\n"
         "💎 Чем дольше срок, тем ниже цена за месяц."
     )
@@ -2432,8 +2432,8 @@ async def cb_whitelist_view(callback: CallbackQuery, bot: Bot):
     text = (
         "🌐 <b>Белые списки</b>\n"
         "<blockquote>Доступ к выбранным сервисам при ограничениях мобильного интернета.\n"
-        "Основной VPN работает без ограничений.</blockquote>\n"
-        "Выберите объём трафика. Для покупки нужна активная подписка."
+        "Основной VPN остаётся безлимитным.</blockquote>\n"
+        "Пакеты доступны при активной подписке."
     )
     await send_with_photo(bot, callback, text, whitelist_plans_kb(), photo=PLANS)
 
@@ -2470,7 +2470,7 @@ async def cb_whitelist_buy(callback: CallbackQuery, bot: Bot):
 
     text = (
         f"🌐 <b>Белые списки · {gb} ГБ</b>\n"
-        "<blockquote>Пакет трафика для доступа к выбранным сервисам при ограничениях мобильного интернета.</blockquote>\n"
+        "<blockquote>Доступ к выбранным сервисам при ограничениях мобильного интернета.</blockquote>\n"
         f"<b>К оплате: {price} ₽</b>\n"
         "💳 Выберите способ оплаты."
     )
