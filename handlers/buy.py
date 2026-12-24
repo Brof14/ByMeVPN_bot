@@ -113,16 +113,14 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
     devices = validate_device_limit(devices)
     bonus_by_months = WHITELIST_SUBSCRIPTION_BONUS_GB_BY_DEVICES[devices]
     bonus_lines = (
-        f"1 мес. — {bonus_by_months[1]} ГБ\n"
-        f"3 мес. — {bonus_by_months[3]} ГБ\n"
-        f"6 мес. — {bonus_by_months[6]} ГБ\n"
-        f"12 мес. — {bonus_by_months[12]} ГБ"
+        f"1 мес. — {bonus_by_months[1]} ГБ · 3 мес. — {bonus_by_months[3]} ГБ\n"
+        f"6 мес. — {bonus_by_months[6]} ГБ · 12 мес. — {bonus_by_months[12]} ГБ"
     )
     text = (
         "<b>Выберите срок подписки</b>\n"
         "<blockquote>"
         f"🔑 Безлимитный трафик · до {devices} устройств.\n"
-        "🎁 Бесплатные ГБ для БС:\n"
+        "🎁 Бесплатный трафик для белых списков:\n"
         f"{bonus_lines}"
         "</blockquote>\n"
         "💎 Чем дольше срок, тем ниже цена за месяц."
@@ -194,7 +192,10 @@ def _payment_method_text(data: dict) -> str:
     order_text = "<blockquote>" + "\n".join(order_lines) + "</blockquote>"
     if data.get("autorenew_enabled", True):
         recurring_label = f"{recurring_price:,}".replace(",", " ")
-        billing_text = f"\n\n🔄 Автопродление ЮKassa: {recurring_label} ₽ за {recurring_interval}."
+        billing_text = (
+            f"\n\n🔄 Автопродление ЮKassa: {recurring_label} ₽ за {recurring_interval}.\n"
+            "Отключить автопродление можно в любой момент в разделе «Подписка»."
+        )
     else:
         billing_text = "\n\nРазовая оплата · без автосписаний."
 
@@ -2430,9 +2431,9 @@ async def cb_whitelist_view(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "🌐 <b>Белые списки</b>\n"
-        "<blockquote>Доступ к нужным сервисам при глушении мобильного интернета.\n"
-        "Основной VPN — безлимитный.</blockquote>\n"
-        "Выберите пакет · нужна активная подписка."
+        "<blockquote>Доступ к выбранным сервисам при ограничениях мобильного интернета.\n"
+        "Основной VPN работает без ограничений.</blockquote>\n"
+        "Выберите объём трафика. Для покупки нужна активная подписка."
     )
     await send_with_photo(bot, callback, text, whitelist_plans_kb(), photo=PLANS)
 
@@ -2469,7 +2470,7 @@ async def cb_whitelist_buy(callback: CallbackQuery, bot: Bot):
 
     text = (
         f"🌐 <b>Белые списки · {gb} ГБ</b>\n"
-        "<blockquote>Пакет «Белые списки» для доступа к выбранным сервисам.</blockquote>\n\n"
+        "<blockquote>Пакет трафика для доступа к выбранным сервисам при ограничениях мобильного интернета.</blockquote>\n"
         f"<b>К оплате: {price} ₽</b>\n"
         "💳 Выберите способ оплаты."
     )

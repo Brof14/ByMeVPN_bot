@@ -361,7 +361,7 @@ async def _send_main_menu(
         user_keys = await get_user_keys(user_id)
         latest_key = max(user_keys, key=lambda item: int(item.get("expiry") or 0), default={})
         text = (
-            "<b>ByMeVPN</b>\n\n"
+            "<b>ByMeVPN</b>\n"
             + await _main_menu_account_summary(
                 user_id, user_name, state="expired",
                 expiry=int(latest_key.get("expiry") or 0),
@@ -377,7 +377,7 @@ async def _send_main_menu(
         if active_keys:
             first_key = active_keys[0]
             text = (
-                "<b>ByMeVPN</b>\n\n"
+                "<b>ByMeVPN</b>\n"
                 + await _main_menu_account_summary(
                     user_id, user_name, state="active",
                     expiry=int(first_key.get("expiry") or 0),
@@ -394,7 +394,7 @@ async def _send_main_menu(
             expiry_ms = int((panel_client or {}).get("expiry_time") or 0)
             expiry_seconds = expiry_ms // 1000 if expiry_ms > 10_000_000_000 else expiry_ms
             text = (
-                "<b>ByMeVPN</b>\n\n"
+                "<b>ByMeVPN</b>\n"
                 + await _main_menu_account_summary(
                     user_id, user_name, state="active",
                     expiry=expiry_seconds,

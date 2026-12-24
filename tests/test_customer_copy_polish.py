@@ -83,6 +83,7 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(">оферту</a>", text)
         self.assertIn(">политику конфиденциальности</a>", text)
         self.assertIn("Автопродление ЮKassa: 717 ₽ за 3 мес.", text)
+        self.assertIn("Отключить автопродление можно в любой момент в разделе «Подписка».", text)
         self.assertNotIn("Автопродление", text.split("</blockquote>", 1)[0])
         self.assertNotIn("Отмена — в «Подписке».", text)
         self.assertNotIn("Stars и CryptoBot — разово.", text)
@@ -184,9 +185,9 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Друг впервые запустил бота — вам +5 дней.", text)
         self.assertIn("50% от первой полноценной оплаты подписки друга — на баланс.", text)
         self.assertIn("Пробный период не учитывается.", text)
-        self.assertIn("от 200 ₽ через СБП или на карту", text)
-        self.assertIn("Приглашено: 2 · оплатили: 1", text)
-        self.assertIn("Баланс: <b>45 ₽</b>", text)
+        self.assertNotIn("от 200 ₽ через СБП или на карту", text)
+        self.assertIn("<blockquote>📊 Приглашено: <b>2</b> · оплатили: <b>1</b>\n💰 Баланс: <b>45 ₽</b></blockquote>", text)
+        self.assertNotIn("Баланс можно использовать для продления", text)
 
     async def test_ad_program_button_remains_available_when_analytics_is_down(self):
         from handlers.ad_program import cb_ad_program

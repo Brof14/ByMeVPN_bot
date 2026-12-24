@@ -65,13 +65,12 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
         "💰 50% от первой полноценной оплаты подписки друга — на баланс.\n"
         "Пробный период не учитывается."
         "</blockquote>\n"
-        "<blockquote>"
-        "Баланс можно использовать для продления или вывести от 200 ₽ через СБП или на карту.\n"
         "🔗 <b>Ваша ссылка</b>\n"
-        f"<code>{link}</code>"
-        "</blockquote>\n"
-        f"📊 Приглашено: {registrations} · оплатили: {paid_referrals}\n"
+        f"<code>{link}</code>\n\n"
+        "<blockquote>"
+        f"📊 Приглашено: <b>{registrations}</b> · оплатили: <b>{paid_referrals}</b>\n"
         f"💰 Баланс: <b>{balance_rub} ₽</b>"
+        "</blockquote>"
         f"{notes_block}"
     )
     await send_with_photo(bot, callback, text, partner_main_kb(link), photo=REFERRALS)
@@ -280,13 +279,13 @@ async def cb_partner_withdraw(callback: CallbackQuery, bot: Bot):
         logger.warning("Could not load payout history for user %s", callback.from_user.id, exc_info=True)
         payout_history = []
     text = (
-        "💼 <b>Баланс и выплаты</b>\n\n"
-        f"💰 Доступно к выводу: <b>{max(0, available)} ₽</b>\n\n"
+        "💼 <b>Баланс и выплаты</b>\n"
+        f"💰 Доступно к выводу: <b>{max(0, available)} ₽</b>\n"
         "<blockquote>Минимальная сумма вывода — <b>200 ₽</b>."
     )
     rows = []
     if available >= 200:
-        text += "</blockquote>\n\nНажмите «Оформить вывод» и укажите сумму и реквизиты."
+        text += "</blockquote>\nНажмите «Оформить вывод» и укажите сумму и реквизиты."
         rows.append([InlineKeyboardButton(text="Оформить вывод", callback_data="partner_payout_start", style="primary")])
     else:
         text += "\nКогда на балансе будет 200 ₽, появится кнопка «Оформить вывод».</blockquote>"
