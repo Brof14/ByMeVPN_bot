@@ -18,9 +18,9 @@ PAGE = Path(__file__).parent / "static" / "app" / "index.html"
 ASSETS = Path(__file__).parent / "static" / "app" / "assets"
 ICON_ASSETS = frozenset({
     "android.png", "apple.png", "bymevpn-logo.png", "happ.png", "incy.png", "koala.png", "linux.png",
-        "v2raytun.png", "v2rayng.png",
+        "v2raytun.png",
     "v2rayn.png", "windows.png",
-    "hiddify.svg", "singbox.svg",
+    "hiddify.svg",
 })
 ORIGIN = "https://bymevpn.duckdns.org"
 APK_NAME = re.compile(r"^ByMeVPN-v(\d+\.\d+\.\d+)\.apk$")

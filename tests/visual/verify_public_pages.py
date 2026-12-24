@@ -155,8 +155,8 @@ def test_connection(browser, *, name, width, height, ua, selected):
         assert page.locator("#other-apps .other-app").filter(has_text="v2rayNG").count() == 0
         assert page.locator("#other-apps .other-app").filter(has_text="sing-box").count() == 0
     if selected == "ios":
-        assert page.get_by_text("Streisand", exact=True).is_visible()
         assert page.get_by_text("V2Box", exact=True).is_visible()
+        assert page.locator("#other-apps .other-app").filter(has_text="Streisand").count() == 0
     if selected == "windows":
         assert page.get_by_text("v2rayN", exact=True).is_visible()
         assert page.get_by_text("Koala Clash", exact=True).is_visible()
@@ -185,7 +185,7 @@ def test_connection(browser, *, name, width, height, ua, selected):
     no_horizontal_overflow(page, name)
     page.screenshot(path=str(ARTIFACTS / f"connect-{name}-{width}.png"), full_page=True)
     if name == "ios":
-        manual_app = page.locator("#other-apps .other-app").filter(has_text="Streisand")
+        manual_app = page.locator("#other-apps .other-app").filter(has_text="V2Box")
         if manual_app.count():
             manual_app.locator('button[data-client]').click()
             assert page.locator("#connect-action").inner_text() == "Скопировать ссылку"

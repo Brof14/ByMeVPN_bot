@@ -60,7 +60,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("🔑 Безлимитный трафик.", text)
         self.assertIn("327 ₽", text)
         self.assertNotIn("90 дней", text)
-        self.assertIn("Автопродление ЮKassa: 327 ₽/3 мес.", text)
+        self.assertIn("Автопродление ЮKassa: 327 ₽ за 3 мес.", text)
         self.assertNotIn("Автопродление", text.split("</blockquote>", 1)[0])
         self.assertNotIn("Отмена — в «Подписке».", text)
         self.assertIn("При оплате вы принимаете", text)
@@ -80,7 +80,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         })
         self.assertIn("<b>К оплате: 229 ₽</b>", text)
         self.assertIn("Промокод: −98 ₽", text)
-        self.assertIn("327 ₽/3 мес.", text)
+        self.assertIn("327 ₽ за 3 мес.", text)
         self.assertNotIn("каждые 90 дней", text)
 
     def test_recurring_quote_is_validated_and_legacy_terms_preserved(self):

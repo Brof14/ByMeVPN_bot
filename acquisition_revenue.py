@@ -1,6 +1,7 @@
 """Read-only source attribution: gross provider settlements, never net profit."""
 import time
 
+from acquisition_analytics import campaign_economics_snapshot
 from database import get_db, get_conversion_funnel
 
 

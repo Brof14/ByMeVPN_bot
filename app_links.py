@@ -446,11 +446,9 @@ def read_connect_device_delete_ticket(ticket: str, *, now: int | None = None) ->
 
 
 _VPN_CLIENT_HINTS = (
-    ("v2rayng", "v2rayNG", ("v2rayng",)),
     ("v2rayn", "v2rayN", ("v2rayn",)),
     ("v2raytun", "v2rayTun", ("v2raytun", "v2ray tun")),
     ("hiddify", "Hiddify", ("hiddify",)),
-    ("singbox", "sing-box", ("sing-box", "singbox")),
     ("koala", "Koala Clash", ("koala",)),
     ("bymevpn", "ByMeVPN", ("bymevpn", "byme vpn")),
     ("incy", "INCY", ("incy",)),
@@ -710,11 +708,6 @@ def render_connection_choice_page(
         **v2box,
         "download": "https://play.google.com/store/apps/details?id=dev.hexasoftware.v2box",
     }
-    streisand = {
-        "name": "Streisand", "icon": "streisand", "manual": True,
-        "note": "Скопируйте ссылку. В Streisand нажмите + — приложение добавит профиль из буфера обмена.",
-        "download": "https://apps.apple.com/us/app/streisand/id6450534064",
-    }
     v2rayn = {
         "name": "v2rayN", "icon": "v2rayn", "manual": True,
         "note": "Скопируйте ссылку и добавьте её в разделе «Подписки» v2rayN.",
@@ -727,29 +720,18 @@ def render_connection_choice_page(
     }
     apps = {
         "android": [
-            {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://files-hub.com/?p=android"},
+            {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://play.google.com/store/apps/details?id=com.happproxy"},
             {"name": "INCY", "icon": "incy", "deep": "incy://import/" + subscription_url, "download": "https://play.google.com/store/apps/details?id=llc.itdev.incy"},
             tun_android,
             hiddify_android,
             v2box_android,
         ],
         "ios": [
-            {"name": "INCY", "icon": "incy", "deep": "incy://import/" + subscription_url, "download": "https://apps.apple.com/us/app/incy/id6756943388"},
             {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://apps.apple.com/us/app/happ-proxy-utility/id6504287215"},
-            hiddify_ios,
+            {"name": "INCY", "icon": "incy", "deep": "incy://import/" + subscription_url, "download": "https://apps.apple.com/us/app/incy/id6756943388"},
             tun,
-            streisand,
+            hiddify_ios,
             v2box,
-            {
-                "name": "OneXray", "icon": "onexray", "manual": True,
-                "note": "Скопируйте ссылку и добавьте её в разделе Subscriptions.",
-                "download": "https://apps.apple.com/us/app/onexray/id6745748773",
-            },
-            {
-                "name": "4net", "icon": "4net", "manual": True,
-                "note": "Импортируйте совместимую Xray-подписку по ссылке или QR-коду.",
-                "download": "https://apps.apple.com/us/app/4net-proxy-vless-xray-vpn/id6813498672",
-            },
         ],
         "windows": [
             {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://happ.info/"},

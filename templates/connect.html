@@ -450,7 +450,6 @@ html{scroll-behavior:smooth}
           <summary><span>Другие приложения</span></summary>
           <div class="other-app-grid" id="other-apps"></div>
         </details>
-        <div class="note" id="download-help" hidden>Приложение не установлено? <a class="text-link" id="external-download" target="_blank" rel="noopener noreferrer">Открыть страницу загрузки</a>.</div>
       </div>
       <div class="link-copy-row">
         <button class="primary copy-link-button" id="copy-subscription" type="button" aria-label="Скопировать ссылку подписки">Скопировать ссылку</button>
@@ -549,13 +548,10 @@ async function copy(value){
 }
 function appIconMarkup(app){
   const generic={
-    v2box:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="7" height="7" rx="1.5"/><rect x="13" y="12" width="7" height="7" rx="1.5"/><path d="M11 8.5h2M8 12v4h5M16.5 12V9"/></svg>',
-    onexray:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><ellipse cx="12" cy="12" rx="9" ry="4.5"/><ellipse cx="12" cy="12" rx="4.5" ry="9"/></svg>',
-    '4net':'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="m7 11 10-5M7 13l10 5"/></svg>',
-    streisand:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 4.5 5.7v5.1c0 4.9 3.2 8.5 7.5 10.4 4.3-1.9 7.5-5.5 7.5-10.4V5.7z"/><path d="m12 7.1 1.4 2.8 3.1.5-2.2 2.2.5 3.1-2.8-1.5-2.8 1.5.5-3.1-2.2-2.2 3.1-.5z"/></svg>'
+    v2box:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="7" height="7" rx="1.5"/><rect x="13" y="12" width="7" height="7" rx="1.5"/><path d="M11 8.5h2M8 12v4h5M16.5 12V9"/></svg>'
   };
   if(generic[app.icon])return generic[app.icon].replace("<svg","<svg fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"");
-  const suffix=app.icon==="hiddify"||app.icon==="singbox"?".svg":".png";
+  const suffix=app.icon==="hiddify"?".svg":".png";
   const source=app.icon==="bymevpn"?"/app/assets/bymevpn-logo.png?v=20261219":"/app/assets/"+app.icon+suffix;
   return '<img src="'+esc(source)+'" alt="" width="24" height="24" loading="lazy" decoding="async">';
 }
@@ -782,14 +778,12 @@ function renderClients(){
   $("recommend-tag").textContent=preferred.some(item=>item.name.toLowerCase()===selectedClient)
     ?"Рекомендуем":"Выбрано: "+app.name;
 
-  const download=$("download-action"),external=$("external-download"),downloadHelp=$("download-help");
+  const download=$("download-action");
   download.href=app.download||"#";
   const downloadUrl=String(app.download||"");
   const downloadSource=downloadUrl.includes("play.google.com")?"Google Play":
     downloadUrl.includes("apps.apple.com")?"App Store":"Скачать";
   download.textContent=downloadSource+" · "+app.name;
-  external.href=download.href;
-  downloadHelp.hidden=true;
 
   const connect=$("connect-action");
   if(app.deep&&!app.manual){
@@ -853,13 +847,28 @@ function switchTab(name,anchor){
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
 $("add-device").addEventListener("click",()=>switchTab("connection","apps"));
 $("renew-options").addEventListener("click",()=>openPlanModal(renewPlan()));
-function shareSubscription(){
+function openShareLink(link){
+  const tg=window.Telegram&&window.Telegram.WebApp;
+  if(tg&&typeof tg.openTelegramLink==="function"){
+    try{tg.openTelegramLink(link);return true}catch(_){}
+  }
+  try{
+    const opened=window.open(link,"_blank");
+    if(opened){try{opened.opener=null}catch(_){};return true}
+  }catch(_){}
+  try{window.location.href=link;return true}catch(_){}
+  return false;
+}
+async function shareSubscription(){
   if(!familyUrl){toast("Ссылка для приглашения пока недоступна",true);return}
+  const title="Подключение ByMeVPN";
   const text="Подключи ByMeVPN — здесь инструкция для твоего устройства.";
-  if(navigator.share){navigator.share({title:"Подключение ByMeVPN",text:text,url:familyUrl}).catch(()=>{});return}
+  if(navigator.share){
+    try{await navigator.share({title,text,url:familyUrl});return}
+    catch(err){if(err&&err.name==="AbortError")return}
+  }
   const link="https://t.me/share/url?url="+encodeURIComponent(familyUrl)+"&text="+encodeURIComponent(text);
-  if(window.Telegram&&window.Telegram.WebApp&&Telegram.WebApp.openTelegramLink)Telegram.WebApp.openTelegramLink(link);
-  else window.open(link,"_blank","noopener");
+  if(!openShareLink(link))toast("Не удалось открыть «Поделиться»",true);
 }
 $("share-subscription").addEventListener("click",shareSubscription);
 $("copy-subscription").addEventListener("click",async()=>{
@@ -870,7 +879,6 @@ $("copy-family-link").addEventListener("click",async()=>{
   if(familyUrl&&await copy(familyUrl))toast("Ссылка-приглашение скопирована");
   else toast("Ссылка-приглашение недоступна",true);
 });
-$("download-action").addEventListener("click",()=>{if(platform==="android"){$("external-download").href=$("download-action").href;$("download-help").hidden=false}});
 $("pay-close").addEventListener("click",closePayModal);
 $("pay-modal").addEventListener("click",e=>{if(e.target===$("pay-modal"))closePayModal()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closePayModal()});

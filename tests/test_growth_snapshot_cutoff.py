@@ -33,7 +33,7 @@ class ReferralSnapshotTest(unittest.IsolatedAsyncioTestCase):
             CREATE TABLE referral_events(referrer_id INTEGER, referred_id INTEGER,
                 event_type TEXT, days_awarded INTEGER, created INTEGER);
             CREATE TABLE payments(id INTEGER PRIMARY KEY, user_id INTEGER, amount INTEGER,
-                status TEXT, created INTEGER, currency TEXT);
+                status TEXT, created INTEGER, currency TEXT, days INTEGER);
             INSERT INTO users VALUES (2, 1), (3, 1);
             INSERT INTO referrals VALUES (1, 2, 900), (1, 3, 1001);
             INSERT INTO referral_events VALUES (1, 2, 'registration_bonus', 15, 900),

@@ -112,7 +112,8 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 self.assertNotIn("комиссия", message.lower())
                 self.assertNotIn("К оплате через", message)
                 self.assertIn("Автопродление ЮKassa:", message)
-                self.assertIn("₽/", message)
+                self.assertIn("₽ за ", message)
+                self.assertNotRegex(message, r"/\d")
                 self.assertNotIn("Отмена — в «Подписке».", message)
                 self.assertNotIn("каждые", message)
                 self.assertNotIn("Stars и CryptoBot — разово.", message)
@@ -151,7 +152,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("комиссия", message.lower())
         self.assertIn("<blockquote>", message)
         self.assertLess(message.index("</b>"), message.index("🔑 Безлимитный трафик."))
-        self.assertIn("Автопродление ЮKassa: 417 ₽/3 мес.", message)
+        self.assertIn("Автопродление ЮKassa: 417 ₽ за 3 мес.", message)
         self.assertNotIn("Автопродление", message.split("</blockquote>", 1)[0])
         self.assertNotIn("Отмена — в «Подписке».", message)
         self.assertIn("При оплате вы принимаете", message)
@@ -167,7 +168,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         })
         self.assertIn("<b>К оплате: 230 ₽</b>", message)
         self.assertIn("Промокод: −97 ₽", message)
-        self.assertIn("327 ₽/3 мес.", message)
+        self.assertIn("327 ₽ за 3 мес.", message)
 
     def test_provider_link_cache_key_changes_with_order(self):
         from handlers.buy import _provider_link_cache_key

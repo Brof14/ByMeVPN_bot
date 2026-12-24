@@ -51,10 +51,10 @@ class ConnectionPageOptimizationTests(unittest.TestCase):
         self.assertIn('id="newyear-countdown"', self.page)
         self.assertIn('id="snow-canvas"', self.page)
         self.assertIn('class="garland garland-drape garland-top"', self.page)
-        self.assertIn('const count=coarse||lowPower?16:26;', self.page)
+        self.assertIn('const count=lowPower?(coarse?72:88):(coarse?118:160);', self.page)
         self.assertIn('now-lastDraw>=50', self.page)
-        self.assertNotIn('ctx.shadowBlur', self.page)
-        self.assertNotIn('ctx.rotate(', self.page)
+        self.assertIn('ctx.shadowBlur', self.page)
+        self.assertIn('ctx.rotate(', self.page)
 
     def test_responsive_and_reduced_motion_rules_are_present(self):
         self.assertIn('@media(max-width:360px)', self.page)

@@ -19,23 +19,25 @@ class FiveThousandUserSmokeTests(unittest.IsolatedAsyncioTestCase):
         database._db_pool = None
         await database.init_db()
         self.now = int(time.time())
+        joined = self.now - 3 * 86400
+        checkout_at = joined + 400
         db = await database.get_db()
         await db.executemany(
             "INSERT INTO users(user_id,created) VALUES(?,?)",
-            [(user_id, self.now - 2000) for user_id in range(1, 5001)],
+            [(user_id, joined) for user_id in range(1, 5001)],
         )
         events = []
-        events.extend((user_id, "bot_started", self.now - 1500, "") for user_id in range(1, 5001))
-        events.extend((user_id, "tariffs_viewed", self.now - 1000, "") for user_id in range(1, 1001))
-        events.extend((user_id, "tariff_selected", self.now - 900, "") for user_id in range(1, 501))
-        events.extend((user_id, "checkout_started", self.now - 800, "") for user_id in range(1, 201))
+        events.extend((user_id, "bot_started", joined + 100, "") for user_id in range(1, 5001))
+        events.extend((user_id, "tariffs_viewed", joined + 200, "") for user_id in range(1, 1001))
+        events.extend((user_id, "tariff_selected", joined + 300, "") for user_id in range(1, 501))
+        events.extend((user_id, "checkout_started", checkout_at, "") for user_id in range(1, 201))
         await db.executemany(
             "INSERT INTO analytics_events(user_id,event_type,timestamp,details) VALUES(?,?,?,?)",
             events,
         )
         await db.executemany(
             "INSERT INTO checkout_drafts(user_id,months,devices,renew_key_id,updated_at) VALUES(?,?,?,?,?)",
-            [(user_id, 3, 5, 0, self.now - 2 * 86400) for user_id in range(1, 201)],
+            [(user_id, 3, 5, 0, checkout_at) for user_id in range(1, 201)],
         )
         await db.commit()
         for user_id in range(1, 101):
@@ -60,7 +62,7 @@ class FiveThousandUserSmokeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(report["registered"], 5000)
         self.assertEqual(report["journey"], {
             "registered": 5000, "viewed": 1000, "selected": 500,
-            "checkout": 200, "trial_paid": 0, "paid": 100, "full_paid": 100,
+            "checkout": 200, "trial_paid": 0, "paid": 100, "paid_including_trial": 100, "full_paid": 100,
         })
         self.assertEqual(len(candidates), 100)
         self.assertLess(elapsed, 10.0, f"5k-user analytics queries took {elapsed:.2f}s")

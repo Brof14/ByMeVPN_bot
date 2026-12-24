@@ -957,8 +957,8 @@ async def app_brand_asset(asset_name: str):
 
     allowed = {
         "android.png", "apple.png", "bymevpn-logo.png", "happ.png", "incy.png",
-        "koala.png", "linux.png", "v2raytun.png", "v2rayng.png", "hiddify.png",
-        "singbox.svg", "hiddify.svg", "v2rayn.png", "windows.png",
+        "koala.png", "linux.png", "v2raytun.png", "hiddify.png",
+        "hiddify.svg", "v2rayn.png", "windows.png",
     }
     root = (Path(__file__).resolve().parent / "static" / "app" / "assets").resolve()
     path = (root / asset_name).resolve()
@@ -2330,8 +2330,8 @@ async def start_connection_tls_server() -> None:
     asset_root = Path(__file__).resolve().parent / "static" / "app" / "assets"
     icon_assets = frozenset({
         "android.png", "apple.png", "bymevpn-logo.png", "happ.png", "incy.png", "koala.png", "linux.png",
-        "v2raytun.png", "v2rayng.png", "v2rayn.png", "windows.png",
-        "hiddify.svg", "singbox.svg",
+        "v2raytun.png", "v2rayn.png", "windows.png",
+        "hiddify.svg",
     })
 
     @secure_app.get("/app/logo", include_in_schema=False)

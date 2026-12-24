@@ -170,7 +170,7 @@ def _payment_method_text(data: dict) -> str:
     recurring_price, _ = get_price_for_months(months, devices)
     period = {1: "1 месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}.get(months, f"{months} месяцев")
     price_label = f"{price_rub:,}".replace(",", " ")
-    recurring_interval = {1: "мес", 3: "3 мес", 6: "6 мес", 12: "12 мес"}.get(months, period)
+    recurring_interval = {1: "1 мес.", 3: "3 мес.", 6: "6 мес.", 12: "12 мес."}.get(months, period)
     bonus_days = max(0, actual_days - months * 30)
     whitelist_bonus_gb = int(
         WHITELIST_BONUS_GB_BY_DAYS_AND_DEVICES.get(actual_days, {}).get(
@@ -194,7 +194,7 @@ def _payment_method_text(data: dict) -> str:
     order_text = "<blockquote>" + "\n".join(order_lines) + "</blockquote>"
     if data.get("autorenew_enabled", True):
         recurring_label = f"{recurring_price:,}".replace(",", " ")
-        billing_text = f"\n\n🔄 Автопродление ЮKassa: {recurring_label} ₽/{recurring_interval}."
+        billing_text = f"\n\n🔄 Автопродление ЮKassa: {recurring_label} ₽ за {recurring_interval}."
     else:
         billing_text = "\n\nРазовая оплата · без автосписаний."
 
@@ -1029,7 +1029,7 @@ async def _show_paid_trial_checkout(bot: Bot, callback: CallbackQuery, checkout:
             "Оплатить · 10 ₽", "К оплате: <b>10 ₽</b>.", ICON_IDS["card"],
         )
         terms = (
-            "Затем 119 ₽/30 дней при сохранении способа оплаты. "
+            "Затем 119 ₽ за 30 дней при сохранении способа оплаты. "
             "Отключить автопродление можно в «Подписке»."
             if bool(checkout.get("auto_renew")) else
             "Разовая оплата. Дальнейших списаний нет."
@@ -1071,8 +1071,9 @@ async def _show_paid_trial_methods(bot: Bot, callback: CallbackQuery) -> None:
         "<blockquote>🔑 До 2 устройств · безлимитный трафик.\n"
         "🎁 Белые списки · +3 ГБ в подарок.</blockquote>\n"
         "<blockquote><b>К оплате сейчас — 10 ₽.</b>\n"
-        "ЮKassa: затем 119 ₽/30 дней при сохранении способа оплаты. Автопродление можно отключить в «Подписке».\n"
+        "ЮKassa: затем 119 ₽ за 30 дней при сохранении способа оплаты. Автопродление можно отключить в «Подписке».\n"
         "Stars и CryptoBot — разовая оплата.</blockquote>\n"
+        "Доступ включится автоматически после оплаты.\n\n"
         "Выберите способ оплаты."
     )
     keyboard = InlineKeyboardMarkup(inline_keyboard=[

@@ -239,7 +239,7 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertIn("koalaclash.com/download", page)
         self.assertIn("play.google.com/store/apps/details?id=dev.hexasoftware.v2box", page)
         self.assertIn("play.google.com/store/apps/details?id=llc.itdev.incy", page)
-        self.assertIn("files-hub.com/?p=android", page)
+        self.assertIn("play.google.com/store/apps/details?id=com.happproxy", page)
 
     def test_connection_page_shows_subscription_expiry_and_import_link(self):
         page = render_connection_choice_page(
@@ -271,15 +271,19 @@ class TestAppOpenPage(unittest.TestCase):
         android = {app["name"]: app for app in apps["android"]}
         self.assertTrue(all(
             urlsplit(app["download"]).hostname == "play.google.com"
-            for name, app in android.items() if name not in {"v2rayNG", "Happ"}
+            for app in apps["android"]
         ))
-        self.assertEqual(urlsplit(android["Happ"]["download"]).hostname, "files-hub.com")
+        self.assertEqual(urlsplit(android["Happ"]["download"]).hostname, "play.google.com")
+        self.assertEqual(
+            urlsplit(android["Happ"]["download"]).path,
+            "/store/apps/details",
+        )
         self.assertTrue(apps["android"][0]["deep"].startswith("happ://add/"))
         self.assertIn("sub.example", apps["android"][0]["deep"])
         self.assertEqual(urlsplit(apps["android"][0]["download"]).scheme, "https")
         self.assertEqual(
             [a["name"] for a in apps["ios"]],
-            ["INCY", "Happ", "Hiddify", "v2rayTun", "Streisand", "V2Box", "OneXray", "4net"],
+            ["Happ", "INCY", "v2rayTun", "Hiddify", "V2Box"],
         )
         self.assertTrue(all(
             urlsplit(app["download"]).hostname == "apps.apple.com"
@@ -289,15 +293,10 @@ class TestAppOpenPage(unittest.TestCase):
             urlsplit(app["download"]).hostname == "v2raytun.com"
             for app in apps["ios"] if app["name"] == "v2rayTun"
         ))
-        self.assertTrue(any(
-            "id6450534064" in app["download"]
-            for app in apps["ios"] if app["name"] == "Streisand"
-        ))
         ios = {a["name"]: a for a in apps["ios"]}
         self.assertIn("v2box://install-sub?url=", ios["V2Box"]["deep"])
         self.assertIn("url=", ios["V2Box"]["deep"])
-        self.assertIn("Streisand", ios)
-        self.assertTrue(ios["Streisand"]["manual"])
+        self.assertTrue(ios["V2Box"]["manual"])
         self.assertIn("V2Box", {app["name"] for app in apps["macos"]})
         macos = {a["name"]: a for a in apps["macos"]}
         self.assertEqual(urlsplit(macos["Happ"]["download"]).hostname, "apps.apple.com")
@@ -370,13 +369,12 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertIn('aria-label="Скопировать ссылку подписки"', page)
         self.assertIn("Скопировать приглашение", page)
         self.assertIn('id="copy-family-link"', page)
-        self.assertIn('id="support-footer"', page)
-        self.assertGreater(page.index('id="support-footer"'), page.index('id="share-panel"'))
+        self.assertNotIn('id="support-footer"', page)
         self.assertNotIn('id="installation-guide"', page)
         self.assertNotIn("Как подключить VPN", page)
         self.assertIn('connect.textContent="Скопировать ссылку";', page)
-        self.assertIn('const count=coarse||lowPower?16:26;', page)
-        self.assertNotIn("ctx.shadowBlur", page)
+        self.assertIn('const count=lowPower?(coarse?72:88):(coarse?118:160);', page)
+        self.assertIn("ctx.shadowBlur", page)
         self.assertIn("Pixel 9", page)
         self.assertIn("Happ", page)
         self.assertIn("Удалить устройство", page)

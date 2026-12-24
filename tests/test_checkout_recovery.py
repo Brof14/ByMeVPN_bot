@@ -76,7 +76,7 @@ class CheckoutRecoveryTests(unittest.IsolatedAsyncioTestCase):
             "UPDATE checkout_drafts SET updated_at=? WHERE user_id=?",
             (self.now - 2 * 86400, 504),
         )
-        await self.db.commit()
+        await db.commit()
         await self.db.log_analytics_event(504, "checkout_started")
         candidates = await self.db.get_due_checkout_recovery_candidates(now=self.now)
         self.assertNotIn(504, [row["user_id"] for row in candidates])

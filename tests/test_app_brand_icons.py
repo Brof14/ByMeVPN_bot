@@ -1,4 +1,4 @@
-"""App chooser must never point to missing Hiddify or sing-box logos."""
+"""App chooser must never point to missing bundled app logos."""
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -12,7 +12,7 @@ from app_links import render_connection_choice_page
 class ConnectionIconTests(unittest.TestCase):
     def test_official_app_marks_exist_and_are_valid_svg(self):
         root = Path(__file__).resolve().parents[1] / "static" / "app" / "assets"
-        for icon in ("hiddify", "singbox"):
+        for icon in ("hiddify",):
             with self.subTest(icon=icon):
                 file = root / f"{icon}.svg"
                 self.assertTrue(file.is_file())
@@ -24,7 +24,7 @@ class ConnectionIconTests(unittest.TestCase):
 
     def test_icons_are_served_with_svg_media_type(self):
         client = TestClient(app)
-        for icon in ("hiddify", "singbox"):
+        for icon in ("hiddify",):
             with self.subTest(icon=icon):
                 response = client.get(f"/app/assets/{icon}.svg")
                 self.assertEqual(response.status_code, 200)
@@ -32,5 +32,5 @@ class ConnectionIconTests(unittest.TestCase):
 
     def test_connection_html_selects_bundled_svg_icons(self):
         page = render_connection_choice_page("https://example.test/sub/test")
-        self.assertIn('app.icon==="hiddify"||app.icon==="singbox"', page)
-        self.assertIn('?".svg":".png"', page)
+        self.assertIn('app.icon==="hiddify"?".svg":".png"', page)
+        self.assertNotIn("singbox", page)
