@@ -65,7 +65,7 @@ class ConnectionPageOptimizationTests(unittest.TestCase):
         self.assertIn('transition:none!important', self.page)
 
     def test_selecting_an_alternative_app_promotes_it_to_the_main_card(self):
-        self.assertIn('const shown=[app,...preferred.filter(item=>item.name.toLowerCase()!==selectedClient&&(item.name.toLowerCase()!=="happ"||selectedClient==="happ"||selectedClient==="incy"))].slice(0,2);', self.page)
+        self.assertIn('const shown=[app,...preferred.filter(item=>item.name.toLowerCase()!==selectedClient&&(platform==="windows"||item.name.toLowerCase()!=="happ"||selectedClient==="happ"||selectedClient==="incy"))].slice(0,2);', self.page)
         self.assertIn("selectedClient=button.dataset.client;", self.page)
         self.assertIn("renderClients();", self.page)
         self.assertIn("appIconMarkup(item)", self.page)
