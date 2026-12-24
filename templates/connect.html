@@ -742,7 +742,6 @@ function renderDevices(){
 let platform=/Android/i.test(navigator.userAgent)?"android":/iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Macintosh/i.test(navigator.userAgent)&&navigator.maxTouchPoints>1)?"ios":/Windows/i.test(navigator.userAgent)?"windows":/Macintosh/i.test(navigator.userAgent)?"macos":/Linux/i.test(navigator.userAgent)?"linux":"";
 let platformManual=false;
 let selectedClient="happ";
-const primaryNames=platform==="windows"?["happ","v2raytun"]:["happ","incy"];
 function currentApps(){return apps[platform]||apps.android||[]}
 function renderPlatforms(){
   $("detected-platform").textContent=platformManual?"Выбрано вручную":(platformLabels[platform]||"Выберите устройство");
@@ -756,6 +755,7 @@ function renderClients(){
   if(!platform)return;
 
   const list=currentApps();
+  const primaryNames=platform==="windows"?["happ","v2raytun"]:["happ","incy"];
   const preferred=list.filter(a=>primaryNames.indexOf(a.name.toLowerCase())>=0)
     .sort((a,b)=>primaryNames.indexOf(a.name.toLowerCase())-primaryNames.indexOf(b.name.toLowerCase()));
   if(!list.some(a=>a.name.toLowerCase()===selectedClient)){

@@ -305,7 +305,7 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertIn("v2rayTun", windows)
         self.assertEqual(windows["v2rayTun"]["icon"], "v2raytun")
         self.assertEqual(windows["v2rayTun"]["deep"], "v2raytun://import/https://sub.example/abc")
-        self.assertIn('const primaryNames=platform==="windows"?["happ","v2raytun"]:["happ","incy"];', page)
+        self.assertIn('const list=currentApps();\n  const primaryNames=platform==="windows"?["happ","v2raytun"]:["happ","incy"];', page)
         self.assertIn('platform==="windows"||item.name.toLowerCase()!=="happ"', page)
         self.assertIn("v2rayTun", {app["name"] for app in apps["macos"]})
         for platform in ("windows", "macos", "linux"):
