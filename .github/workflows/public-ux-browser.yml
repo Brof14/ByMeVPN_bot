@@ -29,8 +29,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.11"
       - name: Install app and browser test dependencies
@@ -44,7 +44,7 @@ jobs:
         run: python tests/visual/verify_public_pages.py
       - name: Upload screenshots for human UX review
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: public-ui-screenshots
           path: artifacts/public-ui/*.png
