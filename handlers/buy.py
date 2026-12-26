@@ -200,9 +200,8 @@ def _payment_method_text(data: dict) -> str:
         billing_text = "\n\nРазовая оплата · без автосписаний."
 
     legal_text = (
-        "🧾 При оплате вы принимаете "
-        "<a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>оферту</a> и "
-        "<a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>политику конфиденциальности</a>."
+        "🧾 <a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>Оферта</a> · "
+        "<a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>Политика конфиденциальности</a>"
     )
     return order_text + billing_text + "\n\n" + legal_text
 
