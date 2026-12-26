@@ -197,8 +197,8 @@ def _payment_method_text(data: dict) -> str:
     if data.get("autorenew_enabled", True):
         recurring_label = f"{recurring_price:,}".replace(",", " ")
         billing_text = (
-            f"\n\n🔄 Автопродление ЮKassa: {recurring_label} ₽ за {recurring_interval}.\n"
-            "Отключить автопродление можно в любой момент в разделе «Подписка»."
+            f"\n\n🔄 Автопродление ЮKassa — {recurring_label} ₽/{"мес." if months == 1 else recurring_interval}.\n"
+            "Отключить автопродление можно в разделе «Подписка»."
         )
     else:
         billing_text = "\n\nРазовая оплата · без автосписаний."
@@ -2435,9 +2435,9 @@ async def cb_whitelist_view(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "🌐 <b>Белые списки</b>\n"
-        "<blockquote>Доступ к выбранным сервисам при ограничениях мобильного интернета.\n"
-        "Основной VPN остаётся безлимитным.</blockquote>\n"
-        "Пакеты доступны при активной подписке."
+        "<blockquote>Обход ограничений мобильного интернета и доступ к разрешённым сервисам даже при отключении мобильного интернета.\n\n"
+        "🔑 Основной VPN-трафик безлимитный.</blockquote>\n\n"
+        "Дополнительные пакеты доступны при активной подписке."
     )
     await send_with_photo(bot, callback, text, whitelist_plans_kb(), photo=PLANS)
 
@@ -2474,7 +2474,8 @@ async def cb_whitelist_buy(callback: CallbackQuery, bot: Bot):
 
     text = (
         f"🌐 <b>Белые списки · {gb} ГБ</b>\n"
-        "<blockquote>Доступ к выбранным сервисам при ограничениях мобильного интернета.</blockquote>\n"
+        "<blockquote>Дополнительные "
+        f"{gb} ГБ трафика для обхода ограничений мобильного интернета.</blockquote>\n\n"
         f"<b>К оплате: {price} ₽</b>\n"
         "💳 Выберите способ оплаты."
     )
