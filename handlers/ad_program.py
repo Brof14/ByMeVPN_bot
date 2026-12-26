@@ -77,7 +77,7 @@ def _days_word(value: int) -> str:
 def _bonus_tier_lines() -> str:
     """Public reward description driven by the same tiers as actual grants."""
     def month_word(value: int) -> str:
-        return "год" if value == 12 else "месяц" if value == 1 else "месяца" if value in (2, 3, 4) else "месяцев"
+        return "месяц" if value == 1 else "месяца" if value in (2, 3, 4) else "месяцев"
 
     lines = []
     for minimum, maximum, months in AD_BONUS_TIERS:
