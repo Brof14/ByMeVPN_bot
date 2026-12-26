@@ -19,7 +19,7 @@ class AnimationAutoplayTests(unittest.IsolatedAsyncioTestCase):
         message = SimpleNamespace(
             chat=SimpleNamespace(id=12),
             message_id=34,
-            animation=SimpleNamespace(file_name="default_v2.mp4", file_id="old-id"),
+            animation=SimpleNamespace(file_name="default_v3.mp4", file_id="old-id"),
         )
         edited = SimpleNamespace(message_id=34, animation=message.animation)
         bot = SimpleNamespace(
@@ -66,7 +66,7 @@ class AnimationAutoplayTests(unittest.IsolatedAsyncioTestCase):
         message = SimpleNamespace(
             chat=SimpleNamespace(id=12),
             message_id=34,
-            animation=SimpleNamespace(file_name="default_v2.mp4", file_id="old-id"),
+            animation=SimpleNamespace(file_name="default_v3.mp4", file_id="old-id"),
         )
         edited = SimpleNamespace(message_id=34, animation=object())
         bot = SimpleNamespace(
@@ -90,14 +90,14 @@ class AnimationAutoplayTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsInstance(media, InputMediaAnimation)
         self.assertEqual(media.width, 640)
         self.assertEqual(media.height, 360)
-        self.assertEqual(media.duration, 6)
+        self.assertEqual(media.duration, 3)
         self.assertEqual(media.caption, "Тарифы")
 
     async def test_caption_edit_failure_falls_back_to_media_edit(self):
         message = SimpleNamespace(
             chat=SimpleNamespace(id=12),
             message_id=34,
-            animation=SimpleNamespace(file_name="about_v2.mp4", file_id="old-id"),
+            animation=SimpleNamespace(file_name="about_v3.mp4", file_id="old-id"),
         )
         edited = SimpleNamespace(message_id=34, animation=object())
         bot = SimpleNamespace(
@@ -138,7 +138,7 @@ class AnimationAutoplayTests(unittest.IsolatedAsyncioTestCase):
         kwargs = bot.send_animation.await_args.kwargs
         self.assertEqual(kwargs["width"], 640)
         self.assertEqual(kwargs["height"], 360)
-        self.assertEqual(kwargs["duration"], 15)
+        self.assertEqual(kwargs["duration"], 3)
 
     def test_animation_metadata_is_empty_for_unknown_asset(self):
         self.assertEqual(bot_assets.animation_metadata("/tmp/custom.mp4"), {})

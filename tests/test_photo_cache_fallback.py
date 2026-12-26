@@ -9,7 +9,7 @@ class AnimationCacheFallbackTests(unittest.IsolatedAsyncioTestCase):
     async def test_rejected_cached_file_id_retries_bundled_animation(self):
         from utils import _send_animation_with_cache_fallback
 
-        animation = "/app/assets/animations/default.mp4"
+        animation = "/app/assets/animations/default_v3.mp4"
         bot = SimpleNamespace(
             token="12345:test-token",
             send_animation=AsyncMock(side_effect=[
@@ -18,7 +18,7 @@ class AnimationCacheFallbackTests(unittest.IsolatedAsyncioTestCase):
             ]),
         )
         with (
-            patch("utils._animation_source", new=AsyncMock(return_value=("stale-file-id", "12345:default.mp4"))),
+            patch("utils._animation_source", new=AsyncMock(return_value=("stale-file-id", "12345:default_v3.mp4"))),
             patch("utils._remember_animation_file_id", new=AsyncMock()),
         ):
             await _send_animation_with_cache_fallback(bot, 123, animation, "Тарифы")
