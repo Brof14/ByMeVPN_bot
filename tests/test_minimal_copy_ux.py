@@ -90,11 +90,11 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
 
     def test_renewal_intro_is_one_instruction(self):
         intro = _tariff_intro(10, renewal=True)
-        self.assertIn("<b>Выберите срок подписки</b>", intro)
+        self.assertIn("<b>Выберите срок</b>", intro)
         self.assertIn("Чем дольше срок, тем ниже цена за месяц.", intro)
-        self.assertIn("Безлимитный трафик · до 10 устройств.", intro)
+        self.assertIn("Безлимитный VPN · до 10 устройств", intro)
         self.assertNotIn("Белые списки —", intro)
-        self.assertIn("Белые списки бесплатно", intro)
+        self.assertIn("Белые списки в подарок", intro)
         self.assertNotIn("Оплачивая заказ", intro)
         self.assertNotIn(">оферту</a>", intro)
         self.assertNotIn(">политику конфиденциальности</a>", intro)
@@ -128,8 +128,13 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
             intro = _tariff_intro(devices)
             self.assertIn(f"до {devices} устройств", intro)
             self.assertIn(
-                f"🎁 Белые списки бесплатно: 1 / 3 / 6 / 12 мес. — "
-                f"{values[0]} / {values[1]} / {values[2]} / {values[3]} ГБ",
+                f"1 месяц — {values[0]} ГБ",
+            )
+            self.assertIn(f"3 месяца — {values[1]} ГБ", intro)
+            self.assertIn(f"6 месяцев — {values[2]} ГБ", intro)
+            self.assertIn(f"12 месяцев — {values[3]} ГБ", intro)
+            self.assertIn("🎁 Белые списки в подарок:", intro)
+            #
                 intro,
             )
             self.assertIn("<blockquote>", intro)
@@ -146,13 +151,13 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         })
         self.assertNotIn("90 дней", message)
         self.assertIn("<b>3 месяца · до 5 устройств</b>", message)
-        self.assertIn("🔑 Безлимитный трафик.", message)
-        self.assertIn("🌐 БС · +40 ГБ бесплатно.", message)
+        self.assertIn("🔑 Безлимитный VPN", message)
+        self.assertIn("🌐 40 ГБ белых списков в подарок", message)
         self.assertIn("<b>К оплате: 417 ₽</b>", message)
         self.assertNotIn("комиссия", message.lower())
         self.assertIn("<blockquote>", message)
         self.assertLess(message.index("</b>"), message.index("🔑 Безлимитный трафик."))
-        self.assertIn("Автопродление ЮKassa: 417 ₽ за 3 мес.", message)
+        self.assertIn("Автопродление ЮKassa — 717 ₽/3 мес.", message)
         self.assertNotIn("Автопродление", message.split("</blockquote>", 1)[0])
         self.assertNotIn("Отмена — в «Подписке».", message)
         self.assertIn("При оплате вы принимаете", message)
