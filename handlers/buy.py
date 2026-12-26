@@ -112,11 +112,6 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
 
     devices = validate_device_limit(devices)
     bonus_by_months = WHITELIST_SUBSCRIPTION_BONUS_GB_BY_DEVICES[devices]
-    bonus_line = (
-        "🎁 Белые списки бесплатно: 1 / 3 / 6 / 12 мес. — "
-        f"{bonus_by_months[1]} / {bonus_by_months[3]} / "
-        f"{bonus_by_months[6]} / {bonus_by_months[12]} ГБ"
-    )
     text = (
         "<b>Выберите срок</b>\n\n"
         "<blockquote>"
