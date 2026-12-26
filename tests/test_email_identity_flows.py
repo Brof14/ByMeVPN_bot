@@ -137,10 +137,16 @@ class EmailOtpStorageTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(await email_identity.verify_verification_code(42, retry_code))
 
     async def test_cleanup_does_not_delete_a_newer_challenge(self):
-        with self.otp_env(), patch("email_identity.time.time", side_effect=[1000, 1060, 1061]):
+        with (
+            self.otp_env(),
+            patch("email_identity.time.time", side_effect=[1000, 1060, 1061]),
+            patch("email_identity.secrets.randbelow", side_effect=[12345, 654321]),
+        ):
             first_code = await email_identity.issue_verification_code(42)
             newer_code = await email_identity.issue_verification_code(42)
             await email_identity.discard_verification_code(42, first_code)
+            self.assertEqual(first_code, "012345")
+            self.assertEqual(newer_code, "654321")
             self.assertTrue(await email_identity.verify_verification_code(42, newer_code))
 
     async def test_resend_is_throttled_for_sixty_seconds(self):
