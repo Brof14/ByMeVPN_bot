@@ -112,7 +112,10 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 self.assertNotIn("комиссия", message.lower())
                 self.assertNotIn("К оплате через", message)
                 self.assertIn("Автопродление ЮKassa —", message)
-                self.assertIn("₽/", message)
+                if months == 1:
+                    self.assertIn(f"{price:,} ₽/мес.".replace(",", " "), message)
+                else:
+                    self.assertIn(f"{price:,} ₽ за ", message)
                 self.assertNotRegex(message, r"/\d")
                 self.assertNotIn("Отмена — в «Подписке».", message)
                 self.assertNotIn("каждые", message)
