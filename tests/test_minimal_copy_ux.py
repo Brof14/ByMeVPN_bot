@@ -141,7 +141,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         summary = _checkout_summary_text({
             "months": 3, "devices": 5, "price_rub": 417, "days": 90,
         })
-        self.assertIn("Белые списки · +40 ГБ бесплатно", summary)
+        self.assertIn("🌐 40 ГБ белых списков в подарок", summary)
 
     def test_payment_provider_screen_shows_compact_order_and_exact_fees(self):
         message = _payment_method_text({
