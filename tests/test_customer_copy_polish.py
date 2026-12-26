@@ -286,7 +286,7 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         text = send.await_args.args[2]
         self.assertIn("Перешлите официальный пост @ByMeVPN в свой канал без изменений.", text)
         self.assertIn("Оставьте публикацию на 30 дней.", text)
-        self.assertIn("Бонус — до 12 месяцев VPN после проверки.", text)
+        self.assertIn("До 12 месяцев VPN в подарок после проверки.", text)
         self.assertNotIn("казино", text.lower())
         self.assertNotIn("табак", text.lower())
         self.assertNotIn("Маркировка", text)
