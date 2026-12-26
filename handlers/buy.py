@@ -901,7 +901,7 @@ async def cb_select_period_legacy(callback: CallbackQuery, bot: Bot, state: FSMC
     await safe_answer(callback)
     await send_with_photo(
         bot, callback,
-        "<b>Выберите срок подписки</b>\n\nНа кнопке указана стоимость всего срока. Итоговую сумму вы увидите до оплаты.",
+        _tariff_intro(DEFAULT_DEVICE_LIMIT),
         tariff_selection_kb(),
         photo=PLANS,
     )
@@ -2349,9 +2349,9 @@ async def _show_whitelist_gate(bot: Bot, callback: CallbackQuery) -> None:
     await send_with_photo(
         bot, callback,
         "🌐 <b>Белые списки</b>\n\n"
-        "<blockquote>Пакеты «Белые списки» доступны при ограничениях мобильного интернета.\n"
-        "Основной VPN остаётся безлимитным.</blockquote>\n\n"
-        "Для покупки нужна активная подписка ByMeVPN.",
+        "<blockquote>Обход ограничений мобильного интернета и доступ к разрешённым сервисам даже при отключении мобильного интернета.\n\n"
+        "🔑 Основной VPN-трафик безлимитный.</blockquote>\n\n"
+        "Дополнительные пакеты доступны при активной подписке.",
         InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(
                 text="Тарифы и цены", callback_data="buy_vpn",
