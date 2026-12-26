@@ -128,6 +128,21 @@ class EmailOtpStorageTests(unittest.IsolatedAsyncioTestCase):
             code = await email_identity.issue_verification_code(42)
             self.assertFalse(await email_identity.verify_verification_code(42, code))
 
+    async def test_failed_delivery_cleanup_allows_immediate_retry(self):
+        with self.otp_env(), patch("email_identity.time.time", return_value=1000):
+            code = await email_identity.issue_verification_code(42)
+            await email_identity.discard_verification_code(42, code)
+            retry_code = await email_identity.issue_verification_code(42)
+            self.assertRegex(retry_code, r"^[0-9]{6}$")
+            self.assertTrue(await email_identity.verify_verification_code(42, retry_code))
+
+    async def test_cleanup_does_not_delete_a_newer_challenge(self):
+        with self.otp_env(), patch("email_identity.time.time", side_effect=[1000, 1060, 1061]):
+            first_code = await email_identity.issue_verification_code(42)
+            newer_code = await email_identity.issue_verification_code(42)
+            await email_identity.discard_verification_code(42, first_code)
+            self.assertTrue(await email_identity.verify_verification_code(42, newer_code))
+
     async def test_resend_is_throttled_for_sixty_seconds(self):
         with self.otp_env(), patch("email_identity.time.time", return_value=1000):
             await email_identity.issue_verification_code(42)
@@ -152,6 +167,42 @@ class EmailOtpApiTests(unittest.IsolatedAsyncioTestCase):
             result = await api_router.request_email_login_code(request_data, None)
         self.assertEqual(result, {"status": "accepted", "expires_in": 600})
         send.assert_awaited_once_with("person@example.test", "012345")
+
+    async def test_request_code_clears_challenge_when_smtp_send_fails(self):
+        request_data = api_router.EmailCodeStartRequest(email="person@example.test")
+        with (
+            patch("api_router.require_auth_quota", new=AsyncMock()),
+            patch("api_router.email_identity.validate_code_delivery"),
+            patch("api_router._ensure_auth_db", new=AsyncMock()),
+            patch("api_router.database.ensure_passwordless_email_account", new=AsyncMock(return_value=(42, "Person"))),
+            patch("api_router.email_identity.issue_verification_code", new=AsyncMock(return_value="012345")),
+            patch("api_router.email_identity.send_verification_code", new=AsyncMock(side_effect=RuntimeError("SMTP unavailable"))),
+            patch("api_router.email_identity.discard_verification_code", new=AsyncMock()) as discard,
+        ):
+            with self.assertRaises(HTTPException) as error:
+                await api_router.request_email_login_code(request_data, None)
+        self.assertEqual(error.exception.status_code, 503)
+        discard.assert_awaited_once_with(42, "012345")
+
+    async def test_resend_code_clears_challenge_when_smtp_send_fails(self):
+        cursor = AsyncMock()
+        cursor.fetchone = AsyncMock(return_value=(42,))
+        db = AsyncMock()
+        db.execute = AsyncMock(return_value=cursor)
+        request_data = api_router.EmailActionRequest(email="person@example.test")
+        with (
+            patch("api_router.require_auth_quota", new=AsyncMock()),
+            patch("api_router.email_identity.validate_code_delivery"),
+            patch("api_router._ensure_auth_db", new=AsyncMock()),
+            patch("api_router.database.get_db", new=AsyncMock(return_value=db)),
+            patch("api_router.email_identity.issue_verification_code", new=AsyncMock(return_value="987654")),
+            patch("api_router.email_identity.send_verification_code", new=AsyncMock(side_effect=RuntimeError("SMTP unavailable"))),
+            patch("api_router.email_identity.discard_verification_code", new=AsyncMock()) as discard,
+        ):
+            with self.assertRaises(HTTPException) as error:
+                await api_router.resend_email_verification_code(request_data, None)
+        self.assertEqual(error.exception.status_code, 503)
+        discard.assert_awaited_once_with(42, "987654")
 
     async def test_request_code_does_not_create_user_when_smtp_is_unavailable(self):
         request_data = api_router.EmailCodeStartRequest(email="person@example.test")
