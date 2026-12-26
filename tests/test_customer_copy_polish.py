@@ -82,7 +82,7 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("При оплате вы принимаете", text)
         self.assertIn(">оферту</a>", text)
         self.assertIn(">политику конфиденциальности</a>", text)
-        self.assertIn("Автопродление ЮKassa — 717 ₽/3 мес.", text)
+        self.assertIn("Автопродление ЮKassa — 717 ₽ за 3 мес.", text)
         self.assertIn("Отключить автопродление можно в разделе «Подписка».", text)
         self.assertNotIn("Автопродление", text.split("</blockquote>", 1)[0])
         self.assertNotIn("Отмена — в «Подписке».", text)
