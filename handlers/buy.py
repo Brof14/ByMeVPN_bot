@@ -147,7 +147,7 @@ def _checkout_summary_text(data: dict) -> str:
         f"{actual_days} дней · до {devices} устройств · безлимитный VPN",
     ]
     if whitelist_bonus_gb:
-        lines.append(f"🎁 Белые списки · +{whitelist_bonus_gb} ГБ бесплатно")
+        lines.append(f"🌐 {whitelist_bonus_gb} ГБ белых списков в подарок")
     lines.append(f"<b>Итого: {price_rub:,} ₽</b>".replace(",", " "))
     if original > price_rub:
         lines.append(f"Скидка: <s>{original} ₽</s> → {price_rub} ₽")
