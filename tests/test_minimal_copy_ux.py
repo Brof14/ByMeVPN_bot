@@ -115,7 +115,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 if months == 1:
                     self.assertIn(f"{price:,} ₽/мес.".replace(",", " "), message)
                 else:
-                    self.assertIn(f"{price:,} ₽ за ", message)
+                    self.assertIn(f"{price:,}".replace(",", " ") + " ₽ за ", message)
                 self.assertNotRegex(message, r"/\d")
                 self.assertNotIn("Отмена — в «Подписке».", message)
                 self.assertNotIn("каждые", message)
@@ -155,7 +155,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("комиссия", message.lower())
         self.assertIn("<blockquote>", message)
         self.assertLess(message.index("</b>"), message.index("🔑 Безлимитный VPN"))
-        self.assertIn("Автопродление ЮKassa — 717 ₽ за 3 мес.", message)
+        self.assertIn("Автопродление ЮKassa — 417 ₽ за 3 мес.", message)
         self.assertNotIn("Автопродление", message.split("</blockquote>", 1)[0])
         self.assertNotIn("Отмена — в «Подписке».", message)
         self.assertIn("🧾 <a href=", message)
@@ -235,7 +235,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIs(send.await_args.args[1], callback)
         self.assertEqual(send.await_args.kwargs["photo"], PAYMENT)
         self.assertIn("<b>1 месяц · до 2 устройств</b>", send.await_args.args[2])
-        self.assertIn("Безлимитный трафик.", send.await_args.args[2])
+        self.assertIn("Безлимитный VPN", send.await_args.args[2])
         self.assertNotIn("30 дней", send.await_args.args[2])
         self.assertNotIn("ограничений по объёму", send.await_args.args[2])
         self.assertIn("К оплате: 119 ₽", send.await_args.args[2])
