@@ -115,6 +115,22 @@ async def issue_verification_code(user_id: int) -> str:
     return code
 
 
+async def discard_verification_code(user_id: int, code: str) -> None:
+    """Remove only the exact challenge whose delivery failed.
+
+    A newer concurrent request may already have replaced this code. Matching the
+    HMAC digest prevents cleanup from deleting that newer, deliverable challenge.
+    """
+    digest = _verification_code_digest(user_id, code)
+    async with aiosqlite.connect(DB_FILE, timeout=5) as db:
+        await db.execute("PRAGMA busy_timeout=5000")
+        await db.execute(
+            "DELETE FROM email_verification_codes WHERE user_id=? AND code_hash=?",
+            (int(user_id), digest),
+        )
+        await db.commit()
+
+
 async def verify_verification_code(user_id: int, code: str) -> bool:
     """Consume one valid code; wrong attempts are atomically counted and capped at five."""
     if not isinstance(code, str) or not re.fullmatch(r"[0-9]{6}", code):
