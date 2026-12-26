@@ -159,8 +159,8 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("Автопродление", message.split("</blockquote>", 1)[0])
         self.assertNotIn("Отмена — в «Подписке».", message)
         self.assertIn("🧾 <a href=", message)
-        self.assertIn(">оферту</a>", message)
-        self.assertIn(">политику конфиденциальности</a>", message)
+        self.assertIn(">Оферта</a>", message)
+        self.assertIn(">Политика конфиденциальности</a>", message)
         self.assertNotIn("Белые списки — обход глушилок", message)
         self.assertNotIn("Stars и CryptoBot — разово.", message)
 
