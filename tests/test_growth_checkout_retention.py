@@ -64,7 +64,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("Автопродление", text.split("</blockquote>", 1)[0])
         self.assertNotIn("Отмена — в «Подписке».", text)
         self.assertIn("🧾 <a href=", text)
-        self.assertIn("политику конфиденциальности", text)
+        self.assertIn("Политика конфиденциальности", text)
         self.assertNotIn("Stars и CryptoBot — разово.", text)
         self.assertNotIn("условия автоматического продления", text)
         legacy_display = _checkout_confirmation_text({**base, "autorenew_enabled": False})
