@@ -96,8 +96,8 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("Белые списки —", intro)
         self.assertIn("Белые списки в подарок", intro)
         self.assertNotIn("Оплачивая заказ", intro)
-        self.assertNotIn(">оферту</a>", intro)
-        self.assertNotIn(">политику конфиденциальности</a>", intro)
+        self.assertNotIn(">Оферта</a>", intro)
+        self.assertNotIn(">Политика конфиденциальности</a>", intro)
         self.assertNotIn("условия автопродления", intro)
 
     def test_full_checkout_discloses_recurring_charge_and_documents(self):
