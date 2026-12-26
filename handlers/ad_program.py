@@ -82,7 +82,7 @@ def _bonus_tier_lines() -> str:
     lines = []
     for minimum, maximum, months in AD_BONUS_TIERS:
         count_range = f"{minimum}–{maximum}" if maximum is not None else f"{minimum}+"
-        reward = "год" if months == 12 else f"{months} {month_word(months)}"
+        reward = f"{months} {month_word(months)}"
         lines.append(f"{count_range:>7}  —  {reward}")
     return "\n".join(lines)
 
@@ -191,7 +191,7 @@ async def cb_ad_program(callback: CallbackQuery, bot: Bot, state: FSMContext):
         "📣 <b>VPN за рекламу</b>\n\n"
         "<blockquote>Перешлите официальный пост @ByMeVPN в свой канал без изменений.\n"
         "Оставьте публикацию на 30 дней.</blockquote>\n\n"
-        "🎁 Бонус — до 12 месяцев VPN после проверки."
+        "🎁 До 12 месяцев VPN в подарок после проверки."
     )
     try:
         applications = await get_user_ad_applications(user_id)
