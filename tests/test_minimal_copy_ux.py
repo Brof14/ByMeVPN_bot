@@ -111,8 +111,8 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn(f"<b>К оплате: {formatted} ₽</b>", message)
                 self.assertNotIn("комиссия", message.lower())
                 self.assertNotIn("К оплате через", message)
-                self.assertIn("Автопродление ЮKassa:", message)
-                self.assertIn("₽ за ", message)
+                self.assertIn("Автопродление ЮKassa —", message)
+                self.assertIn("₽/", message)
                 self.assertNotRegex(message, r"/\d")
                 self.assertNotIn("Отмена — в «Подписке».", message)
                 self.assertNotIn("каждые", message)
@@ -127,16 +127,11 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         for devices, values in expected.items():
             intro = _tariff_intro(devices)
             self.assertIn(f"до {devices} устройств", intro)
-            self.assertIn(
-                f"1 месяц — {values[0]} ГБ",
-            )
+            self.assertIn(f"1 месяц — {values[0]} ГБ", intro)
             self.assertIn(f"3 месяца — {values[1]} ГБ", intro)
             self.assertIn(f"6 месяцев — {values[2]} ГБ", intro)
             self.assertIn(f"12 месяцев — {values[3]} ГБ", intro)
             self.assertIn("🎁 Белые списки в подарок:", intro)
-            #
-                intro,
-            )
             self.assertIn("<blockquote>", intro)
             self.assertNotIn("обход глушилок", intro)
             self.assertNotIn("Оплачивая заказ", intro)
@@ -156,7 +151,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<b>К оплате: 417 ₽</b>", message)
         self.assertNotIn("комиссия", message.lower())
         self.assertIn("<blockquote>", message)
-        self.assertLess(message.index("</b>"), message.index("🔑 Безлимитный трафик."))
+        self.assertLess(message.index("</b>"), message.index("🔑 Безлимитный VPN"))
         self.assertIn("Автопродление ЮKassa — 717 ₽/3 мес.", message)
         self.assertNotIn("Автопродление", message.split("</blockquote>", 1)[0])
         self.assertNotIn("Отмена — в «Подписке».", message)
