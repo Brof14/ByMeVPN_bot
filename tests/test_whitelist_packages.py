@@ -450,14 +450,14 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         ):
             await cb_whitelist_view(callback, object())
         text = send.await_args.args[2]
-        self.assertIn("Доступ к выбранным сервисам при ограничениях мобильного интернета.", text)
-        self.assertIn("Основной VPN остаётся безлимитным.", text)
+        self.assertIn("Обход ограничений мобильного интернета и доступ к разрешённым сервисам даже при отключении мобильного интернета.", text)
+        self.assertIn("🔑 Основной VPN-трафик безлимитный.", text)
         self.assertIn("<blockquote>", text)
         self.assertNotIn("10 ГБ", text)
         self.assertNotIn("39 ₽", text)
         self.assertNotIn("100 ГБ", text)
         self.assertNotIn("249 ₽", text)
-        self.assertIn("Пакеты доступны при активной подписке.", text)
+        self.assertIn("Дополнительные пакеты доступны при активной подписке.", text)
         self.assertIn("whitelist_buy:100", _button_callbacks(send.await_args.args[3]))
 
     async def test_buy_requires_active_subscription_and_never_starts_invoice(self):
