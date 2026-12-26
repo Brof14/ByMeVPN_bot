@@ -1802,6 +1802,22 @@ class EmailCodeRequest(BaseModel):
     code: str
 
 
+async def _issue_and_send_login_code(user_id: int, email: str) -> None:
+    """Send an OTP and roll back its challenge if SMTP rejects the message."""
+    code = await email_identity.issue_verification_code(user_id)
+    try:
+        await email_identity.send_verification_code(email, code)
+    except Exception:
+        try:
+            await email_identity.discard_verification_code(user_id, code)
+        except Exception as cleanup_error:
+            logger.error(
+                "Failed to clear undelivered email login challenge (%s)",
+                type(cleanup_error).__name__,
+            )
+        raise
+
+
 def _email_action_failure(exc: Exception) -> HTTPException:
     # No email addresses, tokens, or SMTP credentials in client error details.
     logger.error("Email delivery or storage unavailable (%s)", type(exc).__name__)
@@ -1831,8 +1847,7 @@ async def request_email_login_code(req: EmailCodeStartRequest, request: Request)
         user_id, _name = await database.ensure_passwordless_email_account(
             email, req.name or email.split("@")[0],
         )
-        code = await email_identity.issue_verification_code(user_id)
-        await email_identity.send_verification_code(email, code)
+        await _issue_and_send_login_code(user_id, email)
     except email_identity.EmailCodeCooldownError as exc:
         raise HTTPException(
             status_code=429,
@@ -1864,8 +1879,7 @@ async def resend_email_verification_code(req: EmailActionRequest, request: Reque
         )).fetchone()
         if not row:
             return {"status": "accepted"}
-        code = await email_identity.issue_verification_code(int(row[0]))
-        await email_identity.send_verification_code(email, code)
+        await _issue_and_send_login_code(int(row[0]), email)
     except email_identity.EmailCodeCooldownError as exc:
         raise HTTPException(
             status_code=429,
