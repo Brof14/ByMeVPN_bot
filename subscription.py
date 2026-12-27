@@ -580,7 +580,6 @@ async def _deliver_key_unlocked(
                 else "Бонус за рекламу активирован" if method == "ad_bonus"
                 else "<b>Подарок активирован</b>" if method == "gift"
                 else "<b>Пробный доступ активирован</b>" if is_paid and days == 7 and amount == 10
-                else "<b>Пробный доступ активирован</b>" if is_paid and days == 7 and amount == 10
                 else "<b>Подписка активирована</b>"
             )
             bonus_note = (
