@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#040a12">
-<link rel="preload" as="image" href="/app/assets/bymevpn-mascot.webp?v=20261227.1" fetchpriority="high">
+<link rel="preload" as="image" href="/app/assets/bymevpn-mascot.webp?v=20261227.2" fetchpriority="high">
 <title>ByMeVPN · Подключение VPN</title>
 <style>
 :root{color-scheme:dark;--bg:#040a12;--surface:#0c1826;--surface2:#102438;--line:rgba(130,200,255,.14);--line-strong:rgba(130,200,255,.28);--ink:#eef7ff;--muted:#91a7ba;--quiet:#6f8699;--mint:#3ee6a8;--cyan:#42b9f5;--gold:#ffcf7a;--red:#ff8b84;--radius:20px;--font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -172,7 +172,7 @@ h3{font-size:14px}
 .pay-option small{display:block;margin-top:2px;color:var(--muted);font-size:11px}
 @media(min-width:520px){.shell{padding-left:22px;padding-right:22px}.hero{padding:20px}.qr-panel{grid-template-columns:132px 1fr}.qr-image{width:132px}.packages{grid-template-columns:1fr 1fr}.sheet-backdrop{align-items:center;padding:16px}.sheet{border-bottom:1px solid var(--line-strong);border-radius:22px;padding-bottom:18px}}
 @media(max-width:430px){.download-row{grid-template-columns:1fr}}
-@media(max-width:350px){.qr-panel{grid-template-columns:98px minmax(0,1fr);gap:10px}.qr-image{width:98px}.remaining{font-size:33px}.hero-headline{font-size:14px}.client-card{padding:7px 8px;gap:7px}.brand-name{font-size:18px}.brand-hat{width:32px;height:23px;top:-13px}.platform{padding:6px 8px;min-width:38px}.platform[aria-pressed=true]{padding-left:9px;padding-right:10px}}
+@media(max-width:350px){.qr-panel{grid-template-columns:98px minmax(0,1fr);gap:10px}.qr-image{width:98px}.remaining{font-size:33px}.hero-headline{font-size:14px}.client-card{padding:7px 8px;gap:7px}.brand-name{font-size:18px}.platform{padding:6px 8px;min-width:38px}.platform[aria-pressed=true]{padding-left:9px;padding-right:10px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
 
@@ -364,6 +364,64 @@ html{scroll-behavior:smooth}
 }
 
 @media(max-width:350px){.brand img{width:48px;height:48px}.brand-name{font-size:23px}}
+
+/* Compact spacing system: remove empty vertical space without shrinking touch targets. */
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+.shell{padding-top:calc(18px + env(safe-area-inset-top));padding-bottom:18px}
+.brand{gap:9px;margin-bottom:6px}
+.page-title{margin-bottom:8px}
+.section{margin-top:9px}
+.section-head{gap:8px;margin-bottom:6px}
+.panel{border-radius:17px}
+.card{padding:12px}
+.hero{padding:14px!important;padding-top:38px!important;border-radius:20px}
+.hero-main{gap:10px;margin-top:8px}
+.hero-bottom{gap:5px;margin-top:9px;padding-top:8px}
+.primary{min-height:44px;margin-top:8px;padding:10px 12px}
+.hero-foot{gap:7px;margin-top:5px}
+.share{margin-top:10px;padding:12px;gap:8px}
+.share p{margin-top:3px}
+.share-actions{gap:6px}
+.apps{padding:12px}
+.platform-choice{gap:3px;padding:3px;margin-top:6px}
+.platform{gap:5px;min-height:40px;padding:5px 8px}
+.app-choice{gap:6px;margin-top:3px}
+.client-card{gap:8px;min-height:50px;padding:8px 9px}
+.download-row{gap:6px;margin-top:8px}
+.download-row a{min-height:40px;padding:7px 8px}
+.note{margin-top:6px}
+.link-copy-row{margin-top:8px;padding-top:8px}
+.copy-link-button{min-height:42px}
+.manual-import-note{margin-top:5px}
+.alternatives{margin-top:8px;padding-top:7px}
+.other-app-grid{gap:5px;margin-top:7px}
+.other-app{column-gap:7px;padding:7px 8px}
+.other-app-actions{gap:4px}
+.qr-panel{gap:9px;margin-top:10px;padding:10px}
+.details{margin-top:8px;padding-top:8px}
+.details-body{padding-top:6px}
+.limit-bar{margin-top:7px}
+.device-list{gap:6px;margin-top:8px}
+.device-row{gap:8px;padding:8px 9px}
+.empty{padding:10px}
+.tabs{gap:3px;padding:5px 8px calc(5px + env(safe-area-inset-bottom))}
+.tabs button{gap:2px;min-height:46px}
+.toast{bottom:calc(72px + env(safe-area-inset-bottom));padding:8px 12px}
+.sheet{padding:14px 14px calc(14px + env(safe-area-inset-bottom))}
+.sheet-head{gap:8px}
+.pay-options{gap:6px;margin-top:10px}
+.pay-option{gap:8px;min-height:50px;padding:9px 10px}
+.lock-note{padding:8px 10px}
+.newyear-countdown{gap:8px;margin-bottom:9px;padding:9px 10px}
+.countdown-label{min-width:94px}
+.countdown-units{gap:4px}
+@media(min-width:700px){.shell{padding-top:22px}}
+@media(max-width:350px){
+  .hero{padding-left:12px!important;padding-right:12px!important}
+  .share{padding:10px}
+  .apps{padding:10px}
+  .device-row{padding:8px}
+}
 </style>
 </head>
 <body>
@@ -371,7 +429,7 @@ html{scroll-behavior:smooth}
 <main id="app" class="shell">
 <header>
   <div class="brand">
-    <img src="/app/assets/bymevpn-mascot.webp?v=20261227.1" alt="Маскот ByMeVPN" width="56" height="56" fetchpriority="high" decoding="async">
+    <img src="/app/assets/bymevpn-mascot.webp?v=20261227.2" alt="Маскот ByMeVPN" width="56" height="56" fetchpriority="high" decoding="async">
     <div class="brand-name">ByMe<span class="brand-accent">VPN</span></div>
   </div>
 </header>
@@ -542,7 +600,7 @@ function appIconMarkup(app){
   };
   if(generic[app.icon])return generic[app.icon].replace("<svg","<svg fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"");
   const suffix=app.icon==="hiddify"?".svg":".png";
-  const source=app.icon==="bymevpn"?"/app/assets/bymevpn-mascot.webp?v=20261227.1":"/app/assets/"+app.icon+suffix;
+  const source=app.icon==="bymevpn"?"/app/assets/bymevpn-mascot.webp?v=20261227.2":"/app/assets/"+app.icon+suffix;
   return '<img src="'+esc(source)+'" alt="" width="24" height="24" loading="lazy" decoding="async">';
 }
 
