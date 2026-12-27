@@ -13,8 +13,8 @@ class ConversionUXTests(unittest.TestCase):
         rows = menu.inline_keyboard
         self.assertEqual(rows[0][0].url, "https://example.test/sub/1")
         self.assertIsNone(rows[0][0].callback_data)
-        self.assertEqual([b.callback_data for b in rows[1]], ["my_keys", "partner"])
-        self.assertEqual(rows[-1][0].callback_data, "back_to_menu")
+        self.assertEqual([b.callback_data for b in rows[1]], ["my_keys", "back_to_menu"])
+        self.assertEqual(len(rows), 2)
 
     def test_every_subscription_tariff_has_a_nine_ending_total(self):
         for limit, totals in [(2, (119, 327, 594, 1068)), (5, (149, 417, 774, 1428)), (10, (249, 717, 1314, 2388))]:
