@@ -340,7 +340,7 @@ async def _key_info_content(user_id: int, k: dict) -> tuple[str, object]:
             "<blockquote>"
             f"🔑 Действует до: <b>{expiry}</b>\n"
             f"🕒 Осталось: {remaining_days} дн.\n"
-            f"📱 До {device_limit} устройств"
+            f"📱 До {device_limit or 2} устройств"
             "</blockquote>\n"
             "🔒 Безлимитный VPN-трафик."
         )
