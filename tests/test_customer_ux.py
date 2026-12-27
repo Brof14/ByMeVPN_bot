@@ -245,7 +245,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<b>ByMeVPN</b>", home_text)
         self.assertNotIn("ID:", home_text)
         self.assertNotIn("<b>User</b>", home_text)
-        self.assertIn("🔑 Подписка: активна до", home_text)
+        self.assertIn("🔑 Подписка действует до", home_text)
         self.assertNotIn("<b>ByMeVPN</b>\n\n", home_text)
         self.assertIn("Устройства: 0 из 2", home_text)
         self.assertIn("Баланс: 0 ₽", home_text)
