@@ -111,14 +111,15 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn(f"<b>К оплате: {formatted} ₽</b>", message)
                 self.assertNotIn("комиссия", message.lower())
                 self.assertNotIn("К оплате через", message)
-                self.assertIn("Автопродление ЮKassa —", message)
+                self.assertIn("ЮKassa:</b> автопродление —", message)
                 if months == 1:
-                    self.assertIn(f"{price:,} ₽/мес.".replace(",", " "), message)
+                    self.assertIn(f"{price:,}".replace(",", " ") + " ₽ каждые 30 дней", message)
                 else:
                     self.assertIn(f"{price:,}".replace(",", " ") + " ₽ за ", message)
                 self.assertNotRegex(message, r"/\d")
                 self.assertNotIn("Отмена — в «Подписке».", message)
-                self.assertNotIn("каждые", message)
+                if months != 1:
+                    self.assertNotIn("каждые", message)
                 self.assertNotIn("Stars и CryptoBot — разово.", message)
 
     def test_tariff_intro_and_checkout_show_free_white_list_allowance(self):
@@ -155,7 +156,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("комиссия", message.lower())
         self.assertIn("<blockquote>", message)
         self.assertLess(message.index("</b>"), message.index("🔑 Безлимитный VPN"))
-        self.assertIn("Автопродление ЮKassa — 417 ₽ за 3 мес.", message)
+        self.assertIn("ЮKassa:</b> автопродление — 417 ₽ за 3 мес.", message)
         self.assertNotIn("Автопродление", message.split("</blockquote>", 1)[0])
         self.assertNotIn("Отмена — в «Подписке».", message)
         self.assertIn("🧾 <a href=", message)
@@ -189,7 +190,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
     def test_activation_uses_correct_day_word(self):
         for days, word in ((1, "день"), (2, "дня"), (3, "дня"), (11, "дней"), (21, "день"), (124, "дня")):
             self.assertIn(
-                f"Срок подписки: <b>{days} {word}</b>",
+                f"Подписка действует <b>{days} {word}</b>.",
                 _activation_message("<b>Подписка активирована</b>", "", days, 2),
             )
 
