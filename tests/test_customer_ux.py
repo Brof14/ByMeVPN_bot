@@ -39,7 +39,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             await cb_about(callback, object())
         text = send.await_args.args[2]
         self.assertTrue(text.startswith("<b>ByMeVPN</b>\n<blockquote>"))
-        self.assertIn("Основатель — <a href='https://t.me/A7seniy'>@A7seniy</a>.", text)
+        self.assertIn("Основатель: <a href='https://t.me/A7seniy'>@A7seniy</a>", text)
         self.assertNotIn("<b>ByMeVPN</b>\n\n", text)
 
     def test_purchase_and_renewal_copy_is_clear_for_all_device_tiers(self):
@@ -50,7 +50,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
                     self.assertIn("<b>Выберите срок</b>", text)
                     self.assertIn("Чем дольше срок, тем ниже цена за месяц.", text)
                     self.assertIn(f"Безлимитный VPN · до {devices} устройств", text)
-                    self.assertIn("Белые списки в подарок", text)
+                    self.assertIn("Трафик для белых списков в подарок", text)
                     self.assertNotIn("Белые списки —", text)
                     self.assertNotIn("Оплачивая заказ", text)
                     self.assertNotIn("отдельный профиль со своим лимитом ГБ", text)
