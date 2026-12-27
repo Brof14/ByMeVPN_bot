@@ -364,7 +364,7 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertNotIn("ЗИМА", page)
         self.assertNotIn("snowbank", page)
         self.assertNotIn("Подключить вручную", page)
-        self.assertIn('src="/app/assets/bymevpn-mascot.webp?v=20261227.1"', page)
+        self.assertIn('src="/app/assets/bymevpn-mascot.webp?v=20261227.2"', page)
         self.assertIn("Подключить VPN", page)
         self.assertIn("CryptoBot", page)
         self.assertIn("Пригласить близких", page)
