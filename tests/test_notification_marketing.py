@@ -48,7 +48,7 @@ class TestNotificationMarketing(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(await _send_urgent_notification(bot, item))
         text = bot.send_message.await_args.args[1]
         self.assertIn("Подписка закончится через", text)
-        self.assertIn("Продлите заранее, чтобы не потерять оставшиеся дни.", text)
+        self.assertIn("Продлите подписку заранее, чтобы не потерять оставшиеся дни.", text)
         self.assertNotIn("30% скидки", text)
         keyboard = bot.send_message.await_args.kwargs["reply_markup"].inline_keyboard
         self.assertEqual(keyboard[0][0].callback_data, "buy_vpn")
