@@ -42,10 +42,10 @@ class ConnectionIconTests(unittest.TestCase):
         self.assertIn("image/webp", response.headers["content-type"])
         self.assertIn("max-age=31536000", response.headers["cache-control"])
         page = render_connection_choice_page("https://example.test/sub/test")
-        self.assertIn('src="/app/assets/bymevpn-mascot.webp?v=20261227.1"', page)
+        self.assertIn('src="/app/assets/bymevpn-mascot.webp?v=20261227.2"', page)
 
     def test_connection_html_selects_bundled_svg_icons(self):
         page = render_connection_choice_page("https://example.test/sub/test")
         self.assertIn('app.icon==="hiddify"?".svg":".png"', page)
-        self.assertIn('app.icon==="bymevpn"?"/app/assets/bymevpn-mascot.webp?v=20261227.1"', page)
+        self.assertIn('app.icon==="bymevpn"?"/app/assets/bymevpn-mascot.webp?v=20261227.2"', page)
         self.assertNotIn("singbox", page)
