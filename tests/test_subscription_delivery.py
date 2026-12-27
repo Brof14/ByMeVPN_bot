@@ -23,11 +23,11 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
         text = subscription._activation_message(
             "<b>Подписка активирована</b>", "", 3, 2, 1_800_000_000,
         )
-        self.assertIn("Срок подписки: <b>3 дня</b>", text)
-        self.assertIn("Лимит устройств: <b>до 2</b>", text)
+        self.assertIn("Подписка действует <b>3 дня</b>.", text)
+        self.assertIn("К подписке можно подключить до <b>2 устройств</b>.", text)
         self.assertIn("Подписка действует до:", text)
-        self.assertIn("Нажмите «Подключить VPN»", text)
-        self.assertIn("откроется страница подключения для вашего устройства", text)
+        self.assertNotIn("Нажмите «Подключить VPN»", text)
+        self.assertNotIn("откроется страница подключения для вашего устройства", text)
         self.assertNotIn("Установите Happ", text)
         self.assertNotIn("<code>", text)
 
