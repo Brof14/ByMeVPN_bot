@@ -593,8 +593,12 @@ def after_key_kb(
         except (RuntimeError, ValueError):
             connect_url = None
     kb.row(InlineKeyboardButton(
-        text="Подключить VPN", url=connect_url,
-    ) if connect_url else InlineKeyboardButton(text="Подключить VPN", callback_data="connection_guide"))
+        text="Подключить VPN", url=connect_url, style="primary",
+        icon_custom_emoji_id=ICON_IDS["connect"],
+    ) if connect_url else InlineKeyboardButton(
+        text="Подключить VPN", callback_data="connection_guide", style="primary",
+        icon_custom_emoji_id=ICON_IDS["connect"],
+    ))
     kb.row(
         InlineKeyboardButton(text="Подписка", callback_data="my_keys"),
         InlineKeyboardButton(text="В меню", callback_data="back_to_menu"),
