@@ -797,7 +797,7 @@ async def cmd_start(
                                             ref_id,
                                             "<b>Друг запустил бота по вашей ссылке</b>\n\n"
                                             f"+{REFERRAL_SIGNUP_BONUS_DAYS} дней добавлено к подписке.\n"
-                                            "За первую оплату подписки в рублях вы получите 50% на баланс.",
+                                            "За первую оплату обычной подписки друга вы получите 50% в рублях на баланс.",
                                             parse_mode="HTML",
                                             reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
                                                 InlineKeyboardButton(
