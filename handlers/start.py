@@ -795,8 +795,8 @@ async def cmd_start(
                                         from constants import REFERRAL_SIGNUP_BONUS_DAYS
                                         await bot.send_message(
                                             ref_id,
-                                            "<b>Друг запустил бота по вашей ссылке</b>\n\n"
-                                            "Друг впервые запустил бота по вашей ссылке.\n"
+                                            f"🎁 <b>Начислено +{REFERRAL_SIGNUP_BONUS_DAYS} дней</b>\\n"
+                                            "Друг впервые запустил бота по вашей ссылке.\\n"
                                             "За первую оплату обычной подписки друга вы получите 50% в рублях на баланс.",
                                             parse_mode="HTML",
                                             reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
