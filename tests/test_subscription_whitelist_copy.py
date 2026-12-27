@@ -70,9 +70,9 @@ class WhiteListCopyTests(unittest.IsolatedAsyncioTestCase):
 
         text = send.await_args.args[2]
         self.assertIn("<b>Белые списки</b>", text)
-        self.assertIn("Обход ограничений мобильного интернета и доступ к разрешённым сервисам даже при отключении мобильного интернета.", text)
+        self.assertIn("Доступ к разрешённым сервисам при ограничениях мобильного интернета.", text)
         self.assertIn("🔑 Основной VPN-трафик безлимитный.", text)
-        self.assertIn("Дополнительные пакеты доступны при активной подписке.", text)
+        self.assertIn("Дополнительные пакеты трафика можно приобрести при активной подписке.", text)
         self.assertIn("<blockquote>", text)
         self.assertIn("whitelist_buy:10", [b.callback_data for b in buttons(send.await_args.args[3])])
 
@@ -90,7 +90,7 @@ class WhiteListCopyTests(unittest.IsolatedAsyncioTestCase):
 
         text = send.await_args.args[2]
         self.assertIn("🌐 <b>Белые списки · 10 ГБ</b>", text)
-        self.assertIn("Дополнительные 10 ГБ трафика для обхода ограничений мобильного интернета.", text)
+        self.assertIn("Дополнительный трафик для доступа к разрешённым сервисам при ограничениях мобильного интернета.", text)
         self.assertIn("<b>К оплате: 39 ₽</b>", text)
         self.assertIn("💳 Выберите способ оплаты.", text)
         self.assertIn("<blockquote>", text)
