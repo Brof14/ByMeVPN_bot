@@ -14,9 +14,9 @@ class ConnectionPagePolishTests(unittest.TestCase):
         self.assertEqual(PAGE.count("<details "), PAGE.count("</details>"))
 
     def test_supplied_winter_mascot_replaces_the_old_brand_mark(self):
-        self.assertIn('src="/app/assets/bymevpn-mascot.webp?v=20261227.1"', PAGE)
+        self.assertIn('src="/app/assets/bymevpn-mascot.webp?v=20261227.2"', PAGE)
         self.assertIn('width="56" height="56" fetchpriority="high" decoding="async"', PAGE)
-        self.assertIn('<link rel="preload" as="image" href="/app/assets/bymevpn-mascot.webp?v=20261227.1" fetchpriority="high">', PAGE)
+        self.assertIn('<link rel="preload" as="image" href="/app/assets/bymevpn-mascot.webp?v=20261227.2" fetchpriority="high">', PAGE)
         self.assertNotIn('class="brand-hat"', PAGE)
 
     def test_brand_wordmark_and_logo_are_large_but_responsive(self):
@@ -36,6 +36,18 @@ class ConnectionPagePolishTests(unittest.TestCase):
         self.assertNotIn("Поддержка в Telegram", PAGE)
         self.assertNotIn("support-footer", PAGE)
         self.assertNotIn("ByMeVPNSupportBot?start=help_connection", PAGE)
+
+    def test_compact_spacing_is_applied_to_every_connection_section(self):
+        for rule in (
+            ".shell{padding-top:calc(18px + env(safe-area-inset-top));padding-bottom:18px}",
+            ".section{margin-top:9px}",
+            ".share{margin-top:10px;padding:12px;gap:8px}",
+            ".device-list{gap:6px;margin-top:8px}",
+            ".pay-option{gap:8px;min-height:50px;padding:9px 10px}",
+            "body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}",
+        ):
+            self.assertIn(rule, PAGE)
+        self.assertNotIn(".brand-hat", PAGE)
 
     def test_snowfall_has_more_depth_and_motion_than_static_dots(self):
         self.assertIn("coarse?72:80", PAGE)
