@@ -60,7 +60,7 @@ class CheckoutUxTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("🔑 Безлимитный VPN", text)
         self.assertIn("327 ₽", text)
         self.assertNotIn("90 дней", text)
-        self.assertIn("Автопродление ЮKassa — 327 ₽ за 3 мес.", text)
+        self.assertIn("ЮKassa:</b> автопродление — 327 ₽ за 3 мес.", text)
         self.assertNotIn("Автопродление", text.split("</blockquote>", 1)[0])
         self.assertNotIn("Отмена — в «Подписке».", text)
         self.assertIn("🧾 <a href=", text)
