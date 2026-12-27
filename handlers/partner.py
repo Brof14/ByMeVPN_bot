@@ -61,8 +61,8 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
     text = (
         "🤝 <b>Партнёрская программа</b>\n"
         "<blockquote>"
-        f"🎁 Друг впервые запустил бота — вам +{REFERRAL_SIGNUP_BONUS_DAYS} дней.\n"
-        "💰 50% от первой полноценной оплаты подписки друга — на баланс."
+        f"🎁 Друг впервые запускает бота по вашей ссылке — вам +{REFERRAL_SIGNUP_BONUS_DAYS} дней.\n"
+        "💰 50% от первой оплаты обычной подписки друга в рублях — на баланс."
         "</blockquote>\n"
         "🔗 <b>Ваша ссылка</b>\n"
         f"<code>{link}</code>\n\n"
@@ -280,7 +280,7 @@ async def cb_partner_withdraw(callback: CallbackQuery, bot: Bot):
     text = (
         "💼 <b>Баланс и выплаты</b>\n"
         f"💰 Доступно к выводу: <b>{max(0, available)} ₽</b>\n"
-        "<blockquote>Минимальная сумма вывода — <b>200 ₽</b>."
+        "<blockquote>Вывод доступен от <b>200 ₽</b>."
     )
     rows = []
     if available >= 200:
