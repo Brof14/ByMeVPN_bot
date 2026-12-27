@@ -215,7 +215,7 @@ async def cb_ad_bonus_tiers(callback: CallbackQuery, bot: Bot):
     """Show campaign rewards only on request, not on the first screen."""
     await safe_answer(callback)
     text = (
-        "🎁 <b>Бонус за публикацию</b>\n\n"
+        "🎁 <b>Бонус за публикацию</b>\n"
         "Подписчики канала · срок VPN\n"
         f"<blockquote>{_bonus_tier_lines()}</blockquote>"
     )
