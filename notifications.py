@@ -410,7 +410,6 @@ async def _referral_nudge_pass(bot: Bot) -> None:
                 "<blockquote>"
                 f"Друг впервые запускает бота по вашей ссылке — вам +{REFERRAL_SIGNUP_BONUS_DAYS} дней.\n"
                 "50% от первой оплаты обычной подписки друга в рублях — на баланс."
-                ""
                 "</blockquote>",
                 parse_mode="HTML",
                 reply_markup=InlineKeyboardMarkup(inline_keyboard=[
