@@ -29,8 +29,8 @@ _LABELS = {
 }
 _OFFER_COPY = {
     "benefit": {
-        "A": "<blockquote>3 ГБ для белых списков — бесплатно.</blockquote>",
-        "B": "<blockquote>7 дней за 10 ₽ + 3 ГБ для белых списков бесплатно.</blockquote>",
+        "A": "<blockquote>3 ГБ трафика для белых списков — в подарок.</blockquote>",
+        "B": "<blockquote>7 дней за 10 ₽ + 3 ГБ трафика для белых списков в подарок.</blockquote>",
     },
 }
 
