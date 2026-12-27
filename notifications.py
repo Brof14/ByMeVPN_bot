@@ -187,7 +187,7 @@ async def _send_winback_notification(bot: Bot, item: dict) -> bool:
         [InlineKeyboardButton(text="Продлить подписку", callback_data=_renewal_callback(item), style="primary")],
         [InlineKeyboardButton(text="Бонусные дни", callback_data="free_vpn")],
         [InlineKeyboardButton(text="Сообщить причину ухода", callback_data="winback_feedback")],
-        [InlineKeyboardButton(text="Не присылать предложения", callback_data="marketing_optout")],
+        [InlineKeyboardButton(text="Отключить промо", callback_data="marketing_optout")],
     ])
     await bot.send_message(user_id, text, parse_mode="HTML", reply_markup=kb)
     return True
@@ -406,18 +406,18 @@ async def _referral_nudge_pass(bot: Bot) -> None:
             from constants import REFERRAL_SIGNUP_BONUS_DAYS
             await bot.send_message(
                 user_id,
-                "<b>Приглашайте близких</b>\n\n"
+                "🤝 <b>Партнёрская программа</b>\n\n"
                 "<blockquote>"
-                f"+{REFERRAL_SIGNUP_BONUS_DAYS} дней — за первый запуск бота по вашей ссылке.\n"
-                "50% от первой полноценной оплаты подписки в рублях — на партнёрский баланс. "
-                "Пробный тариф не учитывается."
+                f"Друг впервые запускает бота по вашей ссылке — вам +{REFERRAL_SIGNUP_BONUS_DAYS} дней.\n"
+                "50% от первой оплаты обычной подписки друга в рублях — на баланс."
+                ""
                 "</blockquote>",
                 parse_mode="HTML",
                 reply_markup=InlineKeyboardMarkup(inline_keyboard=[
                     [share_button],
-                    [InlineKeyboardButton(text="Мои приглашения", callback_data="partner"),
+                    [InlineKeyboardButton(text="Партнёрская программа", callback_data="partner"),
                      InlineKeyboardButton(text="Бонусные дни", callback_data="free_vpn")],
-                    [InlineKeyboardButton(text="Отключить предложения", callback_data="marketing_optout")],
+                    [InlineKeyboardButton(text="Отключить промо", callback_data="marketing_optout")],
                 ]),
             )
             await log_analytics_event(user_id, "referral_nudge_sent")
@@ -467,8 +467,8 @@ async def _checkout_recovery_pass(bot: Bot) -> int:
             price_rub = 0
         price_line = f" · {price_rub} ₽" if price_rub else ""
         keyboard = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="Продолжить оплату", callback_data="checkout_resume", style="primary")],
-            [InlineKeyboardButton(text="Не присылать предложения", callback_data="marketing_optout")],
+            [InlineKeyboardButton(text="Вернуться к оплате", callback_data="checkout_resume", style="primary")],
+            [InlineKeyboardButton(text="Отключить промо", callback_data="marketing_optout")],
         ])
         try:
             await bot.send_message(
@@ -476,7 +476,7 @@ async def _checkout_recovery_pass(bot: Bot) -> int:
                 ("🛒 <b>Счёт отменён или истёк</b>\n" if provider_cancelled
                  else "🛒 <b>Оплата не завершена</b>\n")
                 + f"<blockquote>{period} · до {devices} устройств{price_line}</blockquote>\n"
-                "Продолжите с того же шага. Если уже оплатили — дождитесь подтверждения.",
+                "Вернитесь к оформлению. Если вы уже оплатили заказ, повторно оформлять его не нужно.",
                 parse_mode="HTML",
                 reply_markup=keyboard,
             )
@@ -494,7 +494,7 @@ async def _checkout_recovery_pass(bot: Bot) -> int:
     return delivered
 
 async def _connection_reminder_pass(bot: Bot) -> None:
-    """Process due one-time first-connection nudges without false positives."""
+    """Send one helpful setup reminder only when 3x-ui confirms no connection."""
     from xui_client import get_xui_user, get_xui_connection_info
 
     for item in await get_due_connection_reminders(limit=25):
@@ -502,20 +502,13 @@ async def _connection_reminder_pass(bot: Bot) -> None:
         if item["expiry"] <= int(time.time()):
             await update_connection_reminder(key_id, "expired")
             continue
-
-        # A missing response can mean an API outage or a missing panel client.
-        # Keep the reminder pending and retry on a later scheduler pass.
         panel_user = await get_xui_user(item["user_id"])
         if panel_user is None or panel_user.get("used_traffic") is None:
             logger.warning("Deferring first-connection reminder: 3x-ui stats unavailable for key %s", key_id)
             continue
-
         if int(panel_user["used_traffic"]) > int(item["traffic_baseline"]):
             await _record_verified_first_connection(bot, item, "traffic")
             continue
-
-        # A client can establish a tunnel before any payload traffic is counted.
-        # Check the profile-level online signal as well before nudging.
         try:
             connection_info = await get_xui_connection_info(item["user_id"])
         except Exception as exc:
@@ -525,23 +518,21 @@ async def _connection_reminder_pass(bot: Bot) -> None:
             await _record_verified_first_connection(bot, item, "online status")
             continue
 
+        text = (
+            "🔌 <b>Подключите ByMeVPN</b>\n"
+            "<blockquote>Подписка уже активна, но подключение с устройства пока не обнаружено.</blockquote>\n"
+            "Откройте инструкцию и добавьте персональную ссылку в VPN-приложение."
+        )
+        kb = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="Подключить VPN", callback_data=f"key_instructions:{key_id}", style="primary")],
+            [InlineKeyboardButton(text="Поддержка", url="https://t.me/ByMeVPNSupportBot")],
+        ])
         try:
-            await bot.send_message(
-                item["user_id"],
-                "🔌 <b>Завершите подключение VPN</b>\n\n"
-                "Подписка активирована, но подключение с устройства пока не обнаружено.\n"
-                "Откройте инструкцию и добавьте подписку в приложение. "
-                "Если возникнут трудности, напишите в поддержку: @ByMeVPNSupportBot.",
-                parse_mode="HTML",
-                reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-                    [InlineKeyboardButton(text="Подключить VPN", callback_data=f"key_instructions:{key_id}")],
-                ]),
-            )
+            await bot.send_message(item["user_id"], text, parse_mode="HTML", reply_markup=kb)
             await update_connection_reminder(key_id, "sent")
         except Exception as exc:
             logger.warning("Could not send first-connection reminder for key %s: %s", key_id, exc)
             await retry_connection_reminder(key_id, item["attempts"])
-
 
 async def _connection_reminder_scheduler(bot: Bot) -> None:
     """Check due keys and 24-hour checkout recovery every five minutes."""
@@ -628,28 +619,28 @@ async def _whitelist_traffic_pass(bot: Bot) -> int:
             if threshold == 0:
                 message = (
                     "<b>Пакет белых списков исчерпан</b>\n"
-                    "<blockquote>Белые списки отключены. Обычный VPN продолжает работать без ограничений.</blockquote>"
+                    "<blockquote>Доступ к разрешённым сервисам приостановлен. "
+                    "Основной VPN-трафик остаётся безлимитным.</blockquote>"
                 )
+                actions = [[InlineKeyboardButton(
+                    text="Выбрать пакет", callback_data="whitelist_shop", style="primary",
+                )]]
             else:
                 message = (
                     f"<b>Белые списки · осталось около {round(remaining_percent)}%</b>\n"
                     f"<blockquote>{remaining_gb:.2f} ГБ из {quota_gb} ГБ</blockquote>\n"
-                    "Обычный VPN остаётся безлимитным."
+                    "Основной VPN-трафик остаётся безлимитным."
                 )
-
-            if renewal_gb in {10, 20, 50, 100}:
-                action = InlineKeyboardButton(
-                    text=f"Продлить пакет · +{renewal_gb} ГБ",
-                    callback_data=f"whitelist_buy:{renewal_gb}",
+                first_action = InlineKeyboardButton(
+                    text=f"Купить ещё {renewal_gb} ГБ" if renewal_gb in {10, 20, 50, 100} else "Выбрать пакет",
+                    callback_data=f"whitelist_buy:{renewal_gb}" if renewal_gb in {10, 20, 50, 100} else "whitelist_shop",
                     style="primary",
                 )
-            else:
-                action = InlineKeyboardButton(
-                    text="Выбрать пакет",
-                    callback_data="whitelist_shop",
-                    style="primary",
-                )
-            markup = InlineKeyboardMarkup(inline_keyboard=[[action]])
+                actions = [
+                    [first_action],
+                    [InlineKeyboardButton(text="Все пакеты", callback_data="whitelist_shop")],
+                ]
+            markup = InlineKeyboardMarkup(inline_keyboard=actions)
             try:
                 await bot.send_message(user_id, message, parse_mode="HTML", reply_markup=markup)
             except TelegramForbiddenError:
