@@ -253,7 +253,15 @@ async def deliver_key(
             # Award white-list GB only after the regular VPN subscription has
             # been provisioned successfully. The grant has its own durable,
             # idempotent ledger; a panel outage must never roll back paid VPN.
-            if delivered and is_paid and amount > 0 and payload:
+            # Admin-issued 7-day trials mirror the paid trial's free БС 3 GB.
+            whitelist_entitled = (
+                (is_paid and amount > 0)
+                or (
+                    str(method or "").strip().lower() == "admin_trial"
+                    and int(days) == 7
+                )
+            )
+            if delivered and payload and whitelist_entitled:
                 try:
                     from whitelist_packages import grant_subscription_whitelist_bonus
                     await grant_subscription_whitelist_bonus(

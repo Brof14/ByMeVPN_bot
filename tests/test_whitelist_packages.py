@@ -425,6 +425,54 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         )).fetchone()
         self.assertEqual(row[0], "uncertain")
 
+    async def test_admin_trial_gets_trial_white_list_allowance(self):
+        bot = SimpleNamespace(send_message=AsyncMock())
+        profile = {
+            "email": "wl_777_admin_trial",
+            "inbound_id": 117,
+            "subscription_url": "https://sub.example/sub/admin-trial",
+        }
+        panel_results = [
+            {**profile, "data_limit_gb": 3},
+            {**profile, "data_limit_gb": 6},
+        ]
+        with patch(
+            "xui_client.create_xui_data_package",
+            new=AsyncMock(side_effect=panel_results),
+        ) as create:
+            self.assertTrue(await whitelist_packages.grant_subscription_whitelist_bonus(
+                bot, 777, days=7, method="admin_trial", amount=0,
+                is_paid=False, source_ref="admin_trial_777_1700000000000",
+                devices=2,
+            ))
+            # Replaying the same trial delivery stays idempotent.
+            self.assertTrue(await whitelist_packages.grant_subscription_whitelist_bonus(
+                bot, 777, days=7, method="admin_trial", amount=0,
+                is_paid=False, source_ref="admin_trial_777_1700000000000",
+                devices=2,
+            ))
+            # A later admin-issued trial has a new source_ref and gets its own allowance.
+            self.assertTrue(await whitelist_packages.grant_subscription_whitelist_bonus(
+                bot, 777, days=7, method="admin_trial", amount=0,
+                is_paid=False, source_ref="admin_trial_777_1700000001000",
+                devices=2,
+            ))
+        self.assertEqual(create.await_count, 2)
+        self.assertEqual(create.await_args_list[0].args[0], 777)
+        self.assertEqual(create.await_args_list[0].args[2], 3)
+        self.assertEqual(create.await_args_list[1].args[2], 3)
+        db = await database.get_db()
+        rows = await (await db.execute(
+            "SELECT status, bonus_gb, source FROM whitelist_bonus_grants "
+            "WHERE user_id=777 ORDER BY created_at, source_ref"
+        )).fetchall()
+        self.assertEqual(
+            [tuple(row) for row in rows],
+            [("fulfilled", 3, "trial"), ("fulfilled", 3, "trial")],
+        )
+        self.assertEqual(bot.send_message.await_count, 2)
+        self.assertIn("+3 ГБ в подарок", bot.send_message.await_args_list[0].args[1])
+
     async def test_free_bonus_is_not_granted_for_unpaid_or_unsupported_access(self):
         bot = SimpleNamespace(send_message=AsyncMock())
         with patch("xui_client.create_xui_data_package", new=AsyncMock()) as create:
@@ -435,6 +483,10 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(await whitelist_packages.grant_subscription_whitelist_bonus(
                 bot, 777, days=30, method="promo", amount=119,
                 is_paid=True, source_ref="promo-credit",
+            ))
+            self.assertFalse(await whitelist_packages.grant_subscription_whitelist_bonus(
+                bot, 777, days=5, method="admin_trial", amount=0,
+                is_paid=False, source_ref="admin-trial-short",
             ))
         create.assert_not_awaited()
         self.assertEqual(await whitelist_packages.get_due_bonus_grants(), [])

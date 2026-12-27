@@ -2215,7 +2215,9 @@ async def cb_grant_trial_devices(callback: CallbackQuery, bot: Bot, state: FSMCo
         amount=0,
         currency="RUB",
         method="admin_trial",
-        payload=f"admin_trial_{uid}",
+        # Each repeated admin trial is a separate grant, while retries of the
+        # same delivery keep the exact payload for idempotent reconciliation.
+        payload=f"admin_trial_{uid}_{int(time.time() * 1000)}",
         extend_existing=False,  # Always create new key for admin trials
     )
 

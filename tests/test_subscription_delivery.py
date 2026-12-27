@@ -115,6 +115,42 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
             delivery_lease_owned=True,
         )
 
+    async def test_admin_trial_triggers_white_list_bonus_after_provisioning(self):
+        bonus = AsyncMock(return_value=True)
+        with (
+            patch("subscription._deliver_key_unlocked", new=AsyncMock(return_value=True)) as provision,
+            patch("whitelist_packages.grant_subscription_whitelist_bonus", new=bonus),
+        ):
+            result = await subscription.deliver_key(
+                MagicMock(), 123, 123, "Trial-123", 7,
+                is_paid=False, amount=0, method="admin_trial",
+                payload="admin_trial_123_1700000000000",
+                extend_existing=False,
+            )
+
+        self.assertTrue(result)
+        provision.assert_awaited_once()
+        bonus.assert_awaited_once_with(
+            ANY, 123, days=7, method="admin_trial", amount=0,
+            is_paid=False, source_ref="admin_trial_123_1700000000000",
+            devices=2, delivery_lease_owned=True,
+        )
+
+    async def test_free_admin_grant_does_not_trigger_white_list_bonus(self):
+        bonus = AsyncMock(return_value=True)
+        with (
+            patch("subscription._deliver_key_unlocked", new=AsyncMock(return_value=True)),
+            patch("whitelist_packages.grant_subscription_whitelist_bonus", new=bonus),
+        ):
+            result = await subscription.deliver_key(
+                MagicMock(), 123, 123, "Admin-Key-123", 30,
+                is_paid=False, amount=0, method="admin_grant",
+                payload="admin_grant_123_30", extend_existing=False,
+            )
+
+        self.assertTrue(result)
+        bonus.assert_not_awaited()
+
     async def test_selected_renewal_key_is_passed_to_delivery(self):
         bot = MagicMock()
         with patch("subscription._deliver_key_unlocked", new=AsyncMock(return_value=True)) as provision:

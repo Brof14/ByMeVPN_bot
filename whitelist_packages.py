@@ -629,7 +629,7 @@ async def grant_subscription_whitelist_bonus(
     is_paid: bool, source_ref: str, devices: int = 2,
     delivery_lease_owned: bool = False,
 ) -> bool:
-    """Grant complimentary white-list GB only for a confirmed paid subscription."""
+    """Grant complimentary white-list GB for paid access or a 7-day admin trial."""
     import hashlib
     from constants import (
         WHITELIST_BONUS_GB_BY_DAYS,
@@ -652,10 +652,21 @@ async def grant_subscription_whitelist_bonus(
         owner_id = int(user_id)
     except (TypeError, ValueError):
         return False
-    if (
-        owner_id <= 0 or not is_paid or paid_amount <= 0
-        or payment_method not in allowed_methods or not bonus_gb
-    ):
+    # The paid-subscription rule stays strict. An admin-issued 7-day trial is
+    # the one explicit free exception: it mirrors the 7-day/2-device paid trial
+    # allowance (3 GB) instead of leaving the account without its БС profile.
+    paid_access = (
+        bool(is_paid)
+        and paid_amount > 0
+        and payment_method in allowed_methods
+    )
+    admin_trial = (
+        payment_method == "admin_trial"
+        and period_days == 7
+        and not is_paid
+        and paid_amount == 0
+    )
+    if owner_id <= 0 or not bonus_gb or not (paid_access or admin_trial):
         return False
     source = "trial" if int(days) == 7 else "subscription"
     raw_source_ref = str(source_ref or "").strip()
