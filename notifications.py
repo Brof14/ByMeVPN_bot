@@ -83,16 +83,16 @@ async def _send_autorenew_upcoming(bot: Bot, item: dict, sub: dict) -> bool:
         f"Способ оплаты: {pm_title}"
         "</blockquote>\n"
         "После списания подписка продлится автоматически. "
-        "Отключить автопродление можно в любой момент; оплаченный доступ сохранится."
+        "Оплаченный доступ сохранится до конца периода. Автопродление можно отключить в любой момент."
     )
     key_id = int(sub.get("key_id") or item.get("key_id") or 0)
     kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="Подписка", callback_data="my_keys", style="primary")],
         [InlineKeyboardButton(
             text="Отключить автопродление",
             callback_data=f"autorenew_unbind_prompt:{key_id}",
             style="danger",
         )],
+        [InlineKeyboardButton(text="Подписка", callback_data="my_keys")],
     ])
     await bot.send_message(item["user_id"], text, parse_mode="HTML", reply_markup=kb)
     return True
