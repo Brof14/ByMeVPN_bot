@@ -525,7 +525,7 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         ):
             await cb_whitelist_buy(callback, object())
         create.assert_not_awaited()
-        self.assertIn("Дополнительные пакеты доступны при активной подписке.", send.await_args.args[2])
+        self.assertIn("Дополнительные пакеты трафика можно приобрести при активной подписке.", send.await_args.args[2])
 
     async def test_package_selection_offers_three_payment_providers_without_creating_invoice(self):
         from handlers.buy import cb_whitelist_buy
