@@ -144,7 +144,7 @@ async def award_referral_for_payment(
                 await bot.send_message(
                     int(referrer_id),
                     f"<b>Вам начислено {commission} ₽</b>\n\n"
-                    "Это 50% от первой оплаты обычной подписки друга.\\n"
+                    "Это 50% от первой оплаты обычной подписки друга.\n"
                     "Баланс и выплаты — в партнёрской программе.",
                     parse_mode="HTML",
                 )
