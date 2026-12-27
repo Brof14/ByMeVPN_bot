@@ -38,7 +38,8 @@ class TestReferralStart(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(menu.await_args.kwargs["is_new_referral"])
         bot.send_message.assert_awaited_once()
         alert = bot.send_message.await_args
-        self.assertIn("Друг запустил бота по вашей ссылке", alert.args[1])
+        self.assertIn("Начислено +5 дней", alert.args[1])
+        self.assertIn("Друг впервые запустил бота по вашей ссылке", alert.args[1])
         self.assertIn("+5 дней", alert.args[1])
         self.assertIn("50%", alert.args[1])
         self.assertEqual(alert.kwargs["reply_markup"].inline_keyboard[0][0].callback_data, "partner")
