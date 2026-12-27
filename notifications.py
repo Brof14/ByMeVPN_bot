@@ -97,6 +97,14 @@ async def _send_autorenew_upcoming(bot: Bot, item: dict, sub: dict) -> bool:
     await bot.send_message(item["user_id"], text, parse_mode="HTML", reply_markup=kb)
     return True
 
+def _renewal_callback(item: dict) -> str:
+    """Preserve the expiring key and its device tier when renewing from a reminder."""
+    try:
+        key_id = int(item.get("key_id") or 0)
+    except (TypeError, ValueError):
+        key_id = 0
+    return f"key_renew:{key_id}" if key_id > 0 else "buy_vpn"
+
 async def _send_urgent_notification(bot: Bot, item: dict) -> bool:
     """Last three days for paid subscriptions; last day for free trials."""
     remaining = int(item["expiry"]) - int(time.time())
