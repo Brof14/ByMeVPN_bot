@@ -88,7 +88,7 @@ def test_connection(browser, *, name, width, height, ua, selected):
     assert page.locator("#support-footer").count() == 0
     assert page.get_by_text("Поддержка в Telegram", exact=True).count() == 0
     assert page.locator(".brand-hat").count() == 0
-    assert page.locator(".brand img").get_attribute("src") == "/app/assets/bymevpn-mascot.webp?v=20261227.1"
+    assert page.locator(".brand img").get_attribute("src") == "/app/assets/bymevpn-mascot.webp?v=20261227.2"
     page.wait_for_function("() => { const img = document.querySelector('.brand img'); return img && img.complete && img.naturalWidth === 160; }")
     assert page.locator("#page-traffic").count() == 0
     assert page.locator('[data-tab="traffic"]').count() == 0
