@@ -2474,10 +2474,9 @@ async def cb_whitelist_buy(callback: CallbackQuery, bot: Bot):
         return
 
     text = (
-        f"🌐 <b>Белые списки · {gb} ГБ</b>\n"
-        "<blockquote>Дополнительные "
-        f"{gb} ГБ трафика для обхода ограничений мобильного интернета.</blockquote>\n\n"
-        f"<b>К оплате: {price} ₽</b>\n"
+        f"🌐 <b>Белые списки · {gb} ГБ</b>\\n"
+        "<blockquote>Дополнительный трафик для доступа к разрешённым сервисам при ограничениях мобильного интернета.</blockquote>\\n\\n"
+        f"<b>К оплате: {price} ₽</b>\\n"
         "💳 Выберите способ оплаты."
     )
     from app_links import build_whitelist_checkout_url
