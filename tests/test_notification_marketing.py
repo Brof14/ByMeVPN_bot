@@ -20,8 +20,8 @@ class TestNotificationMarketing(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await _checkout_recovery_pass(bot), 1)
         message = bot.send_message.await_args.args[1]
         self.assertIn("Оплата не завершена", message)
-        self.assertIn("Продолжите с того же шага", message)
-        self.assertIn("Если уже оплатили", message)
+        self.assertIn("Вернитесь к оформлению", message)
+        self.assertIn("Если вы уже оплатили заказ, повторно оформлять его не нужно", message)
         buttons = bot.send_message.await_args.kwargs["reply_markup"].inline_keyboard
         self.assertEqual(buttons[0][0].callback_data, "checkout_resume")
         self.assertEqual(buttons[1][0].callback_data, "marketing_optout")
@@ -64,7 +64,8 @@ class TestNotificationMarketing(unittest.IsolatedAsyncioTestCase):
         }
         self.assertTrue(await _send_autorenew_upcoming(bot, item, sub))
         keyboard = bot.send_message.await_args.kwargs["reply_markup"].inline_keyboard
-        self.assertEqual(keyboard[0][0].callback_data, "autorenew_unbind_prompt:42")
+        self.assertEqual(keyboard[0][0].callback_data, "my_keys")
+        self.assertEqual(keyboard[1][0].callback_data, "autorenew_unbind_prompt:42")
         self.assertIn("Оплаченный доступ сохранится", bot.send_message.await_args.args[1])
 
     async def test_trial_message_is_delayed_until_last_day(self):
