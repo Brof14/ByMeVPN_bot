@@ -2438,7 +2438,7 @@ async def cb_whitelist_view(callback: CallbackQuery, bot: Bot):
         "🌐 <b>Белые списки</b>\n"
         "<blockquote>Доступ к разрешённым сервисам при ограничениях мобильного интернета.\n\n"
         "🔑 Основной VPN-трафик безлимитный.</blockquote>\n\n"
-        "Дополнительные пакеты доступны при активной подписке."
+        "Дополнительные пакеты трафика можно приобрести при активной подписке."
     )
     await send_with_photo(bot, callback, text, whitelist_plans_kb(), photo=PLANS)
 
