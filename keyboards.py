@@ -597,9 +597,8 @@ def after_key_kb(
     ) if connect_url else InlineKeyboardButton(text="Подключить VPN", callback_data="connection_guide"))
     kb.row(
         InlineKeyboardButton(text="Подписка", callback_data="my_keys"),
-        InlineKeyboardButton(text="Пригласить друга", callback_data="partner"),
+        InlineKeyboardButton(text="В меню", callback_data="back_to_menu"),
     )
-    kb.row(InlineKeyboardButton(text="← В меню", callback_data="back_to_menu"))
     return kb.as_markup()
 
 
