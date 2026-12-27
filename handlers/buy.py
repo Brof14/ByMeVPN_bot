@@ -116,7 +116,7 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
         "<b>Выберите срок</b>\n\n"
         "<blockquote>"
         f"🔑 Безлимитный VPN · до {devices} устройств\n\n"
-        "🎁 Белые списки в подарок:\n"
+        "🎁 Трафик для белых списков в подарок:\n"
         f"1 месяц — {bonus_by_months[1]} ГБ\n"
         f"3 месяца — {bonus_by_months[3]} ГБ\n"
         f"6 месяцев — {bonus_by_months[6]} ГБ\n"
@@ -147,7 +147,7 @@ def _checkout_summary_text(data: dict) -> str:
         f"{actual_days} дней · до {devices} устройств · безлимитный VPN",
     ]
     if whitelist_bonus_gb:
-        lines.append(f"🌐 {whitelist_bonus_gb} ГБ белых списков в подарок")
+        lines.append(f"🌐 {whitelist_bonus_gb} ГБ трафика для белых списков в подарок")
     lines.append(f"<b>Итого: {price_rub:,} ₽</b>".replace(",", " "))
     if original > price_rub:
         lines.append(f"Скидка: <s>{original} ₽</s> → {price_rub} ₽")
@@ -177,10 +177,10 @@ def _payment_method_text(data: dict) -> str:
 
     order_lines = [
         f"<b>{period} · до {devices} устройств</b>",
-        "🔑 Безлимитный VPN"
+        "🔑 Безлимитный VPN-трафик"
     ]
     if whitelist_bonus_gb:
-        order_lines.append(f"🌐 {whitelist_bonus_gb} ГБ белых списков в подарок")
+        order_lines.append(f"🌐 {whitelist_bonus_gb} ГБ трафика для белых списков в подарок")
     original = int(data.get("original_price") or price_rub)
     if original > price_rub:
         order_lines.append(f"Промокод: −{original - price_rub} ₽")
