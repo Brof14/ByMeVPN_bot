@@ -64,8 +64,8 @@ class TestNotificationMarketing(unittest.IsolatedAsyncioTestCase):
         }
         self.assertTrue(await _send_autorenew_upcoming(bot, item, sub))
         keyboard = bot.send_message.await_args.kwargs["reply_markup"].inline_keyboard
-        self.assertEqual(keyboard[0][0].callback_data, "my_keys")
-        self.assertEqual(keyboard[1][0].callback_data, "autorenew_unbind_prompt:42")
+        self.assertEqual(keyboard[0][0].callback_data, "autorenew_unbind_prompt:42")
+        self.assertEqual(keyboard[1][0].callback_data, "my_keys")
         self.assertIn("Оплаченный доступ сохранится", bot.send_message.await_args.args[1])
 
     async def test_trial_message_is_delayed_until_last_day(self):
