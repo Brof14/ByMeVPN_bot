@@ -53,7 +53,7 @@ def dispatch(route):
             return route.abort()
         src = ROOT / "static" / "app" / "assets" / filename
         if src.is_file():
-            kind = "image/svg+xml" if src.suffix == ".svg" else "image/png"
+            kind = {".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/png"}.get(src.suffix, "application/octet-stream")
             return route.fulfill(status=200, content_type=kind, body=src.read_bytes())
     return route.abort()
 
@@ -87,7 +87,9 @@ def test_connection(browser, *, name, width, height, ua, selected):
     assert page.get_by_text("Как подключить VPN", exact=False).count() == 0
     assert page.locator("#support-footer").count() == 0
     assert page.get_by_text("Поддержка в Telegram", exact=True).count() == 0
-    assert page.locator(".brand-hat").count() == 1
+    assert page.locator(".brand-hat").count() == 0
+    assert page.locator(".brand img").get_attribute("src") == "/app/assets/bymevpn-mascot.webp?v=20261227.1"
+    page.wait_for_function("() => { const img = document.querySelector('.brand img'); return img && img.complete && img.naturalWidth === 160; }")
     assert page.locator("#page-traffic").count() == 0
     assert page.locator('[data-tab="traffic"]').count() == 0
     assert page.locator('[data-tab="connection"]').is_visible()
@@ -95,7 +97,8 @@ def test_connection(browser, *, name, width, height, ua, selected):
         """() => {
           const canvas = document.querySelector('#snow-canvas');
           return canvas && canvas.width === window.innerWidth &&
-            canvas.height === window.innerHeight && canvas.getContext('2d') !== null;
+            canvas.height === window.innerHeight && canvas.getContext('2d') !== null &&
+            canvas.dataset.ready === "true" && Number(canvas.dataset.flakeCount) >= 72;
         }"""
     )
     if selected:

@@ -956,7 +956,7 @@ async def app_brand_asset(asset_name: str):
     from fastapi.responses import FileResponse
 
     allowed = {
-        "android.png", "apple.png", "bymevpn-logo.png", "happ.png", "incy.png",
+        "android.png", "apple.png", "bymevpn-logo.png", "bymevpn-mascot.webp", "happ.png", "incy.png",
         "koala.png", "linux.png", "v2raytun.png", "hiddify.png",
         "hiddify.svg", "v2rayn.png", "windows.png",
     }
@@ -968,8 +968,9 @@ async def app_brand_asset(asset_name: str):
         "image/svg+xml" if asset_name.endswith(".svg")
         else "image/webp" if asset_name.endswith(".webp") else "image/png"
     )
+    cache_control = "public, max-age=31536000, immutable" if asset_name == "bymevpn-mascot.webp" else "public, max-age=86400"
     return FileResponse(path, media_type=media_type, headers={
-        "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff",
+        "Cache-Control": cache_control, "X-Content-Type-Options": "nosniff",
     })
 
 # Global dispatcher for Telegram webhook handling
@@ -2329,7 +2330,7 @@ async def start_connection_tls_server() -> None:
     logo_path = Path(__file__).resolve().parent / "static" / "bymevpn-mark.png"
     asset_root = Path(__file__).resolve().parent / "static" / "app" / "assets"
     icon_assets = frozenset({
-        "android.png", "apple.png", "bymevpn-logo.png", "happ.png", "incy.png", "koala.png", "linux.png",
+        "android.png", "apple.png", "bymevpn-logo.png", "bymevpn-mascot.webp", "happ.png", "incy.png", "koala.png", "linux.png",
         "v2raytun.png", "v2rayn.png", "windows.png",
         "hiddify.svg",
     })
@@ -2356,10 +2357,11 @@ async def start_connection_tls_server() -> None:
             "image/svg+xml" if asset_name.endswith(".svg")
             else "image/webp" if asset_name.endswith(".webp") else "image/png"
         )
+        cache_control = "public, max-age=31536000, immutable" if asset_name == "bymevpn-mascot.webp" else "public, max-age=86400"
         return FileResponse(
             path,
             media_type=media_type,
-            headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff"},
+            headers={"Cache-Control": cache_control, "X-Content-Type-Options": "nosniff"},
         )
 
     @secure_app.get("/healthz")

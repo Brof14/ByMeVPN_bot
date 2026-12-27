@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#040a12">
+<link rel="preload" as="image" href="/app/assets/bymevpn-mascot.webp?v=20261227.1" fetchpriority="high">
 <title>ByMeVPN · Подключение VPN</title>
 <style>
 :root{color-scheme:dark;--bg:#040a12;--surface:#0c1826;--surface2:#102438;--line:rgba(130,200,255,.14);--line-strong:rgba(130,200,255,.28);--ink:#eef7ff;--muted:#91a7ba;--quiet:#6f8699;--mint:#3ee6a8;--cyan:#42b9f5;--gold:#ffcf7a;--red:#ff8b84;--radius:20px;--font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -37,7 +38,7 @@ h3{font-size:14px}
 .xbulb.blue{--a:#d9f2ff;--b:#6cc9ff;--c:#1b80c2;--g:rgba(100,200,255,.5)}
 
 .brand{position:relative;display:flex;align-items:center;gap:11px;margin:0 0 10px}
-.brand img{width:48px;height:48px;flex:none;border-radius:0;background:transparent;object-fit:contain;box-shadow:none}
+.brand img{width:56px;height:56px;flex:none;border-radius:50%;background:transparent;object-fit:cover;box-shadow:0 2px 10px rgba(0,0,0,.2)}
 .brand-name{position:relative;display:inline-block;font-weight:820;letter-spacing:-.045em;font-size:26px;line-height:1.05}
 .brand-name span{color:var(--mint)}
 
@@ -238,7 +239,7 @@ body{background:var(--bg)}
 
 /* Winter details: one restrained garland and live, depth-based snowfall. */
 .shell{padding-top:calc(27px + env(safe-area-inset-top))}
-.snow-layer{position:fixed;inset:0;z-index:0;width:100%;height:100%;pointer-events:none;opacity:.88}
+.snow-layer{position:fixed;inset:0;z-index:0;width:100%;height:100%;pointer-events:none;opacity:.98}
 .hero{padding-top:39px!important;background:radial-gradient(110% 100% at 0% 0%,rgba(38,113,73,.22),transparent 66%),linear-gradient(145deg,#13271f,#142332 68%,#1d222b)!important;border-color:rgba(207,174,113,.38)!important;box-shadow:0 14px 32px rgba(0,0,0,.26),inset 0 1px 0 rgba(255,255,255,.055)!important}
 .garland-top{position:absolute;top:0;left:16px;right:16px;height:34px;z-index:3;pointer-events:none}
 .garland-top .wire path{stroke:#92764d;stroke-width:1.35;opacity:.86}
@@ -263,13 +264,8 @@ body{background:var(--bg)}
 /* Refined motion and New Year details */
 :root{--motion-smooth:cubic-bezier(.16,1,.3,1);--holiday-gold:#e7c58b;--holiday-green:#183b2c}
 html{scroll-behavior:smooth}
-.brand img{mix-blend-mode:normal;background:transparent;border-radius:0;box-shadow:none;object-fit:contain}
+.brand img{mix-blend-mode:normal;background:transparent;border-radius:50%;box-shadow:0 2px 10px rgba(0,0,0,.2);object-fit:cover}
 .brand-name{padding-right:0}
-.brand-vpn{position:relative;display:inline-block}
-.brand-hat{position:absolute;z-index:3;left:auto;right:-3px;top:-15px;width:28px;height:20px;overflow:visible;pointer-events:none;transform:rotate(7deg);transform-origin:82% 90%;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.42))}
-.brand-hat .hat-fabric{fill:#c9343f}
-.brand-hat .hat-trim{fill:#f4f1e9}
-.brand-hat .hat-highlight{fill:none;stroke:#ffaaa1;stroke-width:1.15;stroke-linecap:round;opacity:.72}
 .newyear-countdown{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 13px;padding:12px 13px;border:1px solid rgba(220,184,121,.32);border-radius:17px;background:linear-gradient(112deg,rgba(32,74,50,.72),rgba(22,39,48,.94) 56%,rgba(54,39,31,.7));box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 8px 24px rgba(0,0,0,.14)}
 .newyear-countdown[hidden]{display:none}
 .countdown-label{display:flex;flex-direction:column;gap:3px;min-width:110px}
@@ -280,17 +276,17 @@ html{scroll-behavior:smooth}
 .countdown-unit b{font-size:17px;font-weight:780;font-variant-numeric:tabular-nums;line-height:1.05;color:#fff0d1;transition:color .45s var(--motion-smooth),transform .55s var(--motion-smooth)}
 .countdown-unit small{color:#aeb8ac;font-size:9px;line-height:1.3}
 .countdown-unit b.tick{color:#fff;transform:translateY(-1px)}
-.page.active{animation:page-arrive .82s var(--motion-smooth) both!important}
-.page.active .hero{animation:hero-arrive .96s var(--motion-smooth) both!important}
-.page.active .apps,.page.active #share-panel,.page.active #alternatives{animation:surface-arrive .82s var(--motion-smooth) both}
-.page.active .apps{animation-delay:.09s}
-.page.active #share-panel{animation-delay:.16s}
-@keyframes page-arrive{from{opacity:0;transform:translateY(12px);filter:blur(1px)}to{opacity:1;transform:translateY(0);filter:blur(0)}}
-@keyframes hero-arrive{from{opacity:0;transform:translateY(17px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
-@keyframes surface-arrive{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
-.sheet{animation:sheet-enter .46s var(--motion-smooth)!important}
-@keyframes sheet-enter{from{opacity:0;transform:translateY(32px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
-:where(button,a,summary,.panel,.client-card,.platform,.device-row,.pay-option,.other-app,.tabs button){transition-duration:.38s!important;transition-timing-function:var(--motion-smooth)!important}
+.page.active{animation:page-arrive .22s var(--motion-smooth) both!important}
+.page.active .hero{animation:hero-arrive .28s var(--motion-smooth) both!important}
+.page.active .apps,.page.active #share-panel,.page.active #alternatives{animation:surface-arrive .22s var(--motion-smooth) both}
+.page.active .apps{animation-delay:.04s}
+.page.active #share-panel{animation-delay:.07s}
+@keyframes page-arrive{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@keyframes hero-arrive{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes surface-arrive{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.sheet{animation:sheet-enter .2s var(--motion-smooth)!important}
+@keyframes sheet-enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+:where(button,a,summary,.panel,.client-card,.platform,.device-row,.pay-option,.other-app,.tabs button){transition-duration:.18s!important;transition-timing-function:var(--motion-smooth)!important}
 .primary,.open-app,.secondary,.client-card,.platform,.icon-btn,.tabs button,.pay-option,.other-app{transition-property:transform,opacity,color,background-color,border-color,box-shadow!important}
 .primary:hover,.open-app:hover,.secondary:hover,.client-card:hover,.platform:hover,.other-app:hover{transform:translateY(-2px)}
 .primary:active,.open-app:active,.secondary:active,.client-card:active,.platform:active,.other-app:active{transform:scale(.985)}
@@ -367,7 +363,7 @@ html{scroll-behavior:smooth}
   .primary:hover,.open-app:hover,.secondary:hover,.client-card:hover,.platform:hover,.other-app:hover{transform:none}
 }
 
-@media(max-width:350px){.brand img{width:44px;height:44px}.brand-name{font-size:23px}.brand-hat{width:25px;height:18px;top:-13px;right:-3px}}
+@media(max-width:350px){.brand img{width:48px;height:48px}.brand-name{font-size:23px}}
 </style>
 </head>
 <body>
@@ -375,15 +371,8 @@ html{scroll-behavior:smooth}
 <main id="app" class="shell">
 <header>
   <div class="brand">
-    <img src="/app/assets/bymevpn-logo.png?v=20261219" alt="ByMeVPN" width="48" height="48" fetchpriority="high" decoding="async">
-    <div class="brand-name">
-      ByMe<span class="brand-accent"><span class="brand-vpn">VPN<svg class="brand-hat" viewBox="0 0 42 30" aria-hidden="true" focusable="false">
-        <path class="hat-fabric" d="M5 23C9 14 14 6 24 2.8C22 11 27 17 37 20L36 24C26 21 14 22 5 26Z"/>
-        <path class="hat-trim" d="M5.2 22.7C14 19.5 26.5 19.3 37 21.3L39 24.7C28.8 22.6 15.1 22.9 5.2 26.2C2.9 25.3 3.1 23.6 5.2 22.7Z"/>
-        <path class="hat-highlight" d="M11 17C15.2 9.2 19.1 6 23.3 4.3"/>
-        <circle class="hat-trim" cx="24.8" cy="3.2" r="3.5"/>
-      </svg></span></span>
-    </div>
+    <img src="/app/assets/bymevpn-mascot.webp?v=20261227.1" alt="Маскот ByMeVPN" width="56" height="56" fetchpriority="high" decoding="async">
+    <div class="brand-name">ByMe<span class="brand-accent">VPN</span></div>
   </div>
 </header>
 <h1 class="page-title" id="connection-title">Подключение VPN</h1>
@@ -553,7 +542,7 @@ function appIconMarkup(app){
   };
   if(generic[app.icon])return generic[app.icon].replace("<svg","<svg fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"");
   const suffix=app.icon==="hiddify"?".svg":".png";
-  const source=app.icon==="bymevpn"?"/app/assets/bymevpn-logo.png?v=20261219":"/app/assets/"+app.icon+suffix;
+  const source=app.icon==="bymevpn"?"/app/assets/bymevpn-mascot.webp?v=20261227.1":"/app/assets/"+app.icon+suffix;
   return '<img src="'+esc(source)+'" alt="" width="24" height="24" loading="lazy" decoding="async">';
 }
 
@@ -939,38 +928,46 @@ function initSnowfall(){
   if(reduce){canvas.hidden=true;return}
   const coarse=window.matchMedia&&window.matchMedia("(pointer: coarse)").matches;
   const lowPower=Number(navigator.hardwareConcurrency||8)<=4;
-  const count=lowPower?(coarse?18:24):(coarse?28:40);
   const ctx=canvas.getContext("2d",{alpha:true,desynchronized:true});
   if(!ctx)return;
+
   const flakes=[];
-  let width=1,height=1,lastDraw=0,frame=0,resizeTimer=0;
+  const frameInterval=lowPower?1000/24:1000/30;
+  let width=1,height=1,count=0,lastDraw=0,frame=0,resizeTimer=0;
   const random=(min,max)=>min+Math.random()*(max-min);
+
   function makeFlake(randomY){
     const depth=Math.random();
     return {
       x:random(0,width),
-      y:randomY?random(0,height):-random(12,90),
-      radius:.55+depth*3.1,
-      speed:9+depth*25,
-      drift:3+depth*10,
-      windFactor:.25+depth*.95,
+      y:randomY?random(0,height):-random(18,110),
+      radius:.45+depth*3.4,
+      speed:10+depth*29,
+      drift:2.2+depth*9.5,
+      windFactor:.3+depth*.85,
       phase:random(0,Math.PI*2),
-      phaseSpeed:random(.28,.8),
+      phaseSpeed:random(.28,.72),
       rotation:random(0,Math.PI*2),
-      rotationSpeed:random(-.55,.55),
-      opacity:.22+depth*.58
+      rotationSpeed:random(-.42,.42),
+      opacity:.3+depth*.57
     };
   }
   function resize(){
-    width=Math.max(1,window.innerWidth);height=Math.max(1,window.innerHeight);
-    canvas.width=width;canvas.height=height;
-    canvas.style.width=width+"px";canvas.style.height=height+"px";
-    ctx.setTransform(1,0,0,1,0,0);flakes.length=0;
+    width=Math.max(1,window.innerWidth);
+    height=Math.max(1,window.innerHeight);
+    const baseCount=lowPower?(coarse?72:80):(coarse?96:108);
+    count=Math.min(lowPower?112:190,Math.max(baseCount,Math.round(width*height/(lowPower?9500:7400))));
+    canvas.width=width;
+    canvas.height=height;
+    ctx.setTransform(1,0,0,1,0,0);
+    flakes.length=0;
     for(let i=0;i<count;i++)flakes.push(makeFlake(true));
+    canvas.dataset.flakeCount=String(count);
+    canvas.dataset.ready="false";
     lastDraw=0;
   }
   function draw(delta,now){
-    const wind=Math.sin(now*.00019)*5+Math.sin(now*.000071)*2.5;
+    const wind=Math.sin(now*.00014)*6+Math.sin(now*.000053)*3;
     ctx.clearRect(0,0,width,height);
     ctx.fillStyle="#f5f9ff";
     for(const flake of flakes){
@@ -978,32 +975,29 @@ function initSnowfall(){
       flake.rotation+=delta*flake.rotationSpeed;
       flake.x+=(Math.sin(flake.phase)*flake.drift+wind*flake.windFactor)*delta;
       flake.y+=flake.speed*delta;
-      if(flake.y>height+12)Object.assign(flake,makeFlake(false));
-      if(flake.x<-14)flake.x=width+10;
-      else if(flake.x>width+14)flake.x=-10;
+      if(flake.y>height+14)Object.assign(flake,makeFlake(false));
+      if(flake.x<-16)flake.x=width+12;
+      else if(flake.x>width+16)flake.x=-12;
 
-      ctx.globalAlpha=flake.opacity*(.9+Math.sin(flake.phase*1.7)*.1);
-      if(flake.radius>2.35){
-        ctx.shadowColor="rgba(239,247,255,.62)";
-        ctx.shadowBlur=4.5;
-      }
-
-      if(flake.radius>1.8){
+      ctx.globalAlpha=flake.opacity*(.93+Math.sin(flake.phase*1.6)*.07);
+      if(flake.radius>=2.65){
+        ctx.shadowColor="rgba(239,247,255,.55)";
+        ctx.shadowBlur=flake.radius>3.3?3:2;
         ctx.save();
         ctx.translate(flake.x,flake.y);
         ctx.rotate(flake.rotation);
-        ctx.lineWidth=Math.max(.4,flake.radius*.22);
+        ctx.lineWidth=Math.max(.45,flake.radius*.2);
         ctx.lineCap="round";
         ctx.strokeStyle="#f5f9ff";
         ctx.beginPath();
         for(let arm=0;arm<6;arm++){
           const angle=arm*Math.PI/3;
           const dx=Math.cos(angle),dy=Math.sin(angle);
-          const length=flake.radius*1.8;
+          const length=flake.radius*1.65;
           ctx.moveTo(0,0);
           ctx.lineTo(dx*length,dy*length);
           const branchX=dx*length*.68,branchY=dy*length*.68;
-          const branch=flake.radius*.42;
+          const branch=flake.radius*.4;
           for(const side of [-1,1]){
             ctx.moveTo(branchX,branchY);
             ctx.lineTo(
@@ -1015,6 +1009,7 @@ function initSnowfall(){
         ctx.stroke();
         ctx.restore();
       }else{
+        ctx.shadowBlur=flake.radius>1.55?1.5:0;
         ctx.beginPath();
         ctx.arc(flake.x,flake.y,flake.radius,0,Math.PI*2);
         ctx.fill();
@@ -1025,30 +1020,26 @@ function initSnowfall(){
   }
   function tick(now){
     if(document.hidden){frame=0;lastDraw=0;return}
-    if(!lastDraw||now-lastDraw>=50){
-      const delta=lastDraw?Math.min((now-lastDraw)/1000,.12):.05;
-      lastDraw=now;draw(delta,now);
+    if(!lastDraw||now-lastDraw>=frameInterval){
+      const delta=lastDraw?Math.min((now-lastDraw)/1000,.09):frameInterval/1000;
+      lastDraw=now;
+      draw(delta,now);
+      canvas.dataset.ready="true";
     }
     frame=window.requestAnimationFrame(tick);
   }
   function start(){if(!frame&&!document.hidden)frame=window.requestAnimationFrame(tick)}
   function stop(){if(frame)window.cancelAnimationFrame(frame);frame=0;lastDraw=0}
-  function scheduleResize(){window.clearTimeout(resizeTimer);resizeTimer=window.setTimeout(resize,120)}
+  function scheduleResize(){window.clearTimeout(resizeTimer);resizeTimer=window.setTimeout(resize,100)}
   resize();
   window.addEventListener("resize",scheduleResize,{passive:true});
   document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();else start()});
   start();
 }
 function scheduleSnowfall(){
-  const start=()=>{
-    if(typeof window.requestIdleCallback==="function"){
-      window.requestIdleCallback(initSnowfall,{timeout:1600});
-    }else{
-      window.setTimeout(initSnowfall,700);
-    }
-  };
-  if(document.readyState==="complete")start();
-  else window.addEventListener("load",start,{once:true});
+  const start=()=>window.requestAnimationFrame(()=>window.requestAnimationFrame(initSnowfall));
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start,{once:true});
+  else start();
 }
 initNewYearCountdown();
 scheduleSnowfall();
