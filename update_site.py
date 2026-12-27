@@ -17,7 +17,7 @@ ROOT = Path(os.getenv("BYMEVPN_UPDATE_ROOT", Path(__file__).parent / "static" / 
 PAGE = Path(__file__).parent / "static" / "app" / "index.html"
 ASSETS = Path(__file__).parent / "static" / "app" / "assets"
 ICON_ASSETS = frozenset({
-    "android.png", "apple.png", "bymevpn-logo.png", "happ.png", "incy.png", "koala.png", "linux.png",
+    "android.png", "apple.png", "bymevpn-logo.png", "bymevpn-mascot.webp", "happ.png", "incy.png", "koala.png", "linux.png",
         "v2raytun.png",
     "v2rayn.png", "windows.png",
     "hiddify.svg",
@@ -133,11 +133,13 @@ async def app_brand_asset(asset_name: str):
     path = (ASSETS / asset_name).resolve()
     if path.parent != ASSETS.resolve() or not path.is_file():
         raise HTTPException(status_code=404, detail="Файл не найден")
+    media_type = "image/svg+xml" if asset_name.endswith(".svg") else "image/webp" if asset_name.endswith(".webp") else "image/png"
+    cache_control = "public, max-age=31536000, immutable" if asset_name == "bymevpn-mascot.webp" else "public, max-age=86400"
     return FileResponse(
         path,
-        media_type="image/svg+xml" if asset_name.endswith(".svg") else "image/png",
+        media_type=media_type,
         headers={
-            "Cache-Control": "public, max-age=86400",
+            "Cache-Control": cache_control,
             "X-Content-Type-Options": "nosniff",
         },
     )
