@@ -191,11 +191,17 @@ def _payment_method_text(data: dict) -> str:
     order_text = "<blockquote>" + "\n".join(order_lines) + "</blockquote>"
     if data.get("autorenew_enabled", True):
         recurring_label = f"{recurring_price:,}".replace(",", " ")
-        billing_text = (
-            f"\n\n🔄 Автопродление ЮKassa — {recurring_label} ₽"
-            + ("/мес." if months == 1 else f" за {recurring_interval}")
-            + "\nОтключить автопродление можно в разделе «Подписка»."
-        )
+        if months == 1:
+            renewal_copy = (
+                f"🔄 <b>ЮKassa:</b> автопродление — {recurring_label} ₽ каждые 30 дней "
+                "при сохранении способа оплаты. Отключить можно в разделе «Подписка»."
+            )
+        else:
+            renewal_copy = (
+                f"🔄 <b>ЮKassa:</b> автопродление — {recurring_label} ₽ за {recurring_interval} "
+                "при сохранении способа оплаты. Отключить можно в разделе «Подписка»."
+            )
+        billing_text = "\n\n" + renewal_copy
     else:
         billing_text = "\n\nРазовая оплата · без автосписаний."
 
