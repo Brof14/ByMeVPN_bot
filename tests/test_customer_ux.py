@@ -155,7 +155,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         self.assertIn("🌐 Белые списки — обход глушилок мобильного интернета.", welcome)
         self.assertNotIn("для доступа к нужным сервисам", welcome)
         self.assertIn("<b>Пробный доступ — 7 дней за 10 ₽</b>", welcome)
-        self.assertIn("3 ГБ для белых списков — бесплатно.", welcome)
+        self.assertIn("3 ГБ трафика для белых списков — в подарок.", welcome)
         self.assertNotIn("В платных тарифах", welcome)
         self.assertNotIn("от 5 до 160 ГБ", welcome)
         self.assertIn("<blockquote>", welcome)
@@ -358,9 +358,9 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         buttons = [button for row in markup.inline_keyboard for button in row]
         self.assertIn("<b>Бонусные дни</b>", text)
         self.assertIn("<blockquote>", text)
-        self.assertIn("Бонусы за приглашения, публикации и подписку на канал.", text)
+        self.assertIn("Получайте дополнительные дни за приглашения, рекламу и подписку на канал.", text)
         self.assertNotIn("Ежемесячный конкурс приглашений", text)
-        self.assertIn("Подписка на канал · +15 дней", text)
+        self.assertIn("Подпишитесь на канал ByMeVPN и получите +15 дней.", text)
         self.assertNotIn("+5 дней за друга", text)
         self.assertNotIn("до 1 года VPN", text)
         self.assertNotIn("Размер бонуса зависит от числа подписчиков канала.", text)
@@ -483,10 +483,10 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
             await _send_main_menu(SimpleNamespace(), SimpleNamespace(), 123, "Алексей", is_new_referral=True)
         welcome = send.call_args.args[2]
         self.assertIn("<b>Добро пожаловать в ByMeVPN</b>", welcome)
-        self.assertIn("Вас пригласил друг", welcome)
+        self.assertNotIn("Вас пригласил друг", welcome)
         self.assertIn("<blockquote>", welcome)
         self.assertIn("Пробный доступ — 7 дней за 10 ₽", welcome)
-        self.assertIn("3 ГБ для белых списков — бесплатно.", welcome)
+        self.assertIn("3 ГБ трафика для белых списков — в подарок.", welcome)
         self.assertNotIn("автопродление", welcome.lower())
 
     def test_key_settings_hide_destructive_action(self):
@@ -518,8 +518,8 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
 
         text = send.call_args.args[2]
         self.assertIn("<b>Партнёрская программа</b>", text)
-        self.assertIn("Друг впервые запустил бота — вам +5 дней.", text)
-        self.assertIn("50% от первой полноценной оплаты подписки друга — на баланс.", text)
+        self.assertIn("Друг впервые запускает бота по вашей ссылке — вам +5 дней.", text)
+        self.assertIn("50% от первой оплаты обычной подписки друга в рублях — на баланс.", text)
         self.assertNotIn("Пробный период не учитывается.", text)
         self.assertNotIn("+30 дней за первую оплату", text)
         self.assertIn("<blockquote>📊 Приглашено: <b>1</b> · оплатили: <b>1</b>\n💰 Баланс: <b>0 ₽</b></blockquote>", text)
