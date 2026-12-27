@@ -83,7 +83,7 @@ def _bonus_tier_lines() -> str:
     for minimum, maximum, months in AD_BONUS_TIERS:
         count_range = f"{minimum}–{maximum}" if maximum is not None else f"{minimum}+"
         reward = f"{months} {month_word(months)}"
-        lines.append(f"{count_range:>7}  —  {reward}")
+        lines.append(f"{count_range} — {reward}")
     return "\n".join(lines)
 
 
@@ -190,7 +190,7 @@ async def cb_ad_program(callback: CallbackQuery, bot: Bot, state: FSMContext):
     text = (
         "📣 <b>VPN за рекламу</b>\n\n"
         "<blockquote>Перешлите официальный пост @ByMeVPN в свой канал без изменений.\n"
-        "Оставьте публикацию на 30 дней.</blockquote>\n\n"
+        "Оставьте пост в канале на 30 дней.</blockquote>\n\n"
         "🎁 До 12 месяцев VPN в подарок после проверки."
     )
     try:
@@ -216,7 +216,7 @@ async def cb_ad_bonus_tiers(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "🎁 <b>Бонус за публикацию</b>\n\n"
-        f"<blockquote>{_bonus_tier_lines()}</blockquote>"
+        "Подписчики канала · срок VPN\\n"\n        f"<blockquote>{_bonus_tier_lines()}</blockquote>"
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Проверить канал", callback_data="ad_check_channel")],
