@@ -243,9 +243,10 @@ APP_PUBLIC_URL = (
 # address that is not a browser-accessible HTTPS origin.
 APP_CONNECT_PAGE_URL = (os.getenv("APP_CONNECT_PAGE_URL") or "").strip().rstrip("/")
 
-# Optional public base for the JSON subscription endpoint (/sub/{sub_id}).
-# When empty (default), user-facing links keep pointing at the raw 3x-ui feed
-# and nothing changes. Example: https://bymevpn.duckdns.org
+# Optional public base for the JSON subscription endpoint. The URL path uses
+# XUI_SUB_PATH, matching the panel subscription path. When empty (default),
+# user-facing links keep pointing at the raw 3x-ui feed and nothing changes.
+# Example: https://bymevpn.duckdns.org
 PUBLIC_SUB_BASE_URL = (os.getenv("PUBLIC_SUB_BASE_URL") or "").strip().rstrip("/")
 
 APP_CONNECT_TLS_HOST = os.getenv("APP_CONNECT_TLS_HOST") or "0.0.0.0"

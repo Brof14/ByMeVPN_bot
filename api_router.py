@@ -675,7 +675,9 @@ def _panel_feed_url(sub_url: str) -> str:
         if (parsed.scheme, parsed.netloc) != (public.scheme, public.netloc):
             return sub_url
         parts = [part for part in (parsed.path or "").split("/") if part]
-        if len(parts) == 2 and parts[0] == "sub":
+        prefixes = {"sub", "yay", str(XUI_SUB_PATH or "").strip("/")}
+        prefixes.discard("")
+        if len(parts) == 2 and parts[0] in prefixes:
             from xui_client import _build_sub_url
             return _build_sub_url(parts[1])
     except Exception:

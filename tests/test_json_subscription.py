@@ -1181,23 +1181,47 @@ class SubscriptionClientMetadataTests(unittest.IsolatedAsyncioTestCase):
 
 class PublicSubscriptionUrlTests(unittest.TestCase):
     def test_public_url_is_opt_in(self):
-        with patch.object(xui_client, "PUBLIC_SUB_BASE_URL", ""):
+        with (
+            patch.object(xui_client, "PUBLIC_SUB_BASE_URL", ""),
+            patch.object(xui_client, "XUI_SUB_PATH", "yay"),
+        ):
             self.assertEqual(
                 xui_client.build_public_sub_url("abc123"),
                 xui_client._build_sub_url("abc123"),
             )
-        with patch.object(xui_client, "PUBLIC_SUB_BASE_URL", "https://bymevpn.example"):
+        with (
+            patch.object(xui_client, "PUBLIC_SUB_BASE_URL", "https://bymevpn.example"),
+            patch.object(xui_client, "XUI_SUB_PATH", "sub"),
+        ):
             self.assertEqual(
                 xui_client.build_public_sub_url("abc123"),
                 "https://bymevpn.example/sub/abc123",
             )
 
-    def test_internal_fetch_maps_json_url_back_to_panel_feed(self):
-        with patch.object(api_router, "PUBLIC_SUB_BASE_URL", "https://bymevpn.example"):
+    def test_public_url_uses_configured_panel_path(self):
+        with (
+            patch.object(xui_client, "PUBLIC_SUB_BASE_URL", "https://bymevpn.example"),
+            patch.object(xui_client, "XUI_SUB_PATH", "yay"),
+        ):
             self.assertEqual(
-                api_router._panel_feed_url("https://bymevpn.example/sub/abc123"),
-                xui_client._build_sub_url("abc123"),
+                xui_client.build_public_sub_url("abc123"),
+                "https://bymevpn.example/yay/abc123",
             )
+
+    def test_internal_fetch_maps_json_url_back_to_panel_feed(self):
+        with (
+            patch.object(api_router, "PUBLIC_SUB_BASE_URL", "https://bymevpn.example"),
+            patch.object(api_router, "XUI_SUB_PATH", "yay"),
+            patch.object(xui_client, "XUI_SUB_PATH", "yay"),
+        ):
+            for url in (
+                "https://bymevpn.example/sub/abc123",
+                "https://bymevpn.example/yay/abc123",
+            ):
+                self.assertEqual(
+                    api_router._panel_feed_url(url),
+                    xui_client._build_sub_url("abc123"),
+                )
         panel = xui_client._build_sub_url("abc123")
         self.assertEqual(api_router._panel_feed_url(panel), panel)
 

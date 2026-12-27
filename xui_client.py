@@ -347,7 +347,7 @@ def build_public_sub_url(sub_id: str) -> str:
     served by the API container instead; otherwise behaviour is unchanged.
     """
     if PUBLIC_SUB_BASE_URL:
-        return f"{PUBLIC_SUB_BASE_URL}/sub/{sub_id}"
+        return f"{PUBLIC_SUB_BASE_URL}/{XUI_SUB_PATH.strip('/')}/{sub_id}"
     return _build_sub_url(sub_id)
 
 
