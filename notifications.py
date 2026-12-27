@@ -61,46 +61,41 @@ async def _get_active_autorenew(user_id: int, key_id: int | None) -> dict | None
     return None
 
 
-async def _send_autorenew_upcoming(bot: Bot, item: dict, sub: dict) -> None:
-    """Give one clear pre-charge notice with a direct cancellation action."""
-    date_str = datetime.fromtimestamp(item["expiry"], timezone(timedelta(hours=3))).strftime("%d.%m.%Y в %H:%M МСК")
+async def _send_autorenew_upcoming(bot: Bot, item: dict, sub: dict) -> bool:
+    """Send one pre-charge notice with direct subscription and cancellation actions."""
+    date_str = datetime.fromtimestamp(
+        item["expiry"], timezone(timedelta(hours=3)),
+    ).strftime("%d.%m.%Y в %H:%M МСК")
     amount = sub.get("amount_rub")
     charge_label = f"{amount} ₽" if isinstance(amount, (int, float)) and amount > 0 else "уточняется"
-    devices = sub.get("devices") or 2
+    devices = int(sub.get("devices") or 2)
     pm_title = sub.get("payment_method_title") or {
         "sbp": "счёт СБП",
         "bank_card": "банковская карта",
     }.get((sub.get("payment_method_type") or "").lower(), "сохранённый способ оплаты")
-
+    period_days = int(sub.get("days") or 30)
     text = (
         "🔄 <b>Предстоящее списание</b>\n"
         "<blockquote>"
-        f"{date_str} · <b>{charge_label}</b>\n"
-        f"{sub.get('days') or 30} дней · до {devices} устройств · {pm_title}"
+        f"Дата: <b>{date_str}</b>\n"
+        f"Сумма: <b>{charge_label}</b>\n"
+        f"Период: {period_days} дней · до {devices} устройств\n"
+        f"Способ оплаты: {pm_title}"
         "</blockquote>\n"
-        "Сумма спишется автоматически. Автопродление можно отключить в «Подписке». Оплаченный доступ сохранится до конца периода."
+        "После списания подписка продлится автоматически. "
+        "Отключить автопродление можно в любой момент; оплаченный доступ сохранится."
     )
     key_id = int(sub.get("key_id") or item.get("key_id") or 0)
     kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Подписка", callback_data="my_keys", style="primary")],
         [InlineKeyboardButton(
             text="Отключить автопродление",
             callback_data=f"autorenew_unbind_prompt:{key_id}",
             style="danger",
         )],
-        [InlineKeyboardButton(text="Подписка", callback_data="my_keys")],
-        [InlineKeyboardButton(text="Поддержка", url="https://t.me/ByMeVPNSupportBot")],
     ])
     await bot.send_message(item["user_id"], text, parse_mode="HTML", reply_markup=kb)
     return True
-
-def _renewal_callback(item: dict) -> str:
-    """Preserve the expiring key and its device tier when renewing from a reminder."""
-    try:
-        key_id = int(item.get("key_id") or 0)
-    except (TypeError, ValueError):
-        key_id = 0
-    return f"key_renew:{key_id}" if key_id > 0 else "buy_vpn"
-
 
 async def _send_urgent_notification(bot: Bot, item: dict) -> bool:
     """Last three days for paid subscriptions; last day for free trials."""
@@ -111,45 +106,51 @@ async def _send_urgent_notification(bot: Bot, item: dict) -> bool:
     if sub:
         return await _send_autorenew_upcoming(bot, item, sub)
     days_left = max(1, (remaining + 86399) // 86400)
-    date_str = datetime.fromtimestamp(item["expiry"], timezone(timedelta(hours=3))).strftime("%d.%m.%Y в %H:%M МСК")
+    date_str = datetime.fromtimestamp(
+        item["expiry"], timezone(timedelta(hours=3)),
+    ).strftime("%d.%m.%Y в %H:%M МСК")
     if item.get("is_trial"):
         text = (
             "⏳ <b>Пробный доступ заканчивается</b>\n"
             f"<blockquote>Доступ до <b>{date_str}</b>.</blockquote>\n"
-            "Продлите, чтобы сохранить доступ и настройки. Тарифы — от 119 ₽ за 30 дней."
+            "Выберите подписку, чтобы сохранить доступ к VPN."
         )
         action = "Выбрать подписку"
     else:
         text = (
             f"⏳ <b>Подписка закончится через {days_left} {get_day_word(days_left)}</b>\n"
             f"<blockquote>Доступ до <b>{date_str}</b>.</blockquote>\n"
-            "Продлите — новый срок добавится к текущему."
+            "Продлите подписку заранее, чтобы не потерять оставшиеся дни."
         )
         action = "Продлить подписку"
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=action, callback_data=_renewal_callback(item), style="primary")],
-        [InlineKeyboardButton(text="Бонусные дни", callback_data="free_vpn")],
+        [InlineKeyboardButton(text="Подписка", callback_data="my_keys"),
+         InlineKeyboardButton(text="Бонусные дни", callback_data="free_vpn")],
     ])
     await bot.send_message(item["user_id"], text, parse_mode="HTML", reply_markup=kb)
     return True
 
 async def _send_warning_notification(bot: Bot, item: dict) -> bool:
-    """One early paid-subscription reminder, without blanket discounting."""
+    """One early paid-subscription reminder, without promotional discounting."""
     if item.get("is_trial"):
         return False
     sub = await _get_active_autorenew(item["user_id"], item.get("key_id"))
     if sub:
         return False
-    date_str = datetime.fromtimestamp(item["expiry"], timezone(timedelta(hours=3))).strftime("%d.%m.%Y в %H:%M МСК")
+    date_str = datetime.fromtimestamp(
+        item["expiry"], timezone(timedelta(hours=3)),
+    ).strftime("%d.%m.%Y в %H:%M МСК")
     days_left = max(1, (int(item["expiry"]) - int(time.time()) + 86399) // 86400)
     text = (
-        f"⏳ <b>Подписка действует до {date_str}</b>\n"
-        f"<blockquote>Осталось {days_left} {get_day_word(days_left)}.</blockquote>\n"
-        "Продлите заранее — срок добавится к текущему."
+        "⏳ <b>Подписка скоро закончится</b>\n"
+        f"<blockquote>Доступ до <b>{date_str}</b>. Осталось {days_left} {get_day_word(days_left)}.</blockquote>\n"
+        "Продлите заранее, чтобы сохранить доступ без перерыва."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Продлить подписку", callback_data=_renewal_callback(item), style="primary")],
-        [InlineKeyboardButton(text="Бонусные дни", callback_data="free_vpn")],
+        [InlineKeyboardButton(text="Подписка", callback_data="my_keys"),
+         InlineKeyboardButton(text="Бонусные дни", callback_data="free_vpn")],
     ])
     await bot.send_message(item["user_id"], text, parse_mode="HTML", reply_markup=kb)
     return True
@@ -159,13 +160,9 @@ async def _send_winback_notification(bot: Bot, item: dict) -> bool:
     user_id = item["user_id"]
     if await is_promotional_opted_out(user_id):
         return False
-    # A customer can renew after the daily candidate query but before send.
     from database import get_user_keys
-    if any(int(key.get("expiry") or 0) > int(time.time())
-           for key in await get_user_keys(user_id)):
+    if any(int(key.get("expiry") or 0) > int(time.time()) for key in await get_user_keys(user_id)):
         return False
-    # A panel-only or asynchronously restored subscription must never
-    # receive a false "your VPN expired" notification.
     from xui_client import get_xui_client_details
     try:
         panel = await get_xui_client_details(user_id, strict=True)
@@ -183,7 +180,8 @@ async def _send_winback_notification(bot: Bot, item: dict) -> bool:
         return False
     text = (
         "🔄 <b>Подписка закончилась</b>\n"
-        "<blockquote>Продлите — ссылка и настройки сохранятся.</blockquote>"
+        "<blockquote>Доступ к VPN приостановлен. Ссылка и настройки сохраняются.</blockquote>\n"
+        "Продлите подписку, чтобы снова подключиться."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Продлить подписку", callback_data=_renewal_callback(item), style="primary")],
