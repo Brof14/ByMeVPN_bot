@@ -109,7 +109,7 @@ class CustomerUxFollowthroughTests(unittest.IsolatedAsyncioTestCase):
             patch("handlers.start.send_with_photo", new=AsyncMock()) as sent,
         ):
             await _render_free_vpn(self.callback(), object())
-        self.assertIn("начисление проверяется", sent.await_args.args[2])
+        self.assertIn("Бонус за подписку на канал начисляется", sent.await_args.args[2])
         self.assertNotIn("channel_bonus_check", button_actions(sent.await_args.args[3]))
         self.assertNotIn("Подписаться на канал", [
             button.text for row in sent.await_args.args[3].inline_keyboard for button in row
