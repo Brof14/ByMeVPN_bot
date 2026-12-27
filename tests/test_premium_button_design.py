@@ -88,7 +88,7 @@ class PremiumButtonDesignTests(unittest.IsolatedAsyncioTestCase):
             patch("app_links.APP_CONNECT_PAGE_URL", "https://example.test:8443"),
         ):
             key = buttons(key_detail_kb(42, subscription_url="https://example.com/sub/42"))
-        self.assertTrue(any(b.url and "/connect?ticket=" in b.url for b in key))
+        self.assertTrue(any(b.url == "https://example.com/sub/42" for b in key))
         self.assertIn("key_renew:42", [b.callback_data for b in key])
         device = [b.callback_data for b in buttons(key_device_detail_kb(42,3))]
         self.assertIn("key_device_delete_prompt:42:3",device)

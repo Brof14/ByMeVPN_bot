@@ -1215,6 +1215,222 @@ async def _fallback_nodes(sub_id: str) -> Optional[List[Dict[str, Any]]]:
     return nodes_from_links(links)
 
 
+def _request_wants_html_page(request: Request) -> bool:
+    accept = request.headers.get("accept", "").lower()
+    return (
+        "text/html" in accept
+        or request.query_params.get("html") == "1"
+        or str(request.query_params.get("view") or "").lower() == "html"
+    )
+
+
+async def _proxy_subscription_html(sub_id: str, request: Request) -> Response:
+    """Render the browser subscription page through loopback 3x-ui."""
+    _, host = _panel_origin()
+    headers = {
+        "Accept": "text/html,application/xhtml+xml",
+        "Host": host,
+        "X-Forwarded-Proto": "https",
+    }
+    user_agent = request.headers.get("user-agent")
+    if user_agent:
+        headers["User-Agent"] = user_agent
+    accept_language = request.headers.get("accept-language")
+    if accept_language:
+        headers["Accept-Language"] = accept_language
+    async with httpx.AsyncClient(verify=False, timeout=10.0) as client:
+        upstream = await client.get(panel_feed_url(sub_id), headers=headers)
+    response_headers = {
+        "Cache-Control": "no-store, max-age=0",
+        "Referrer-Policy": "no-referrer",
+        "X-Robots-Tag": "noindex, nofollow",
+        "X-Content-Type-Options": "nosniff",
+    }
+    for name in _HWID_HEADERS:
+        if name in upstream.headers:
+            response_headers[name] = upstream.headers[name]
+    return Response(
+        content=upstream.content,
+        status_code=upstream.status_code,
+        media_type="text/html; charset=utf-8",
+        headers=response_headers,
+    )
+
+
+async def build_subscription_page_data(key: dict) -> dict:
+    """Safe owner data for the buyer-facing subscription template."""
+    from app_links import (
+        build_connection_apps,
+        build_connection_devices,
+        build_connection_tariffs,
+        build_connection_whitelist,
+        build_connection_whitelist_usage,
+        build_family_connect_page_url,
+        build_whitelist_checkout_url,
+    )
+    from constants import WHITELIST_PACKAGES
+
+    from urllib.parse import urlsplit
+
+    user_id = int(key.get("user_id") or 0)
+    subscription_url = str(key.get("key") or "")
+    expires_at = int(key.get("expiry") or 0)
+    now = int(time.time())
+    return_path = ""
+    try:
+        from app_links import _safe_return_path
+        return_path = _safe_return_path(urlsplit(subscription_url).path or "")
+    except Exception:
+        return_path = ""
+    device_limit = 0
+    devices: List[Dict[str, Any]] = []
+    try:
+        from xui_client import get_xui_devices
+
+        info = await get_xui_devices(user_id)
+        devices = list((info or {}).get("devices") or [])[:10]
+        device_limit = max(
+            0, int((info or {}).get("limit_hwid") or (info or {}).get("limit_ip") or 0),
+        )
+    except Exception as exc:
+        logger.warning("Subscription page could not read devices (%s)", type(exc).__name__)
+    if int(key.get("limit_ip") or 0) > 0:
+        device_limit = int(key["limit_ip"])
+
+    whitelist_links: List[Dict[str, Any]] = []
+    if expires_at > now:
+        for package_gb, price in WHITELIST_PACKAGES.items():
+            providers = []
+            for provider, label in (
+                ("yookassa", "ЮKassa"),
+                ("stars", "Stars"),
+                ("cryptobot", "CryptoBot"),
+            ):
+                try:
+                    providers.append({
+                        "provider": provider,
+                        "label": label,
+                        "url": build_whitelist_checkout_url(
+                            user_id, int(package_gb), provider,
+                            return_path=return_path,
+                        ),
+                    })
+                except Exception:
+                    logger.warning("Could not prepare white-list URL for %s / %s", package_gb, provider)
+            whitelist_links.append({
+                "gb": int(package_gb), "price": int(price), "urls": providers,
+            })
+    whitelist_packages, links_by_gb = build_connection_whitelist(whitelist_links)
+
+    usage_raw: List[Dict[str, Any]] = []
+    if expires_at > now:
+        try:
+            from whitelist_packages import (
+                get_latest_fulfilled_order_for_user,
+                get_latest_paid_package_for_user,
+            )
+            from xui_client import get_xui_client_traffic_by_email
+
+            latest_package = await get_latest_fulfilled_order_for_user(user_id)
+            latest_paid_package = await get_latest_paid_package_for_user(user_id)
+            panel_email = str((latest_package or {}).get("panel_email") or "")
+            if panel_email:
+                traffic = await get_xui_client_traffic_by_email(panel_email)
+                quota_gb = int((traffic or {}).get("limit_gb") or 0)
+                renewal_gb = int((latest_paid_package or {}).get("package_gb") or 0)
+                if quota_gb > 0 and renewal_gb in {10, 20, 50, 100}:
+                    used_bytes = max(0, int(traffic.get("used_bytes") or 0))
+                    total_bytes = quota_gb * (1024 ** 3)
+                    remaining_bytes = max(0, total_bytes - used_bytes)
+                    usage_raw.append({
+                        "gb": quota_gb,
+                        "renew_gb": renewal_gb,
+                        "used_gb": round(used_bytes / (1024 ** 3), 3),
+                        "remaining_gb": round(remaining_bytes / (1024 ** 3), 3),
+                        "remaining_percent": round(remaining_bytes / total_bytes * 100),
+                        "enabled": bool(traffic.get("enable")),
+                    })
+        except Exception as exc:
+            logger.warning("Subscription page could not read white-list usage (%s)", type(exc).__name__)
+    whitelist_usage = build_connection_whitelist_usage(usage_raw, links_by_gb)
+
+    family_url = ""
+    if expires_at > now:
+        try:
+            import database
+
+            owner_record = await database.find_user_by_id(user_id)
+            username = str((owner_record or {}).get("username") or "").strip()
+            inviter_name = f"@{username}" if username else "пользователь ByMeVPN"
+            try:
+                from webhook import app as webhook_app
+
+                delivery_bot = getattr(webhook_app.state, "bot", None)
+                if delivery_bot is not None:
+                    owner_chat = await delivery_bot.get_chat(user_id)
+                    display_name = " ".join(
+                        part for part in (
+                            str(getattr(owner_chat, "first_name", "") or "").strip(),
+                            str(getattr(owner_chat, "last_name", "") or "").strip(),
+                        ) if part
+                    ).strip()
+                    if display_name:
+                        inviter_name = display_name[:128]
+            except Exception:
+                pass
+            family_seed = await database.get_or_create_connect_link_seed(user_id)
+            family_url = build_family_connect_page_url(
+                subscription_url,
+                inviter_name,
+                user_id=user_id,
+                key_id=int(key.get("id") or 0),
+                link_seed=family_seed,
+            )
+        except Exception as exc:
+            logger.warning("Subscription page could not build family link (%s)", type(exc).__name__)
+            family_url = ""
+
+    return {
+        "subscriptionUrl": subscription_url,
+        "apps": build_connection_apps(subscription_url),
+        "devices": build_connection_devices(devices, user_id),
+        "tariffs": build_connection_tariffs(user_id, return_path),
+        "expiresAt": expires_at,
+        "deviceLimit": device_limit,
+        "familyMode": False,
+        "inviterName": "",
+        "familyUrl": family_url,
+        "userId": user_id,
+        "whitelist": whitelist_packages,
+        "whitelistUsage": whitelist_usage,
+    }
+
+
+@router.get("/sub/{sub_id}/data", include_in_schema=False)
+async def subscription_page_data(sub_id: str, request: Request):
+    """Return live owner-page data only to someone holding the subscription token."""
+    if not _SUB_ID_RE.fullmatch(sub_id or ""):
+        return JSONResponse({"error": "invalid_subscription_id"}, status_code=404)
+    try:
+        from database import get_key_by_subscription_token, is_account_tombstoned
+
+        key = await get_key_by_subscription_token(sub_id)
+        if not key:
+            return JSONResponse({"error": "not_found"}, status_code=404)
+        if await is_account_tombstoned(int(key["user_id"])):
+            return JSONResponse({"error": "account_closed"}, status_code=410)
+        payload = await build_subscription_page_data(key)
+    except Exception as exc:
+        logger.warning("Subscription page data failed (%s)", type(exc).__name__)
+        return JSONResponse({"error": "unavailable"}, status_code=503)
+    return JSONResponse(payload, headers={
+        "Cache-Control": "no-store, max-age=0",
+        "Referrer-Policy": "no-referrer",
+        "X-Robots-Tag": "noindex, nofollow",
+        "X-Content-Type-Options": "nosniff",
+    })
+
+
 @router.get("/sub/{sub_id}", include_in_schema=False)
 async def json_subscription(sub_id: str, request: Request):
     """Return Xray JSON profiles for a subscription without Bearer auth."""
@@ -1243,6 +1459,12 @@ async def json_subscription(sub_id: str, request: Request):
             )
     except Exception as exc:
         logger.warning("Blocked device check failed (%s)", type(exc).__name__)
+
+    if _request_wants_html_page(request):
+        try:
+            return await _proxy_subscription_html(sub_id, request)
+        except httpx.HTTPError:
+            return JSONResponse({"error": "panel_unavailable"}, status_code=502)
 
     try:
         response = await fetch_panel_feed(sub_id, request)

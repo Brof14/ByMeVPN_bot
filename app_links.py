@@ -363,12 +363,26 @@ def _safe_return_path(value: str) -> str:
     if not path:
         return ""
     if (
-        len(path) > 512 or not path.startswith("/connect")
+        len(path) > 512
         or "//" in path or "\\" in path
         or any(ord(ch) < 32 for ch in path)
     ):
         raise ValueError("invalid return path")
-    return path
+    if path.startswith("/connect"):
+        return path
+    # Owner payment started on the normal subscription page should return to
+    # that exact token page, never to an arbitrary redirect target.
+    match = re.fullmatch(r"/([A-Za-z0-9_-]{1,32})/([A-Za-z0-9]{8,64})/?", path)
+    if match:
+        prefixes = {"sub", "yay"}
+        try:
+            from config import XUI_SUB_PATH
+            prefixes.add(str(XUI_SUB_PATH or "").strip("/"))
+        except Exception:
+            pass
+        if match.group(1) in prefixes:
+            return path
+    raise ValueError("invalid return path")
 
 
 def build_connect_checkout_ticket(
@@ -528,16 +542,25 @@ def build_connect_page_url(
     return f"{APP_CONNECT_PAGE_URL}/connect?ticket={quote(ticket)}"
 
 
+def build_subscription_page_url(subscription_url: str) -> str:
+    """Validate and return the normal owner-facing subscription URL."""
+    value = str(subscription_url or "").strip()
+    parsed = urlsplit(value)
+    if (
+        len(value) > MAX_SUBSCRIPTION_URL_LENGTH or parsed.scheme != "https"
+        or not parsed.hostname or parsed.username is not None
+        or parsed.password is not None
+    ):
+        raise ValueError("invalid secure subscription URL")
+    return value
+
+
 async def build_user_connect_page_url(
     subscription_url: str, user_name: str = "", *,
     user_id: int, key_id: int | None = None,
 ) -> str:
-    """Use the same random connection-link epoch on every screen and worker."""
-    from database import get_or_create_connect_link_seed
-    seed = await get_or_create_connect_link_seed(user_id)
-    return build_connect_page_url(
-        subscription_url, user_name, user_id=user_id, key_id=key_id, link_seed=seed,
-    )
+    """Return the owner's normal subscription page URL."""
+    return build_subscription_page_url(subscription_url)
 
 
 def _family_connect_signature(
@@ -640,37 +663,8 @@ def _connection_page_template() -> str:
     return (Path(__file__).resolve().parent / "templates" / "connect.html").read_text(encoding="utf-8")
 
 
-def render_connection_choice_page(
-    subscription_url: str,
-    user_name: str = "",
-    *,
-    expires_at: int | None = None,
-    user_id: int | None = None,
-    device_limit: int = 0,
-    devices: list[dict] | None = None,
-    partner_balance: int = 0,
-    invited_count: int = 0,
-    paid_referrals: int = 0,
-    referral_url: str = "",
-    whitelist_links: list[dict] | None = None,
-    whitelist_usage: list[dict] | None = None,
-    return_path: str = "",
-    family_mode: bool = False,
-    inviter_name: str = "",
-    family_url: str = "",
-) -> str:
-    """Render the owner page or its restricted, shareable family view."""
-    from html import escape
-
-    sub = _js_string(subscription_url)
-    expiry = max(0, int(expires_at or 0))
-    now = int(time.time())
-    # Family pages are read-only: do not embed owner checkout or device controls.
-    owner_id = 0 if family_mode else max(0, int(user_id or 0))
-    try:
-        safe_return_path = _safe_return_path(return_path)
-    except ValueError:
-        safe_return_path = ""
+def build_connection_apps(subscription_url: str) -> dict:
+    """Return the per-platform app chooser matrix for one subscription URL."""
     encoded_sub = quote(subscription_url, safe="")
     tun = {
         "name": "v2rayTun", "icon": "v2raytun",
@@ -756,8 +750,12 @@ def render_connection_choice_page(
             hiddify,
         ],
     }
+    return apps
+
+
+def build_connection_devices(devices: list[dict] | None, owner_id: int) -> list[dict]:
     safe_devices = []
-    for item in ([] if family_mode else (devices or []))[:20]:
+    for item in (devices or [])[:20]:
         if not isinstance(item, dict):
             continue
         try:
@@ -787,14 +785,21 @@ def render_connection_choice_page(
             "client_icon": client_icon,
             "delete_ticket": delete_ticket,
         })
+    return safe_devices
 
+
+def build_connection_tariffs(owner_id: int, return_path: str = "") -> list[dict]:
     from constants import (
-        TARIFF_DAYS, VALID_DEVICE_LIMITS, WHITELIST_PACKAGES,
+        TARIFF_DAYS, VALID_DEVICE_LIMITS,
         get_monthly_display, get_price_for_months,
     )
+    try:
+        safe_return_path = _safe_return_path(return_path)
+    except ValueError:
+        safe_return_path = ""
     period_labels = {1: "1 месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}
     tariffs = []
-    for limit in ([] if family_mode else sorted(VALID_DEVICE_LIMITS)):
+    for limit in sorted(VALID_DEVICE_LIMITS):
         for months in (1, 3, 6, 12):
             price, days = get_price_for_months(months, limit)
             checkout_url = ""
@@ -815,7 +820,13 @@ def render_connection_choice_page(
                 "per_month": int(get_monthly_display(months, limit)),
                 "url": checkout_url,
             })
+    return tariffs
 
+
+def build_connection_whitelist(
+    whitelist_links: list[dict] | None, *, family_mode: bool = False,
+) -> tuple[list[dict], dict[int, list[dict]]]:
+    from constants import WHITELIST_PACKAGES
     links_by_gb: dict[int, list[dict]] = {}
     for item in ([] if family_mode else (whitelist_links or [])):
         if not isinstance(item, dict):
@@ -839,11 +850,19 @@ def render_connection_choice_page(
                 urls.append({"provider": provider, "label": label, "url": url})
         if urls:
             links_by_gb[gb] = urls
-    whitelist_packages = [] if family_mode else [
+    packages = [] if family_mode else [
         {"gb": int(gb), "price": int(price), "urls": links_by_gb.get(int(gb), [])}
         for gb, price in WHITELIST_PACKAGES.items()
     ]
-    safe_whitelist_usage = []
+    return packages, links_by_gb
+
+
+def build_connection_whitelist_usage(
+    whitelist_usage: list[dict] | None, links_by_gb: dict[int, list[dict]],
+    *, family_mode: bool = False,
+) -> list[dict]:
+    from constants import WHITELIST_PACKAGES
+    safe_usage = []
     for item in ([] if family_mode else (whitelist_usage or []))[:5]:
         if not isinstance(item, dict):
             continue
@@ -857,7 +876,7 @@ def render_connection_choice_page(
             continue
         if quota_gb <= 0 or renew_gb not in WHITELIST_PACKAGES:
             continue
-        safe_whitelist_usage.append({
+        safe_usage.append({
             "gb": quota_gb,
             "renew_gb": renew_gb,
             "used_gb": round(used_gb, 3),
@@ -866,6 +885,51 @@ def render_connection_choice_page(
             "enabled": bool(item.get("enabled")),
             "urls": links_by_gb.get(renew_gb, []),
         })
+    return safe_usage
+
+
+def render_connection_choice_page(
+    subscription_url: str,
+    user_name: str = "",
+    *,
+    expires_at: int | None = None,
+    user_id: int | None = None,
+    device_limit: int = 0,
+    devices: list[dict] | None = None,
+    partner_balance: int = 0,
+    invited_count: int = 0,
+    paid_referrals: int = 0,
+    referral_url: str = "",
+    whitelist_links: list[dict] | None = None,
+    whitelist_usage: list[dict] | None = None,
+    return_path: str = "",
+    family_mode: bool = False,
+    inviter_name: str = "",
+    family_url: str = "",
+) -> str:
+    """Render the owner page or its restricted, shareable family view."""
+    from html import escape
+
+    sub = _js_string(subscription_url)
+    expiry = max(0, int(expires_at or 0))
+    now = int(time.time())
+    # Family pages are read-only: do not embed owner checkout or device controls.
+    owner_id = 0 if family_mode else max(0, int(user_id or 0))
+    try:
+        safe_return_path = _safe_return_path(return_path)
+    except ValueError:
+        safe_return_path = ""
+    apps = build_connection_apps(subscription_url)
+    safe_devices = build_connection_devices(
+        [] if family_mode else devices, owner_id,
+    )
+    tariffs = [] if family_mode else build_connection_tariffs(owner_id, safe_return_path)
+    whitelist_packages, links_by_gb = build_connection_whitelist(
+        whitelist_links, family_mode=family_mode,
+    )
+    safe_whitelist_usage = build_connection_whitelist_usage(
+        whitelist_usage, links_by_gb, family_mode=family_mode,
+    )
 
     apps_json = _js_string(json.dumps(apps, ensure_ascii=False))
     devices_json = _js_string(json.dumps(safe_devices, ensure_ascii=False))

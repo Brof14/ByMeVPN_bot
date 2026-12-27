@@ -747,6 +747,30 @@ class JsonSubscriptionEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(upstream_headers["User-Agent"], "Happ/2.0")
         self.assertNotIn("Authorization", upstream_headers)
 
+    async def test_browser_request_proxies_custom_subscription_page_html(self):
+        calls = []
+        response = FakeResponse(
+            status_code=200,
+            text="<!doctype html><html><body>custom template</body></html>",
+            headers={"Content-Type": "text/html; charset=utf-8"},
+        )
+        request = _request({"Accept": "text/html,application/xhtml+xml", "User-Agent": "Mozilla/5.0"})
+
+        with patch.object(json_subscription.httpx, "AsyncClient",
+                          return_value=FakeClient(response, calls)):
+            result = await json_subscription.json_subscription(SUB_ID, request)
+
+        self.assertEqual(result.status_code, 200)
+        self.assertTrue(result.headers["content-type"].startswith("text/html"))
+        self.assertIn(b"custom template", result.body)
+        self.assertEqual(result.headers["cache-control"], "no-store, max-age=0")
+        url, upstream_headers = calls[0]
+        sub_path = json_subscription.XUI_SUB_PATH.strip("/")
+        self.assertTrue(url.endswith(f"/{sub_path}/{SUB_ID}"))
+        self.assertEqual(upstream_headers["Host"], json_subscription._panel_origin()[1])
+        self.assertEqual(upstream_headers["X-Forwarded-Proto"], "https")
+        self.assertIn("text/html", upstream_headers["Accept"])
+
     async def test_proxies_hwid_404_and_hwid_headers(self):
         calls = []
         response = FakeResponse(

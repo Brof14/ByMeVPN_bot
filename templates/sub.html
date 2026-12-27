@@ -1,0 +1,1102 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#040a12">
+<title>ByMeVPN · Подключение VPN</title>
+<style>
+:root{color-scheme:dark;--bg:#040a12;--surface:#0c1826;--surface2:#102438;--line:rgba(130,200,255,.14);--line-strong:rgba(130,200,255,.28);--ink:#eef7ff;--muted:#91a7ba;--quiet:#6f8699;--mint:#3ee6a8;--cyan:#42b9f5;--gold:#ffcf7a;--red:#ff8b84;--radius:20px;--font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*,*::before,*::after{box-sizing:border-box}
+html{min-height:100%;background:var(--bg)}
+html,body{overflow-x:clip}
+body{margin:0;min-height:100vh;background:#07111d;color:var(--ink);font:15px/1.48 var(--font);-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+body.modal-open{overflow:hidden}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #8ccaff;outline-offset:3px}
+img{max-width:100%}
+h1,h2,h3,p{margin:0}
+h1{font-size:27px;line-height:1.1;letter-spacing:-.04em;font-weight:820}
+h2{font-size:17px;line-height:1.25;letter-spacing:-.02em;font-weight:760}
+h3{font-size:14px}
+.small{font-size:12px}.muted{color:var(--muted)}.quiet{color:var(--quiet)}
+.shell{position:relative;z-index:1;width:min(100%,540px);margin:0 auto;padding:calc(26px + env(safe-area-inset-top)) 16px 30px}
+
+/* Garland: wire + real-time twinkling bulbs */
+.garland{position:relative}
+.garland .wire{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.garland .wire path{fill:none;stroke:#ad8950;stroke-width:1.55;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.xbulb{position:absolute;width:9px;height:12px;margin-left:-4.5px;border-radius:48% 48% 42% 42%;background:radial-gradient(circle at 34% 26%,#fff 0,#fff2c7 15%,var(--b) 54%,var(--c) 100%);box-shadow:0 0 6px var(--g);filter:drop-shadow(0 0 5px var(--g));animation:bulbPulse 2.4s ease-in-out infinite}
+.xbulb::before{content:"";position:absolute;left:50%;top:-4px;width:4px;height:5px;margin-left:-2px;border-radius:1.5px;background:#1c2c3b}
+.xbulb::after{content:"";position:absolute;left:50%;top:50%;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%;background:radial-gradient(circle,var(--g) 0,transparent 68%);opacity:calc(.2 + .8 * var(--lit,1));z-index:-1}
+.xbulb.warm{--a:#ffe6a8;--b:#ffc05c;--c:#e2861e;--g:rgba(255,190,90,.55)}
+.xbulb.red{--a:#ffd0c6;--b:#ff7c6c;--c:#c23a35;--g:rgba(255,110,95,.5)}
+.xbulb.mint{--a:#d6fff0;--b:#5ff0bd;--c:#179e76;--g:rgba(80,240,185,.5)}
+.xbulb.blue{--a:#d9f2ff;--b:#6cc9ff;--c:#1b80c2;--g:rgba(100,200,255,.5)}
+
+.brand{position:relative;display:flex;align-items:center;gap:11px;margin:0 0 10px}
+.brand img{width:48px;height:48px;flex:none;border-radius:0;background:transparent;object-fit:contain;box-shadow:none}
+.brand-name{position:relative;display:inline-block;font-weight:820;letter-spacing:-.045em;font-size:26px;line-height:1.05}
+.brand-name span{color:var(--mint)}
+
+.page-title{font-size:27px;line-height:1.1;letter-spacing:-.04em;font-weight:820;margin:0 0 12px}
+.section{margin-top:14px}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:9px}
+.panel{position:relative;border:1px solid var(--line);border-radius:var(--radius);background:linear-gradient(158deg,rgba(17,33,50,.9),rgba(8,17,28,.95));box-shadow:0 16px 36px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.04)}
+.card{padding:15px}
+.hero-wrap{position:relative}
+.hero{position:relative;overflow:hidden;padding:16px;border:1px solid rgba(96,214,186,.22);border-radius:24px;background:radial-gradient(120% 130% at 100% 0%,rgba(62,230,168,.15),transparent 56%),linear-gradient(145deg,#0d2634,#0a1a27 68%,#0b2230);box-shadow:0 20px 44px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.05)}
+.hero-top{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.hero-headline{font-size:15px;font-weight:760;line-height:1.25;letter-spacing:-.015em;max-width:250px}
+.pill{display:inline-flex;align-items:center;gap:6px;flex:none;border-radius:999px;padding:4px 10px;background:rgba(62,230,168,.12);color:#9ff0cf;font-size:11px;font-weight:720;white-space:nowrap}
+.pill.expired{background:rgba(255,139,132,.13);color:#ffb0aa}
+.pill.soon{background:rgba(255,207,122,.13);color:#ffdca2}
+.dot{width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
+.hero-main{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:flex-end;gap:14px;margin-top:12px}
+.remaining{font-size:38px;font-weight:820;letter-spacing:-.06em;line-height:1}
+.remaining small{font-size:13px;font-weight:650;letter-spacing:0;color:var(--muted)}
+.hero-cap{display:block;color:var(--quiet);font-size:10px;font-weight:700;letter-spacing:.1em;margin-bottom:4px}
+.date-box{text-align:right;max-width:160px}
+.date-box small{display:block;color:var(--muted);font-size:11px}
+.date-box strong{display:block;margin-top:1px;font-size:13px}
+.hero-bottom{position:relative;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px;padding-top:11px;border-top:1px solid rgba(160,210,230,.12);color:#b9cfdb;font-size:12px}
+.hero-bottom b{color:#fff;font-weight:680}
+.primary{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin-top:11px;padding:11px 16px;border:0;border-radius:14px;background:linear-gradient(105deg,#3ee6a8,#42b9f5);color:#04131d;font-weight:800;font-size:15px;text-decoration:none;box-shadow:0 12px 26px rgba(62,230,168,.16);transition:filter .15s ease}
+.primary:hover{filter:brightness(1.06)}
+.primary:active,.secondary:active,.pay-option:active,.period:active,.package:active{transform:translateY(1px)}
+.hero-foot{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:9px;color:var(--quiet);font-size:11px}
+.link-btn{border:0;background:none;padding:3px 0;color:#9fd6f7;font-size:11px;font-weight:720}
+.secondary{display:flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:9px 13px;border:1px solid var(--line-strong);border-radius:12px;background:rgba(255,255,255,.04);color:var(--ink);font-size:13px;font-weight:680}
+.secondary:hover{background:rgba(255,255,255,.07)}
+.secondary.wide{width:100%;margin-top:11px;min-height:44px}
+.share{padding:16px 14px 14px;display:grid;gap:11px}
+.share h2{display:flex;align-items:center;gap:7px}
+.share p{margin-top:4px;color:var(--muted);font-size:12px;line-height:1.45}
+.share-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.share-actions .primary{margin-top:0;min-height:42px;font-size:13px;border-radius:12px}
+.share-actions .secondary{min-height:42px}
+.apps{padding:14px}
+.platform-choice{display:flex;align-items:center;justify-content:space-between;gap:2px;margin-top:9px;padding:4px;border:1px solid var(--line);border-radius:14px;background:#081522}
+.platform{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto;min-width:42px;min-height:44px;padding:6px 11px;border:0;border-radius:11px;background:transparent;color:var(--quiet);font-size:12px;font-weight:700}
+.platform svg{width:20px;height:20px;flex:none}
+.platform-label{display:none;white-space:nowrap}
+.platform[aria-pressed=true]{background:rgba(130,200,255,.14);color:var(--ink);padding-left:12px;padding-right:13px}
+.platform[aria-pressed=true] .platform-label{display:inline}
+.app-choice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:4px}
+.client-card{display:flex;align-items:center;gap:10px;min-height:56px;padding:9px 11px;border:1px solid var(--line);border-radius:14px;background:rgba(10,22,36,.85);text-align:left}
+.client-card[aria-pressed=true]{border-color:rgba(62,230,168,.55);background:rgba(62,230,168,.1);box-shadow:inset 0 0 0 1px rgba(62,230,168,.16)}
+.client-ico{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:9px;background:rgba(255,255,255,.05);overflow:hidden}
+.client-ico img{width:28px;height:28px;object-fit:contain;border-radius:6px}
+.client-meta{min-width:0;display:block}
+.client-meta strong{display:block;font-size:13px;line-height:1.2;overflow-wrap:anywhere}
+.client-meta small{display:block;margin-top:2px;color:var(--quiet);font-size:10px}
+.client-card[aria-pressed=true] .client-meta small{color:#8ff0cf}
+.download-row{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:11px}
+.download-row a{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:12px;padding:8px 10px;font-size:13px;font-weight:740;text-align:center}
+.download{background:rgba(66,185,245,.13);border:1px solid rgba(66,185,245,.32);color:#cfeaff}
+.open-app{background:linear-gradient(105deg,#3ee6a8,#42b9f5);border:1px solid transparent;color:#04131d}
+.note{font-size:12px;color:var(--quiet);margin-top:8px;line-height:1.42}
+.text-link{color:#93d4ff;font-weight:650}
+.other-app{display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:1px solid var(--line)}
+.other-app:last-child{border-bottom:0}
+.other-app-icon{width:30px;height:30px;flex:none;display:grid;place-items:center;border-radius:8px;background:#12283a;overflow:hidden}
+.other-app-icon img{width:22px;height:22px;object-fit:contain}
+.other-app-copy{min-width:0;flex:1}
+.other-app-copy strong{display:block;color:#e5f1f8;font-size:12px}
+.other-app-copy small{display:block;color:var(--quiet);margin-top:2px;font-size:11px}
+.other-app-actions{display:flex;flex-direction:column;gap:3px;align-items:flex-end;white-space:nowrap}
+.other-app-actions a{color:#93d4ff;font-size:11px;font-weight:720}
+.details{border-top:1px solid var(--line);margin-top:12px;padding-top:11px}
+.details summary{display:flex;justify-content:space-between;align-items:center;color:#cfe0ea;font-size:13px;font-weight:700;cursor:pointer;list-style:none}
+.details summary::-webkit-details-marker{display:none}
+.details summary:after{content:"+";color:var(--quiet);font-size:18px}
+.details[open] summary:after{content:"−"}
+.details-body{padding-top:8px;color:var(--muted);font-size:12px;line-height:1.5}
+.qr-panel{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;gap:13px;margin-top:14px;padding:13px;border:1px solid var(--line);border-radius:16px;background:rgba(10,22,36,.7)}
+.qr-image{width:112px;aspect-ratio:1;position:relative;display:grid;place-items:center;padding:5px;border-radius:15px;background:linear-gradient(150deg,#f3fbff,#e6f8ff);overflow:hidden;box-shadow:0 10px 24px rgba(0,0,0,.32),0 0 0 1px rgba(62,230,168,.25)}
+.qr-image svg{display:block;width:100%;height:100%}
+.qr-logo{position:absolute;width:28px;height:28px;object-fit:contain;padding:3px;border-radius:8px;background:#f3fbff;box-shadow:0 0 0 3px #f3fbff}
+.qr-placeholder{font-size:11px;color:#11303f;text-align:center;padding:6px}
+.qr-copy{min-width:0}
+.qr-copy h2{font-size:16px}
+.qr-help{margin-top:3px}
+.qr-help summary{list-style:none;cursor:pointer;color:#ffcf7a;font-size:12px;font-weight:720}
+.qr-help summary::-webkit-details-marker{display:none}
+.qr-help p{margin-top:5px;color:var(--muted);font-size:12px;line-height:1.42}
+.qr-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}
+.qr-actions .secondary{min-height:38px;font-size:12px;border-radius:11px}
+.package b{font-size:15px;color:var(--mint);white-space:nowrap}
+.chev{flex:none;color:var(--quiet);font-size:17px;line-height:1}
+.lock-note{padding:9px 11px;border:1px dashed rgba(130,200,255,.24);border-radius:11px;color:var(--muted);font-size:12px;line-height:1.45}
+.limit-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.count-line{font-size:12px;color:var(--muted)}
+.limit-row strong{font-size:15px}
+.limit-bar{height:7px;margin-top:9px;border-radius:99px;background:rgba(130,200,255,.12);overflow:hidden}
+.limit-bar span{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#3ee6a8,#42b9f5);transition:width .25s ease}
+.device-list{display:grid;gap:8px;margin-top:11px}
+.device-row{display:flex;align-items:center;gap:10px;padding:10px 11px;border:1px solid var(--line);border-radius:14px;background:rgba(13,26,40,.82);flex-wrap:wrap}
+.device-mark{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:10px;background:rgba(255,255,255,.05);overflow:hidden;color:#a9c8dd}
+.device-mark img{width:24px;height:24px;object-fit:contain;border-radius:6px}
+.device-mark svg{width:20px;height:20px}
+.device-copy{min-width:0;flex:1}
+.device-copy strong{display:block;font-size:13px;overflow-wrap:anywhere}
+.device-copy small{display:block;color:var(--quiet);font-size:11px;margin-top:1px}
+.device-actions{display:flex;align-items:center;gap:5px;margin-left:auto}
+.icon-btn{width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.03);color:var(--muted)}
+.icon-btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.danger-btn{min-height:34px;padding:6px 10px;border:1px solid rgba(255,139,132,.36);border-radius:9px;background:rgba(255,139,132,.08);color:#ffb0aa;font-size:11px;font-weight:720;white-space:nowrap}
+.danger-btn.solid{background:#e05555;border-color:#e05555;color:#fff}
+.danger-btn[hidden],.icon-btn[hidden]{display:none}
+.empty{padding:13px;border:1px dashed #2b4458;border-radius:13px;color:var(--muted);font-size:12px;line-height:1.5}
+.tabs{position:fixed;z-index:30;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:7px 10px calc(7px + env(safe-area-inset-bottom));background:rgba(5,12,20,.94);border-top:1px solid var(--line);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:50px;border:0;border-radius:12px;background:transparent;color:var(--quiet);font-size:11px;font-weight:650}
+.tabs button[aria-current=page]{background:rgba(62,230,168,.12);color:#8ff0cf}
+.tabs svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.page{display:none}.page.active{display:block}.hidden{display:none!important}
+.toast{position:fixed;z-index:60;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:calc(100% - 32px);padding:9px 14px;border:1px solid rgba(62,230,168,.35);border-radius:12px;background:rgba(10,28,26,.96);color:#dcfff2;font-size:12px;font-weight:650;box-shadow:0 12px 28px rgba(0,0,0,.4)}
+.toast.bad{border-color:rgba(255,139,132,.4);background:rgba(38,14,16,.96);color:#ffd2ce}
+.sheet-backdrop{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;background:rgba(2,7,12,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.sheet-backdrop[hidden]{display:none}
+.sheet{width:min(100%,540px);max-height:88vh;overflow:auto;padding:16px 16px calc(18px + env(safe-area-inset-bottom));border:1px solid var(--line-strong);border-bottom:0;border-radius:22px 22px 0 0;background:linear-gradient(160deg,#11263a,#0a1725);box-shadow:0 -18px 50px rgba(0,0,0,.5);animation:sheetIn .18s ease-out}
+@keyframes sheetIn{from{transform:translateY(18px);opacity:.4}to{transform:none;opacity:1}}
+.sheet-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.sheet-head h2{font-size:18px}
+.sheet-head .note{margin-top:4px;color:var(--muted)}
+.sheet-close{flex:none}
+.pay-options{display:grid;gap:8px;margin-top:14px}
+.pay-option{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:11px 13px;border:1px solid var(--line-strong);border-radius:14px;background:rgba(255,255,255,.04);text-align:left}
+.pay-option strong{display:block;font-size:14px}
+.pay-option small{display:block;margin-top:2px;color:var(--muted);font-size:11px}
+@media(min-width:520px){.shell{padding-left:22px;padding-right:22px}.hero{padding:20px}.qr-panel{grid-template-columns:132px 1fr}.qr-image{width:132px}.packages{grid-template-columns:1fr 1fr}.sheet-backdrop{align-items:center;padding:16px}.sheet{border-bottom:1px solid var(--line-strong);border-radius:22px;padding-bottom:18px}}
+@media(max-width:430px){.download-row{grid-template-columns:1fr}}
+@media(max-width:350px){.qr-panel{grid-template-columns:98px minmax(0,1fr);gap:10px}.qr-image{width:98px}.remaining{font-size:33px}.hero-headline{font-size:14px}.client-card{padding:7px 8px;gap:7px}.brand-name{font-size:18px}.brand-hat{width:32px;height:23px;top:-13px}.platform{padding:6px 8px;min-width:38px}.platform[aria-pressed=true]{padding-left:9px;padding-right:10px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+.hero{padding-top:34px;background:#0d1b29;border:1px solid #2a4355;box-shadow:0 12px 28px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.035)}
+
+
+
+
+
+
+
+
+
+.client-card:only-child{grid-column:1/-1}
+.pay-option{background:#0d1b29;border-color:#26394b;transition:border-color .16s ease,background-color .16s ease,transform .12s ease}
+.pay-option:hover{transform:translateY(-1px)}
+.pay-option--yookassa{border-color:rgba(169,137,255,.42);background:rgba(119,88,196,.12)}
+.pay-option--yookassa strong{color:#cdbbff}
+.pay-option--stars{border-color:rgba(255,205,91,.44);background:rgba(255,190,55,.10)}
+.pay-option--stars strong{color:#ffdc88}
+.pay-option--crypto{border-color:rgba(89,175,255,.42);background:rgba(53,137,220,.12)}
+.pay-option--crypto strong{color:#9ed2ff}
+.family-note{margin:-3px 0 13px;color:#a8c8dd;font-size:13px;font-weight:650}
+body.family-mode{padding-bottom:env(safe-area-inset-bottom)}
+body.family-mode #share-panel,
+body.family-mode #page-devices,
+body.family-mode #main-tabs,
+body.family-mode .hero-foot{display:none!important}
+body.family-mode .shell{padding-bottom:24px}
+@media(max-width:350px){}
+
+
+/* Refined visual system: restrained surfaces, explicit interaction states. */
+:root{--bg:#0b1118;--surface:#141f2b;--surface2:#1b2b3a;--line:rgba(193,210,226,.14);--line-strong:rgba(193,210,226,.25);--ink:#e5eaf0;--muted:#a9b5c2;--quiet:#7f8d9b;--mint:#55a7f2;--cyan:#287ccb}
+body{background:var(--bg)}
+.panel{background:var(--surface);box-shadow:none}
+.hero{background:var(--surface);border-color:var(--line-strong);box-shadow:none}
+.brand-name span{color:#62df92}
+.primary,.open-app{background:#287ccb;color:#fff;box-shadow:none}
+.primary:hover,.open-app:hover{background:#358bd4;filter:none}
+.platform-choice{justify-content:center;gap:4px}
+.platform{flex:1 1 0}
+.platform svg{width:20px;height:20px}
+.client-ico{background:transparent}
+.client-card:only-child{grid-column:1/-1;justify-self:stretch;width:100%;max-width:none}
+.client-card{min-width:0}
+.client-card:only-child .client-meta{min-width:0}
+.client-card,.package,.period,.device-row,.secondary,.icon-btn,.tabs button{transition:transform .18s cubic-bezier(.22,1,.36,1),border-color .18s ease,background-color .18s ease,color .18s ease}
+.client-card:hover,.package:hover,.period:hover{transform:translateY(-2px);border-color:var(--line-strong)}
+.client-card:active,.package:active,.period:active,.secondary:active{transform:scale(.98)}
+.primary,.open-app{transition:transform .18s cubic-bezier(.22,1,.36,1),background-color .18s ease}
+.primary:active,.open-app:active{transform:scale(.985)}
+.page.active{animation:pageEnter .4s cubic-bezier(.22,1,.36,1)}
+@keyframes pageEnter{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes heroEnter{0%{opacity:0;transform:translateY(18px) scale(.985)}100%{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes surfaceEnter{0%{opacity:0;transform:translateY(12px)}100%{opacity:1;transform:translateY(0)}}
+.page.active .hero{animation:heroEnter .54s cubic-bezier(.22,1,.36,1) both}
+.page.active #share-panel,.page.active .apps{animation:surfaceEnter .46s cubic-bezier(.22,1,.36,1) both}
+.page.active #share-panel{animation-delay:.06s}
+.page.active .apps{animation-delay:.12s}
+.sheet{animation:sheetIn .24s cubic-bezier(.22,1,.36,1)}
+@media(prefers-reduced-motion:reduce){.page.active,.sheet,.hero,.share,.apps{animation:none!important}*,*::before,*::after{transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+
+/* Winter details: one restrained garland and live, depth-based snowfall. */
+.shell{padding-top:calc(27px + env(safe-area-inset-top))}
+.snow-layer{position:fixed;inset:0;z-index:0;width:100%;height:100%;pointer-events:none;opacity:.88}
+.hero{padding-top:39px!important;background:radial-gradient(110% 100% at 0% 0%,rgba(38,113,73,.22),transparent 66%),linear-gradient(145deg,#13271f,#142332 68%,#1d222b)!important;border-color:rgba(207,174,113,.38)!important;box-shadow:0 14px 32px rgba(0,0,0,.26),inset 0 1px 0 rgba(255,255,255,.055)!important}
+.garland-top{position:absolute;top:0;left:16px;right:16px;height:34px;z-index:3;pointer-events:none}
+.garland-top .wire path{stroke:#92764d;stroke-width:1.35;opacity:.86}
+.garland-top .xbulb{width:7px;height:10px;margin-left:-3.5px;border-radius:48% 48% 44% 44%;filter:none;box-shadow:0 0 5px var(--g),0 0 10px rgba(255,194,88,.13);animation:bulbGlow 4.2s ease-in-out infinite}
+.garland-top .xbulb::before{top:-3px;width:3px;height:4px;margin-left:-1.5px;border-radius:1px;background:linear-gradient(90deg,#6e624d,#c4a574,#6e624d)}
+.garland-top .xbulb::after{width:24px;height:24px;margin:-12px 0 0 -12px;opacity:.22;filter:none}
+.garland-top .xbulb.warm{--b:#ffcf79;--c:#a86425;--g:rgba(255,190,92,.5)}
+.garland-top .xbulb.red{--b:#f27d70;--c:#8f3030;--g:rgba(242,125,112,.36)}
+.garland-top .xbulb.mint{--b:#72d7a5;--c:#246c4d;--g:rgba(114,215,165,.36)}
+.garland-top .xbulb.blue{--b:#78bde0;--c:#2d6384;--g:rgba(120,189,224,.34)}
+.garland-top .xbulb:nth-of-type(3n){animation-duration:5.1s;animation-delay:-1.9s}
+.garland-top .xbulb:nth-of-type(3n + 1){animation-duration:4.6s;animation-delay:-.8s}
+@keyframes bulbGlow{0%,100%{opacity:.84}48%{opacity:1}54%{opacity:.92}}
+.hero .hero-top,.hero .hero-main,.hero .hero-bottom,.hero .hero-foot{position:relative;z-index:1}
+.hero-foot{justify-content:flex-end}
+.link-btn{font-size:12px}
+.tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:350px){.garland-top{left:10px;right:10px}.garland-top .xbulb{width:6px;height:9px;margin-left:-3px}}
+@media(prefers-reduced-motion:reduce){.snow-layer{display:none}.garland-top .xbulb{animation:none}}
+
+
+/* Refined motion and New Year details */
+:root{--motion-smooth:cubic-bezier(.16,1,.3,1);--holiday-gold:#e7c58b;--holiday-green:#183b2c}
+html{scroll-behavior:smooth}
+.brand img{mix-blend-mode:normal;background:transparent;border-radius:0;box-shadow:none;object-fit:contain}
+.brand-name{padding-right:0}
+.brand-vpn{position:relative;display:inline-block}
+.brand-hat{position:absolute;z-index:3;left:auto;right:-3px;top:-15px;width:28px;height:20px;overflow:visible;pointer-events:none;transform:rotate(7deg);transform-origin:82% 90%;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.42))}
+.brand-hat .hat-fabric{fill:#c9343f}
+.brand-hat .hat-trim{fill:#f4f1e9}
+.brand-hat .hat-highlight{fill:none;stroke:#ffaaa1;stroke-width:1.15;stroke-linecap:round;opacity:.72}
+.newyear-countdown{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 13px;padding:12px 13px;border:1px solid rgba(220,184,121,.32);border-radius:17px;background:linear-gradient(112deg,rgba(32,74,50,.72),rgba(22,39,48,.94) 56%,rgba(54,39,31,.7));box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 8px 24px rgba(0,0,0,.14)}
+.newyear-countdown[hidden]{display:none}
+.countdown-label{display:flex;flex-direction:column;gap:3px;min-width:110px}
+.countdown-kicker{color:#d9bd8b;font-size:9px;font-weight:800;letter-spacing:.13em}
+.countdown-label strong{font-size:13px;font-weight:760;color:#f5eee0;white-space:nowrap}
+.countdown-units{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;flex:1}
+.countdown-unit{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;padding:4px 2px;border-radius:9px;background:rgba(5,15,18,.28)}
+.countdown-unit b{font-size:17px;font-weight:780;font-variant-numeric:tabular-nums;line-height:1.05;color:#fff0d1;transition:color .45s var(--motion-smooth),transform .55s var(--motion-smooth)}
+.countdown-unit small{color:#aeb8ac;font-size:9px;line-height:1.3}
+.countdown-unit b.tick{color:#fff;transform:translateY(-1px)}
+.page.active{animation:page-arrive .82s var(--motion-smooth) both!important}
+.page.active .hero{animation:hero-arrive .96s var(--motion-smooth) both!important}
+.page.active .apps,.page.active #share-panel,.page.active #alternatives{animation:surface-arrive .82s var(--motion-smooth) both}
+.page.active .apps{animation-delay:.09s}
+.page.active #share-panel{animation-delay:.16s}
+@keyframes page-arrive{from{opacity:0;transform:translateY(12px);filter:blur(1px)}to{opacity:1;transform:translateY(0);filter:blur(0)}}
+@keyframes hero-arrive{from{opacity:0;transform:translateY(17px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes surface-arrive{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.sheet{animation:sheet-enter .46s var(--motion-smooth)!important}
+@keyframes sheet-enter{from{opacity:0;transform:translateY(32px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+:where(button,a,summary,.panel,.client-card,.platform,.device-row,.pay-option,.other-app,.tabs button){transition-duration:.38s!important;transition-timing-function:var(--motion-smooth)!important}
+.primary,.open-app,.secondary,.client-card,.platform,.icon-btn,.tabs button,.pay-option,.other-app{transition-property:transform,opacity,color,background-color,border-color,box-shadow!important}
+.primary:hover,.open-app:hover,.secondary:hover,.client-card:hover,.platform:hover,.other-app:hover{transform:translateY(-2px)}
+.primary:active,.open-app:active,.secondary:active,.client-card:active,.platform:active,.other-app:active{transform:scale(.985)}
+.garland-top .xbulb{animation-duration:5.8s;animation-timing-function:ease-in-out}
+.garland-top .xbulb:nth-of-type(3n){animation-duration:6.4s}
+.garland-top .xbulb:nth-of-type(3n + 1){animation-duration:5.1s}
+.link-copy-row{display:block;margin-top:12px;padding:10px 0 0;border-top:1px solid var(--line)}
+.copy-link-button{display:flex;width:100%;min-height:46px;margin:0;justify-content:center;font-size:13px}
+.manual-import-note{margin-top:7px;color:var(--quiet);font-size:11px;line-height:1.4;text-align:center}
+.alternatives{margin-top:13px;padding-top:10px;border-top:1px solid var(--line)}
+.alternatives>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:30px;list-style:none;cursor:pointer;font-size:13px;font-weight:760;color:#dbe5ed}
+.alternatives>summary::-webkit-details-marker{display:none}
+.alternatives>summary:after{content:"";width:7px;height:7px;border-right:1.6px solid var(--muted);border-bottom:1.6px solid var(--muted);transform:rotate(45deg);transition:transform .42s var(--motion-smooth)}
+.alternatives[open]>summary:after{transform:rotate(225deg)}
+.alternatives>summary small{margin-left:auto;color:var(--quiet);font-size:10px;font-weight:600}
+.other-app-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;margin-top:10px}
+.other-app{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:13px;background:rgba(7,19,29,.54)}
+.other-app-main{display:flex;align-items:center;gap:8px;min-width:0;width:100%;padding:0;border:0;background:transparent;text-align:left}
+.other-app-main[aria-pressed=true] .other-app-copy strong{color:#f3d9a5}
+.other-app-icon{display:grid;place-items:center;flex:none;width:29px;height:29px;border-radius:9px;background:rgba(255,255,255,.055)}
+.other-app-icon img{width:24px;height:24px;object-fit:contain}
+.other-app-copy{display:block;min-width:0;flex:1}
+.other-app-copy strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:740}
+.other-app-copy small{display:block;margin-top:2px;color:var(--quiet);font-size:9px;line-height:1.25}
+.other-app-actions{display:flex;flex-direction:row;align-items:center;justify-content:flex-end;gap:6px;flex:none}
+.other-app-actions button,.other-app-actions a{display:inline-flex;align-items:center;justify-content:center;min-height:31px;min-width:58px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.04);font-size:10px;font-weight:700;white-space:nowrap}
+.other-app-actions a{color:#bdd8ed;border-color:rgba(112,165,203,.24)}
+.other-app-actions button{color:#e6d3ac;border-color:rgba(220,184,121,.24)}
+@media(max-width:390px){.newyear-countdown{gap:7px;padding:10px}.countdown-label{min-width:94px}.countdown-label strong{font-size:12px}.countdown-unit b{font-size:15px}.countdown-unit small{font-size:8px}.other-app-grid{gap:6px}.other-app{column-gap:6px;padding:8px}.other-app-actions{gap:4px}.other-app-actions button,.other-app-actions a{min-width:52px;padding:5px 6px;font-size:9px}}
+@media(max-width:340px){.newyear-countdown{align-items:flex-start;flex-direction:column}.countdown-units{width:100%}.other-app-copy strong{font-size:10px}.other-app-actions button,.other-app-actions a{padding:5px 6px;font-size:9px}}
+@media(prefers-reduced-motion:reduce){
+  .page.active,.page.active .hero,.page.active .apps,.page.active #share-panel,.sheet{animation:none!important}
+  *,*::before,*::after{transition:none!important;scroll-behavior:auto!important}
+}
+
+
+/* Lightweight rendering and resilient responsive layout. */
+.shell{width:min(100%,540px);padding-left:clamp(12px,4vw,22px);padding-right:clamp(12px,4vw,22px)}
+.page,.panel,.hero,.apps,.share,.device-row,.other-app,.client-card,.download-row>*{min-width:0}
+.tabs{left:50%;right:auto;width:min(100%,540px);transform:translateX(-50%);background:rgba(5,12,20,.98);backdrop-filter:none;-webkit-backdrop-filter:none}
+.sheet-backdrop{backdrop-filter:none;-webkit-backdrop-filter:none}
+:where(button,a,summary,.panel,.client-card,.platform,.device-row,.pay-option,.other-app,.tabs button){transition-duration:.14s!important}
+.page.active{animation:page-arrive .18s ease-out both!important}
+.page.active .hero{animation:hero-arrive .2s ease-out both!important}
+.page.active .apps,.page.active #share-panel,.page.active #alternatives{animation:surface-arrive .18s ease-out both!important}
+.page.active .apps,.page.active #share-panel{animation-delay:0s!important}
+.sheet{animation:sheet-enter .18s ease-out!important}
+@keyframes page-arrive{from{opacity:.82;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@keyframes hero-arrive{from{opacity:.9;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@keyframes surface-arrive{from{opacity:.9;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@keyframes sheet-enter{from{opacity:.85;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.link-copy-row>span{text-align:left}
+.platform-choice{min-width:0;gap:3px}
+.platform{min-width:0;flex:1 1 0;padding-left:6px;padding-right:6px}
+.platform[aria-pressed=true]{padding-left:7px;padding-right:7px}
+.client-card,.other-app,.device-row{overflow-wrap:anywhere}
+.other-app-actions button,.other-app-actions a{min-width:48px}
+@media(max-width:360px){
+  .shell{padding-left:12px;padding-right:12px}
+  .page-title{font-size:25px}
+  .hero{padding-left:13px!important;padding-right:13px!important}
+  .hero-main{gap:8px}.remaining{font-size:31px}
+  .date-box{max-width:128px}.date-box strong{font-size:12px}
+  .share-actions{gap:6px}
+  .share-actions .primary,.share-actions .secondary{min-width:0;padding-left:7px;padding-right:7px;font-size:11px}
+  .client-card{padding:7px;gap:7px}.client-meta strong{font-size:12px}
+  .other-app{column-gap:6px;padding:8px}.other-app-actions{gap:4px}
+  .other-app-actions button,.other-app-actions a{min-width:46px;padding:5px;font-size:9px}
+  .link-copy-row{align-items:stretch;flex-direction:column}
+  .link-copy-row .copy-link-button{width:100%}
+}
+@media(min-width:700px){.shell{padding-top:32px}}
+@media(hover:none){
+  .primary:hover,.open-app:hover,.secondary:hover,.client-card:hover,.platform:hover,.other-app:hover{transform:none}
+}
+
+@media(max-width:350px){.brand img{width:44px;height:44px}.brand-name{font-size:23px}.brand-hat{width:25px;height:18px;top:-13px;right:-3px}}
+</style>
+</head>
+<body>
+<canvas class="snow-layer" id="snow-canvas" aria-hidden="true"></canvas>
+<main id="app" class="shell">
+<header>
+  <div class="brand">
+    <img src="/app/assets/bymevpn-logo.png?v=20261219" alt="ByMeVPN" width="48" height="48" fetchpriority="high" decoding="async">
+    <div class="brand-name">
+      ByMe<span class="brand-accent"><span class="brand-vpn">VPN<svg class="brand-hat" viewBox="0 0 42 30" aria-hidden="true" focusable="false">
+        <path class="hat-fabric" d="M5 23C9 14 14 6 24 2.8C22 11 27 17 37 20L36 24C26 21 14 22 5 26Z"/>
+        <path class="hat-trim" d="M5.2 22.7C14 19.5 26.5 19.3 37 21.3L39 24.7C28.8 22.6 15.1 22.9 5.2 26.2C2.9 25.3 3.1 23.6 5.2 22.7Z"/>
+        <path class="hat-highlight" d="M11 17C15.2 9.2 19.1 6 23.3 4.3"/>
+        <circle class="hat-trim" cx="24.8" cy="3.2" r="3.5"/>
+      </svg></span></span>
+    </div>
+  </div>
+</header>
+<h1 class="page-title" id="connection-title">Подключение VPN</h1>
+<p class="family-note" id="family-note" hidden></p>
+
+<section class="page active" id="page-connection" aria-labelledby="connection-title">
+  <div class="newyear-countdown" id="newyear-countdown" hidden aria-label="Обратный отсчёт до Нового года">
+    <div class="countdown-label">
+      <span class="countdown-kicker">НОВОГОДНИЙ ОТСЧЁТ</span>
+      <strong>До <span id="newyear-year">Нового года</span></strong>
+    </div>
+    <div class="countdown-units">
+      <span class="countdown-unit"><b id="newyear-days">—</b><small>дней</small></span>
+      <span class="countdown-unit"><b id="newyear-hours">—</b><small>часов</small></span>
+      <span class="countdown-unit"><b id="newyear-minutes">—</b><small>минут</small></span>
+      <span class="countdown-unit"><b id="newyear-seconds">—</b><small>секунд</small></span>
+    </div>
+  </div>
+  <div class="hero-wrap">
+    <div class="hero">
+      <div class="garland garland-drape garland-top" aria-hidden="true">
+        <svg class="wire" viewBox="0 0 100 24" preserveAspectRatio="none"><path d="M0 3 C12 3 14 17 26 18 C37 19 39 5 50 5 C61 5 63 19 75 18 C87 17 89 4 100 4"/></svg>
+        <i class="xbulb warm" style="left:6%;top:4px"></i>
+        <i class="xbulb red" style="left:23%;top:13px"></i>
+        <i class="xbulb mint" style="left:38%;top:16px"></i>
+        <i class="xbulb warm" style="left:52%;top:5px"></i>
+        <i class="xbulb blue" style="left:68%;top:16px"></i>
+        <i class="xbulb red" style="left:84%;top:12px"></i>
+        <i class="xbulb mint" style="left:96%;top:4px"></i>
+      </div>
+      <div class="hero-top">
+        <div class="hero-headline" id="status-headline">Доступ к VPN</div>
+        <span class="pill" id="status-pill"><i class="dot"></i><span id="status-label">Проверяем</span></span>
+      </div>
+      <div class="hero-main">
+        <div>
+          <span class="hero-cap" id="remaining-caption">СТАТУС ДОСТУПА</span>
+          <div class="remaining" id="expiry-remaining">—</div>
+        </div>
+        <div class="date-box">
+          <small>Действует до</small>
+          <strong id="expiry-date">Проверяем срок</strong>
+        </div>
+      </div>
+      <div class="hero-bottom"><span>Лимит</span><b id="plan-device-line">Устройства</b><span aria-hidden="true">·</span><span id="device-summary">Подключено</span></div>
+      <a class="primary" id="connect-primary" href="#apps">Подключить VPN</a>
+      <div class="hero-foot"><button class="link-btn" id="renew-options" type="button" hidden>Продлить</button></div>
+      </div>
+    </div>
+
+  <div id="apps">
+    <section class="section panel apps">
+      <div class="section-head"><h2>Подключение</h2><span class="quiet small" id="detected-platform">Выберите устройство</span></div>
+      <div class="platform-choice" id="platforms" aria-label="Выберите устройство"></div>
+      <p class="note" id="platform-hint">Выберите платформу, чтобы увидеть приложение.</p>
+      <div id="recommendation-panel" hidden>
+        <div class="section-head" style="margin:14px 0 0"><h2>Приложение</h2><span class="quiet small" id="recommend-tag">Рекомендуем</span></div>
+        <div class="app-choice" id="client-choices" aria-label="Выберите приложение"></div>
+        <div class="download-row">
+          <a class="download" id="download-action" href="#" target="_blank" rel="noopener noreferrer">Скачать</a>
+          <a class="open-app" id="connect-action" href="#">Подключиться</a>
+        </div>
+        <p class="note" id="client-note"></p>
+        <details class="alternatives" id="alternatives" hidden>
+          <summary><span>Другие приложения</span></summary>
+          <div class="other-app-grid" id="other-apps"></div>
+        </details>
+      </div>
+      <div class="link-copy-row">
+        <button class="primary copy-link-button" id="copy-subscription" type="button" aria-label="Скопировать ссылку подписки">Скопировать ссылку</button>
+      </div>
+      <p class="manual-import-note">Для ручного импорта в другие приложения</p>
+    </section>
+  </div>
+
+  <section class="panel share" id="share-panel" aria-labelledby="share-title">
+    <div>
+      <h2 id="share-title">Пригласить близких</h2>
+      <p>Отправьте ссылку на эту страницу. По ней откроется инструкция для устройства; адрес вашей подписки не передаётся.</p>
+    </div>
+    <div class="share-actions">
+      <button class="primary" id="share-subscription" type="button">Поделиться</button>
+      <button class="secondary" id="copy-family-link" type="button">Скопировать приглашение</button>
+    </div>
+  </section>
+</section>
+
+<section class="page" id="page-devices" aria-labelledby="devices-title">
+  <div class="section-head"><h2 class="page-title" id="devices-title" style="margin:0">Устройства</h2><span class="count-line" id="device-count-label">—</span></div>
+  <div class="panel card">
+    <div class="limit-row"><span class="count-line">Подключено</span><strong id="device-count-value">—</strong></div>
+    <div class="limit-bar"><span id="device-progress"></span></div>
+    <div id="device-list" class="device-list"></div>
+    <p class="note">Удалённое устройство отключается и освобождает место. Подключить его снова можно в любой момент.</p>
+    <button class="secondary wide" id="add-device" type="button">+ Подключить устройство</button>
+  </div>
+</section>
+</main>
+<nav class="tabs" id="main-tabs" aria-label="Навигация">
+  <button type="button" data-tab="connection" aria-current="page"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v5c0 5 3.5 8.5 8 10 4.5-1.5 8-5 8-10V6z"/><path d="m9 12 2 2 4-4"/></svg>Подключение</button>
+  <button type="button" data-tab="devices"><svg viewBox="0 0 24 24"><rect x="6" y="2.8" width="12" height="18.4" rx="2.1"/><path d="M10 18h4"/></svg>Устройства</button>
+</nav>
+<div class="sheet-backdrop" id="pay-modal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pay-title">
+    <div class="sheet-head">
+      <div><h2 id="pay-title">Оплата</h2><p class="note" id="pay-summary"></p></div>
+      <button class="icon-btn sheet-close" id="pay-close" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="pay-options" id="pay-options"></div>
+    <p class="note" id="pay-foot" hidden></p>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(function(){
+"use strict";
+const pageBase=location.origin+location.pathname.replace(/\/+$/,"");
+const serverSubUrl=String({{.subUrl}}||"").replace(/\/+$/,"");
+const serverExpire=Number({{.expire}}||0);
+let subscriptionUrl=pageBase||serverSubUrl;
+let apps={};
+let devices=[];
+let tariffs=[];
+let expiresAt=0;
+let deviceLimit=0;
+let familyMode=false;
+let inviterName="";
+let familyUrl="";
+function retargetApps(source,fromUrl,toUrl){
+  if(!fromUrl||fromUrl===toUrl)return source||{};
+  const copy=JSON.parse(JSON.stringify(source||{}));
+  for(const list of Object.values(copy)){
+    if(!Array.isArray(list))continue;
+    for(const app of list){
+      if(app&&typeof app.deep==="string"&&app.deep.includes(fromUrl))app.deep=app.deep.split(fromUrl).join(toUrl);
+    }
+  }
+  return copy;
+}
+async function loadSubscriptionData(){
+  try{
+    const res=await fetch(pageBase+"/data",{credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}});
+    if(!res.ok)throw new Error("data");
+    const data=await res.json();
+    const stored=String(data&&data.subscriptionUrl||"").replace(/\/+$/,"");
+    subscriptionUrl=pageBase||stored;
+    apps=retargetApps(data&&data.apps,stored,subscriptionUrl);
+    devices=Array.isArray(data&&data.devices)?data.devices:[];
+    tariffs=Array.isArray(data&&data.tariffs)?data.tariffs:[];
+    expiresAt=Math.max(Number(data&&data.expiresAt||0),serverExpire);
+    deviceLimit=Number(data&&data.deviceLimit||0);
+    familyMode=Boolean(data&&data.familyMode);
+    inviterName=String(data&&data.inviterName||"");
+    familyUrl=String(data&&data.familyUrl||"");
+    return true;
+  }catch(_){
+    return false;
+  }
+}
+const platformLabels={ios:"iPhone / iPad",android:"Android",windows:"Windows",macos:"macOS",linux:"Linux"};
+const platformShort={ios:"iOS",android:"Android",windows:"Windows",macos:"macOS",linux:"Linux"};
+const platformIcons={ios:"apple",android:"android",windows:"windows",macos:"monitor",linux:"terminal"};
+const osSvg={
+  apple:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.6 12.7c0-2.1 1.7-3.1 1.8-3.2-1-1.4-2.5-1.6-3-1.7-1.3-.1-2.5.8-3.2.8-.7 0-1.7-.8-2.8-.7-1.4 0-2.8.8-3.5 2.1-1.5 2.6-.4 6.5 1.1 8.6.7 1 1.5 2.2 2.6 2.2 1 0 1.4-.7 2.7-.7s1.6.7 2.7.7c1.1 0 1.9-1 2.6-2.1.8-1.2 1.1-2.4 1.2-2.4-.1-.1-2.2-.9-2.2-3.6zM12.6 6.2c.8-.1 1.6-.5 2.1-1.1.6-.7 1-1.7.9-2.6-.9 0-1.9.6-2.5 1.3-.5.6-1 1.6-.9 2.6.1 0 .3-.2.4-.2z"/></svg>',
+  android:'<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><path d="M7.1 7.7 5.7 5.3a.8.8 0 0 1 1.4-.8l1.5 2.6a7.5 7.5 0 0 1 6.8 0l1.5-2.6a.8.8 0 1 1 1.4.8l-1.4 2.4a7 7 0 0 1 2.2 5.1v.4H4.9v-.4a7 7 0 0 1 2.2-5.1Z"/><rect x="5" y="13.8" width="14" height="5.1" rx="1.5"/><rect x="2.4" y="13.4" width="2.3" height="5.6" rx="1.15"/><rect x="19.3" y="13.4" width="2.3" height="5.6" rx="1.15"/><rect x="7.5" y="18" width="2.8" height="4.3" rx="1.3"/><rect x="13.7" y="18" width="2.8" height="4.3" rx="1.3"/></g><g fill="#0b1118"><circle cx="9" cy="10" r=".8"/><circle cx="15" cy="10" r=".8"/></g></svg>',
+  windows:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 6.2 11 5.3v6H4zM12 5.1l8-1.1v7.3h-8zM4 12.6h7v6.1l-7-.9zM12 12.6h8v7.3l-8-1.1z"/></svg>',
+  monitor:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="11.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9 20h6M12 16v4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  terminal:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m8 9.5 3 2.5-3 2.5M13 15h3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  phone:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.8" width="12" height="18.4" rx="2.1" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 18h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>'
+};
+const $=id=>document.getElementById(id);
+const esc=value=>String(value==null?"":value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+const plural=(n,one,few,many)=>{const a=Math.abs(n)%100,b=a%10;return a>10&&a<20?many:b>1&&b<5?few:b===1?one:many};
+const fmtDate=ts=>new Intl.DateTimeFormat("ru-RU",{day:"numeric",month:"long",year:"numeric"}).format(new Date(ts*1000));
+let toastTimer=0;
+function toast(text,bad){const el=$("toast");if(!el)return;el.textContent=text;el.classList.toggle("bad",Boolean(bad));el.hidden=false;window.clearTimeout(toastTimer);toastTimer=window.setTimeout(()=>{el.hidden=true},2600)}
+async function copy(value){
+  if(!value)return false;
+  if(navigator.clipboard&&navigator.clipboard.writeText&&window.isSecureContext){
+    try{await navigator.clipboard.writeText(value);return true}catch(_){}
+  }
+  const field=document.createElement("textarea");
+  field.value=value;
+  field.setAttribute("readonly","");
+  field.style.position="fixed";
+  field.style.opacity="0";
+  field.style.pointerEvents="none";
+  document.body.appendChild(field);
+  field.select();
+  let copied=false;
+  try{copied=document.execCommand("copy")}catch(_){}
+  field.remove();
+  return copied;
+}
+function appIconMarkup(app){
+  const generic={
+    v2box:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="7" height="7" rx="1.5"/><rect x="13" y="12" width="7" height="7" rx="1.5"/><path d="M11 8.5h2M8 12v4h5M16.5 12V9"/></svg>'
+  };
+  if(generic[app.icon])return generic[app.icon].replace("<svg","<svg fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"");
+  const suffix=app.icon==="hiddify"?".svg":".png";
+  const source=app.icon==="bymevpn"?"/app/assets/bymevpn-logo.png?v=20261219":"/app/assets/"+app.icon+suffix;
+  return '<img src="'+esc(source)+'" alt="" width="24" height="24" loading="lazy" decoding="async">';
+}
+
+/* ---------- Payment sheet ---------- */
+const tariffProviders=[
+  {id:"yookassa",name:"ЮKassa",sub:p=>p+" ₽ · карта или СБП"},
+  {id:"stars",name:"Telegram Stars",sub:p=>p+" Stars · оплата в Telegram",newTab:true},
+  {id:"crypto",name:"CryptoBot",sub:p=>p+" ₽ · криптовалюта"}
+];
+function regularOptions(plan){
+  return tariffProviders.map(p=>({name:p.name,sub:p.sub(plan.price),url:plan.url+"&provider="+p.id,provider:p.id,newTab:Boolean(p.newTab)}));
+}
+function openPayModal(title,summary,options,message,actionUrl){
+  $("pay-title").textContent=title;
+  $("pay-summary").textContent=summary||"";
+  const box=$("pay-options");
+  if(options.length){
+    box.innerHTML=options.map(o=>'<a class="pay-option pay-option--'+esc(o.provider||"yookassa")+'" href="'+esc(o.url)+'"'+(o.newTab?' target="_blank" rel="noopener noreferrer"':' rel="noopener"')+'><span><strong>'+esc(o.name)+'</strong><small>'+esc(o.sub||"")+'</small></span><span class="chev" aria-hidden="true">›</span></a>').join("");
+    $("pay-foot").textContent="После оплаты вы вернётесь на страницу подключения.";
+    $("pay-foot").hidden=false;
+  }else{
+    box.innerHTML='<p class="lock-note">'+esc(message||"Продление доступно в Telegram-боте.")+'</p>'+(actionUrl?'<a class="secondary wide" href="'+esc(actionUrl)+'" target="_blank" rel="noopener noreferrer">Открыть Telegram-бот</a>':"");
+    $("pay-foot").hidden=true;
+  }
+  const m=$("pay-modal");
+  m.hidden=false;
+  document.body.classList.add("modal-open");
+  $("pay-close").focus();
+}
+function closePayModal(){
+  const m=$("pay-modal");
+  if(!m||m.hidden)return;
+  m.hidden=true;
+  document.body.classList.remove("modal-open");
+}
+function openPlanModal(plan){
+  if(!plan||!plan.url){
+    openPayModal("Продление доступа","",[],"Выберите срок и завершите оплату в Telegram-боте.","https://t.me/ByMeVPNbot");
+    return;
+  }
+  const devicesLabel=plan.devices+" "+plural(plan.devices,"устройство","устройства","устройств");
+  const summary=devicesLabel+" · "+plan.days+" "+plural(plan.days,"день","дня","дней")+" · "+plan.price+" ₽";
+  openPayModal("Продление доступа",summary,regularOptions(plan));
+}
+
+/* ---------- Subscription card ---------- */
+function renewPlan(){const dev=(deviceLimit===5||deviceLimit===10)?deviceLimit:2;return tariffs.find(t=>t.devices===dev&&t.months===1)||null}
+function setConnectVisible(visible){
+  const apps=$("apps"),share=$("share-panel");
+  if(apps)apps.classList.toggle("hidden",!visible);
+  if(share)share.classList.toggle("hidden",!visible);
+}
+function renderExpiry(){
+  const pill=$("status-pill"),label=$("status-label"),remaining=$("expiry-remaining"),date=$("expiry-date"),head=$("status-headline"),btn=$("connect-primary"),opt=$("renew-options");
+  const plan=renewPlan();
+  pill.classList.remove("expired","soon");
+  btn.onclick=null;btn.classList.remove("hidden");
+  setConnectVisible(true);
+  if(!expiresAt){
+    label.textContent="Доступ по ссылке";
+    head.textContent="Доступ к VPN";
+    remaining.textContent="—";
+    date.textContent="Срок не указан";
+    $("remaining-caption").textContent="СТАТУС ДОСТУПА";
+    btn.href="#apps";
+    btn.textContent="Подключить VPN";
+    if(opt)opt.hidden=true;
+    return;
+  }
+  const delta=expiresAt-Math.floor(Date.now()/1000);
+  if(delta<=0){
+    label.textContent="Завершён";
+    pill.classList.add("expired");
+    head.textContent="Доступ завершён";
+    remaining.textContent="Истёк";
+    date.textContent=fmtDate(expiresAt);
+    $("remaining-caption").textContent="СРОК ИСТЁК";
+    setConnectVisible(false);
+    btn.href="#";
+    btn.textContent=plan&&plan.url?"Продлить · "+plan.price+" ₽":"Продлить доступ";
+    btn.onclick=e=>{e.preventDefault();openPlanModal(plan)};
+    if(opt)opt.hidden=true;
+    if(familyMode){
+      btn.classList.add("hidden");
+      if(opt)opt.hidden=true;
+      const note=$("family-note");
+      if(note){note.hidden=false;note.textContent="Доступ завершён. Попросите пригласившего продлить его."}
+    }
+    return;
+  }
+  const days=Math.ceil(delta/86400);
+  remaining.innerHTML=days+" <small>"+esc(plural(days,"день","дня","дней"))+"</small>";
+  date.textContent=fmtDate(expiresAt);
+  $("remaining-caption").textContent="ОСТАЛОСЬ";
+  btn.href="#apps";
+  btn.textContent="Подключить VPN";
+  if(days<=3){
+    label.textContent="Скоро закончится";
+    pill.classList.add("soon");
+    head.textContent="Доступ закончится через "+days+" "+plural(days,"день","дня","дней");
+    if(opt){
+      opt.hidden=false;
+      opt.textContent=plan&&plan.url?"Продлить · "+plan.price+" ₽":"Продлить";
+    }
+  }else{
+    label.textContent="Активен";
+    head.textContent="Доступ активен";
+    if(opt)opt.hidden=true;
+  }
+}
+
+/* ---------- Devices ---------- */
+function fmtWhen(ts){
+  if(!ts)return "";
+  const d=new Date(ts*1000),now=new Date();
+  const dayStart=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime();
+  const diff=Math.round((dayStart(now)-dayStart(d))/86400000);
+  if(diff===0)return "сегодня";
+  if(diff===1)return "вчера";
+  return new Intl.DateTimeFormat("ru-RU",{day:"numeric",month:"short"}).format(d);
+}
+function osIcon(os){
+  const value=String(os||"").toLowerCase();
+  if(value.indexOf("android")>=0)return "android";
+  if(value.indexOf("ios")>=0||value.indexOf("iphone")>=0||value.indexOf("ipad")>=0)return "apple";
+  if(value.indexOf("mac")>=0||value.indexOf("darwin")>=0)return "monitor";
+  if(value.indexOf("win")>=0)return "windows";
+  if(value.indexOf("linux")>=0)return "terminal";
+  return "";
+}
+function deviceMark(d){
+  if(d.client_icon)return appIconMarkup({icon:d.client_icon});
+  const icon=osIcon(d.os);
+  if(icon&&osSvg[icon])return osSvg[icon];
+  return osSvg.phone;
+}
+function renderDevices(){
+  const count=devices.length,limit=deviceLimit||0;
+  $("device-summary").textContent=limit?count+" из "+limit+" устройств":"Устройства";
+  $("plan-device-line").textContent=limit?limit+" "+plural(limit,"устройство","устройства","устройств"):"ByMeVPN";
+  $("device-count-label").textContent=limit?count+" / "+limit:"";
+  $("device-count-value").textContent=limit?count+" из "+limit:"—";
+  const bar=$("device-progress");if(bar)bar.style.width=(limit?Math.min(100,Math.round(count/limit*100)):0)+"%";
+  const list=$("device-list");
+  if(!devices.length){list.innerHTML='<div class="empty">Пока нет подключённых устройств. Нажмите «Подключить устройство» и следуйте инструкции.</div>';return}
+  list.innerHTML=devices.map((d,i)=>{
+    const meta=[d.os,d.client,fmtWhen(d.last_seen)].filter(Boolean).join(" · ");
+    const actions=d.delete_ticket?'<div class="device-actions"><button class="icon-btn" type="button" data-act="ask" aria-label="Удалить устройство" title="Удалить устройство"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M7 7l1 12h8l1-12M10 11v5M14 11v5"/></svg></button><button class="danger-btn" type="button" data-act="cancel" hidden>Отмена</button><button class="danger-btn solid" type="button" data-act="delete" hidden>Удалить</button></div>':"";
+    return '<div class="device-row" data-index="'+i+'"><span class="device-mark">'+deviceMark(d)+'</span><span class="device-copy"><strong>'+esc(d.name||"Устройство")+'</strong><small>'+esc(meta||"Подключено")+'</small></span>'+actions+'</div>';
+  }).join("");
+  list.querySelectorAll(".device-row").forEach(row=>{
+    const idx=Number(row.dataset.index),d=devices[idx];
+    const ask=row.querySelector('[data-act="ask"]'),cancel=row.querySelector('[data-act="cancel"]'),del=row.querySelector('[data-act="delete"]');
+    if(ask)ask.addEventListener("click",()=>{ask.hidden=true;cancel.hidden=false;del.hidden=false});
+    if(cancel)cancel.addEventListener("click",()=>{ask.hidden=false;cancel.hidden=true;del.hidden=true});
+    if(del)del.addEventListener("click",async()=>{
+      if(!d.delete_ticket)return;
+      const deviceId=Number(d.id);
+      del.disabled=true;del.textContent="Удаляем…";
+      if(ask)ask.disabled=true;
+      if(cancel)cancel.disabled=true;
+      try{
+        const res=await fetch("/connect/device/delete",{
+          method:"POST",credentials:"same-origin",cache:"no-store",
+          headers:{"Accept":"application/json","Content-Type":"application/json"},
+          body:JSON.stringify({ticket:d.delete_ticket})
+        });
+        const data=await res.json().catch(()=>({}));
+        if(!res.ok||data.ok!==true)throw new Error(data.error||"Не удалось удалить устройство");
+        const currentIndex=devices.findIndex(item=>Number(item.id)===deviceId);
+        if(currentIndex<0)throw new Error("Список устройств уже изменился. Обновите страницу.");
+        devices.splice(currentIndex,1);
+        renderDevices();
+        toast("Устройство удалено");
+      }catch(err){
+        del.disabled=false;del.textContent="Удалить";
+        if(ask)ask.disabled=false;
+        if(cancel)cancel.disabled=false;
+        toast(err.message||"Не удалось удалить устройство",true)
+      }
+    });
+  });
+}
+
+/* ---------- Apps ---------- */
+let platform=/Android/i.test(navigator.userAgent)?"android":/iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Macintosh/i.test(navigator.userAgent)&&navigator.maxTouchPoints>1)?"ios":/Windows/i.test(navigator.userAgent)?"windows":/Macintosh/i.test(navigator.userAgent)?"macos":/Linux/i.test(navigator.userAgent)?"linux":"";
+let platformManual=false;
+let selectedClient="happ";
+function currentApps(){return apps[platform]||apps.android||[]}
+function renderPlatforms(){
+  $("detected-platform").textContent=platformManual?"Выбрано вручную":(platformLabels[platform]||"Выберите устройство");
+  $("platform-hint").hidden=Boolean(platform);
+  $("platforms").innerHTML=Object.keys(platformLabels).map(k=>'<button class="platform" type="button" data-platform="'+k+'" aria-pressed="'+(k===platform)+'" aria-label="'+esc(platformLabels[k])+'">'+osSvg[platformIcons[k]]+'<span class="platform-label">'+esc(platformShort[k])+'</span></button>').join("");
+  $("platforms").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{platform=b.dataset.platform;platformManual=true;selectedClient="happ";renderPlatforms();renderClients()}));
+}
+function renderClients(){
+  const panel=$("recommendation-panel");
+  panel.hidden=!platform;
+  if(!platform)return;
+
+  const list=currentApps();
+  const primaryNames=platform==="windows"?["happ","v2raytun"]:["happ","incy"];
+  const preferred=list.filter(a=>primaryNames.indexOf(a.name.toLowerCase())>=0)
+    .sort((a,b)=>primaryNames.indexOf(a.name.toLowerCase())-primaryNames.indexOf(b.name.toLowerCase()));
+  if(!list.some(a=>a.name.toLowerCase()===selectedClient)){
+    selectedClient=(preferred[0]||list[0]||{name:"happ"}).name.toLowerCase();
+  }
+  const app=list.find(a=>a.name.toLowerCase()===selectedClient)||preferred[0]||list[0];
+  if(!app)return;
+  const shown=[app,...preferred.filter(item=>item.name.toLowerCase()!==selectedClient&&(platform==="windows"||item.name.toLowerCase()!=="happ"||selectedClient==="happ"||selectedClient==="incy"))].slice(0,2);
+
+  $("client-choices").innerHTML=shown.map(item=>{
+    const id=item.name.toLowerCase(),chosen=id===selectedClient;
+    return '<button class="client-card" type="button" data-client="'+esc(id)+'" aria-pressed="'+chosen+'"><span class="client-ico">'+appIconMarkup(item)+'</span><span class="client-meta"><strong>'+esc(item.name)+'</strong><small>'+(chosen?"Выбрано":"Выбрать")+'</small></span></button>';
+  }).join("");
+  $("client-choices").querySelectorAll("[data-client]").forEach(button=>{
+    button.addEventListener("click",()=>{
+      selectedClient=button.dataset.client;
+      renderClients();
+    });
+  });
+
+  $("recommend-tag").textContent=preferred.some(item=>item.name.toLowerCase()===selectedClient)
+    ?"Рекомендуем":"Выбрано: "+app.name;
+
+  const download=$("download-action");
+  download.href=app.download||"#";
+  const downloadUrl=String(app.download||"");
+  const downloadSource=downloadUrl.includes("play.google.com")?"Google Play":
+    downloadUrl.includes("apps.apple.com")?"App Store":"Скачать";
+  download.textContent=downloadSource+" · "+app.name;
+
+  const connect=$("connect-action");
+  if(app.deep&&!app.manual){
+    connect.href=app.deep;
+    connect.textContent="Добавить в "+app.name;
+    connect.onclick=null;
+  }else{
+    connect.href="#copy-subscription";
+    connect.textContent="Скопировать ссылку";
+    connect.onclick=async e=>{
+      e.preventDefault();
+      if(await copy(subscriptionUrl))toast("Ссылка подписки скопирована");
+      else toast("Не удалось скопировать ссылку",true);
+    };
+  }
+  $("client-note").textContent=app.note||(
+    "Нажмите «Добавить в "+app.name+"». После импорта включите VPN в приложении."
+  );
+
+  const alternatives=$("alternatives"),host=$("other-apps");
+  const others=list.filter(item=>!shown.some(primary=>primary.name===item.name));
+  if(alternatives&&host){
+    alternatives.hidden=!others.length;
+    host.innerHTML=others.map(item=>{
+      const id=item.name.toLowerCase(),chosen=id===selectedClient;
+      const downloadHref=esc(item.download||"#");
+      const actionLabel=downloadHref.includes("play.google.com")?"Google Play":
+        downloadHref.includes("apps.apple.com")?"App Store":"Скачать";
+      const note=item.note||"Импортируйте ссылку подписки в приложении.";
+      return '<article class="other-app">'+
+        '<div class="other-app-main">'+
+          '<span class="other-app-icon">'+appIconMarkup(item)+'</span>'+
+          '<span class="other-app-copy"><strong>'+esc(item.name)+'</strong><small>'+esc(note)+'</small></span>'+
+        '</div>'+
+        '<div class="other-app-actions">'+
+          '<button type="button" data-client="'+esc(id)+'" aria-pressed="'+chosen+'">'+(chosen?"Выбрано":"Выбрать")+'</button>'+
+          '<a href="'+downloadHref+'" target="_blank" rel="noopener noreferrer">'+actionLabel+'</a>'+
+        '</div>'+
+      '</article>';
+    }).join("");
+    host.querySelectorAll("[data-client]").forEach(button=>{
+      button.addEventListener("click",()=>{
+        selectedClient=button.dataset.client;
+        renderClients();
+      });
+    });
+  }
+}
+
+/* ---------- Navigation & actions ---------- */
+function showPage(name,anchor){
+  document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+name));
+  document.querySelectorAll(".tabs [data-tab]").forEach(b=>b.setAttribute("aria-current",b.dataset.tab===name?"page":"false"));
+  if(anchor){const el=$(anchor);if(el){window.setTimeout(()=>el.scrollIntoView({behavior:"smooth",block:"start"}),30);return}}
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+function switchTab(name,anchor){
+  if(name==="devices")renderDevices();
+  showPage(name,anchor);
+}
+document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
+$("add-device").addEventListener("click",()=>switchTab("connection","apps"));
+$("renew-options").addEventListener("click",()=>openPlanModal(renewPlan()));
+function openShareLink(link){
+  const tg=window.Telegram&&window.Telegram.WebApp;
+  if(tg&&typeof tg.openTelegramLink==="function"){
+    try{tg.openTelegramLink(link);return true}catch(_){}
+  }
+  try{
+    const opened=window.open(link,"_blank");
+    if(opened){try{opened.opener=null}catch(_){};return true}
+  }catch(_){}
+  try{window.location.href=link;return true}catch(_){}
+  return false;
+}
+async function shareSubscription(){
+  if(!familyUrl){toast("Ссылка для приглашения пока недоступна",true);return}
+  const title="Подключение ByMeVPN";
+  const text="Подключи ByMeVPN — здесь инструкция для твоего устройства.";
+  if(navigator.share){
+    try{await navigator.share({title,text,url:familyUrl});return}
+    catch(err){if(err&&err.name==="AbortError")return}
+  }
+  const link="https://t.me/share/url?url="+encodeURIComponent(familyUrl)+"&text="+encodeURIComponent(text);
+  if(!openShareLink(link))toast("Не удалось открыть «Поделиться»",true);
+}
+$("share-subscription").addEventListener("click",shareSubscription);
+$("copy-subscription").addEventListener("click",async()=>{
+  if(await copy(subscriptionUrl))toast("Ссылка подписки скопирована");
+  else toast("Не удалось скопировать ссылку",true);
+});
+$("copy-family-link").addEventListener("click",async()=>{
+  if(familyUrl&&await copy(familyUrl))toast("Ссылка-приглашение скопирована");
+  else toast("Ссылка-приглашение недоступна",true);
+});
+$("pay-close").addEventListener("click",closePayModal);
+$("pay-modal").addEventListener("click",e=>{if(e.target===$("pay-modal"))closePayModal()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closePayModal()});
+
+
+
+/* ---------- New Year countdown ---------- */
+function initNewYearCountdown(){
+  const panel=$("newyear-countdown");
+  if(!panel)return;
+  const now=new Date();
+  const activeSeason=now.getMonth()>=10;
+  panel.hidden=!activeSeason;
+  if(!activeSeason)return;
+
+  const targetYear=now.getFullYear()+1;
+  const target=new Date(targetYear,0,1,0,0,0,0);
+  $("newyear-year").textContent=String(targetYear);
+  const fields={
+    days:$("newyear-days"),
+    hours:$("newyear-hours"),
+    minutes:$("newyear-minutes"),
+    seconds:$("newyear-seconds")
+  };
+  let timer=0;
+  let previous={};
+  const paint=(name,value)=>{
+    const el=fields[name];
+    const next=String(value).padStart(2,"0");
+    if(!el||previous[name]===next)return;
+    previous[name]=next;
+    el.textContent=next;
+    el.classList.remove("tick");
+    requestAnimationFrame(()=>el.classList.add("tick"));
+  };
+  const update=()=>{
+    const remaining=Math.max(0,target.getTime()-Date.now());
+    const totalSeconds=Math.floor(remaining/1000);
+    paint("days",Math.floor(totalSeconds/86400));
+    paint("hours",Math.floor((totalSeconds%86400)/3600));
+    paint("minutes",Math.floor((totalSeconds%3600)/60));
+    paint("seconds",totalSeconds%60);
+    if(remaining<=0){window.clearInterval(timer);panel.hidden=true}
+  };
+  update();
+  timer=window.setInterval(update,1000);
+  document.addEventListener("visibilitychange",()=>{
+    if(!document.hidden)update();
+  });
+}
+
+/* ---------- Live snowfall ---------- */
+function initSnowfall(){
+  const canvas=$("snow-canvas");
+  if(!canvas)return;
+  const reduce=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if(reduce){canvas.hidden=true;return}
+  const coarse=window.matchMedia&&window.matchMedia("(pointer: coarse)").matches;
+  const lowPower=Number(navigator.hardwareConcurrency||8)<=4;
+  const count=lowPower?(coarse?18:24):(coarse?28:40);
+  const ctx=canvas.getContext("2d",{alpha:true,desynchronized:true});
+  if(!ctx)return;
+  const flakes=[];
+  let width=1,height=1,lastDraw=0,frame=0,resizeTimer=0;
+  const random=(min,max)=>min+Math.random()*(max-min);
+  function makeFlake(randomY){
+    const depth=Math.random();
+    return {
+      x:random(0,width),
+      y:randomY?random(0,height):-random(12,90),
+      radius:.55+depth*3.1,
+      speed:9+depth*25,
+      drift:3+depth*10,
+      windFactor:.25+depth*.95,
+      phase:random(0,Math.PI*2),
+      phaseSpeed:random(.28,.8),
+      rotation:random(0,Math.PI*2),
+      rotationSpeed:random(-.55,.55),
+      opacity:.22+depth*.58
+    };
+  }
+  function resize(){
+    width=Math.max(1,window.innerWidth);height=Math.max(1,window.innerHeight);
+    canvas.width=width;canvas.height=height;
+    canvas.style.width=width+"px";canvas.style.height=height+"px";
+    ctx.setTransform(1,0,0,1,0,0);flakes.length=0;
+    for(let i=0;i<count;i++)flakes.push(makeFlake(true));
+    lastDraw=0;
+  }
+  function draw(delta,now){
+    const wind=Math.sin(now*.00019)*5+Math.sin(now*.000071)*2.5;
+    ctx.clearRect(0,0,width,height);
+    ctx.fillStyle="#f5f9ff";
+    for(const flake of flakes){
+      flake.phase+=delta*flake.phaseSpeed;
+      flake.rotation+=delta*flake.rotationSpeed;
+      flake.x+=(Math.sin(flake.phase)*flake.drift+wind*flake.windFactor)*delta;
+      flake.y+=flake.speed*delta;
+      if(flake.y>height+12)Object.assign(flake,makeFlake(false));
+      if(flake.x<-14)flake.x=width+10;
+      else if(flake.x>width+14)flake.x=-10;
+
+      ctx.globalAlpha=flake.opacity*(.9+Math.sin(flake.phase*1.7)*.1);
+      if(flake.radius>2.35){
+        ctx.shadowColor="rgba(239,247,255,.62)";
+        ctx.shadowBlur=4.5;
+      }
+
+      if(flake.radius>1.8){
+        ctx.save();
+        ctx.translate(flake.x,flake.y);
+        ctx.rotate(flake.rotation);
+        ctx.lineWidth=Math.max(.4,flake.radius*.22);
+        ctx.lineCap="round";
+        ctx.strokeStyle="#f5f9ff";
+        ctx.beginPath();
+        for(let arm=0;arm<6;arm++){
+          const angle=arm*Math.PI/3;
+          const dx=Math.cos(angle),dy=Math.sin(angle);
+          const length=flake.radius*1.8;
+          ctx.moveTo(0,0);
+          ctx.lineTo(dx*length,dy*length);
+          const branchX=dx*length*.68,branchY=dy*length*.68;
+          const branch=flake.radius*.42;
+          for(const side of [-1,1]){
+            ctx.moveTo(branchX,branchY);
+            ctx.lineTo(
+              branchX-Math.cos(angle+side*.78)*branch,
+              branchY-Math.sin(angle+side*.78)*branch
+            );
+          }
+        }
+        ctx.stroke();
+        ctx.restore();
+      }else{
+        ctx.beginPath();
+        ctx.arc(flake.x,flake.y,flake.radius,0,Math.PI*2);
+        ctx.fill();
+      }
+      ctx.shadowBlur=0;
+    }
+    ctx.globalAlpha=1;
+  }
+  function tick(now){
+    if(document.hidden){frame=0;lastDraw=0;return}
+    if(!lastDraw||now-lastDraw>=50){
+      const delta=lastDraw?Math.min((now-lastDraw)/1000,.12):.05;
+      lastDraw=now;draw(delta,now);
+    }
+    frame=window.requestAnimationFrame(tick);
+  }
+  function start(){if(!frame&&!document.hidden)frame=window.requestAnimationFrame(tick)}
+  function stop(){if(frame)window.cancelAnimationFrame(frame);frame=0;lastDraw=0}
+  function scheduleResize(){window.clearTimeout(resizeTimer);resizeTimer=window.setTimeout(resize,120)}
+  resize();
+  window.addEventListener("resize",scheduleResize,{passive:true});
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();else start()});
+  start();
+}
+function scheduleSnowfall(){
+  const start=()=>{
+    if(typeof window.requestIdleCallback==="function"){
+      window.requestIdleCallback(initSnowfall,{timeout:1600});
+    }else{
+      window.setTimeout(initSnowfall,700);
+    }
+  };
+  if(document.readyState==="complete")start();
+  else window.addEventListener("load",start,{once:true});
+}
+initNewYearCountdown();
+scheduleSnowfall();
+(async function boot(){
+  const loaded=await loadSubscriptionData();
+  document.body.classList.toggle("family-mode",familyMode);
+  if(familyMode){const note=document.getElementById("family-note");if(note){note.hidden=false;note.textContent="Вас пригласил "+inviterName;}}
+  if(!loaded){
+    const hint=$("platform-hint");
+    if(hint){hint.hidden=false;hint.textContent="Не удалось загрузить данные подписки. Обновите страницу."}
+  }
+  renderExpiry();renderDevices();renderPlatforms();renderClients();
+})();
+window.addEventListener("load",()=>window.setTimeout(()=>{const n=performance.getEntriesByType("navigation")[0];if(!n)return;try{navigator.sendBeacon("/connect/metrics",new Blob([JSON.stringify({type:"connect_page",ttfb:n.responseStart,dom:n.domContentLoadedEventEnd,load:n.loadEventEnd})],{type:"application/json"}))}catch(_){}},0));
+})();
+</script>
+<noscript><main class="shell"><h2>Подключение ByMeVPN</h2><p>Для интерактивного выбора приложения и обновления QR-кода включите JavaScript. Используйте ссылку подписки из бота.</p></main></noscript>
+</body>
+</html>

@@ -45,7 +45,7 @@ class CustomerUxFollowthroughTests(unittest.IsolatedAsyncioTestCase):
         first = home.inline_keyboard[0][0]
         self.assertEqual(first.text, "Подключить VPN")
         self.assertIsNone(first.callback_data)
-        self.assertTrue(first.url.startswith("https://connect.example/connect?u=1001&k=9&s="))
+        self.assertEqual(first.url, "https://vpn.example/sub/active")
 
     async def test_live_active_home_publishes_direct_url_without_secondary_message(self):
         from handlers.start import _send_main_menu
@@ -69,7 +69,7 @@ class CustomerUxFollowthroughTests(unittest.IsolatedAsyncioTestCase):
         button = keyboard.inline_keyboard[0][0]
         self.assertEqual(button.text, "Подключить VPN")
         self.assertIsNone(button.callback_data)
-        self.assertTrue(button.url.startswith("https://connect.example/connect?u=1001&k=71&s="))
+        self.assertEqual(button.url, "https://vpn.example/sub/active")
         send.assert_awaited_once()
 
     def test_plan_intro_separates_devices_and_duration(self):

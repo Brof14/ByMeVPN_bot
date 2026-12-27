@@ -79,10 +79,10 @@ def main_menu_active(
     """Put the active subscriber's connection action first in the home menu."""
     kb = InlineKeyboardBuilder()
     connect_url = None
-    if subscription_url and link_seed:
+    if subscription_url:
         try:
-            from app_links import build_connect_page_url
-            connect_url = build_connect_page_url(subscription_url, user_id=user_id, key_id=key_id, link_seed=link_seed)
+            from app_links import build_subscription_page_url
+            connect_url = build_subscription_page_url(subscription_url)
         except (RuntimeError, ValueError):
             connect_url = None
     if connect_url:
@@ -106,15 +106,16 @@ def main_menu_panel_active(
 ) -> InlineKeyboardMarkup:
     """Server-only entitlement: do not pretend a missing local key exists."""
     kb = InlineKeyboardBuilder()
-    if subscription_url and link_seed:
+    url = ""
+    if subscription_url:
         try:
-            from app_links import build_connect_page_url
-            url = build_connect_page_url(subscription_url, user_id=user_id, link_seed=link_seed)
+            from app_links import build_subscription_page_url
+            url = build_subscription_page_url(subscription_url)
         except (RuntimeError, ValueError):
             url = ""
         if url:
             kb.row(InlineKeyboardButton(text="Подключить VPN", url=url, style="primary"))
-    if subscription_url and link_seed and url:
+    if subscription_url and url:
         kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys"))
     else:
         kb.row(InlineKeyboardButton(text="Подписка", callback_data="my_keys", style="primary"))
@@ -407,8 +408,8 @@ def key_detail_kb(
     connect_url = None
     if subscription_url:
         try:
-            from app_links import build_connect_page_url
-            connect_url = build_connect_page_url(subscription_url, user_id=user_id, key_id=key_id, link_seed=link_seed)
+            from app_links import build_subscription_page_url
+            connect_url = build_subscription_page_url(subscription_url)
         except (RuntimeError, ValueError):
             connect_url = None
     connect_button = (
@@ -587,8 +588,8 @@ def after_key_kb(
     connect_url = None
     if subscription_url:
         try:
-            from app_links import build_connect_page_url
-            connect_url = build_connect_page_url(subscription_url, user_id=user_id, key_id=key_id, link_seed=link_seed)
+            from app_links import build_subscription_page_url
+            connect_url = build_subscription_page_url(subscription_url)
         except (RuntimeError, ValueError):
             connect_url = None
     kb.row(InlineKeyboardButton(

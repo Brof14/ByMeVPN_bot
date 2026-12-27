@@ -5002,6 +5002,49 @@ async def get_key_by_id(key_id: int) -> Optional[dict]:
     }
 
 
+async def get_key_by_subscription_token(token: str) -> Optional[dict]:
+    """Resolve the owner key for a subscription URL token in any known shape."""
+    token = str(token or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9]{8,64}", token):
+        return None
+    # Existing customer rows contain both /yay/ and /sub/ links, plus the
+    # deployment's configured path. Keep all known shapes resolvable.
+    prefixes = {"sub", "yay"}
+    try:
+        from config import XUI_SUB_PATH
+        prefixes.add(str(XUI_SUB_PATH or "").strip("/"))
+    except Exception:
+        pass
+    prefixes.discard("")
+    db = await get_db()
+    cur = await db.execute(
+        "SELECT id, user_id, key, remark, uuid, short_id, days, limit_ip, created, expiry "
+        "FROM keys WHERE key LIKE ? ORDER BY (expiry > ?) DESC, id DESC",
+        (f"%{token}%", int(time.time())),
+    )
+    rows = await cur.fetchall()
+    for row in rows:
+        try:
+            parts = [part for part in (row[2] or "").split("?")[0].split("/") if part]
+        except Exception:
+            continue
+        if len(parts) < 2 or parts[-1] != token or parts[-2] not in prefixes:
+            continue
+        return {
+            "id": row[0],
+            "user_id": row[1],
+            "key": row[2],
+            "remark": row[3],
+            "uuid": row[4],
+            "short_id": row[5],
+            "days": row[6],
+            "limit_ip": row[7],
+            "created": row[8],
+            "expiry": row[9],
+        }
+    return None
+
+
 async def delete_key_by_id(key_id: int) -> bool:
     """Delete key by database ID"""
     return await delete_key(key_id)

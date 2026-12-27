@@ -121,9 +121,9 @@ class SemanticPremiumEmojiTests(unittest.TestCase):
             detail = key_detail_kb(42, subscription_url="https://panel.example/sub/42")
         primary = all_buttons(kb)[0]
         self.assertIsNone(primary.callback_data)
-        self.assertIn("/connect?ticket=", primary.url)
-        self.assertIn("/connect?ticket=", all_buttons(detail)[0].url)
-        self.assertNotIn("panel.example", primary.url)
+        self.assertEqual(primary.url, "https://panel.example/sub/42")
+        self.assertEqual(all_buttons(detail)[0].url, "https://panel.example/sub/42")
+        self.assertNotIn("/connect?", primary.url)
 
     def test_copy_button_has_only_telegram_copy_glyph_without_duplicate_custom_icon(self):
         with patch.dict(os.environ, {"BOT_PREMIUM_BUTTON_ICONS": "1"}):
