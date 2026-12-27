@@ -2349,9 +2349,9 @@ async def _show_whitelist_gate(bot: Bot, callback: CallbackQuery) -> None:
     await send_with_photo(
         bot, callback,
         "🌐 <b>Белые списки</b>\n\n"
-        "<blockquote>Обход ограничений мобильного интернета и доступ к разрешённым сервисам даже при отключении мобильного интернета.\n\n"
+        "<blockquote>Доступ к разрешённым сервисам при ограничениях мобильного интернета.\n\n"
         "🔑 Основной VPN-трафик безлимитный.</blockquote>\n\n"
-        "Дополнительные пакеты доступны при активной подписке.",
+        "Дополнительные пакеты трафика можно приобрести при активной подписке.",
         InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(
                 text="Тарифы и цены", callback_data="buy_vpn",
@@ -2430,7 +2430,7 @@ async def cb_whitelist_view(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "🌐 <b>Белые списки</b>\n"
-        "<blockquote>Обход ограничений мобильного интернета и доступ к разрешённым сервисам даже при отключении мобильного интернета.\n\n"
+        "<blockquote>Доступ к разрешённым сервисам при ограничениях мобильного интернета.\n\n"
         "🔑 Основной VPN-трафик безлимитный.</blockquote>\n\n"
         "Дополнительные пакеты доступны при активной подписке."
     )
