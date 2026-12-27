@@ -276,7 +276,7 @@ async def _main_menu_account_summary(
     if expiry > 0:
         expiry_label = format_expiry_msk(int(expiry))
         subscription_label = (
-            f"активна до {expiry_label}" if state == "active"
+            f"действует до {expiry_label}" if state == "active"
             else f"закончилась {expiry_label}"
         )
     else:
@@ -285,7 +285,7 @@ async def _main_menu_account_summary(
     limit_label = str(int(device_limit)) if int(device_limit or 0) > 0 else "—"
     return (
         "<blockquote>"
-        f"🔑 Подписка: {subscription_label}\n"
+        f"🔑 Подписка {subscription_label}\n"
         f"📱 Устройства: {device_count} из {limit_label}\n"
         f"💰 Баланс: {balance} ₽"
         "</blockquote>"
@@ -319,17 +319,6 @@ async def _send_main_menu(
         return
 
     if state == "new":
-        trial_button_label = "Попробовать · 7 дней за 10 ₽"
-        trial_button_action = "paid_trial"
-        trial_offer_copy = "<blockquote>3 ГБ для белых списков — бесплатно.</blockquote>"
-        try:
-            from growth_experiments import record_trial_cta_exposure
-            exposure = await record_trial_cta_exposure(user_id)
-            trial_button_label = exposure["label"]
-            trial_button_action = exposure["action"]
-            trial_offer_copy = exposure["offer_copy"] or trial_offer_copy
-        except Exception as exc:
-            logger.debug("Trial CTA experiment unavailable (%s)", type(exc).__name__)
         welcome_lines = [
             "<b>Добро пожаловать в ByMeVPN</b>",
             "",
@@ -340,15 +329,11 @@ async def _send_main_menu(
             "</blockquote>",
             "",
             "🎁 <b>Пробный доступ — 7 дней за 10 ₽</b>",
-            trial_offer_copy,
+            "",
+            "3 ГБ трафика для белых списков — в подарок.",
         ]
-        if is_new_referral:
-            welcome_lines.insert(2, "Вас пригласил друг.")
         text = "\n".join(welcome_lines)
-        kb = main_menu_new_user(
-            trial_button_label=trial_button_label,
-            trial_button_action=trial_button_action,
-        )
+        kb = main_menu_new_user()
     elif state == "existing":
         text = (
             "<b>С возвращением в ByMeVPN</b>\n\n"
@@ -615,7 +600,7 @@ async def cmd_start(
                 "Открыть партнёрскую программу",
             ),
             "web_bonus": (
-                "<b>Бонусные дни</b>\nПолучайте дни за друзей, публикации в Telegram, подписку на канал и участие в розыгрышах.",
+                "<b>Бонусные дни</b>\nПолучайте дополнительные дни за приглашения, рекламу и подписку на канал.",
                 "free_vpn",
                 "Открыть бонусы",
             ),
@@ -885,14 +870,13 @@ async def cb_about(callback: CallbackQuery, bot: Bot):
     text = (
         "<b>ByMeVPN</b>\n"
         "<blockquote>"
-        "🔑 Безлимитный трафик.\n"
-        "📱 До 10 устройств в одной подписке.\n"
-        "🌐 Белые списки помогают открывать нужные сервисы при ограничениях мобильного интернета.\n"
-        "🔒 Историю посещений не сохраняем.\n"
-        "🎁 Бесплатные ГБ для БС включены в тарифы.\n"
-        "🎫 Пробный доступ — 7 дней за 10 ₽."
+        "🔑 Безлимитный VPN-трафик.\n"
+        "📱 До 10 устройств в зависимости от тарифа.\n"
+        "🌐 Белые списки — доступ к разрешённым сервисам при ограничениях мобильного интернета.\n"
+        "🎁 Трафик для белых списков включён в тарифы.\n"
+        "🔒 Историю посещённых сайтов не сохраняем."
         "</blockquote>\n\n"
-        "Основатель — <a href='https://t.me/A7seniy'>@A7seniy</a>."
+        "Основатель: <a href='https://t.me/A7seniy'>@A7seniy</a>"
     )
     from aiogram.types import InlineKeyboardMarkup
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -1009,13 +993,13 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
 
     if channel_status == "awarded":
         reward_rows = []
-        channel_line = "🎁 Подписка на канал · получено +15 дней"
+        channel_line = "✅ За подписку на канал начислено <b>+15 дней</b>."
     elif channel_status == "revoked":
         reward_rows = []
-        channel_line = "🎁 Подписка на канал · бонус не действует"
+        channel_line = "Подписка на канал отменена — бонусные дни отозваны."
     elif channel_status == "reserved":
         reward_rows = []
-        channel_line = "🎁 Подписка на канал · начисление проверяется"
+        channel_line = "⏳ Бонус за подписку на канал начисляется."
     else:
         reward_rows = [[
             InlineKeyboardButton(
@@ -1024,17 +1008,17 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
                 style="primary",
             ),
         ]]
-        channel_line = "🎁 Подписка на канал · +15 дней"
+        channel_line = "🎁 Подпишитесь на канал ByMeVPN и получите +15 дней."
 
     text = (
         "🎁 <b>Бонусные дни</b>\n"
-        "<blockquote>Бонусы за приглашения, публикации и подписку на канал.</blockquote>\n"
+        "<blockquote>Получайте дополнительные дни за приглашения, рекламу и подписку на канал.</blockquote>\n"
         "🎉 Розыгрыши — в новостном канале.\n\n"
         f"{channel_line}"
     )
     rows = [
         *reward_rows,
-        [InlineKeyboardButton(text="Пригласить друзей", callback_data="partner")],
+        [InlineKeyboardButton(text="Партнёрская программа", callback_data="partner")],
         [InlineKeyboardButton(text="VPN за рекламу", callback_data="ad_program")],
         [InlineKeyboardButton(text="← Назад", callback_data="back_to_menu")],
     ]
