@@ -100,17 +100,24 @@ def _activation_message(
     reason: str = "",
 ) -> str:
     """One clear confirmation and a single next action."""
-    expiry_line = f"Подписка действует до: <b>{format_timestamp(expiry)[:10]}</b>\n" if expiry else ""
+    if title == "<b>Пробный доступ активирован</b>":
+        return (
+            f"{title}\n\n"
+            "<blockquote>Подписка действует <b>7 дней</b>.\n"
+            "К подписке можно подключить до <b>2 устройств</b>.</blockquote>"
+        )
+
+    expiry_line = f"Подписка действует до: <b>{format_timestamp(expiry)}</b>\n" if expiry else ""
     reason_line = f"{reason}\n" if reason else ""
     return (
         f"{title}\n\n{bonus_note}"
         f"{reason_line}"
-        f"Срок подписки: <b>{_days_label(days)}</b>\n"
-        f"Лимит устройств: <b>до {limit_ip}</b>\n"
-        f"{expiry_line}\n"
-        "Нажмите «Подключить VPN» — откроется страница подключения для вашего устройства."
+        "<blockquote>"
+        f"Подписка действует <b>{_days_label(days)}</b>.\n"
+        f"К подписке можно подключить до <b>{limit_ip} устройств</b>."
+        "</blockquote>"
+        f"{expiry_line}"
     )
-
 
 async def _send_delivery_message(
     bot: Bot,
@@ -572,6 +579,7 @@ async def _deliver_key_unlocked(
                 else "<b>Ваш приз ByMeVPN начислен</b>" if method == "giveaway_prize"
                 else "Бонус за рекламу активирован" if method == "ad_bonus"
                 else "<b>Подарок активирован</b>" if method == "gift"
+                else "<b>Пробный доступ активирован</b>" if is_paid and days == 7 and amount == 10
                 else "<b>Пробный доступ активирован</b>" if is_paid and days == 7 and amount == 10
                 else "<b>Подписка активирована</b>"
             )
