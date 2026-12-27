@@ -303,7 +303,7 @@ async def cb_partner_payout_start(callback: CallbackQuery, bot: Bot, state: FSMC
     if available < 200:
         await send_with_photo(
             bot, callback,
-            f"<b>Баланс и выплаты</b>\n\nДоступно: <b>{available} ₽</b>. Минимальная сумма вывода — <b>200 ₽</b>.",
+            f"<b>Баланс и выплаты</b>\n\nДоступно: <b>{available} ₽</b>. Вывод доступен от <b>200 ₽</b>.",
             InlineKeyboardMarkup(inline_keyboard=[
                 [InlineKeyboardButton(text="← К балансу", callback_data="partner_withdraw")],
             ]),
