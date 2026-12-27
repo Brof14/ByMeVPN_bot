@@ -94,7 +94,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Чем дольше срок, тем ниже цена за месяц.", intro)
         self.assertIn("Безлимитный VPN · до 10 устройств", intro)
         self.assertNotIn("Белые списки —", intro)
-        self.assertIn("Белые списки в подарок", intro)
+        self.assertIn("Трафик для белых списков в подарок", intro)
         self.assertNotIn("Оплачивая заказ", intro)
         self.assertNotIn(">Оферта</a>", intro)
         self.assertNotIn(">Политика конфиденциальности</a>", intro)
@@ -142,7 +142,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         summary = _checkout_summary_text({
             "months": 3, "devices": 5, "price_rub": 417, "days": 90,
         })
-        self.assertIn("🌐 40 ГБ белых списков в подарок", summary)
+        self.assertIn("🌐 40 ГБ трафика для белых списков в подарок", summary)
 
     def test_payment_provider_screen_shows_compact_order_and_exact_fees(self):
         message = _payment_method_text({
@@ -237,7 +237,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(send.await_args.kwargs["photo"], PAYMENT)
         self.assertIn("<b>1 месяц · до 2 устройств</b>", send.await_args.args[2])
         self.assertIn("Безлимитный VPN", send.await_args.args[2])
-        self.assertNotIn("30 дней", send.await_args.args[2])
+        self.assertIn("каждые 30 дней", send.await_args.args[2])
         self.assertNotIn("ограничений по объёму", send.await_args.args[2])
         self.assertIn("К оплате: 119 ₽", send.await_args.args[2])
         provider_buttons = [button for row in send.await_args.args[3].inline_keyboard for button in row]
@@ -433,7 +433,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<blockquote>", text)
         self.assertIn("</blockquote>", text)
         self.assertIn("Осталось:", text)
-        self.assertIn("до 5 устройств", text)
+        self.assertIn("До 5 устройств", text)
         self.assertNotIn("Безлимитный трафик.</blockquote>", text)
         self.assertNotIn("Подключённые устройства", text)
 
