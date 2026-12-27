@@ -202,6 +202,7 @@ def _payment_method_text(data: dict) -> str:
                 "при сохранении способа оплаты. Отключить можно в разделе «Подписка»."
             )
         billing_text = "\n\n" + renewal_copy
+        billing_text += "\nTelegram Stars и CryptoBot — разовая оплата."
     else:
         billing_text = "\n\nРазовая оплата · без автосписаний."
 
@@ -2476,7 +2477,7 @@ async def cb_whitelist_buy(callback: CallbackQuery, bot: Bot):
     text = (
         f"🌐 <b>Белые списки · {gb} ГБ</b>\n"
         "<blockquote>Дополнительный трафик для доступа к разрешённым сервисам при ограничениях мобильного интернета.</blockquote>\n\n"
-        f"<b>К оплате: {price} ₽</b>\\n"
+        f"<b>К оплате: {price} ₽</b>\n"
         "💳 Выберите способ оплаты."
     )
     from app_links import build_whitelist_checkout_url
