@@ -58,7 +58,7 @@ class TariffDesignTests(unittest.TestCase):
         from bot_style import _html_with_explicit_line_breaks
         self.assertEqual(
             _html_with_explicit_line_breaks("Первая строка.\n\nВторая строка."),
-            "Первая строка.<br>Вторая строка.",
+            "Первая строка.<br><br>Вторая строка.",
         )
 
     def test_crypto_has_no_bitcoin_character(self):

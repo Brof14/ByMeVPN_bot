@@ -153,7 +153,7 @@ def _compact_message_spacing(value: str) -> str:
     """Remove redundant blank lines and trailing whitespace from bot messages."""
     normalized = value.replace("\r\n", "\n").replace("\r", "\n")
     normalized = re.sub(r"[ \t]+\n", "\n", normalized)
-    normalized = re.sub(r"\n[ \t]*(?:\n[ \t]*)+", "\n", normalized)
+    normalized = re.sub(r"\n[ \t]*(?:\n[ \t]*)+", "\n\n", normalized)
     return normalized.strip()
 
 

@@ -1770,6 +1770,25 @@ async def _process_payment(bot: Bot, payment_id: str, verified_payment: Optional
                 )
                 return
 
+        if metadata.get("paid_trial") == "1":
+            from database import claim_trial_claim_fulfillment
+            if not await claim_trial_claim_fulfillment(
+                user_id, claim_id, "yookassa", str(payment_id),
+            ):
+                await update_payment_status(pay_db_id, "recovery_required")
+                await _notify_admin(
+                    bot,
+                    f"⚠️ Пробный платёж YooKassa {payment_id}: другая ссылка уже выбрана для выдачи. Нужна проверка/возврат.",
+                )
+                try:
+                    await bot.send_message(
+                        user_id,
+                        "Оплата получена, но пробный доступ уже оформляется по другому счёту. Не оплачивайте повторно; обратитесь в @ByMeVPNSupportBot для проверки платежа.",
+                    )
+                except Exception:
+                    pass
+                return
+
         # Deliver or extend key immediately without blocking on user input
         success = await deliver_key(
             bot=bot,
@@ -2072,19 +2091,6 @@ async def _process_crypto_invoice(bot: Bot, invoice: dict) -> None:
                 await _notify_admin(bot, f"⚠️ Crypto Bot пробник {invoice_id}: некорректные данные заказа.")
                 return
             trial_claim_id = trial_parts[2]
-            from database import get_trial_claim_reservation, get_trial_claim_checkout
-            reservation = await get_trial_claim_reservation(int(pending["user_id"]))
-            checkout = await get_trial_claim_checkout(int(pending["user_id"]), trial_claim_id)
-            if (
-                not reservation or reservation.get("claim_id") != trial_claim_id
-                or not checkout or checkout.get("provider") != "cryptobot"
-                or checkout.get("status") != "ready"
-                or str(checkout.get("provider_payment_id") or "") != str(invoice_id)
-            ):
-                logger.error("Crypto Bot trial invoice %s is not bound to the active claim", invoice_id)
-                await _notify_admin(bot, f"⚠️ Crypto Bot пробник {invoice_id}: счёт не связан с активной заявкой.")
-                return
-
         # Mobile Crypto Pay invoices carry an opaque per-request payload. Bind
         # those invoices to the owner-scoped mobile request and verify the
         # server catalog terms before the shared provisioning path runs.
@@ -2173,6 +2179,25 @@ async def _process_crypto_invoice(bot: Bot, invoice: dict) -> None:
                     bot,
                     f"⚠️ Crypto Bot инвойс {invoice_id} уже записан со статусом {existing_status!r}, но выдача не подтверждена. Нужна сверка.",
                 )
+                return
+
+        if trial_claim_id:
+            from database import claim_trial_claim_fulfillment
+            if not await claim_trial_claim_fulfillment(
+                user_id, trial_claim_id, "cryptobot", str(invoice_id),
+            ):
+                await update_payment_status(pay_db_id, "recovery_required")
+                await _notify_admin(
+                    bot,
+                    f"⚠️ Пробный платёж CryptoBot {invoice_id}: другая ссылка уже выбрана для выдачи. Нужна проверка/возврат.",
+                )
+                try:
+                    await bot.send_message(
+                        user_id,
+                        "Оплата получена, но пробный доступ уже оформляется по другому счёту. Не оплачивайте повторно; обратитесь в @ByMeVPNSupportBot для проверки платежа.",
+                    )
+                except Exception:
+                    pass
                 return
 
         success = await deliver_key(

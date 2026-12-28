@@ -51,7 +51,7 @@ class TrialClaimReservationTests(unittest.TestCase):
         asyncio.run(run())
 
 
-    def test_paid_trial_checkout_is_single_provider_and_resumes_existing_invoice(self):
+    def test_trial_claim_supports_multiple_provider_links_and_one_fulfillment(self):
         async def run():
             with tempfile.TemporaryDirectory() as temp:
                 db_path = Path(temp) / "trial-checkout.sqlite3"
@@ -68,33 +68,90 @@ class TrialClaimReservationTests(unittest.TestCase):
                         claim_id = await database.reserve_trial_claim(88)
                         self.assertIsNotNone(claim_id)
 
-                        first = await database.begin_trial_claim_checkout(88, claim_id, "stars")
-                        self.assertTrue(first["newly_created"])
-                        self.assertEqual(first["provider"], "stars")
-                        self.assertEqual(first["status"], "creating")
+                        created = {}
+                        for provider in ("yookassa", "stars", "cryptobot"):
+                            created[provider] = await database.begin_trial_claim_checkout(
+                                88, claim_id, provider,
+                            )
+                            self.assertTrue(created[provider]["newly_created"])
+                            self.assertEqual(created[provider]["provider"], provider)
 
-                        # A stale message offering another provider must reuse
-                        # the original provider reservation instead of
-                        # creating another invoice.
-                        second = await database.begin_trial_claim_checkout(88, claim_id, "cryptobot")
-                        self.assertFalse(second["newly_created"])
-                        self.assertEqual(second["provider"], "stars")
+                        reused = await database.begin_trial_claim_checkout(88, claim_id, "stars")
+                        self.assertFalse(reused["newly_created"])
+                        self.assertEqual(reused["provider"], "stars")
+                        self.assertEqual(reused["status"], "creating")
 
-                        self.assertTrue(await database.finish_trial_claim_checkout(
-                            88, claim_id, "stars", "https://t.me/$invoice",
-                            provider_payment_id="trialstars:88:claim:123",
+                        for provider in ("yookassa", "stars", "cryptobot"):
+                            invoice_id = f"{provider}-invoice"
+                            self.assertTrue(await database.finish_trial_claim_checkout(
+                                88, claim_id, provider,
+                                f"https://pay.example/{provider}",
+                                provider_payment_id=invoice_id,
+                                auto_renew=(provider == "yookassa"),
+                            ))
+
+                        checkouts = await database.get_trial_claim_checkouts(88, claim_id)
+                        self.assertEqual({row["provider"] for row in checkouts}, {
+                            "yookassa", "stars", "cryptobot",
+                        })
+                        for provider in ("yookassa", "stars", "cryptobot"):
+                            checkout = await database.get_trial_claim_checkout(
+                                88, claim_id, provider=provider,
+                            )
+                            self.assertEqual(checkout["provider_payment_id"], f"{provider}-invoice")
+                            self.assertEqual(checkout["status"], "ready")
+
+                        self.assertTrue(await database.claim_trial_claim_fulfillment(
+                            88, claim_id, "stars", "stars-invoice",
                         ))
-                        resumed = await database.begin_trial_claim_checkout(88, claim_id, "cryptobot")
-                        self.assertFalse(resumed["newly_created"])
-                        self.assertEqual(resumed["provider"], "stars")
-                        self.assertEqual(resumed["status"], "ready")
-                        self.assertEqual(resumed["payment_url"], "https://t.me/$invoice")
-
-                        checkout = await database.get_trial_claim_checkout(88, claim_id)
-                        self.assertEqual(checkout["provider"], "stars")
-                        self.assertEqual(checkout["provider_payment_id"], "trialstars:88:claim:123")
+                        self.assertTrue(await database.claim_trial_claim_fulfillment(
+                            88, claim_id, "stars", "stars-invoice",
+                        ))
+                        self.assertFalse(await database.claim_trial_claim_fulfillment(
+                            88, claim_id, "cryptobot", "cryptobot-invoice",
+                        ))
                         self.assertTrue(await database.complete_trial_claim(88, claim_id))
                         self.assertIsNone(await database.get_trial_claim_checkout(88, claim_id))
+                        self.assertEqual(await database.get_trial_claim_checkouts(88, claim_id), [])
+
+                    integrity = await (await db.execute("PRAGMA integrity_check")).fetchone()
+                    self.assertEqual(integrity[0], "ok")
+                finally:
+                    await db.close()
+                    db_file_patch.stop()
+
+        asyncio.run(run())
+
+
+    def test_legacy_single_provider_checkout_is_migrated_into_provider_table(self):
+        async def run():
+            with tempfile.TemporaryDirectory() as temp:
+                db_path = Path(temp) / "trial-legacy.sqlite3"
+                db = await aiosqlite.connect(db_path)
+                db_file_patch = patch.object(database, "DB_FILE", str(db_path))
+                db_file_patch.start()
+                try:
+                    await db.execute(
+                        "CREATE TABLE users(user_id INTEGER PRIMARY KEY, trial_used INTEGER NOT NULL DEFAULT 0)"
+                    )
+                    await db.commit()
+                    await database.ensure_trial_claim_reservation_schema(db)
+                    await db.execute(
+                        "INSERT INTO trial_claim_reservations(user_id,claim_id,created_at) VALUES(88,'legacy-claim',1)"
+                    )
+                    await db.execute(
+                        "INSERT INTO trial_claim_checkouts "
+                        "(claim_id,user_id,provider,status,payment_url,provider_payment_id,auto_renew,created_at) "
+                        "VALUES('legacy-claim',88,'yookassa','ready','https://pay.example/legacy','legacy-invoice',1,2)"
+                    )
+                    await db.commit()
+                    await database.ensure_trial_claim_reservation_schema(db)
+                    with patch.object(database, "get_db", new=AsyncMock(return_value=db)):
+                        checkout = await database.get_trial_claim_checkout(
+                            88, "legacy-claim", provider="yookassa",
+                        )
+                    self.assertEqual(checkout["payment_url"], "https://pay.example/legacy")
+                    self.assertEqual(checkout["provider_payment_id"], "legacy-invoice")
                 finally:
                     await db.close()
                     db_file_patch.stop()

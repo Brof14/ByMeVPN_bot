@@ -81,7 +81,14 @@ class RichMessageAdapterTests(unittest.IsolatedAsyncioTestCase):
             "<b>Заголовок</b>\n\nПервый абзац.\nВторая строка.",
             markup(),
         )
-        self.assertIn("<b>Заголовок</b><br>Первый абзац.<br>Вторая строка.", rendered)
+        self.assertIn("<b>Заголовок</b><br><br>Первый абзац.<br>Вторая строка.", rendered)
+
+    def test_rich_spacing_keeps_one_blank_line_and_collapses_extra_blank_lines(self):
+        from bot_style import _html_with_explicit_line_breaks
+        self.assertEqual(
+            _html_with_explicit_line_breaks("Первая строка.\n\n\n\nВторая строка."),
+            "Первая строка.<br><br>Вторая строка.",
+        )
 
     async def test_non_payment_message_stays_classic(self):
         method = SendMessage(chat_id=123, text="<b>Меню</b>", reply_markup=markup())
@@ -131,7 +138,7 @@ class RichMessageAdapterTests(unittest.IsolatedAsyncioTestCase):
             expected_title = "Меню" if field == "text" else "Раздел"
             self.assertEqual(
                 actual,
-                f"<b>{expected_title}</b>\nПервый абзац.\nПоследняя строка.",
+                f"<b>{expected_title}</b>\n\nПервый абзац.\n\nПоследняя строка.",
             )
 
     async def test_only_final_payment_screen_is_converted_to_rich_message(self):

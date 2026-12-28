@@ -1009,60 +1009,121 @@ async def _edit_checkout_message(bot: Bot, callback: CallbackQuery, text: str, m
 # ---------------------------------------------------------------------------
 
 
-async def _show_paid_trial_checkout(bot: Bot, callback: CallbackQuery, checkout: dict) -> None:
-    provider = str(checkout.get("provider") or "")
-    url = str(checkout.get("payment_url") or "")
-    if not url.startswith("https://"):
-        text = "<b>Оплата пока не открылась</b>\nПопробуйте ещё раз или напишите в поддержку."
-        keyboard = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="Поддержка", url=support_url("payment"))],
-            [InlineKeyboardButton(text="← Назад", callback_data="back_to_menu", icon_custom_emoji_id=ICON_IDS["back"])],
-        ])
-        await _edit_paid_trial_screen(bot, callback, text, keyboard)
-        return
-
-    if provider == "stars":
-        button, price_line, terms, icon = (
-            "Оплатить · 10 ⭐", "К оплате: <b>10 Stars</b>.",
-            "Разовая оплата. Дальнейших списаний нет.", ICON_IDS["stars"],
-        )
-    elif provider == "cryptobot":
-        button, price_line, terms, icon = (
-            "Оплатить через CryptoBot · 10 ₽", "К оплате: <b>10 ₽</b>.",
-            "Разовая оплата. Дальнейших списаний нет.", ICON_IDS["crypto"],
-        )
-    else:
-        button, price_line, icon = (
-            "Оплатить · 10 ₽", "К оплате: <b>10 ₽</b>.", ICON_IDS["card"],
-        )
-        terms = (
-            "Затем 119 ₽ за 30 дней при сохранении способа оплаты. "
-            "Отключить автопродление можно в «Подписке»."
-            if bool(checkout.get("auto_renew")) else
-            "Разовая оплата. Дальнейших списаний нет."
-        )
-
-    text = (
-        "<b>Пробный доступ · 7 дней за 10 ₽</b>\n"
-        "<blockquote>🔑 До 2 устройств · безлимитный трафик.\n"
-        "🎁 Белые списки · +3 ГБ.</blockquote>\n"
-        f"<blockquote>{price_line}\n{terms}</blockquote>\n"
-        "Доступ включится автоматически после оплаты."
+async def _prepare_paid_trial_provider_checkout(
+    bot: Bot, user_id: int, claim_id: str, provider: str,
+) -> dict:
+    """Create or reuse one durable provider invoice for the reserved trial."""
+    from database import (
+        begin_trial_claim_checkout,
+        finish_trial_claim_checkout,
+        abandon_trial_claim_checkout,
+        add_crypto_pending,
     )
-    keyboard = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text=button, url=url, style="primary", icon_custom_emoji_id=icon)],
-        [InlineKeyboardButton(text="← Назад", callback_data="back_to_menu", icon_custom_emoji_id=ICON_IDS["back"])],
-    ])
-    await _edit_paid_trial_screen(bot, callback, text, keyboard)
+
+    checkout = await begin_trial_claim_checkout(user_id, claim_id, provider)
+    if not checkout:
+        raise RuntimeError("Trial claim reservation is unavailable")
+    if not checkout.get("newly_created"):
+        return checkout
+
+    payment_url = ""
+    invoice_id = ""
+    auto_renew = False
+
+    if provider == "yookassa":
+        params = {
+            "price_rub": 10, "days": 7, "months": 1, "devices": 2,
+            "promo_code": "", "renew_key_id": None,
+            "autorenew_enabled": True, "paid_trial": True,
+            "trial_claim_id": claim_id,
+        }
+        payment_url, recurring, invoice_id = await _create_yookassa_checkout_link(user_id, params)
+        if not payment_url or not invoice_id:
+            raise RuntimeError("YooKassa checkout URL or invoice ID unavailable")
+        auto_renew = bool(recurring)
+
+    elif provider == "cryptobot":
+        from payments import create_crypto_payment, CryptoPayCreateError
+
+        external_payload = f"trial:{user_id}:{claim_id}"
+        try:
+            result = await create_crypto_payment(
+                10,
+                "ByMeVPN — пробный тариф на 7 дней",
+                user_id,
+                7,
+                2,
+                external_payload=external_payload,
+                raise_errors=True,
+            )
+        except CryptoPayCreateError as exc:
+            if not exc.outcome_unknown:
+                await abandon_trial_claim_checkout(user_id, claim_id, provider)
+            raise
+        if not result:
+            await abandon_trial_claim_checkout(user_id, claim_id, provider)
+            raise RuntimeError("CryptoBot did not return an invoice")
+
+        payment_url, invoice_id = map(str, result)
+        if not payment_url.startswith("https://") or not invoice_id:
+            raise RuntimeError("CryptoBot returned an invalid invoice")
+        saved = await add_crypto_pending(
+            invoice_id,
+            user_id,
+            7,
+            2,
+            10,
+            payload=external_payload,
+        )
+        if saved is False:
+            raise RuntimeError("CryptoBot invoice was not persisted")
+
+    else:  # Telegram Stars
+        creator = getattr(bot, "create_invoice_link", None)
+        if not callable(creator):
+            await abandon_trial_claim_checkout(user_id, claim_id, provider)
+            raise RuntimeError("Telegram Stars invoice link is unavailable")
+
+        invoice_payload = f"trialstars:{user_id}:{claim_id}:{int(time.time())}"
+        payment_url = str(await creator(
+            title="ByMeVPN — 7 дней",
+            description="Пробный доступ на 7 дней, до 2 устройств",
+            payload=invoice_payload,
+            provider_token="",
+            currency="XTR",
+            prices=[LabeledPrice(label="Пробный тариф на 7 дней", amount=10)],
+        ) or "")
+        if not payment_url.startswith("https://"):
+            await abandon_trial_claim_checkout(user_id, claim_id, provider)
+            raise RuntimeError("Telegram Stars did not return an invoice URL")
+        invoice_id = invoice_payload
+
+    if not await finish_trial_claim_checkout(
+        user_id,
+        claim_id,
+        provider,
+        payment_url,
+        provider_payment_id=invoice_id,
+        auto_renew=auto_renew,
+    ):
+        raise RuntimeError("Trial checkout was not durably saved")
+
+    return {
+        "claim_id": claim_id,
+        "user_id": user_id,
+        "provider": provider,
+        "status": "ready",
+        "payment_url": payment_url,
+        "provider_payment_id": invoice_id,
+        "auto_renew": auto_renew,
+    }
+
 
 async def _edit_paid_trial_screen(bot: Bot, callback: CallbackQuery, text: str, markup) -> None:
-    """Replace the provider picker in place, keeping the payment link on one screen."""
+    """Update the paid-trial screen in place when Telegram permits it."""
     message = callback.message
     if message is not None:
-        if getattr(message, "photo", None):
-            editor = getattr(message, "edit_caption", None)
-        else:
-            editor = getattr(message, "edit_text", None)
+        editor = getattr(message, "edit_caption", None) if getattr(message, "photo", None) else getattr(message, "edit_text", None)
         if callable(editor):
             try:
                 await editor(text, reply_markup=markup, parse_mode="HTML")
@@ -1072,24 +1133,93 @@ async def _edit_paid_trial_screen(bot: Bot, callback: CallbackQuery, text: str, 
     await send_with_photo(bot, callback, text, markup, photo=PAYMENT)
 
 
-async def _show_paid_trial_methods(bot: Bot, callback: CallbackQuery) -> None:
+async def _show_paid_trial_methods(
+    bot: Bot, callback: CallbackQuery, user_id: int | None = None, claim_id: str | None = None,
+) -> None:
+    """Prepare all available trial payment links and show them on one screen."""
+    user_id = int(user_id or callback.from_user.id)
+    if not claim_id:
+        from database import get_trial_claim_reservation
+        reservation = await get_trial_claim_reservation(user_id)
+        claim_id = str((reservation or {}).get("claim_id") or "")
+    else:
+        claim_id = str(claim_id)
+
+    if not claim_id:
+        await send_with_photo(
+            bot, callback,
+            "<b>Не удалось открыть пробный тариф</b>\nОбратитесь в поддержку.",
+            InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="Поддержка", url=support_url("payment"))],
+                [InlineKeyboardButton(text="Назад", callback_data="back_to_menu", icon_custom_emoji_id=ICON_IDS["back"])],
+            ]),
+            photo=PAYMENT,
+        )
+        return
+
+    providers = ("yookassa", "stars", "cryptobot")
+    prepared = await asyncio.gather(*(
+        _prepare_paid_trial_provider_checkout(bot, user_id, claim_id, provider)
+        for provider in providers
+    ), return_exceptions=True)
+    for provider, result in zip(providers, prepared):
+        if isinstance(result, Exception):
+            logger.warning(
+                "Could not prepare paid trial %s checkout for user %d (%s)",
+                provider, user_id, type(result).__name__,
+            )
+
+    from database import get_trial_claim_checkouts
+    try:
+        checkouts = await get_trial_claim_checkouts(user_id, claim_id)
+    except Exception:
+        logger.exception("Could not load paid trial provider links for user %d", user_id)
+        checkouts = []
+
+    checkout_by_provider = {str(item.get("provider")): item for item in checkouts}
+    labels = {
+        "yookassa": ("ЮKassa · 10 ₽", ICON_IDS["card"]),
+        "stars": ("Telegram Stars · 10", ICON_IDS["stars"]),
+        "cryptobot": ("CryptoBot · 10 ₽", ICON_IDS["crypto"]),
+    }
+    rows = []
+    for provider in providers:
+        label, icon = labels[provider]
+        checkout = checkout_by_provider.get(provider) or {}
+        url = str(checkout.get("payment_url") or "")
+        if checkout.get("status") == "ready" and url.startswith("https://"):
+            rows.append([InlineKeyboardButton(
+                text=label, url=url, style="primary", icon_custom_emoji_id=icon,
+            )])
+        elif not checkout or checkout.get("status") != "creating":
+            rows.append([InlineKeyboardButton(
+                text=label, callback_data=f"paid_trial_provider:{provider}",
+                style="primary", icon_custom_emoji_id=icon,
+            )])
+        else:
+            rows.append([InlineKeyboardButton(
+                text=f"{label} · готовится", callback_data=f"paid_trial_provider:{provider}",
+                icon_custom_emoji_id=icon,
+            )])
+
+    rows.append([InlineKeyboardButton(
+        text="Назад", callback_data="back_to_menu",
+        icon_custom_emoji_id=ICON_IDS["back"],
+    )])
     text = (
-        "<b>Пробный доступ · 7 дней за 10 ₽</b>\n"
+        "<b>Пробный доступ · 7 дней за 10 ₽</b>\n\n"
         "<blockquote>🔑 До 2 устройств · безлимитный трафик.\n"
-        "🎁 Белые списки · +3 ГБ в подарок.</blockquote>\n"
+        "🎁 Белые списки · +3 ГБ в подарок.</blockquote>\n\n"
         "<blockquote><b>К оплате сейчас — 10 ₽.</b>\n"
         "ЮKassa: затем 119 ₽ за 30 дней при сохранении способа оплаты. Автопродление можно отключить в «Подписке».\n"
-        "Stars и CryptoBot — разовая оплата.</blockquote>\n"
-        "Доступ включится автоматически после оплаты.\n\n"
-        "Выберите способ оплаты."
+        "Stars и CryptoBot — разовая оплата.</blockquote>\n\n"
+        "Доступ включится автоматически после оплаты.\n"
+        "Выберите один способ оплаты."
     )
-    keyboard = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="ЮKassa · 10 ₽", callback_data="paid_trial_provider:yookassa", style="primary", icon_custom_emoji_id=ICON_IDS["card"])],
-        [InlineKeyboardButton(text="Telegram Stars · 10 ⭐", callback_data="paid_trial_provider:stars", icon_custom_emoji_id=ICON_IDS["stars"])],
-        [InlineKeyboardButton(text="CryptoBot · 10 ₽", callback_data="paid_trial_provider:cryptobot", icon_custom_emoji_id=ICON_IDS["crypto"])],
-        [InlineKeyboardButton(text="← Назад", callback_data="back_to_menu", icon_custom_emoji_id=ICON_IDS["back"])],
-    ])
-    await send_with_photo(bot, callback, text, keyboard, photo=PAYMENT)
+    await _edit_paid_trial_screen(
+        bot, callback, text, InlineKeyboardMarkup(inline_keyboard=rows),
+    )
+
 
 async def _resume_paid_trial_reservation(
     bot: Bot, callback: CallbackQuery, user_id: int, pending: dict,
@@ -1122,21 +1252,13 @@ async def _resume_paid_trial_reservation(
         return "handled"
 
     try:
-        from database import get_trial_claim_checkout
-        checkout = await get_trial_claim_checkout(user_id, claim_id)
+        from database import get_trial_claim_checkouts
+        checkouts = await get_trial_claim_checkouts(user_id, claim_id)
     except Exception:
-        logger.exception("Could not load persisted trial checkout for user %d", user_id)
-        checkout = None
-    if checkout:
-        if checkout.get("status") == "ready" and checkout.get("payment_url"):
-            await _show_paid_trial_checkout(bot, callback, checkout)
-        else:
-            await send_with_photo(
-                bot, callback,
-                "<b>Счёт уже создаётся</b>\n\nПовторный платёж не создаём. Если ссылка не появится, обратитесь в поддержку.",
-                InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Поддержка", url=support_url("payment"))]]),
-                photo=PAYMENT,
-            )
+        logger.exception("Could not load persisted trial checkouts for user %d", user_id)
+        checkouts = []
+    if checkouts:
+        await _show_paid_trial_methods(bot, callback, user_id, claim_id)
         return "handled"
 
     try:
@@ -1290,7 +1412,7 @@ async def _resume_paid_trial_reservation(
 
 @router.callback_query(F.data.startswith("paid_trial_provider:"))
 async def cb_paid_trial_provider(callback: CallbackQuery, bot: Bot):
-    """Create one provider-bound checkout for the active paid-trial claim."""
+    """Retry a provider preparation while keeping all trial payment options visible."""
     await safe_answer(callback)
     if await _block_unresolved_access_payment(callback, bot):
         return
@@ -1300,16 +1422,10 @@ async def cb_paid_trial_provider(callback: CallbackQuery, bot: Bot):
         await callback.answer("Способ оплаты недоступен.", show_alert=True)
         return
 
-    user_id = int(callback.from_user.id)
-    from database import (
-        get_trial_claim_reservation,
-        begin_trial_claim_checkout,
-        finish_trial_claim_checkout,
-        abandon_trial_claim_checkout,
-        add_crypto_pending,
-    )
-    reservation = await get_trial_claim_reservation(user_id)
-    if not reservation:
+    from database import get_trial_claim_reservation
+    reservation = await get_trial_claim_reservation(callback.from_user.id)
+    claim_id = str((reservation or {}).get("claim_id") or "")
+    if not claim_id:
         await send_with_photo(
             bot, callback, "Сначала оформите пробный тариф.",
             InlineKeyboardMarkup(inline_keyboard=[
@@ -1319,140 +1435,7 @@ async def cb_paid_trial_provider(callback: CallbackQuery, bot: Bot):
         )
         return
 
-    claim_id = str(reservation.get("claim_id") or "")
-    checkout = await begin_trial_claim_checkout(user_id, claim_id, provider)
-    if not checkout:
-        await send_with_photo(
-            bot, callback,
-            "Не удалось подтвердить оформление пробного тарифа. Напишите в поддержку.",
-            InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="Поддержка", url=support_url("payment"))],
-            ]),
-            photo=PAYMENT,
-        )
-        return
-
-    # A claim can have only one provider invoice. Repeated taps and stale
-    # bot messages must never create a second independently payable invoice.
-    if not checkout.get("newly_created"):
-        if checkout.get("status") == "ready" and checkout.get("payment_url"):
-            await _show_paid_trial_checkout(bot, callback, checkout)
-        else:
-            await send_with_photo(
-                bot, callback,
-                "<b>Счёт уже создаётся или требует проверки</b>\n\n"
-                "Повторную оплату не создаём. Напишите в поддержку, чтобы проверить статус.",
-                InlineKeyboardMarkup(inline_keyboard=[
-                    [InlineKeyboardButton(text="Поддержка", url=support_url("payment"))],
-                ]),
-                photo=PAYMENT,
-            )
-        return
-
-    payment_url = ""
-    invoice_id = ""
-    auto_renew = False
-    try:
-        if provider == "yookassa":
-            params = {
-                "price_rub": 10, "days": 7, "months": 1, "devices": 2,
-                "promo_code": "", "renew_key_id": None,
-                "autorenew_enabled": True, "paid_trial": True,
-                "trial_claim_id": claim_id,
-            }
-            payment_url, recurring, invoice_id = await _create_yookassa_checkout_link(user_id, params)
-            if not payment_url or not invoice_id:
-                raise RuntimeError("YooKassa checkout URL or invoice ID unavailable")
-            auto_renew = bool(recurring)
-
-        elif provider == "cryptobot":
-            from payments import create_crypto_payment, CryptoPayCreateError
-
-            external_payload = f"trial:{user_id}:{claim_id}"
-            try:
-                result = await create_crypto_payment(
-                    10,
-                    "ByMeVPN — пробный тариф на 7 дней",
-                    user_id,
-                    7,
-                    2,
-                    external_payload=external_payload,
-                    raise_errors=True,
-                )
-            except CryptoPayCreateError as exc:
-                if not exc.outcome_unknown:
-                    await abandon_trial_claim_checkout(user_id, claim_id, provider)
-                raise
-            if not result:
-                await abandon_trial_claim_checkout(user_id, claim_id, provider)
-                raise RuntimeError("CryptoBot did not return an invoice")
-
-            payment_url, invoice_id = map(str, result)
-            if not payment_url.startswith("https://") or not invoice_id:
-                raise RuntimeError("CryptoBot returned an invalid invoice")
-            saved = await add_crypto_pending(
-                invoice_id,
-                user_id,
-                7,
-                2,
-                10,
-                payload=external_payload,
-            )
-            if saved is False:
-                raise RuntimeError("CryptoBot invoice was not persisted")
-
-        else:  # Telegram Stars
-            creator = getattr(bot, "create_invoice_link", None)
-            if not callable(creator):
-                await abandon_trial_claim_checkout(user_id, claim_id, provider)
-                raise RuntimeError("Telegram Stars invoice link is unavailable")
-
-            invoice_payload = f"trialstars:{user_id}:{claim_id}:{int(time.time())}"
-            payment_url = str(await creator(
-                title="ByMeVPN — 7 дней",
-                description="Пробный доступ на 7 дней, до 2 устройств",
-                payload=invoice_payload,
-                provider_token="",
-                currency="XTR",
-                prices=[LabeledPrice(label="Пробный тариф на 7 дней", amount=10)],
-            ) or "")
-            if not payment_url.startswith("https://"):
-                await abandon_trial_claim_checkout(user_id, claim_id, provider)
-                raise RuntimeError("Telegram Stars did not return an invoice URL")
-            invoice_id = invoice_payload
-
-        if not await finish_trial_claim_checkout(
-            user_id,
-            claim_id,
-            provider,
-            payment_url,
-            provider_payment_id=invoice_id,
-            auto_renew=auto_renew,
-        ):
-            raise RuntimeError("Trial checkout was not durably saved")
-
-    except Exception as exc:
-        logger.error(
-            "Paid trial %s checkout failed for user %d (%s)",
-            provider, user_id, type(exc).__name__,
-        )
-        await send_with_photo(
-            bot, callback,
-            "<b>Не удалось подготовить счёт</b>\n\n"
-            "Не создавайте повторную оплату. Попробуйте позже или обратитесь в поддержку.",
-            InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="Поддержка", url=support_url("payment"))],
-            ]),
-            photo=PAYMENT,
-        )
-        return
-
-    await _show_paid_trial_checkout(bot, callback, {
-        "provider": provider,
-        "payment_url": payment_url,
-        "provider_payment_id": invoice_id,
-        "auto_renew": auto_renew,
-    })
+    await _show_paid_trial_methods(bot, callback, callback.from_user.id, claim_id)
 
 
 @router.callback_query(F.data == "paid_trial")
@@ -1567,7 +1550,7 @@ async def cb_paid_trial(callback: CallbackQuery, bot: Bot):
         )
         return
 
-    await _show_paid_trial_methods(bot, callback)
+    await _show_paid_trial_methods(bot, callback, user_id, str(claim_id))
 
 
 
@@ -1822,7 +1805,7 @@ async def pre_checkout(pre: PreCheckoutQuery):
                 _, raw_user_id, claim_id, _ = str(pre.invoice_payload).split(":")
                 from database import get_trial_claim_reservation, get_trial_claim_checkout
                 reservation = await get_trial_claim_reservation(pre.from_user.id)
-                checkout = await get_trial_claim_checkout(pre.from_user.id, claim_id)
+                checkout = await get_trial_claim_checkout(pre.from_user.id, claim_id, provider="stars")
                 if (
                     int(raw_user_id) != pre.from_user.id
                     or not reservation or reservation.get("claim_id") != claim_id
@@ -1992,7 +1975,7 @@ async def _process_paid_trial_stars_payment(
 
     from database import get_trial_claim_reservation, get_trial_claim_checkout
     reservation = await get_trial_claim_reservation(user_id)
-    checkout = await get_trial_claim_checkout(user_id, claim_id)
+    checkout = await get_trial_claim_checkout(user_id, claim_id, provider="stars")
     if (
         not reservation
         or reservation.get("claim_id") != claim_id
@@ -2011,6 +1994,23 @@ async def _process_paid_trial_stars_payment(
             await bot.send_message(
                 user_id,
                 "Оплата получена, но требуется проверка заказа. Не оплачивайте повторно — обратитесь в @ByMeVPNSupportBot.",
+            )
+        except Exception:
+            pass
+        return
+
+    from database import claim_trial_claim_fulfillment
+    if not await claim_trial_claim_fulfillment(user_id, claim_id, "stars", payload):
+        await update_payment_status(pay_db_id, "recovery_required")
+        from config import ADMIN_ID
+        try:
+            await bot.send_message(
+                ADMIN_ID,
+                f"⚠️ Stars пробник {charge_id}: другая платёжная ссылка уже выбрана для выдачи. Нужна проверка/возврат.",
+            )
+            await bot.send_message(
+                user_id,
+                "Оплата получена, но пробный доступ уже оформляется по другому счёту. Не оплачивайте повторно; обратитесь в @ByMeVPNSupportBot для проверки платежа.",
             )
         except Exception:
             pass
