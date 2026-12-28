@@ -99,6 +99,41 @@ class RichMessageAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIsInstance(captured[0], SendRichMessage)
         self.assertTrue(__import__("bot_style")._rich_message_enabled())
 
+    async def test_classic_message_spacing_is_compacted_in_text_and_caption(self):
+        bot = SimpleNamespace(default=SimpleNamespace(parse_mode=ParseMode.HTML))
+        middleware = PremiumEmojiRequestMiddleware()
+        cases = [
+            (
+                SendMessage(
+                    chat_id=123,
+                    text=" \n\n<b>Меню</b>\n\nПервый абзац.\n   \n\nПоследняя строка.\n\n ",
+                ),
+                "text",
+            ),
+            (
+                SendPhoto(
+                    chat_id=123,
+                    photo="cached-photo-file-id",
+                    caption=" \n\n<b>Раздел</b>\n\nПервый абзац.\n   \n\nПоследняя строка.\n\n ",
+                ),
+                "caption",
+            ),
+        ]
+        for method, field in cases:
+            captured = []
+
+            async def downstream(_bot, outgoing):
+                captured.append(outgoing)
+                return "ok"
+
+            await middleware(downstream, bot, method)
+            actual = getattr(captured[0], field)
+            expected_title = "Меню" if field == "text" else "Раздел"
+            self.assertEqual(
+                actual,
+                f"<b>{expected_title}</b>\nПервый абзац.\nПоследняя строка.",
+            )
+
     async def test_only_final_payment_screen_is_converted_to_rich_message(self):
         method = EditMessageText(
             chat_id=123,

@@ -149,39 +149,72 @@ def premium_emoji_text(text: str) -> str:
     )
 
 
+def _compact_message_spacing(value: str) -> str:
+    """Remove redundant blank lines and trailing whitespace from bot messages."""
+    normalized = value.replace("\r\n", "\n").replace("\r", "\n")
+    normalized = re.sub(r"[ \t]+\n", "\n", normalized)
+    normalized = re.sub(r"\n[ \t]*(?:\n[ \t]*)+", "\n", normalized)
+    return normalized.strip()
+
+
 class PremiumEmojiRequestMiddleware(BaseRequestMiddleware):
-    """Apply premium emoji consistently to all HTML bot messages and buttons."""
+    """Apply compact spacing and premium emoji consistently to bot messages."""
 
     async def __call__(self, make_request, bot, method):
-        original_method = method
-        updates = {}
+        spacing_updates = {}
         default_parse_mode = getattr(getattr(bot, "default", None), "parse_mode", None)
+
         for attr, entities_attr in (("text", "entities"), ("caption", "caption_entities")):
             value = getattr(method, attr, None)
-            if not value or getattr(method, entities_attr, None):
+            if not isinstance(value, str) or not value or getattr(method, entities_attr, None):
                 continue
-            parse_mode = getattr(method, "parse_mode", None)
+            compacted = _compact_message_spacing(value)
+            if compacted != value:
+                spacing_updates[attr] = compacted
+
+        # EditMessageMedia stores the visible caption inside its InputMedia object.
+        media = getattr(method, "media", None)
+        media_caption = getattr(media, "caption", None) if media else None
+        if (
+            isinstance(media_caption, str)
+            and media_caption
+            and not getattr(media, "caption_entities", None)
+        ):
+            compacted = _compact_message_spacing(media_caption)
+            if compacted != media_caption:
+                spacing_updates["media"] = media.model_copy(update={"caption": compacted})
+
+        compact_method = method.model_copy(update=spacing_updates) if spacing_updates else method
+        emoji_updates = {}
+
+        for attr, entities_attr in (("text", "entities"), ("caption", "caption_entities")):
+            value = getattr(compact_method, attr, None)
+            if not isinstance(value, str) or not value or getattr(compact_method, entities_attr, None):
+                continue
+            parse_mode = getattr(compact_method, "parse_mode", None)
             if parse_mode is None or type(parse_mode).__name__ == "Default":
                 parse_mode = default_parse_mode
             if parse_mode and str(parse_mode).lower().endswith("html"):
                 converted = premium_emoji_text(value)
                 if converted != value:
-                    updates[attr] = converted
+                    emoji_updates[attr] = converted
 
-        # EditMessageMedia stores the visible caption inside its InputMedia
-        # object, so it does not expose a top-level ``caption`` field.
-        media = getattr(method, "media", None)
+        media = getattr(compact_method, "media", None)
         media_caption = getattr(media, "caption", None) if media else None
-        if media_caption and not getattr(media, "caption_entities", None):
+        if (
+            isinstance(media_caption, str)
+            and media_caption
+            and not getattr(media, "caption_entities", None)
+        ):
             media_parse_mode = getattr(media, "parse_mode", None)
             if media_parse_mode is None or type(media_parse_mode).__name__ == "Default":
                 media_parse_mode = default_parse_mode
             if media_parse_mode and str(media_parse_mode).lower().endswith("html"):
                 converted = premium_emoji_text(media_caption)
                 if converted != media_caption:
-                    updates["media"] = media.model_copy(update={"caption": converted})
+                    emoji_updates["media"] = media.model_copy(update={"caption": converted})
 
-        markup = getattr(method, "reply_markup", None)
+        markup = getattr(compact_method, "reply_markup", None)
         if isinstance(markup, InlineKeyboardMarkup):
             rows = []
             changed = False
@@ -204,8 +237,8 @@ class PremiumEmojiRequestMiddleware(BaseRequestMiddleware):
                         new_row.append(button)
                 rows.append(new_row)
             if changed:
-                updates["reply_markup"] = markup.model_copy(update={"inline_keyboard": rows})
-        candidate = method.model_copy(update=updates) if updates else method
+                emoji_updates["reply_markup"] = markup.model_copy(update={"inline_keyboard": rows})
+        candidate = compact_method.model_copy(update=emoji_updates) if emoji_updates else compact_method
 
         if _rich_message_enabled() and _is_payment_rich_screen(candidate):
             rich_method = _rich_send_method(candidate, bot)
@@ -220,7 +253,7 @@ class PremiumEmojiRequestMiddleware(BaseRequestMiddleware):
                         "Rich Message rejected; falling back to classic Telegram message (%s)",
                         str(exc)[:240],
                     )
-                    return await make_request(bot, original_method)
+                    return await make_request(bot, compact_method)
 
         if candidate is method:
             return await make_request(bot, method)
@@ -230,7 +263,7 @@ class PremiumEmojiRequestMiddleware(BaseRequestMiddleware):
             error = str(exc).lower()
             if not any(marker in error for marker in ("emoji", "tg-emoji", "button_type_invalid")):
                 raise
-            return await make_request(bot, original_method)
+            return await make_request(bot, compact_method)
 
 def _rich_button_html(button) -> str | None:
     """Serialize one existing inline button into Telegram Rich Message HTML."""
@@ -305,10 +338,8 @@ def _rich_button_html(button) -> str | None:
 
 def _html_with_explicit_line_breaks(value: str) -> str:
     """Convert text newlines to compact Rich Message breaks without blank-line gaps."""
-    normalized = value.replace("\r\n", "\n").replace("\r", "\n")
-    # Telegram Rich Messages render consecutive <br> tags with excessive
-    # vertical spacing. Keep intentional line breaks, collapse blank paragraphs.
-    normalized = re.sub(r"\n{2,}", "\n", normalized).strip()
+    # Match the spacing used by regular Telegram messages and captions.
+    normalized = _compact_message_spacing(value)
     parts = re.split(r"(<[^>]+>)", normalized)
     return "".join(
         part if part.startswith("<") else part.replace("\n", "<br>")
