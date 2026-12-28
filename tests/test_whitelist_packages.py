@@ -425,6 +425,33 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         )).fetchone()
         self.assertEqual(row[0], "uncertain")
 
+    async def test_bonus_notification_opens_main_subscription_with_whitelist_profile(self):
+        grant_id = "wlbonus_main_link"
+        self.assertTrue(await whitelist_packages.create_free_bonus_grant(
+            grant_id, 777, 3, "trial", "admin_trial:main-link",
+        ))
+        self.assertTrue(await whitelist_packages.claim_bonus_grant(grant_id))
+        await whitelist_packages.finish_bonus_grant(
+            grant_id, status="fulfilled",
+            panel_email="wl_777_main_link",
+            subscription_url="https://sub.example/yay/white-only",
+        )
+        bot = SimpleNamespace(send_message=AsyncMock())
+        with patch(
+            "database.get_user_keys",
+            new=AsyncMock(return_value=[{
+                "id": 1,
+                "key": "https://sub.example/yay/main-token",
+                "expiry": int(time.time()) + 86400,
+            }]),
+        ):
+            self.assertEqual(await whitelist_packages.retry_pending_bonus_grants(bot), 1)
+        bot.send_message.assert_awaited_once()
+        self.assertEqual(
+            _button_urls(bot.send_message.await_args.kwargs["reply_markup"]),
+            {"https://sub.example/yay/main-token"},
+        )
+
     async def test_admin_trial_gets_trial_white_list_allowance(self):
         bot = SimpleNamespace(send_message=AsyncMock())
         profile = {

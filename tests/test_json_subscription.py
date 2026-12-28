@@ -1072,6 +1072,162 @@ class JsonSubscriptionEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.headers["support-url"], "https://t.me/ByMeVPNbot")
 
 
+class OwnerWhitelistMergeTests(unittest.IsolatedAsyncioTestCase):
+    WL_LINK = (
+        "vless://22222222-2222-4222-8222-222222222222@yo.parahin.space:8080"
+        "?security=none&type=xhttp&path=%2Fnotban%2Fme&mode=packet-up"
+        "#🇸🇪Швеция Обход Глушилок 1"
+    )
+
+    async def _run_main(self, response, *, key, latest, links, traffic):
+        calls = []
+        patches = [
+            patch.object(json_subscription.httpx, "AsyncClient",
+                         return_value=FakeClient(response, calls)),
+            patch.object(xui_client, "XUI_SUB_PATH", "yay"),
+            patch("database.get_key_by_subscription_token",
+                  new=AsyncMock(return_value=key)),
+            patch("whitelist_packages.get_latest_fulfilled_order_for_user",
+                  new=AsyncMock(return_value=latest)),
+            patch("xui_client.get_sub_server_links",
+                  new=AsyncMock(side_effect=links)),
+            patch("xui_client.get_xui_client_traffic_by_email",
+                  new=AsyncMock(return_value=traffic)),
+        ]
+        from contextlib import ExitStack
+        with ExitStack() as stack:
+            for item in patches:
+                stack.enter_context(item)
+            return await json_subscription.json_subscription(SUB_ID, _request())
+
+    async def test_main_subscription_merges_owner_whitelist_and_quota(self):
+        response = FakeResponse(
+            status_code=200,
+            text=_base64_body(
+                _link("pl.example.com", "🇵🇱Poland"),
+                _link("es.example.com", "🇪🇸Spain"),
+            ),
+            headers={
+                "Subscription-Userinfo": "upload=1; download=2; total=0; expire=1800000000",
+                "Announce": "base64:aGVsbG8=",
+            },
+        )
+        result = await self._run_main(
+            response,
+            key={"user_id": 777},
+            latest={
+                "panel_email": "wl_777_abc",
+                "subscription_url": "https://bymevpn.duckdns.org/yay/wlsub123",
+            },
+            links=lambda sub_id: [self.WL_LINK] if sub_id == "wlsub123" else [],
+            traffic={
+                "up_bytes": 100,
+                "down_bytes": 200,
+                "used_bytes": 300,
+                "limit_gb": 3,
+                "limit_bytes": 3 * (1024 ** 3),
+            },
+        )
+        self.assertEqual(result.status_code, 200)
+        profiles = json.loads(result.body)
+        self.assertEqual(
+            [profile["remarks"] for profile in profiles][-1],
+            "🇸🇪Швеция Обход Глушилок 1",
+        )
+        self.assertIn("🇵🇱Poland", [profile["remarks"] for profile in profiles])
+        self.assertEqual(
+            result.headers["subscription-userinfo"],
+            f"upload=100; download=200; total={3 * (1024 ** 3)}; expire=1800000000",
+        )
+        announce = base64.b64decode(result.headers["announce"][7:]).decode("utf-8")
+        self.assertIn("hello", announce)
+        self.assertIn("лимит ГБ расходует только он", announce)
+
+    async def test_hwid_fallback_also_merges_whitelist_and_keeps_quota(self):
+        response = FakeResponse(
+            status_code=404,
+            headers={"X-Hwid-Not-Supported": "true"},
+        )
+        regular_link = _link("pl.example.com", "🇵🇱Poland")
+        result = await self._run_main(
+            response,
+            key={"user_id": 777},
+            latest={
+                "panel_email": "wl_777_abc",
+                "subscription_url": "https://bymevpn.duckdns.org/sub/wlsub123",
+            },
+            links=lambda sub_id: [regular_link] if sub_id == SUB_ID else [self.WL_LINK],
+            traffic={
+                "up_bytes": 7,
+                "down_bytes": 9,
+                "used_bytes": 16,
+                "limit_gb": 3,
+                "limit_bytes": 3 * (1024 ** 3),
+            },
+        )
+        self.assertEqual(result.status_code, 200)
+        profiles = json.loads(result.body)
+        self.assertEqual(profiles[-1]["remarks"], "🇸🇪Швеция Обход Глушилок 1")
+        self.assertEqual(
+            result.headers["subscription-userinfo"],
+            f"upload=7; download=9; total={3 * (1024 ** 3)}; expire=0",
+        )
+
+    async def test_missing_whitelist_link_does_not_mark_regular_vpn_as_limited(self):
+        response = FakeResponse(
+            status_code=200,
+            text=_base64_body(_link("pl.example.com", "🇵🇱Poland")),
+            headers={"Subscription-Userinfo": "upload=1; download=2; total=0; expire=1800000000"},
+        )
+        result = await self._run_main(
+            response,
+            key={"user_id": 777},
+            latest={
+                "panel_email": "wl_777_abc",
+                "subscription_url": "https://bymevpn.duckdns.org/yay/wlsub123",
+            },
+            links=lambda sub_id: [],
+            traffic={"limit_gb": 3, "limit_bytes": 3 * (1024 ** 3)},
+        )
+        self.assertEqual(result.status_code, 200)
+        profiles = json.loads(result.body)
+        self.assertNotIn(
+            "🇸🇪Швеция Обход Глушилок 1",
+            [profile["remarks"] for profile in profiles],
+        )
+        self.assertEqual(
+            result.headers["subscription-userinfo"],
+            "upload=1; download=2; total=0; expire=1800000000",
+        )
+        self.assertNotIn("announce", {k.lower() for k in result.headers})
+        announce = result.headers.get("announce", "")
+        self.assertNotIn("Обход Глушилок", announce)
+
+
+    async def test_unowned_subscription_never_receives_whitelist_profile(self):
+        response = FakeResponse(
+            status_code=200,
+            text=_base64_body(_link("pl.example.com", "🇵🇱Poland")),
+            headers={"Subscription-Userinfo": "upload=1; download=2; total=0; expire=1800000000"},
+        )
+        result = await self._run_main(
+            response,
+            key=None,
+            latest={"panel_email": "wl_777_abc", "subscription_url": "https://x/wlsub123"},
+            links=lambda sub_id: [self.WL_LINK],
+            traffic={"limit_gb": 3, "limit_bytes": 3 * (1024 ** 3)},
+        )
+        profiles = json.loads(result.body)
+        self.assertNotIn(
+            "🇸🇪Швеция Обход Глушилок 1",
+            [profile["remarks"] for profile in profiles],
+        )
+        self.assertEqual(
+            result.headers["subscription-userinfo"],
+            "upload=1; download=2; total=0; expire=1800000000",
+        )
+
+
 class SubscriptionClientMetadataTests(unittest.IsolatedAsyncioTestCase):
     async def test_metadata_uses_single_subscription_lookup(self):
         paths = []

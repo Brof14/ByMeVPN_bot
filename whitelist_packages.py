@@ -504,17 +504,44 @@ async def _notify_bonus_grant(bot, grant: dict) -> bool:
         return False
     try:
         bonus_gb = int(grant.get("bonus_gb") or 0)
+        user_id = int(grant["user_id"])
         url = str(grant.get("subscription_url") or "")
         if bonus_gb <= 0 or not url.startswith("https://"):
             raise ValueError("Invalid fulfilled white-list bonus")
+        # Importing the separate white-list link shows only the БС profile.
+        # Send customers to their main subscription, where all regular
+        # profiles and the white-list profile are now shown together.
+        target_url = url
+        try:
+            from database import get_user_keys
+            keys = await get_user_keys(user_id)
+            now = int(time.time())
+            usable = [
+                item for item in keys
+                if str(item.get("key") or "").startswith("https://")
+            ]
+            active = [
+                item for item in usable
+                if int(item.get("expiry") or 0) > now
+            ]
+            chosen = max(
+                active or usable,
+                key=lambda item: int(item.get("expiry") or 0),
+                default=None,
+            )
+            if chosen:
+                target_url = str(chosen.get("key") or url)
+        except Exception:
+            logger.warning("Could not resolve main subscription link for user %s", user_id)
         await bot.send_message(
-            int(grant["user_id"]),
+            user_id,
             f"<b>Белые списки · +{bonus_gb} ГБ в подарок</b>\n"
-            "Трафик добавлен в отдельный профиль. Основной VPN остаётся безлимитным.\n"
+            "Трафик добавлен в профиль «Белые списки» вашей подписки. "
+            "Основной VPN остаётся безлимитным.\n"
             "Обновите список профилей в VPN-клиенте.",
             parse_mode="HTML",
             reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="Открыть профиль белых списков", url=url, style="primary")],
+                [InlineKeyboardButton(text="Открыть подписку", url=target_url, style="primary")],
                 [InlineKeyboardButton(text="Моя подписка", callback_data="my_keys")],
             ]),
         )

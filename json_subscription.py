@@ -477,6 +477,157 @@ async def _fallback_subscription_headers(sub_id: str) -> Dict[str, str]:
         )
     return headers
 
+_WHITELIST_ANNOUNCE_LINE = (
+    "• Профиль «Швеция Обход Глушилок 1» — Белые списки; "
+    "лимит ГБ расходует только он."
+)
+
+
+def _decode_announce(value: str) -> str:
+    raw = str(value or "").strip()
+    if not raw:
+        return ""
+    if raw.startswith("base64:"):
+        try:
+            return base64.b64decode(raw[7:]).decode("utf-8", "ignore").strip()
+        except (binascii.Error, ValueError):
+            return ""
+    return raw
+
+
+def _encode_announce(message: str) -> str:
+    return "base64:" + base64.b64encode(message.encode("utf-8")).decode("ascii")
+
+
+def _append_whitelist_announce(headers: Dict[str, str]) -> None:
+    message = _decode_announce(headers.get("Announce", ""))
+    if _WHITELIST_ANNOUNCE_LINE in message:
+        return
+    base = message or "ByMeVPN"
+    headers["Announce"] = _encode_announce(
+        base.rstrip() + "\n\n" + _WHITELIST_ANNOUNCE_LINE
+    )
+
+
+def _apply_whitelist_userinfo(headers: Dict[str, str], traffic: Dict[str, Any]) -> None:
+    total_bytes = max(0, int(traffic.get("limit_bytes") or 0))
+    if total_bytes <= 0:
+        total_bytes = max(0, int(traffic.get("limit_gb") or 0)) * (1024 ** 3)
+    if total_bytes <= 0:
+        return
+    expire = 0
+    for part in str(headers.get("Subscription-Userinfo") or "").split(";"):
+        key, sep, value = part.strip().partition("=")
+        if sep and key.strip().lower() == "expire":
+            try:
+                expire = max(0, int(value.strip()))
+            except (TypeError, ValueError):
+                expire = 0
+            break
+    if "up_bytes" in traffic or "down_bytes" in traffic:
+        uploaded = max(0, int(traffic.get("up_bytes") or 0))
+        downloaded = max(0, int(traffic.get("down_bytes") or 0))
+    else:
+        uploaded = 0
+        downloaded = max(0, int(traffic.get("used_bytes") or 0))
+    headers["Subscription-Userinfo"] = (
+        f"upload={uploaded}; download={downloaded}; "
+        f"total={total_bytes}; expire={expire}"
+    )
+
+
+async def _owner_whitelist_access(sub_id: str) -> Optional[Dict[str, Any]]:
+    """Resolve the account's active white-list profile for its main subscription."""
+    try:
+        from database import get_key_by_subscription_token
+        from whitelist_packages import get_latest_fulfilled_order_for_user
+
+        key = await get_key_by_subscription_token(sub_id)
+        user_id = int((key or {}).get("user_id") or 0)
+        if user_id <= 0:
+            return None
+        latest = await get_latest_fulfilled_order_for_user(user_id)
+    except Exception as exc:
+        logger.debug("White-list merge lookup skipped (%s)", type(exc).__name__)
+        return None
+    email = str((latest or {}).get("panel_email") or "")
+    url = str((latest or {}).get("subscription_url") or "")
+    if not email.startswith(f"wl_{user_id}_") or not url.startswith("https://"):
+        return None
+    try:
+        from xui_client import (
+            get_sub_server_links,
+            get_xui_client_traffic_by_email,
+            subscription_sub_id,
+        )
+
+        whitelist_sub_id = subscription_sub_id(url)
+        if not whitelist_sub_id:
+            return None
+        traffic = await get_xui_client_traffic_by_email(email)
+    except Exception as exc:
+        logger.warning("White-list merge metadata failed (%s)", type(exc).__name__)
+        return None
+    if not isinstance(traffic, dict):
+        return None
+    total_bytes = int(traffic.get("limit_bytes") or 0)
+    if total_bytes <= 0:
+        total_bytes = int(traffic.get("limit_gb") or 0) * (1024 ** 3)
+    if total_bytes <= 0:
+        return None
+    wl_nodes: List[Dict[str, Any]] = []
+    try:
+        links = await get_sub_server_links(whitelist_sub_id)
+        if links:
+            wl_nodes = [
+                node for node in nodes_from_links(links)
+                if whitelist_node.is_whitelist_node(node)
+            ]
+    except Exception as exc:
+        logger.warning("White-list profile links unavailable (%s)", type(exc).__name__)
+    return {"user_id": user_id, "traffic": traffic, "nodes": wl_nodes}
+
+
+async def _merge_owner_whitelist(
+    nodes: List[Dict[str, Any]],
+    headers: Dict[str, str],
+    sub_id: str,
+) -> tuple[List[Dict[str, Any]], Dict[str, str]]:
+    """Show all regular profiles and the separate quota-limited white-list profile.
+
+    Traffic still terminates on the dedicated wl_ client, so only that profile
+    consumes the GB allowance while the regular profiles remain unlimited.
+    """
+    access = await _owner_whitelist_access(sub_id)
+    if not access:
+        return nodes, headers
+    merged_nodes = list(nodes)
+    existing = {
+        (
+            str(node.get("remark") or ""),
+            str((node.get("config") or {}).get("server") or ""),
+            str((node.get("config") or {}).get("transport_path") or ""),
+        )
+        for node in merged_nodes
+    }
+    for node in access.get("nodes") or []:
+        marker = (
+            str(node.get("remark") or ""),
+            str((node.get("config") or {}).get("server") or ""),
+            str((node.get("config") or {}).get("transport_path") or ""),
+        )
+        if marker in existing:
+            continue
+        merged_nodes.append(node)
+        existing.add(marker)
+    # Only advertise the white-list quota when the dedicated white-list
+    # profile is actually present; otherwise regular VPN must stay unlimited.
+    if not any(whitelist_node.is_whitelist_node(node) for node in merged_nodes):
+        return nodes, headers
+    _apply_whitelist_userinfo(headers, access["traffic"])
+    _append_whitelist_announce(headers)
+    return merged_nodes, headers
+
 
 def _balancer_strategy(expected: int, pool_size: int) -> Dict[str, Any]:
     """Keep the fastest stable nodes eligible while spreading new connections."""
@@ -1497,10 +1648,14 @@ async def json_subscription(sub_id: str, request: Request):
     if _missing_hwid_rejection(response):
         nodes = await _fallback_nodes(sub_id)
         if nodes:
+            fallback_headers = await _fallback_subscription_headers(sub_id)
+            nodes, fallback_headers = await _merge_owner_whitelist(
+                nodes, fallback_headers, sub_id,
+            )
             return _profiles_response(
                 nodes,
                 sub_id,
-                await _fallback_subscription_headers(sub_id),
+                fallback_headers,
                 request,
             )
         if nodes is None:
@@ -1524,6 +1679,7 @@ async def json_subscription(sub_id: str, request: Request):
         return JSONResponse(
             {"error": "no_supported_nodes"}, status_code=502, headers=headers,
         )
+    nodes, headers = await _merge_owner_whitelist(nodes, headers, sub_id)
     return _profiles_response(
         nodes, sub_id, headers, request, cache_key=_profiles_cache_key(nodes),
     )

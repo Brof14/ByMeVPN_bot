@@ -979,6 +979,8 @@ async def get_xui_client_traffic_by_email(email: str) -> Optional[Dict[str, Any]
             "email": email,
             "uuid": str(client.uuid),
             "sub_id": str(getattr(client, "sub_id", "") or client.uuid.replace("-", "")[:16]),
+            "up_bytes": uploaded,
+            "down_bytes": downloaded,
             "used_bytes": uploaded + downloaded,
             "limit_gb": limit_gb,
             "limit_bytes": total_bytes,
