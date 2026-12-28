@@ -1121,14 +1121,16 @@ async def _prepare_paid_trial_provider_checkout(
 
 async def _edit_paid_trial_screen(bot: Bot, callback: CallbackQuery, text: str, markup) -> None:
     """Update the paid-trial screen in place when Telegram permits it."""
-    message = callback.message
+    message = getattr(callback, "message", None)
     if message is not None:
         editor = getattr(message, "edit_caption", None) if getattr(message, "photo", None) else getattr(message, "edit_text", None)
         if callable(editor):
             try:
                 await editor(text, reply_markup=markup, parse_mode="HTML")
                 return
-            except Exception:
+            except Exception as exc:
+                if "message is not modified" in str(exc).casefold():
+                    return
                 logger.debug("Could not edit paid trial screen in place", exc_info=True)
     await send_with_photo(bot, callback, text, markup, photo=PAYMENT)
 
