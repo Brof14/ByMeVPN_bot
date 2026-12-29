@@ -500,6 +500,31 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
   .client-ico{width:40px;height:40px}
   .client-ico img{width:35px;height:35px}
 }
+
+/* ByMeVPN brand accents and restrained motion. */
+.brand-name{letter-spacing:-.052em;text-shadow:0 1px 18px rgba(85,167,242,.12)}
+.brand-accent{color:#55a7f2}
+.hero{background:radial-gradient(125% 115% at 100% 0%,rgba(85,167,242,.12),transparent 58%),linear-gradient(145deg,#172635 0%,#131f2b 62%,#111b26 100%)!important;border-color:rgba(85,167,242,.24)!important;box-shadow:0 16px 34px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.045)!important}
+.hero::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 0 56%,rgba(85,167,242,.035) 100%)}
+.hero .hero-top,.hero .hero-main,.hero .hero-bottom,.hero .primary,.hero .hero-foot{position:relative;z-index:1}
+.hero-bottom{border-top-color:rgba(85,167,242,.18);color:#9eafbf}
+.device-summary-label{color:var(--quiet);font-size:11px;font-weight:650}
+#connect-primary{position:relative;overflow:hidden;isolation:isolate;box-shadow:0 8px 20px rgba(40,124,203,.2);transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s ease,background-color .22s ease}
+#connect-primary::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(105deg,transparent 20%,rgba(255,255,255,.13) 48%,transparent 76%);transform:translateX(-115%);transition:transform .55s cubic-bezier(.2,.8,.2,1)}
+#connect-primary:hover{transform:translateY(-1px);box-shadow:0 12px 25px rgba(40,124,203,.28)}
+#connect-primary:hover::after{transform:translateX(115%)}
+#connect-primary:active{transform:scale(.985)}
+.client-card,.other-app,.other-app-actions button,.other-app-actions a{transition:transform .22s cubic-bezier(.2,.8,.2,1),border-color .22s ease,background-color .22s ease,box-shadow .22s ease}
+.client-card[aria-pressed=true]{background:linear-gradient(110deg,rgba(40,124,203,.13),rgba(85,167,242,.055));border-color:rgba(85,167,242,.46);box-shadow:inset 0 0 0 1px rgba(85,167,242,.12)}
+.other-app{background:linear-gradient(110deg,rgba(40,124,203,.045),rgba(255,255,255,.012));border-color:rgba(193,210,226,.13)}
+.other-app-actions button:hover,.other-app-actions a:hover{transform:translateY(-1px);border-color:rgba(85,167,242,.42);background:rgba(40,124,203,.12)}
+.alternatives>summary{transition:color .2s ease}
+.alternatives[open]>summary{color:#c8e3f8}
+.alternatives[open] .other-app-grid{animation:otherAppsSoft .26s cubic-bezier(.2,.8,.2,1) both}
+@keyframes otherAppsSoft{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+@media(hover:none){#connect-primary:hover,.other-app-actions button:hover,.other-app-actions a:hover{transform:none}}
+@media(prefers-reduced-motion:reduce){#connect-primary::after{display:none}#connect-primary,.client-card,.other-app,.other-app-actions button,.other-app-actions a{transition:none!important}}
+
 </style>
 </head>
 <body>
@@ -1237,27 +1262,3 @@ window.addEventListener("load",()=>window.setTimeout(()=>{const n=performance.ge
 <noscript><main class="shell"><h2>Подключение ByMeVPN</h2><p>Для интерактивного выбора приложения и обновления QR-кода включите JavaScript. Используйте ссылку подписки из бота.</p></main></noscript>
 </body>
 </html>
-
-/* ByMeVPN brand accents and restrained motion. */
-.brand-name{letter-spacing:-.052em;text-shadow:0 1px 18px rgba(85,167,242,.12)}
-.brand-accent{color:#55a7f2}
-.hero{background:radial-gradient(125% 115% at 100% 0%,rgba(85,167,242,.12),transparent 58%),linear-gradient(145deg,#172635 0%,#131f2b 62%,#111b26 100%)!important;border-color:rgba(85,167,242,.24)!important;box-shadow:0 16px 34px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.045)!important}
-.hero::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 0 56%,rgba(85,167,242,.035) 100%)}
-.hero .hero-top,.hero .hero-main,.hero .hero-bottom,.hero .primary,.hero .hero-foot{position:relative;z-index:1}
-.hero-bottom{border-top-color:rgba(85,167,242,.18);color:#9eafbf}
-.device-summary-label{color:var(--quiet);font-size:11px;font-weight:650}
-#connect-primary{position:relative;overflow:hidden;isolation:isolate;box-shadow:0 8px 20px rgba(40,124,203,.2);transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s ease,background-color .22s ease}
-#connect-primary::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(105deg,transparent 20%,rgba(255,255,255,.13) 48%,transparent 76%);transform:translateX(-115%);transition:transform .55s cubic-bezier(.2,.8,.2,1)}
-#connect-primary:hover{transform:translateY(-1px);box-shadow:0 12px 25px rgba(40,124,203,.28)}
-#connect-primary:hover::after{transform:translateX(115%)}
-#connect-primary:active{transform:scale(.985)}
-.client-card,.other-app,.other-app-actions button,.other-app-actions a{transition:transform .22s cubic-bezier(.2,.8,.2,1),border-color .22s ease,background-color .22s ease,box-shadow .22s ease}
-.client-card[aria-pressed=true]{background:linear-gradient(110deg,rgba(40,124,203,.13),rgba(85,167,242,.055));border-color:rgba(85,167,242,.46);box-shadow:inset 0 0 0 1px rgba(85,167,242,.12)}
-.other-app{background:linear-gradient(110deg,rgba(40,124,203,.045),rgba(255,255,255,.012));border-color:rgba(193,210,226,.13)}
-.other-app-actions button:hover,.other-app-actions a:hover{transform:translateY(-1px);border-color:rgba(85,167,242,.42);background:rgba(40,124,203,.12)}
-.alternatives>summary{transition:color .2s ease}
-.alternatives[open]>summary{color:#c8e3f8}
-.alternatives[open] .other-app-grid{animation:otherAppsSoft .26s cubic-bezier(.2,.8,.2,1) both}
-@keyframes otherAppsSoft{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
-@media(hover:none){#connect-primary:hover,.other-app-actions button:hover,.other-app-actions a:hover{transform:none}}
-@media(prefers-reduced-motion:reduce){#connect-primary::after{display:none}#connect-primary,.client-card,.other-app,.other-app-actions button,.other-app-actions a{transition:none!important}}
