@@ -92,6 +92,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         intro = _tariff_intro(10, renewal=True)
         self.assertIn("<b>Выберите срок</b>", intro)
         self.assertIn("Чем дольше срок, тем ниже цена за месяц.", intro)
+        self.assertIn("</blockquote>\\n💎 Чем дольше срок, тем ниже цена за месяц.", intro)
         self.assertIn("Безлимитный VPN · до 10 устройств", intro)
         self.assertNotIn("Белые списки —", intro)
         self.assertIn("Трафик для белых списков в подарок", intro)
@@ -142,7 +143,7 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         summary = _checkout_summary_text({
             "months": 3, "devices": 5, "price_rub": 417, "days": 90,
         })
-        self.assertIn("🌐 40 ГБ трафика для белых списков в подарок", summary)
+        self.assertIn("🌐 40 ГБ белых списков в подарок", summary)
 
     def test_payment_provider_screen_shows_compact_order_and_exact_fees(self):
         message = _payment_method_text({
@@ -151,7 +152,8 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("90 дней", message)
         self.assertIn("<b>3 месяца · до 5 устройств</b>", message)
         self.assertIn("🔑 Безлимитный VPN", message)
-        self.assertIn("🌐 40 ГБ трафика для белых списков в подарок", message)
+        self.assertIn("🌐 40 ГБ белых списков в подарок", message)
+        self.assertIn("Оплачивая подписку, вы соглашаетесь с 🧾", message)
         self.assertIn("<b>К оплате: 417 ₽</b>", message)
         self.assertNotIn("комиссия", message.lower())
         self.assertIn("<blockquote>", message)

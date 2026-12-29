@@ -83,7 +83,7 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(">Оферта</a>", text)
         self.assertIn(">Политика конфиденциальности</a>", text)
         self.assertIn("ЮKassa:</b> автопродление — 717 ₽ за 3 мес.", text)
-        self.assertIn("Отключить можно в разделе «Подписка».", text)
+        self.assertIn("Отключить автопродление можно в любое время в разделе «Подписка».", text)
         self.assertNotIn("Автопродление", text.split("</blockquote>", 1)[0])
         self.assertNotIn("Отмена — в «Подписке».", text)
         self.assertNotIn("Stars и CryptoBot — разово.", text)
@@ -125,7 +125,7 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
         text = send.await_args.args[2]
         self.assertIn("<b>Бонусные дни</b>", text)
         self.assertIn("<blockquote>", text)
-        self.assertIn("Получайте дополнительные дни за приглашения, рекламу и подписку на канал.", text)
+        self.assertIn("Получайте бесплатные дни VPN за приглашения друзей, рекламу в ТГК и подписку на канал @ByMeVPN.", text)
         self.assertIn("Подпишитесь на канал ByMeVPN и получите +15 дней.", text)
         self.assertNotIn("Приглашения ·", text)
         self.assertNotIn("Реклама ·", text)
@@ -144,10 +144,10 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
             await cb_about(callback, object())
         text = send.await_args.args[2]
         self.assertIn("🔑 Безлимитный VPN-трафик.", text)
-        self.assertIn("📱 До 10 устройств в зависимости от тарифа.", text)
-        self.assertIn("🌐 Белые списки — доступ к разрешённым сервисам при ограничениях мобильного интернета.", text)
-        self.assertIn("🔒 Историю посещённых сайтов не сохраняем.", text)
-        self.assertIn("🎁 Трафик для белых списков включён в тарифы.", text)
+        self.assertIn("📱 До 10 устройств в одной подписке.", text)
+        self.assertIn("🌐 Белые списки — обход глушилок, иностранный трафик работает везде.", text)
+        self.assertIn("🔒 Историю посещёния сайтов не сохраняем.", text)
+        self.assertIn("🎁 Белые списки включены во все тарифы.", text)
         self.assertEqual(ICON_IDS["privacy"], "5879895758202735862")
         self.assertEqual(PREMIUM_EMOJI_IDS["🔒"], ICON_IDS["privacy"])
         self.assertNotIn("Пробный доступ", text)
@@ -183,10 +183,10 @@ class CopyStructureTests(unittest.IsolatedAsyncioTestCase):
 
         text = send.await_args.args[2]
         self.assertIn("Друг впервые запускает бота по вашей ссылке — вам +5 дней.", text)
-        self.assertIn("50% от первой оплаты обычной подписки друга в рублях — на баланс.", text)
+        self.assertIn("50% от первой оплаты друга — вам на баланс в рублях и на карту.", text)
         self.assertNotIn("Пробный период не учитывается.", text)
         self.assertNotIn("от 200 ₽ через СБП или на карту", text)
-        self.assertIn("<blockquote>📊 Приглашено: <b>2</b> · оплатили: <b>1</b>\n💰 Баланс: <b>45 ₽</b></blockquote>", text)
+        self.assertIn("<blockquote>📊 Приглашено: <b>2</b> · Оплатили: <b>1</b>\n💰 Баланс: <b>45 ₽</b></blockquote>", text)
         self.assertNotIn("Баланс можно использовать для продления", text)
 
     async def test_ad_program_button_remains_available_when_analytics_is_down(self):

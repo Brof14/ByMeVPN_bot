@@ -425,7 +425,7 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         )).fetchone()
         self.assertEqual(row[0], "uncertain")
 
-    async def test_bonus_notification_opens_main_subscription_with_whitelist_profile(self):
+    async def test_bonus_notification_is_suppressed_without_affecting_fulfilled_grant(self):
         grant_id = "wlbonus_main_link"
         self.assertTrue(await whitelist_packages.create_free_bonus_grant(
             grant_id, 777, 3, "trial", "admin_trial:main-link",
@@ -437,20 +437,14 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
             subscription_url="https://sub.example/yay/white-only",
         )
         bot = SimpleNamespace(send_message=AsyncMock())
-        with patch(
-            "database.get_user_keys",
-            new=AsyncMock(return_value=[{
-                "id": 1,
-                "key": "https://sub.example/yay/main-token",
-                "expiry": int(time.time()) + 86400,
-            }]),
-        ):
+        with patch("database.get_user_keys", new=AsyncMock()) as get_user_keys:
             self.assertEqual(await whitelist_packages.retry_pending_bonus_grants(bot), 1)
-        bot.send_message.assert_awaited_once()
-        self.assertEqual(
-            _button_urls(bot.send_message.await_args.kwargs["reply_markup"]),
-            {"https://sub.example/yay/main-token"},
-        )
+        bot.send_message.assert_not_awaited()
+        get_user_keys.assert_not_awaited()
+        current = await whitelist_packages.get_bonus_grant(grant_id)
+        self.assertEqual(current["status"], "fulfilled")
+        self.assertEqual(current["bonus_gb"], 3)
+        self.assertEqual(current["notification_status"], "suppressed")
 
     async def test_admin_trial_gets_trial_white_list_allowance(self):
         bot = SimpleNamespace(send_message=AsyncMock())
@@ -490,15 +484,14 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(create.await_args_list[1].args[2], 3)
         db = await database.get_db()
         rows = await (await db.execute(
-            "SELECT status, bonus_gb, source FROM whitelist_bonus_grants "
+            SELECT status, bonus_gb, source, notification_status FROM whitelist_bonus_grants 
             "WHERE user_id=777 ORDER BY created_at, source_ref"
         )).fetchall()
         self.assertEqual(
             [tuple(row) for row in rows],
-            [("fulfilled", 3, "trial"), ("fulfilled", 3, "trial")],
+            [("fulfilled", 3, "trial", "suppressed"), ("fulfilled", 3, "trial", "suppressed")],
         )
-        self.assertEqual(bot.send_message.await_count, 2)
-        self.assertIn("+3 ГБ в подарок", bot.send_message.await_args_list[0].args[1])
+        bot.send_message.assert_not_awaited()
 
     async def test_free_bonus_is_not_granted_for_unpaid_or_unsupported_access(self):
         bot = SimpleNamespace(send_message=AsyncMock())
