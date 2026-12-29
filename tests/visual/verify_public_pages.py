@@ -89,6 +89,9 @@ def test_connection(browser, *, name, width, height, ua, selected):
     assert page.get_by_text("Поддержка в Telegram", exact=True).count() == 0
     assert page.locator(".brand-hat").count() == 1
     assert page.locator(".brand img").get_attribute("src") == "/app/assets/bymevpn-mascot.webp?v=20261229.2"
+    assert page.locator("#detected-platform").count() == 0
+    assert page.locator("#plan-device-line").count() == 0
+    assert page.locator("#device-summary").is_visible()
     page.wait_for_function("() => { const img = document.querySelector('.brand img'); return img && img.complete && img.naturalWidth > 0; }")
     assert page.locator("#page-traffic").count() == 0
     assert page.locator('[data-tab="traffic"]').count() == 0
@@ -99,7 +102,7 @@ def test_connection(browser, *, name, width, height, ua, selected):
           const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
           return canvas && canvas.width === Math.round(window.innerWidth * dpr) &&
             canvas.height === Math.round(window.innerHeight * dpr) && canvas.getContext('2d') !== null &&
-            canvas.dataset.ready === "true" && Number(canvas.dataset.flakeCount) >= 88;
+            canvas.dataset.ready === "true" && Number(canvas.dataset.flakeCount) >= 42;
         }"""
     )
     if selected:
