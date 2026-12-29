@@ -479,5 +479,18 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Настраивать VPN заново не нужно.", caption)
 
 
+    def test_autorenew_confirmation_contains_charge_in_the_single_delivery_copy(self):
+        reason = subscription._activation_reason(
+            "autorenew", 30, True, 89, "RUB", extended=True,
+        )
+        text = (
+            "<b>Автопродление выполнено</b>\n\n"
+            + reason
+            + "\nДоступ продлён на <b>30 дней</b>."
+        )
+
+        self.assertIn("Списано: <b>89 ₽</b> через автопродление.", text)
+        self.assertIn("Автопродление выполнено", text)
+
 if __name__ == "__main__":
     unittest.main()
