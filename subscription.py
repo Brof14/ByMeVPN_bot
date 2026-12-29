@@ -66,6 +66,9 @@ def _activation_reason(
             "card": "карта",
             "autorenew": "автопродление",
         }.get(method)
+        if method == "autorenew":
+            charge = f"{amount} ₽" if amount > 0 else "по условиям подписки"
+            return f"Списано: <b>{charge}</b> через автопродление."
         if provider:
             return f"Оплата: через {provider}."
         return "Оплата подтверждена."
@@ -464,6 +467,7 @@ async def _deliver_key_unlocked(
                     else "<b>Ваш приз ByMeVPN начислен</b>" if method == "giveaway_prize"
                     else "Бонус за рекламу начислен" if method == "ad_bonus"
                     else "<b>Подарок активирован</b>" if method == "gift"
+                    else "<b>Автопродление выполнено</b>" if method == "autorenew"
                     else "<b>Подписка продлена</b>"
                 )
                 bonus_note = (
