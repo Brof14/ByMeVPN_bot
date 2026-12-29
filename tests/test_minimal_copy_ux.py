@@ -92,7 +92,8 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         intro = _tariff_intro(10, renewal=True)
         self.assertIn("<b>Выберите срок</b>", intro)
         self.assertIn("Чем дольше срок, тем ниже цена за месяц.", intro)
-        self.assertIn("</blockquote>\\n💎 Чем дольше срок, тем ниже цена за месяц.", intro)
+        self.assertIn("</blockquote>\n💎 Чем дольше срок, тем ниже цена за месяц.", intro)
+        self.assertNotIn("</blockquote>\n\n💎 Чем дольше срок, тем ниже цена за месяц.", intro)
         self.assertIn("Безлимитный VPN · до 10 устройств", intro)
         self.assertNotIn("Белые списки —", intro)
         self.assertIn("Трафик для белых списков в подарок", intro)
@@ -100,7 +101,6 @@ class MinimalCopyTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(">Оферта</a>", intro)
         self.assertNotIn(">Политика конфиденциальности</a>", intro)
         self.assertNotIn("условия автопродления", intro)
-
     def test_full_checkout_discloses_recurring_charge_and_documents(self):
         for months in (1, 3, 6, 12):
             for devices in (2, 5, 10):
