@@ -484,6 +484,7 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 .other-app-main{gap:10px}
 .other-app-icon{width:42px;height:42px;border-radius:11px}
 .other-app-icon img{width:34px;height:34px;object-fit:contain}
+.app-icon-crop{object-fit:cover!important;object-position:center}
 .other-app-copy strong{font-size:13px;font-weight:760}
 .other-app-copy small{display:none}
 .other-app-actions button,.other-app-actions a{min-height:39px;min-width:72px;padding:7px 10px;font-size:11px;border-radius:9px}
@@ -707,7 +708,8 @@ function appIconMarkup(app){
   };
   const suffix=app.icon==="hiddify"?".svg":".png";
   const source=suppliedIcons[app.icon]||("/app/assets/"+app.icon+suffix);
-  return '<img src="'+esc(source)+'" alt="" width="40" height="40" loading="lazy" decoding="async">';
+  const cropClass=app.icon==="v2raytun"?" app-icon-crop":"";
+  return '<img class="'+cropClass.trim()+'" src="'+esc(source)+'" alt="" width="40" height="40" loading="lazy" decoding="async">';
 }
 
 /* ---------- Payment sheet ---------- */

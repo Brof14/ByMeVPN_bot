@@ -73,6 +73,7 @@ class ConnectionPagePolishTests(unittest.TestCase):
         self.assertIn("z-index:12;opacity:.98;mix-blend-mode:screen", PAGE)
         self.assertIn("Math.min(window.devicePixelRatio||1,1.5)", PAGE)
         self.assertIn(".other-app-icon{width:42px;height:42px", PAGE)
+        self.assertIn(".app-icon-crop{object-fit:cover!important;object-position:center}", PAGE)
         self.assertIn(".other-app-copy strong{font-size:13px", PAGE)
         self.assertNotIn("copy-family-link", PAGE)
         self.assertNotIn("client-note", PAGE)
