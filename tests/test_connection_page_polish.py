@@ -35,6 +35,28 @@ class ConnectionPagePolishTests(unittest.TestCase):
             self.assertNotIn(".qr-panel{", page)
             self.assertNotIn(".newyear-countdown{", page)
 
+    def test_desktop_layout_and_accessible_alternatives_disclosure(self):
+        for page in (PAGE, SUB_PAGE):
+            self.assertIn("@media(min-width:900px)", page)
+            self.assertIn('aria-controls="other-apps-wrap"', page)
+            self.assertIn('id="alternatives-toggle"', page)
+            self.assertIn(".other-app-reveal{display:grid;grid-template-rows:0fr", page)
+            self.assertIn("#page-connection.page.active{display:grid", page)
+
+    def test_snowfall_density_is_increased_with_device_aware_limits(self):
+        for page in (PAGE, SUB_PAGE):
+            self.assertIn("const baseCount=coarse?96:156", page)
+            self.assertIn("const limit=lowPower?(coarse?112:178):(coarse?148:250)", page)
+            self.assertIn('canvas.dataset.flakeCount=String(flakes.length)', page)
+            self.assertIn("flake.stretch", page)
+            self.assertIn("const wind=Math.sin(now*.000036)*7", page)
+
+    def test_visual_system_uses_flat_surfaces_without_sheen_effects(self):
+        self.assertIn(".hero{background:#102536!important", PAGE)
+        self.assertIn(".hero::after,#connect-primary::after{display:none!important}", PAGE)
+        self.assertIn(".brand-name{text-shadow:none}", PAGE)
+        self.assertIn(".primary,.open-app{background:#287ccb", PAGE)
+
     def test_v2raytun_uses_the_bundled_uploaded_icon(self):
         self.assertIn('v2raytun:"/app/assets/unnamed.webp?v=20261229.1"', PAGE)
         self.assertNotIn("play-lh.googleusercontent.com/7DrGwiDN", PAGE)
