@@ -19,7 +19,7 @@ class ConnectionPagePolishTests(unittest.TestCase):
         self.assertIn('width="56" height="56" fetchpriority="high" decoding="async"', PAGE)
         self.assertIn('<link rel="preload" as="image" href="/app/assets/bymevpn-mascot.webp?v=20261229.2" fetchpriority="high">', PAGE)
         self.assertIn('class="brand-hat"', PAGE)
-        self.assertIn(".brand img{width:52px;height:52px", PAGE)
+        self.assertIn(".brand img{width:54px;height:54px", PAGE)
         self.assertIn("object-fit:contain", PAGE)
 
     def test_brand_wordmark_and_logo_are_large_but_responsive(self):
@@ -62,17 +62,17 @@ class ConnectionPagePolishTests(unittest.TestCase):
         self.assertIn("@keyframes appChoiceReveal", PAGE)
 
     def test_snowfall_has_more_depth_and_motion_than_static_dots(self):
-        self.assertIn("coarse?88:100", PAGE)
-        self.assertIn("Math.round(width*height/(coarse?5600:7000))", PAGE)
-        self.assertIn("Math.min(lowPower?104:148", PAGE)
+        self.assertIn("coarse?42:52", PAGE)
+        self.assertIn("Math.round(width*height/(coarse?11800:14500))", PAGE)
+        self.assertIn("Math.min(lowPower?58:76", PAGE)
         self.assertIn("now-lastDraw>=frameInterval", PAGE)
         self.assertIn("if(previousWidth>0)", PAGE)
         self.assertNotIn("flakes.length=0;", PAGE)
-        self.assertIn("opacity:.5+depth*.44", PAGE)
+        self.assertIn("opacity:.24+depth*.34", PAGE)
         self.assertIn("window.requestAnimationFrame(()=>window.requestAnimationFrame(initSnowfall))", PAGE)
-        self.assertIn("z-index:12;opacity:.98;mix-blend-mode:screen", PAGE)
+        self.assertIn("z-index:0;opacity:.62;mix-blend-mode:screen;contain:strict", PAGE)
         self.assertIn("Math.min(window.devicePixelRatio||1,1.5)", PAGE)
-        self.assertIn(".other-app-icon{width:42px;height:42px", PAGE)
+        self.assertIn(".other-app-icon{width:44px;height:44px", PAGE)
         self.assertIn(".app-icon-crop{object-fit:cover!important;object-position:center}", PAGE)
         self.assertIn(".other-app-copy strong{font-size:13px", PAGE)
         self.assertNotIn("copy-family-link", PAGE)
