@@ -484,7 +484,7 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(create.await_args_list[1].args[2], 3)
         db = await database.get_db()
         rows = await (await db.execute(
-            SELECT status, bonus_gb, source, notification_status FROM whitelist_bonus_grants 
+            "SELECT status, bonus_gb, source, notification_status FROM whitelist_bonus_grants "
             "WHERE user_id=777 ORDER BY created_at, source_ref"
         )).fetchall()
         self.assertEqual(
