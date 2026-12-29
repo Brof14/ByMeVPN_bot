@@ -479,6 +479,29 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Настраивать VPN заново не нужно.", caption)
 
 
+    async def test_recurring_payment_context_is_forwarded_without_changing_provider(self):
+        with patch(
+            "subscription._deliver_key_unlocked",
+            new=AsyncMock(return_value=True),
+        ) as delivery:
+            result = await subscription.deliver_key(
+                MagicMock(),
+                123,
+                123,
+                "ByMeVPN_123",
+                30,
+                is_paid=True,
+                amount=89,
+                method="yookassa",
+                payload="autorenew-payment-1",
+                is_autorenew=True,
+            )
+
+        self.assertTrue(result)
+        delivery.assert_awaited_once()
+        self.assertEqual(delivery.await_args.args[9], "yookassa")
+        self.assertTrue(delivery.await_args.args[-1])
+
     def test_autorenew_confirmation_contains_charge_in_the_single_delivery_copy(self):
         reason = subscription._activation_reason(
             "autorenew", 30, True, 89, "RUB", extended=True,
