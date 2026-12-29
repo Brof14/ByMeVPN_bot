@@ -122,15 +122,15 @@ def test_connection(browser, *, name, width, height, ua, selected):
         assert page.locator("#client-choices .client-card").nth(0).locator("strong").inner_text() == "ByMeVPN"
         assert page.locator("#client-choices .client-card").nth(1).locator("strong").inner_text() == "v2rayTun"
         assert page.locator("#client-choices .client-card").nth(1).locator("img").get_attribute("src") == "/app/assets/unnamed.webp?v=20261229.1"
-        assert page.locator("#download-action").inner_text() == "Скачать"
-        page.locator("#client-choices .client-card").nth(1).click()
-        assert [page.locator("#client-choices .client-card").nth(i).locator("strong").inner_text() for i in range(2)] == ["ByMeVPN", "v2rayTun"]
-        assert page.locator("#client-choices .client-card").nth(1).get_attribute("aria-pressed") == "true"
-        assert page.locator("#connect-action").get_attribute("href").startswith("v2raytun://import/")
         assert page.locator("#download-action").get_attribute("href") == "https://github.com/Brof14/ByMeVPN-app/releases/latest/download/ByMeVPN.apk"
         assert page.locator("#download-action").get_attribute("target") is None
         assert page.locator("#download-action").inner_text() == "Скачать"
         assert page.locator("#connect-action").get_attribute("href").startswith("bymevpn://login?sub=")
+        page.locator("#client-choices .client-card").nth(1).click()
+        assert [page.locator("#client-choices .client-card").nth(i).locator("strong").inner_text() for i in range(2)] == ["ByMeVPN", "v2rayTun"]
+        assert page.locator("#client-choices .client-card").nth(1).get_attribute("aria-pressed") == "true"
+        assert page.locator("#download-action").get_attribute("href") == "https://play.google.com/store/apps/details?id=com.v2raytun.android"
+        assert page.locator("#connect-action").get_attribute("href").startswith("v2raytun://import/")
     elif selected == "windows":
         assert page.locator("#download-action").get_attribute("href") == "https://github.com/Brof14/ByMeVPN-app-windows/releases/download/v0.0.16/ByMeVPN_0.0.16_x64-setup.exe"
         assert page.locator("#download-action").get_attribute("target") is None
