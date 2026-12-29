@@ -2382,7 +2382,7 @@ async def start_connection_tls_server() -> None:
             "image/svg+xml" if asset_name.endswith(".svg")
             else "image/webp" if asset_name.endswith(".webp") else "image/png"
         )
-        cache_control = "public, max-age=31536000, immutable" if asset_name == "bymevpn-mascot.webp" else "public, max-age=86400"
+        cache_control = "public, max-age=31536000, immutable" if asset_name in {"bymevpn-logo.png", "bymevpn-mascot.webp"} else "public, max-age=86400"
         return FileResponse(
             path,
             media_type=media_type,
