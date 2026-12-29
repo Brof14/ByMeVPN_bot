@@ -392,7 +392,7 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertIn("pay-option--stars", page)
         self.assertIn("pay-option--crypto", page)
         self.assertNotIn("/app/assets/android.png", page)
-        self.assertIn('android:'<svg viewBox="0 0 24 24"', page)
+        self.assertIn("android:'<svg viewBox=\"0 0 24 24\"", page)
         self.assertIn(".client-card:only-child{grid-column:1/-1;justify-self:stretch;width:100%;max-width:none}", page)
         self.assertLess(page.index('id="download-action"'), page.index('id="connect-action"'))
 
