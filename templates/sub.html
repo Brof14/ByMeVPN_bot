@@ -645,6 +645,32 @@ body{background:radial-gradient(ellipse at 50% 0%,rgba(28,108,155,.13),transpare
   .snow-layer{opacity:.68}
 }
 
+/* Tablet and narrow desktop: widen the single-column layout before switching to two columns. */
+@media(min-width:700px) and (max-width:899px){
+  body{padding-bottom:24px}
+  .shell{width:min(760px,calc(100% - 48px));max-width:760px;padding:24px 0 36px}
+  header{display:flex;align-items:center;margin-bottom:10px}
+  .brand{gap:12px;margin:0}
+  .brand img{width:56px;height:56px}
+  .brand-name{font-size:27px}
+  .page-title{font-size:30px;line-height:1.12;margin:0 0 16px}
+  .tabs{position:static;left:auto;right:auto;transform:none;width:auto;display:flex;justify-content:flex-start;gap:8px;margin:0 0 18px;padding:0;border:0;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
+  .tabs button{flex-direction:row;gap:9px;min-height:42px;padding:8px 13px;border:1px solid transparent;border-radius:10px;font-size:13px}
+  .tabs button[aria-current=page]{background:rgba(40,124,203,.13);border-color:rgba(85,167,242,.2);color:#c8e3f8}
+  .tabs svg{width:18px;height:18px}
+  #page-connection .hero{padding:42px 20px 20px!important;border-radius:18px}
+  #page-connection .apps{margin-top:16px;padding:20px;border-radius:18px}
+  #page-connection .platform-choice{gap:6px;padding:6px}
+  #page-connection .platform{min-height:64px;font-size:11px}
+  #page-connection .platform svg{width:21px;height:21px}
+  #page-connection .platform-label{font-size:11px}
+  #page-connection .client-card{min-height:70px;padding:11px 13px}
+  #page-connection .download-row{gap:9px;margin-top:12px}
+  #page-connection .download-row a{min-height:50px}
+  #page-connection .share{margin-top:16px;padding:16px 18px}
+  #page-devices .panel.card{padding:20px}
+  #page-devices .device-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+}
 </style>
 </head>
 <body>
