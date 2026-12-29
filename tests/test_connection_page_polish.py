@@ -41,6 +41,7 @@ class ConnectionPagePolishTests(unittest.TestCase):
             self.assertIn('aria-controls="other-apps-wrap"', page)
             self.assertIn('id="alternatives-toggle"', page)
             self.assertIn(".other-app-reveal{display:grid;grid-template-rows:0fr", page)
+            self.assertIn(".other-app-reveal-inner{min-height:0;overflow:hidden}", page)
             self.assertIn("#page-connection.page.active{display:grid", page)
 
     def test_snowfall_density_is_increased_with_device_aware_limits(self):
