@@ -88,7 +88,7 @@ def test_connection(browser, *, name, width, height, ua, selected):
     assert page.locator("#support-footer").count() == 0
     assert page.get_by_text("Поддержка в Telegram", exact=True).count() == 0
     assert page.locator(".brand-hat").count() == 1
-    assert page.locator(".brand img").get_attribute("src") == "/app/assets/bymevpn-logo.png?v=20261229.1"
+    assert page.locator(".brand img").get_attribute("src") == "/app/assets/bymevpn-mascot.webp?v=20261229.2"
     page.wait_for_function("() => { const img = document.querySelector('.brand img'); return img && img.complete && img.naturalWidth > 0; }")
     assert page.locator("#page-traffic").count() == 0
     assert page.locator('[data-tab="traffic"]').count() == 0
@@ -96,9 +96,10 @@ def test_connection(browser, *, name, width, height, ua, selected):
     page.wait_for_function(
         """() => {
           const canvas = document.querySelector('#snow-canvas');
-          return canvas && canvas.width === window.innerWidth &&
-            canvas.height === window.innerHeight && canvas.getContext('2d') !== null &&
-            canvas.dataset.ready === "true" && Number(canvas.dataset.flakeCount) >= 58;
+          const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+          return canvas && canvas.width === Math.round(window.innerWidth * dpr) &&
+            canvas.height === Math.round(window.innerHeight * dpr) && canvas.getContext('2d') !== null &&
+            canvas.dataset.ready === "true" && Number(canvas.dataset.flakeCount) >= 88;
         }"""
     )
     if selected:
@@ -176,8 +177,10 @@ def test_connection(browser, *, name, width, height, ua, selected):
         assert page.get_by_text("V2Box", exact=True).is_visible()
         assert page.locator("#other-apps .other-app").filter(has_text="Streisand").count() == 0
     if selected == "windows":
-        assert page.get_by_text("v2rayN", exact=True).is_visible()
-        assert page.get_by_text("Koala Clash", exact=True).is_visible()
+        assert page.locator("#client-choices .client-card").nth(0).locator("strong").inner_text() == "ByMeVPN"
+        assert page.locator("#client-choices .client-card").nth(1).locator("strong").inner_text() == "v2rayTun"
+        assert page.get_by_text("Happ", exact=True).is_visible()
+        assert page.get_by_text("INCY", exact=True).is_visible()
     page.locator('[data-tab="devices"]').click()
     assert page.locator("#page-devices").is_visible()
     device_row = page.locator("#device-list .device-row").first
