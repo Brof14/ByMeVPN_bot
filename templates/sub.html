@@ -480,14 +480,15 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 .client-ico img{width:38px;height:38px;object-fit:contain}
 .client-meta strong{font-size:14px;line-height:1.25}
 .other-app-grid{gap:9px}
-.other-app{padding:11px 12px;column-gap:12px}
-.other-app-main{gap:10px}
+.other-app{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:11px 12px}
+.other-app-main{display:flex;align-items:center;gap:12px;min-width:0}
 .other-app-icon{width:42px;height:42px;border-radius:11px}
 .other-app-icon img{width:34px;height:34px;object-fit:contain}
 .app-icon-crop{object-fit:cover!important;object-position:center}
 .other-app-copy strong{font-size:13px;font-weight:760}
 .other-app-copy small{display:none}
-.other-app-actions button,.other-app-actions a{min-height:39px;min-width:72px;padding:7px 10px;font-size:11px;border-radius:9px}
+.other-app-actions{flex-direction:row;align-items:center;gap:8px}
+.other-app-actions button,.other-app-actions a{display:inline-flex;align-items:center;justify-content:center;min-height:39px;min-width:72px;padding:7px 10px;font-size:11px;border-radius:9px}
 .share{padding:13px 14px 12px;gap:8px}
 .share p{font-size:11px;line-height:1.35;margin-top:3px}
 .share-actions{grid-template-columns:1fr;gap:6px}
