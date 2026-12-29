@@ -817,47 +817,36 @@ def _get_payment_methods_text(
     expiry_str: str = "",
 ) -> str:
     """Explain renewal state, next charge and what disabling it changes."""
-    if not card_title:
+    active = bool(sub and sub.get("status") == "active")
+    if not active:
         return (
-            "<b>Автопродление</b>\n"
-            "<blockquote>Статус: <b>выключено</b></blockquote>\n"
-            "Автопродление можно подключить при оплате через ЮKassa с сохранением способа оплаты. "
-            "Telegram Stars и CryptoBot — разовая оплата."
+            "<b>Автопродление</b>\n\n"
+            "<blockquote><b>Выключено</b></blockquote>\n\n"
+            "Автопродление включается при оплате через ЮKassa с сохранением способа оплаты."
         )
 
-    active = bool(sub and sub.get("status") == "active")
     amount = int(sub.get("amount_rub") or 0) if sub else 0
     days = int(sub.get("days") or 30) if sub else 30
-    if active and sub.get("ambiguous_key"):
+    if sub and sub.get("ambiguous_key"):
         return (
             "<b>Автопродление</b>\n"
             f"<blockquote>Способ оплаты: <b>{escape(card_title)}</b></blockquote>"
             "К способу оплаты привязано несколько подписок. Пока привязка уточняется, автоматические списания приостановлены."
         )
 
-    if active:
-        details = [
-            "Статус: <b>Включено</b>",
-            f"Способ оплаты: <b>{escape(card_title)}</b>",
-            f"Следующее списание: <b>{amount} ₽</b>",
-            f"Продление: {days} дней",
-        ]
-        if expiry_str:
-            details.append(f"Дата списания: <b>{expiry_str}</b>")
-        explanation = (
-            "Следующее списание произойдёт автоматически после окончания срока. "
-            "Отключить автопродление можно здесь до списания."
-        )
-    else:
-        details = [
-            "Статус: <b>Выключено</b>",
-            f"Способ оплаты: <b>{escape(card_title)}</b>",
-        ]
-        if expiry_str:
-            details.append(f"Доступ действует до: <b>{expiry_str}</b>")
-        explanation = "Новых списаний не будет. Доступ сохранится до конца оплаченного срока."
+    details = [
+        "Статус: <b>Включено</b>",
+        f"Способ оплаты: <b>{escape(card_title)}</b>",
+        f"Следующее списание: <b>{amount} ₽</b>",
+        f"Продление: {days} дней",
+    ]
+    if expiry_str:
+        details.append(f"Дата списания: <b>{expiry_str}</b>")
+    explanation = (
+        "Следующее списание произойдёт автоматически после окончания срока. "
+        "Отключить автопродление можно здесь до списания."
+    )
     return "<b>Автопродление</b>\n<blockquote>" + "\n".join(details) + "</blockquote>\n" + explanation
-
 
 
 async def _load_autorenew_context(user_id: int, key_id: int) -> tuple[dict | None, str, str]:

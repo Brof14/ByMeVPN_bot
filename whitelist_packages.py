@@ -69,7 +69,7 @@ CREATE TABLE IF NOT EXISTS whitelist_bonus_grants (
     next_retry_at INTEGER NOT NULL DEFAULT 0,
     last_error TEXT NOT NULL DEFAULT '',
     notification_status TEXT NOT NULL DEFAULT 'pending'
-        CHECK(notification_status IN ('pending','sending','sent','failed','blocked','uncertain')),
+        CHECK(notification_status IN ('pending','sending','sent','failed','blocked','uncertain','suppressed')),
     notification_updated_at INTEGER NOT NULL DEFAULT 0,
     UNIQUE(source, source_ref)
 );
@@ -89,7 +89,7 @@ async def _ensure_schema(db) -> None:
         "SELECT sql FROM sqlite_master WHERE type='table' AND name='whitelist_bonus_grants'"
     )).fetchone()
     schema_sql = str(schema_row[0] or "") if schema_row else ""
-    if schema_sql and "400" not in schema_sql:
+    if schema_sql and ("400" not in schema_sql or "suppressed" not in schema_sql):
         await db.execute("ALTER TABLE whitelist_bonus_grants RENAME TO whitelist_bonus_grants_legacy")
         await db.execute("""
             CREATE TABLE whitelist_bonus_grants (
@@ -109,7 +109,7 @@ async def _ensure_schema(db) -> None:
                 next_retry_at INTEGER NOT NULL DEFAULT 0,
                 last_error TEXT NOT NULL DEFAULT '',
                 notification_status TEXT NOT NULL DEFAULT 'pending'
-                    CHECK(notification_status IN ('pending','sending','sent','failed','blocked','uncertain')),
+                    CHECK(notification_status IN ('pending','sending','sent','failed','blocked','uncertain','suppressed')),
                 notification_updated_at INTEGER NOT NULL DEFAULT 0,
                 UNIQUE(source, source_ref)
             )
@@ -478,7 +478,7 @@ async def claim_bonus_notification(grant_id: str, *, now: int | None = None) -> 
 
 async def finish_bonus_notification(grant_id: str, status: str, *, now: int | None = None) -> None:
     state = str(status or "").strip().lower()
-    if state not in {"sent", "failed", "blocked", "uncertain"}:
+    if state not in {"sent", "failed", "blocked", "uncertain", "suppressed"}:
         raise ValueError("Invalid white-list bonus notification status")
     clock = int(time.time() if now is None else now)
     db = await get_db()
@@ -494,74 +494,12 @@ async def finish_bonus_notification(grant_id: str, status: str, *, now: int | No
 
 
 async def _notify_bonus_grant(bot, grant: dict) -> bool:
-    """Tell the customer the free traffic is active, once per durable grant."""
-    from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
-    from aiogram.types import InlineKeyboardMarkup
-    from bot_style import themed_button as InlineKeyboardButton
-
+    """Suppress the customer-facing bonus message while keeping the grant complete."""
     grant_id = str(grant.get("grant_id") or "")
     if not await claim_bonus_notification(grant_id):
         return False
-    try:
-        bonus_gb = int(grant.get("bonus_gb") or 0)
-        user_id = int(grant["user_id"])
-        url = str(grant.get("subscription_url") or "")
-        if bonus_gb <= 0 or not url.startswith("https://"):
-            raise ValueError("Invalid fulfilled white-list bonus")
-        # Importing the separate white-list link shows only the БС profile.
-        # Send customers to their main subscription, where all regular
-        # profiles and the white-list profile are now shown together.
-        target_url = url
-        try:
-            from database import get_user_keys
-            keys = await get_user_keys(user_id)
-            now = int(time.time())
-            usable = [
-                item for item in keys
-                if str(item.get("key") or "").startswith("https://")
-            ]
-            active = [
-                item for item in usable
-                if int(item.get("expiry") or 0) > now
-            ]
-            chosen = max(
-                active or usable,
-                key=lambda item: int(item.get("expiry") or 0),
-                default=None,
-            )
-            if chosen:
-                target_url = str(chosen.get("key") or url)
-        except Exception:
-            logger.warning("Could not resolve main subscription link for user %s", user_id)
-        await bot.send_message(
-            user_id,
-            f"<b>Белые списки · +{bonus_gb} ГБ в подарок</b>\n"
-            "Трафик добавлен в профиль «Белые списки» вашей подписки. "
-            "Основной VPN остаётся безлимитным.\n"
-            "Обновите список профилей в VPN-клиенте.",
-            parse_mode="HTML",
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="Открыть подписку", url=target_url, style="primary")],
-                [InlineKeyboardButton(text="Моя подписка", callback_data="my_keys")],
-            ]),
-        )
-    except TelegramForbiddenError:
-        await finish_bonus_notification(grant_id, "blocked")
-        return False
-    except TelegramRetryAfter:
-        await finish_bonus_notification(grant_id, "failed")
-        return False
-    except Exception:
-        # A timeout can follow Telegram accepting the message; do not duplicate it.
-        await finish_bonus_notification(grant_id, "uncertain")
-        logger.warning(
-            "White-list bonus notification uncertain for user %s",
-            grant.get("user_id"), exc_info=True,
-        )
-        return False
-    await finish_bonus_notification(grant_id, "sent")
+    await finish_bonus_notification(grant_id, "suppressed")
     return True
-
 
 async def _fulfill_bonus_grant(
     bot, grant: dict, *, delivery_lease_owned: bool = False,

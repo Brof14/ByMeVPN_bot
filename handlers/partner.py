@@ -45,29 +45,23 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
     bot_info = await get_cached_bot_info(bot)
     link = f"https://t.me/{bot_info.username}?start={user_id}"
     from referral_system_new import retry_pending_signup_bonuses
-    pending_rewards = await retry_pending_signup_bonuses(bot, user_id)
+    await retry_pending_signup_bonuses(bot, user_id)
     stats = await get_referral_stats_enhanced(user_id)
 
     registrations = int(stats.get("total_registrations", 0))
     paid_referrals = int(stats.get("paid_clients", 0))
     balance_rub = int(stats.get("balance_rub", 0) or 0)
 
-    notes = []
-    if balance_rub < 0:
-        notes.append("После возврата ранее начисленное вознаграждение было скорректировано. Новые начисления сначала учтут эту сумму.")
-    if pending_rewards:
-        notes.append(f"Начисление бонуса за {pending_rewards} приглашённого проверяется.")
-    notes_block = ("\n\n" + "\n".join(notes)) if notes else ""
     text = (
         "🤝 <b>Партнёрская программа</b>\n"
         "<blockquote>"
         f"🎁 Друг впервые запускает бота по вашей ссылке — вам +{REFERRAL_SIGNUP_BONUS_DAYS} дней.\n"
-        "💰 50% от первой оплаты обычной подписки друга в рублях — на баланс."
+        "💰 50% от первой оплаты друга — вам на баланс в рублях и на карту."
         "</blockquote>\n"
         "🔗 <b>Ваша ссылка</b>\n"
         f"<code>{link}</code>\n\n"
         "<blockquote>"
-        f"📊 Приглашено: <b>{registrations}</b> · оплатили: <b>{paid_referrals}</b>\n"
+        f"📊 Приглашено: <b>{registrations}</b> · Оплатили: <b>{paid_referrals}</b>\n"
         f"💰 Баланс: <b>{balance_rub} ₽</b>"
         "</blockquote>"
         f"{notes_block}"
@@ -279,15 +273,12 @@ async def cb_partner_withdraw(callback: CallbackQuery, bot: Bot):
         payout_history = []
     text = (
         "💼 <b>Баланс и выплаты</b>\n"
-        f"💰 Доступно к выводу: <b>{max(0, available)} ₽</b>\n"
-        "<blockquote>Вывод доступен от <b>200 ₽</b>."
+        f"💰 Доступно к выводу: <b>{max(0, available)} ₽</b>\n\n"
+        "<blockquote>Вывод доступен от <b>200 ₽</b>.</blockquote>"
     )
     rows = []
     if available >= 200:
-        text += "</blockquote>\nНажмите «Оформить вывод» и укажите сумму и реквизиты."
         rows.append([InlineKeyboardButton(text="Оформить вывод", callback_data="partner_payout_start", style="primary")])
-    else:
-        text += "\nКогда на балансе будет 200 ₽, появится кнопка «Оформить вывод».</blockquote>"
     if payout_history:
         rows.append([InlineKeyboardButton(text="История выплат", callback_data="partner_payout_history")])
     rows.append([InlineKeyboardButton(text="← К партнёрской программе", callback_data="partner")])

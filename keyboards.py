@@ -600,8 +600,8 @@ def after_key_kb(
         icon_custom_emoji_id=ICON_IDS["connect"],
     ))
     kb.row(
-        InlineKeyboardButton(text="Подписка", callback_data="my_keys"),
         InlineKeyboardButton(text="В меню", callback_data="back_to_menu"),
+        InlineKeyboardButton(text="Подписка", callback_data="my_keys"),
     )
     return kb.as_markup()
 
@@ -643,7 +643,7 @@ def legal_kb() -> InlineKeyboardMarkup:
     kb.row(InlineKeyboardButton(
         text="Политика конфиденциальности",
         url="https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25",
-        icon_custom_emoji_id=ICON_IDS["security"],
+        icon_custom_emoji_id=ICON_IDS["privacy"],
     ))
     kb.row(InlineKeyboardButton(
         text="Соглашение об автопродлении",

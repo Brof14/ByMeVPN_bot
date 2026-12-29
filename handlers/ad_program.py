@@ -216,7 +216,7 @@ async def cb_ad_bonus_tiers(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "🎁 <b>Бонус за публикацию</b>\n"
-        "Подписчики канала · срок VPN\n"
+        "Кол-во подписчиков — Кол-во дней VPN\n"
         f"<blockquote>{_bonus_tier_lines()}</blockquote>"
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[

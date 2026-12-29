@@ -121,7 +121,7 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
         f"3 месяца — {bonus_by_months[3]} ГБ\n"
         f"6 месяцев — {bonus_by_months[6]} ГБ\n"
         f"12 месяцев — {bonus_by_months[12]} ГБ"
-        "</blockquote>\n\n"
+        "</blockquote>\n"
         "💎 Чем дольше срок, тем ниже цена за месяц."
     )
     if promo_binding in (1, 3, 6, 12):
@@ -194,15 +194,14 @@ def _payment_method_text(data: dict) -> str:
         if months == 1:
             renewal_copy = (
                 f"🔄 <b>ЮKassa:</b> автопродление — {recurring_label} ₽ каждые 30 дней "
-                "при сохранении способа оплаты. Отключить можно в разделе «Подписка»."
+                "при сохранении способа оплаты. Отключить автопродление можно в любое время в разделе «Подписка»."
             )
         else:
             renewal_copy = (
                 f"🔄 <b>ЮKassa:</b> автопродление — {recurring_label} ₽ за {recurring_interval} "
-                "при сохранении способа оплаты. Отключить можно в разделе «Подписка»."
+                "при сохранении способа оплаты. Отключить автопродление можно в любое время в разделе «Подписка»."
             )
         billing_text = "\n\n" + renewal_copy
-        billing_text += "\nTelegram Stars и CryptoBot — разовая оплата."
     else:
         billing_text = "\n\nРазовая оплата · без автосписаний."
 
@@ -2358,9 +2357,9 @@ async def _show_whitelist_gate(bot: Bot, callback: CallbackQuery) -> None:
     await send_with_photo(
         bot, callback,
         "🌐 <b>Белые списки</b>\n\n"
-        "<blockquote>Доступ к разрешённым сервисам при ограничениях мобильного интернета.\n\n"
+        "<blockquote>Обход глушилок и белых списков, иностранный трафик работает везде.\n\n"
         "🔑 Основной VPN-трафик безлимитный.</blockquote>\n\n"
-        "Дополнительные пакеты трафика можно приобрести при активной подписке.",
+        "Дополнительные пакеты трафика можно приобрести только при активной подписке ByMeVPN.",
         InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(
                 text="Тарифы и цены", callback_data="buy_vpn",
@@ -2411,13 +2410,9 @@ async def _show_whitelist_invoice(
         provider_icon = ICON_IDS["card"]
 
     text = (
-        f"🌐 <b>Белые списки · {int(order['package_gb'])} ГБ</b>\n"
-        "<blockquote>"
-        f"К оплате: {amount_label}\n"
-        "Пакет добавится к текущему профилю.\n"
-        "Основной VPN остаётся безлимитным."
-        "</blockquote>\n"
-        "После оплаты профиль обновится автоматически."
+        f"🌐 <b>Белые списки · {int(order['package_gb'])} ГБ</b>\n\n"
+        f"<b>К оплате: {amount_label}</b>\n"
+        "💳 Выберите способ оплаты."
     )
     await send_with_photo(
         bot, callback, text,
@@ -2439,9 +2434,9 @@ async def cb_whitelist_view(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
         "🌐 <b>Белые списки</b>\n"
-        "<blockquote>Доступ к разрешённым сервисам при ограничениях мобильного интернета.\n\n"
+        "<blockquote>Обход глушилок и белых списков, иностранный трафик работает везде.\n\n"
         "🔑 Основной VPN-трафик безлимитный.</blockquote>\n\n"
-        "Дополнительные пакеты трафика можно приобрести при активной подписке."
+        "Дополнительные пакеты трафика можно приобрести только при активной подписке ByMeVPN."
     )
     await send_with_photo(bot, callback, text, whitelist_plans_kb(), photo=PLANS)
 
@@ -2477,8 +2472,7 @@ async def cb_whitelist_buy(callback: CallbackQuery, bot: Bot):
         return
 
     text = (
-        f"🌐 <b>Белые списки · {gb} ГБ</b>\n"
-        "<blockquote>Дополнительный трафик для доступа к разрешённым сервисам при ограничениях мобильного интернета.</blockquote>\n\n"
+        f"🌐 <b>Белые списки · {gb} ГБ</b>\n\n"
         f"<b>К оплате: {price} ₽</b>\n"
         "💳 Выберите способ оплаты."
     )
