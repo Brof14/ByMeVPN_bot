@@ -78,7 +78,7 @@ def test_connection(browser, *, name, width, height, ua, selected):
     page.goto("http://bymevpn.local/connect", wait_until="load")
     page.wait_for_selector("#app:not([hidden])")
     assert page.locator("h1").inner_text() == "Подключение VPN"
-    assert page.locator("#snow-canvas").count() == 0
+    assert page.locator("#snow-canvas").count() == 1
     assert page.locator("#santa-flight").count() == 0
     assert page.locator(".santa-hat").count() == 0
     assert page.locator("#newyear-countdown").count() == 0
@@ -89,9 +89,10 @@ def test_connection(browser, *, name, width, height, ua, selected):
     assert page.get_by_text("Поддержка в Telegram", exact=True).count() == 0
     assert page.locator(".brand-hat").count() == 0
     assert page.locator(".brand img").get_attribute("src") == "/app/assets/photo_2026-12-29_19-38-29.jpg?v=20261229.1"
-    assert page.locator("#snow-canvas").count() == 0
+    assert page.locator("#snow-canvas").count() == 1
     assert page.locator("#newyear-countdown").count() == 0
-    assert page.locator(".garland").count() == 0
+    assert page.locator(".garland").count() == 1
+    page.wait_for_function("""() => { const canvas = document.querySelector("#snow-canvas"); return canvas && canvas.dataset.ready === "true" && Number(canvas.dataset.flakeCount) >= 42; }""")
     assert page.locator("#detected-platform").count() == 0
     assert page.locator("#plan-device-line").count() == 0
     assert page.locator("#device-summary").is_visible()

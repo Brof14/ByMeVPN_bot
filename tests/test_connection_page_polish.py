@@ -15,15 +15,16 @@ class ConnectionPagePolishTests(unittest.TestCase):
         self.assertIn('alt="Логотип ByMeVPN"', PAGE)
         self.assertNotIn('class="brand-hat"', PAGE)
 
-    def test_brand_palette_is_navy_blue_and_mint_without_decorative_noise(self):
+    def test_brand_palette_is_navy_blue_and_mint_with_winter_details(self):
         self.assertIn("--bg:#06121e", PAGE)
         self.assertIn("--cyan:#44b9ed", PAGE)
         self.assertIn("--mint:#48d6b1", PAGE)
         self.assertIn(".hero{padding:16px!important", PAGE)
-        self.assertNotIn('id="snow-canvas"', PAGE)
+        self.assertIn('<canvas class="snow-layer" id="snow-canvas" aria-hidden="true"></canvas>', PAGE)
+        self.assertIn('class="garland garland-drape garland-top"', PAGE)
+        self.assertIn("function initSnowfall()", PAGE)
+        self.assertIn("scheduleSnowfall();", PAGE)
         self.assertNotIn('id="newyear-countdown"', PAGE)
-        self.assertNotIn('class="garland garland-drape garland-top"', PAGE)
-        self.assertNotIn("function initSnowfall()", PAGE)
         self.assertNotIn("function initNewYearCountdown()", PAGE)
 
     def test_v2raytun_uses_the_bundled_uploaded_icon(self):
