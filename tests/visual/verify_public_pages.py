@@ -127,6 +127,10 @@ def test_connection(browser, *, name, width, height, ua, selected):
         assert page.locator("#download-action").get_attribute("href") == "https://github.com/Brof14/ByMeVPN-app/releases/latest/download/ByMeVPN.apk"
         assert page.locator("#download-action").get_attribute("target") is None
         assert page.locator("#connect-action").get_attribute("href").startswith("bymevpn://login?sub=")
+    elif selected == "windows":
+        assert page.locator("#download-action").get_attribute("href") == "https://github.com/Brof14/ByMeVPN-app-windows/releases/download/v0.0.16/ByMeVPN_0.0.16_x64-setup.exe"
+        assert page.locator("#download-action").get_attribute("target") is None
+        assert page.locator("#connect-action").get_attribute("href").startswith("bymevpn://login?sub=")
     else:
         assert page.locator("#connect-action").get_attribute("href").startswith("happ://add/")
     assert page.locator("#copy-subscription").is_visible()
