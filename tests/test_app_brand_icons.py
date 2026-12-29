@@ -42,10 +42,24 @@ class ConnectionIconTests(unittest.TestCase):
         self.assertIn("image/webp", response.headers["content-type"])
         self.assertIn("max-age=31536000", response.headers["cache-control"])
         page = render_connection_choice_page("https://example.test/sub/test")
-        self.assertIn('src="/app/assets/bymevpn-mascot.webp?v=20261227.2"', page)
+        self.assertIn('src="/app/assets/bymevpn-logo.png?v=20261229.1"', page)
+
+    def test_clean_wordmark_logo_is_served_as_png_with_long_cache(self):
+        root = Path(__file__).resolve().parents[1] / "static" / "app" / "assets"
+        logo = root / "bymevpn-logo.png"
+        self.assertTrue(logo.is_file())
+        self.assertGreater(logo.stat().st_size, 1024)
+        self.assertEqual(logo.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
+        response = TestClient(app).get("/app/assets/bymevpn-logo.png")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("image/png", response.headers["content-type"])
+        self.assertIn("max-age=31536000", response.headers["cache-control"])
+        page = render_connection_choice_page("https://example.test/sub/test")
+        self.assertIn('src="/app/assets/bymevpn-logo.png?v=20261229.1"', page)
+        self.assertIn('class="brand-hat"', page)
 
     def test_connection_html_selects_bundled_svg_icons(self):
         page = render_connection_choice_page("https://example.test/sub/test")
         self.assertIn('app.icon==="hiddify"?".svg":".png"', page)
-        self.assertIn('app.icon==="bymevpn"?"/app/assets/bymevpn-mascot.webp?v=20261227.2"', page)
+        self.assertIn('app.icon==="bymevpn"?"/app/assets/bymevpn-logo.png?v=20261229.1"', page)
         self.assertNotIn("singbox", page)

@@ -87,9 +87,9 @@ def test_connection(browser, *, name, width, height, ua, selected):
     assert page.get_by_text("Как подключить VPN", exact=False).count() == 0
     assert page.locator("#support-footer").count() == 0
     assert page.get_by_text("Поддержка в Telegram", exact=True).count() == 0
-    assert page.locator(".brand-hat").count() == 0
-    assert page.locator(".brand img").get_attribute("src") == "/app/assets/bymevpn-mascot.webp?v=20261227.2"
-    page.wait_for_function("() => { const img = document.querySelector('.brand img'); return img && img.complete && img.naturalWidth === 160; }")
+    assert page.locator(".brand-hat").count() == 1
+    assert page.locator(".brand img").get_attribute("src") == "/app/assets/bymevpn-logo.png?v=20261229.1"
+    page.wait_for_function("() => { const img = document.querySelector('.brand img'); return img && img.complete && img.naturalWidth > 0; }")
     assert page.locator("#page-traffic").count() == 0
     assert page.locator('[data-tab="traffic"]').count() == 0
     assert page.locator('[data-tab="connection"]').is_visible()
@@ -98,7 +98,7 @@ def test_connection(browser, *, name, width, height, ua, selected):
           const canvas = document.querySelector('#snow-canvas');
           return canvas && canvas.width === window.innerWidth &&
             canvas.height === window.innerHeight && canvas.getContext('2d') !== null &&
-            canvas.dataset.ready === "true" && Number(canvas.dataset.flakeCount) >= 72;
+            canvas.dataset.ready === "true" && Number(canvas.dataset.flakeCount) >= 58;
         }"""
     )
     if selected:
@@ -119,7 +119,15 @@ def test_connection(browser, *, name, width, height, ua, selected):
     assert page.locator("#installation-guide").count() == 0
     assert page.locator("#download-action").is_visible()
     assert page.locator("#connect-action").is_visible()
-    assert "happ://add/" in page.locator("#connect-action").get_attribute("href")
+    android_selected = selected == "android" or (selected is None and name == "unknown")
+    if android_selected:
+        assert page.locator("#client-choices .client-card").nth(0).locator("strong").inner_text() == "ByMeVPN"
+        assert page.locator("#client-choices .client-card").nth(1).locator("strong").inner_text() == "v2rayTun"
+        assert page.locator("#download-action").get_attribute("href") == "https://github.com/Brof14/ByMeVPN-app/releases/latest/download/ByMeVPN.apk"
+        assert page.locator("#download-action").get_attribute("target") is None
+        assert page.locator("#connect-action").get_attribute("href").startswith("bymevpn://login?sub=")
+    else:
+        assert page.locator("#connect-action").get_attribute("href").startswith("happ://add/")
     assert page.locator("#copy-subscription").is_visible()
     assert page.locator("#copy-subscription").inner_text() == "Скопировать ссылку"
     copy_box = page.locator("#copy-subscription").bounding_box()
@@ -136,12 +144,19 @@ def test_connection(browser, *, name, width, height, ua, selected):
     alternatives.locator("summary").click()
     assert page.locator("#other-apps .other-app").count() >= 2
     assert page.locator("#alternative-count").count() == 0
+    if android_selected:
+        android_alternatives = [
+            page.locator("#other-apps .other-app").nth(i).locator(".other-app-copy strong").inner_text()
+            for i in range(page.locator("#other-apps .other-app").count())
+        ]
+        assert android_alternatives == ["Happ", "INCY", "Hiddify"]
+        assert page.locator("#other-apps .other-app").filter(has_text="V2Box").count() == 0
     first_app = page.locator("#other-apps .other-app").first
     assert first_app.locator(".other-app-actions button").is_visible()
     assert first_app.locator(".other-app-actions a").is_visible()
     assert first_app.locator(".other-app-actions").evaluate("(el) => getComputedStyle(el).display") == "flex"
     assert first_app.locator(".other-app-actions").evaluate("(el) => getComputedStyle(el).flexDirection") == "row"
-    if selected == "android":
+    if android_selected:
         first_app_name = first_app.locator(".other-app-copy strong").inner_text()
         expected_icon = first_app.locator(".other-app-icon").inner_html()
         expected_download = first_app.locator(".other-app-actions a").get_attribute("href")
@@ -170,7 +185,10 @@ def test_connection(browser, *, name, width, height, ua, selected):
     page.route("**/connect/device/delete", lambda route: route.fulfill(
         status=200, content_type="application/json", body='{"ok":true}',
     ))
-    device_row.locator('[data-act="ask"]').click()
+    remove_button = device_row.locator('[data-act="ask"]')
+    remove_box = remove_button.bounding_box()
+    assert remove_box and remove_box["width"] >= 44 and remove_box["height"] >= 44
+    remove_button.click()
     device_row.locator('[data-act="delete"]').click()
     page.wait_for_function(
         "() => document.querySelectorAll('#device-list .device-row').length === 0"

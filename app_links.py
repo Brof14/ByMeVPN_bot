@@ -698,10 +698,6 @@ def build_connection_apps(subscription_url: str) -> dict:
         "deep": "v2box://install-sub?url=" + encoded_sub + "#ByMeVPN",
         "download": "https://apps.apple.com/us/app/v2box-v2ray-client/id6446814690",
     }
-    v2box_android = {
-        **v2box,
-        "download": "https://play.google.com/store/apps/details?id=dev.hexasoftware.v2box",
-    }
     v2rayn = {
         "name": "v2rayN", "icon": "v2rayn", "manual": True,
         "note": "Скопируйте ссылку и добавьте её в разделе «Подписки» v2rayN.",
@@ -714,11 +710,16 @@ def build_connection_apps(subscription_url: str) -> dict:
     }
     apps = {
         "android": [
+            {
+                "name": "ByMeVPN", "icon": "bymevpn",
+                "deep": build_app_login_url(subscription_url),
+                "download": "https://github.com/Brof14/ByMeVPN-app/releases/latest/download/ByMeVPN.apk",
+                "note": "Установите ByMeVPN. Затем нажмите «Добавить», чтобы открыть подписку в приложении.",
+            },
+            tun_android,
             {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://play.google.com/store/apps/details?id=com.happproxy"},
             {"name": "INCY", "icon": "incy", "deep": "incy://import/" + subscription_url, "download": "https://play.google.com/store/apps/details?id=llc.itdev.incy"},
-            tun_android,
             hiddify_android,
-            v2box_android,
         ],
         "ios": [
             {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://apps.apple.com/us/app/happ-proxy-utility/id6504287215"},

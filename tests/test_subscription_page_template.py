@@ -127,19 +127,21 @@ class SubscriptionPageDataTests(unittest.IsolatedAsyncioTestCase):
 
 
 class SubscriptionTemplateTests(unittest.TestCase):
-    def test_subscription_link_template_uses_current_mascot_snowfall_and_compact_spacing(self):
+    def test_subscription_link_template_uses_clean_logo_snowfall_and_compact_spacing(self):
         page = (Path(__file__).resolve().parents[1] / "templates" / "sub.html").read_text(encoding="utf-8")
-        self.assertIn('<link rel="preload" as="image" href="/app/assets/bymevpn-mascot.webp?v=20261227.2" fetchpriority="high">', page)
-        self.assertIn('src="/app/assets/bymevpn-mascot.webp?v=20261227.2" alt="Маскот ByMeVPN" width="56" height="56"', page)
-        self.assertIn('app.icon==="bymevpn"?"/app/assets/bymevpn-mascot.webp?v=20261227.2"', page)
-        self.assertNotIn("brand-hat", page)
-        self.assertIn("Math.min(lowPower?112:190", page)
+        self.assertIn('<link rel="preload" as="image" href="/app/assets/bymevpn-logo.png?v=20261229.1" fetchpriority="high">', page)
+        self.assertIn('src="/app/assets/bymevpn-logo.png?v=20261229.1" alt="Логотип ByMeVPN" width="56" height="56"', page)
+        self.assertIn('app.icon==="bymevpn"?"/app/assets/bymevpn-logo.png?v=20261229.1"', page)
+        self.assertIn('class="brand-hat"', page)
+        self.assertIn("Math.min(lowPower?72:104", page)
         self.assertIn("now-lastDraw>=frameInterval", page)
+        self.assertIn("if(previousWidth>0)", page)
+        self.assertNotIn("flakes.length=0;", page)
         self.assertIn("window.requestAnimationFrame(()=>window.requestAnimationFrame(initSnowfall))", page)
         self.assertIn(".section{margin-top:9px}", page)
         self.assertIn(".device-list{gap:6px;margin-top:8px}", page)
-        self.assertIn(".platform{gap:5px;min-height:44px;padding:5px 8px}", page)
-        self.assertIn("bymevpn-mascot.webp", page)
+        self.assertIn("grid-template-columns:repeat(5,minmax(0,1fr))", page)
+        self.assertIn("Скачать APK", page)
 
     def test_template_uses_go_context_and_token_relative_data(self):
         page = (Path(__file__).resolve().parents[1] / "templates" / "sub.html").read_text(encoding="utf-8")

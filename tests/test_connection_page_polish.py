@@ -13,11 +13,14 @@ class ConnectionPagePolishTests(unittest.TestCase):
         self.assertGreater(PAGE.count("<details "), 0)
         self.assertEqual(PAGE.count("<details "), PAGE.count("</details>"))
 
-    def test_supplied_winter_mascot_replaces_the_old_brand_mark(self):
-        self.assertIn('src="/app/assets/bymevpn-mascot.webp?v=20261227.2"', PAGE)
+    def test_clean_logo_and_new_year_hat_are_used_in_the_wordmark(self):
+        self.assertIn('src="/app/assets/bymevpn-logo.png?v=20261229.1"', PAGE)
+        self.assertIn('alt="Логотип ByMeVPN"', PAGE)
         self.assertIn('width="56" height="56" fetchpriority="high" decoding="async"', PAGE)
-        self.assertIn('<link rel="preload" as="image" href="/app/assets/bymevpn-mascot.webp?v=20261227.2" fetchpriority="high">', PAGE)
-        self.assertNotIn('class="brand-hat"', PAGE)
+        self.assertIn('<link rel="preload" as="image" href="/app/assets/bymevpn-logo.png?v=20261229.1" fetchpriority="high">', PAGE)
+        self.assertIn('class="brand-hat"', PAGE)
+        self.assertIn(".brand img{width:52px;height:52px", PAGE)
+        self.assertIn("object-fit:contain", PAGE)
 
     def test_brand_wordmark_and_logo_are_large_but_responsive(self):
         self.assertIn(".brand img{width:56px;height:56px", PAGE)
@@ -47,13 +50,25 @@ class ConnectionPagePolishTests(unittest.TestCase):
             "body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}",
         ):
             self.assertIn(rule, PAGE)
-        self.assertNotIn(".brand-hat", PAGE)
+        self.assertIn(".brand-hat", PAGE)
+
+    def test_platform_and_primary_actions_have_full_touch_targets(self):
+        self.assertIn("grid-template-columns:repeat(5,minmax(0,1fr))", PAGE)
+        self.assertIn(".platform-label{display:block!important", PAGE)
+        self.assertIn(".download-row a{min-height:56px", PAGE)
+        self.assertIn(".icon-btn{width:44px;min-width:44px;height:44px", PAGE)
+        self.assertIn(".danger-btn{min-height:42px", PAGE)
+        self.assertIn(".alternatives[open] .other-app-grid{animation:otherAppsReveal", PAGE)
+        self.assertIn("@keyframes appChoiceReveal", PAGE)
 
     def test_snowfall_has_more_depth_and_motion_than_static_dots(self):
-        self.assertIn("coarse?72:80", PAGE)
-        self.assertIn("coarse?96:108", PAGE)
-        self.assertIn("Math.min(lowPower?112:190", PAGE)
+        self.assertIn("coarse?58:64", PAGE)
+        self.assertIn("coarse?76:88", PAGE)
+        self.assertIn("Math.min(lowPower?72:104", PAGE)
         self.assertIn("now-lastDraw>=frameInterval", PAGE)
+        self.assertIn("if(previousWidth>0)", PAGE)
+        self.assertNotIn("flakes.length=0;", PAGE)
+        self.assertIn("opacity:.48+depth*.46", PAGE)
         self.assertIn("window.requestAnimationFrame(()=>window.requestAnimationFrame(initSnowfall))", PAGE)
         for token in ("windFactor", "rotationSpeed", "shadowBlur", "Math.PI/3"):
             self.assertIn(token, PAGE)

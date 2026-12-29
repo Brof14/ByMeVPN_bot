@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#040a12">
-<link rel="preload" as="image" href="/app/assets/bymevpn-mascot.webp?v=20261227.2" fetchpriority="high">
+<link rel="preload" as="image" href="/app/assets/bymevpn-logo.png?v=20261229.1" fetchpriority="high">
 <title>ByMeVPN · Подключение VPN</title>
 <style>
 :root{color-scheme:dark;--bg:#040a12;--surface:#0c1826;--surface2:#102438;--line:rgba(130,200,255,.14);--line-strong:rgba(130,200,255,.28);--ink:#eef7ff;--muted:#91a7ba;--quiet:#6f8699;--mint:#3ee6a8;--cyan:#42b9f5;--gold:#ffcf7a;--red:#ff8b84;--radius:20px;--font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -422,6 +422,56 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
   .apps{padding:10px}
   .device-row{padding:8px}
 }
+
+/* Final connection-page polish: crisp branding, fitted controls and lightweight motion. */
+.brand img{width:52px;height:52px;flex:none;object-fit:contain;border-radius:11px;padding:2px;background:transparent;box-shadow:none}
+.brand-name{padding-right:0}
+.brand-accent{position:relative;display:inline-block;color:#62df92}
+.brand-hat{position:absolute;right:-2px;top:-11px;width:20px;height:17px;overflow:visible;transform:rotate(8deg);pointer-events:none}
+.hero{padding-top:39px!important;background:linear-gradient(155deg,#172431 0%,#131e29 58%,#111b25 100%)!important;border:1px solid rgba(157,181,199,.22)!important;box-shadow:0 12px 28px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.035)!important}
+.garland-top{left:14px;right:14px;height:32px}
+.garland-top .wire path{stroke:#927b59;stroke-width:1.05;opacity:.72}
+.garland-top .xbulb{width:6px;height:8px;margin-left:-3px;border-radius:48% 48% 44% 44%;filter:none;box-shadow:0 0 3px var(--g),0 0 6px rgba(255,205,140,.1);animation:bulbGlow 5.2s ease-in-out infinite}
+.garland-top .xbulb::before{top:-3px;width:3px;height:4px;margin-left:-1.5px;border-radius:1px;background:linear-gradient(90deg,#6e624d,#c4a574,#6e624d)}
+.garland-top .xbulb::after{width:14px;height:14px;margin:-7px 0 0 -7px;opacity:.2;filter:none}
+.garland-top .xbulb.warm{--b:#ffcf79;--c:#a86425;--g:rgba(255,190,92,.42)}
+.garland-top .xbulb.red{--b:#e78376;--c:#8f3030;--g:rgba(242,125,112,.3)}
+.garland-top .xbulb.mint{--b:#86cfa7;--c:#246c4d;--g:rgba(114,215,165,.28)}
+.platform-choice{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;justify-content:initial!important;gap:4px;padding:4px}
+.platform{display:flex!important;flex:initial!important;flex-direction:column;align-items:center;justify-content:center;width:100%;min-width:0!important;min-height:54px;padding:5px 2px!important;gap:4px;white-space:nowrap;font-size:10px}
+.platform svg{width:18px;height:18px;flex:none}
+.platform-label{display:block!important;font-size:clamp(8px,2.3vw,10px);line-height:1;white-space:nowrap}
+.platform[aria-pressed=true]{padding:5px 2px!important}
+.client-card{min-height:64px;padding:11px 12px}
+.download-row{gap:10px;margin-top:13px}
+.download-row a{min-height:56px;padding:12px 14px;border-radius:14px;font-size:14px;font-weight:760}
+.download{border-color:rgba(110,166,205,.36);background:rgba(66,133,183,.13);color:#d8eaf7}
+.open-app{background:#287ccb;color:#fff}
+.device-actions{gap:7px}
+.icon-btn{width:44px;min-width:44px;height:44px;border-radius:12px}
+.icon-btn svg{width:19px;height:19px}
+.danger-btn{min-height:42px;padding:8px 13px;border-radius:11px;font-size:13px;transition:transform .18s cubic-bezier(.22,1,.36,1),background-color .18s ease,border-color .18s ease,opacity .18s ease}
+.danger-btn.solid{background:#c94c4c;border-color:#c94c4c;color:#fff}
+.danger-btn:active,.icon-btn:active{transform:scale(.96)}
+.device-actions.is-confirming .danger-btn{animation:deviceActionIn .2s cubic-bezier(.22,1,.36,1) both}
+.device-actions.is-confirming .danger-btn.solid{animation-delay:.025s}
+@keyframes deviceActionIn{from{opacity:0;transform:translateX(5px) scale(.97)}to{opacity:1;transform:translateX(0) scale(1)}}
+.alternatives[open] .other-app-grid{animation:otherAppsReveal .22s cubic-bezier(.22,1,.36,1) both;transform-origin:top}
+.alternatives[open] .other-app:nth-child(2){animation-delay:.025s}
+.alternatives[open] .other-app:nth-child(3){animation-delay:.05s}
+#client-choices .client-card{animation:appChoiceReveal .18s cubic-bezier(.22,1,.36,1) both}
+#client-choices .client-card:nth-child(2){animation-delay:.025s}
+@keyframes otherAppsReveal{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+@keyframes appChoiceReveal{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+.page.active{animation:pageArriveClean .22s ease-out both!important}
+.page.active .hero{animation:heroArriveClean .26s ease-out both!important}
+.page.active .apps,.page.active #share-panel{animation:surfaceArriveClean .22s ease-out both}
+@keyframes pageArriveClean{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@keyframes heroArriveClean{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes surfaceArriveClean{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+.snow-layer{opacity:.96;contain:strict}
+@media(max-width:350px){.brand img{width:48px;height:48px}.brand-name{font-size:23px}.brand-hat{width:18px;top:-10px}.platform-choice{gap:2px;padding:3px}.platform{min-height:52px;padding:4px 1px!important}.platform[aria-pressed=true]{padding:4px 1px!important}.platform-label{font-size:8px}.download-row a{min-height:54px;padding:10px 12px}}
+@media(prefers-reduced-motion:reduce){.page.active,.page.active .hero,.page.active .apps,.page.active #share-panel,.alternatives[open] .other-app-grid,#client-choices .client-card{animation:none!important}.device-actions.is-confirming .danger-btn{animation:none!important}}
 </style>
 </head>
 <body>
@@ -429,8 +479,8 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 <main id="app" class="shell">
 <header>
   <div class="brand">
-    <img src="/app/assets/bymevpn-mascot.webp?v=20261227.2" alt="Маскот ByMeVPN" width="56" height="56" fetchpriority="high" decoding="async">
-    <div class="brand-name">ByMe<span class="brand-accent">VPN</span></div>
+    <img src="/app/assets/bymevpn-logo.png?v=20261229.1" alt="Логотип ByMeVPN" width="56" height="56" fetchpriority="high" decoding="async">
+    <div class="brand-name">ByMe<span class="brand-accent">VPN<svg class="brand-hat" viewBox="0 0 32 24" aria-hidden="true"><path d="M5 17C8 8 15 3 26 5L23 16Z" fill="#c84943"/><path d="M6 15.8C12 14.2 19 13.9 25 15.8L26 19C19.5 17.1 12 17.6 6 20Z" fill="#f4eadc"/><path d="M11 11.5C14 7 19 5 24 6" fill="none" stroke="#f08c7e" stroke-width="1.2" stroke-linecap="round"/><circle cx="27" cy="5" r="3" fill="#f4eadc"/></svg></span></div>
   </div>
 </header>
 <h1 class="page-title" id="connection-title">Подключение VPN</h1>
@@ -452,14 +502,12 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
   <div class="hero-wrap">
     <div class="hero">
       <div class="garland garland-drape garland-top" aria-hidden="true">
-        <svg class="wire" viewBox="0 0 100 24" preserveAspectRatio="none"><path d="M0 3 C12 3 14 17 26 18 C37 19 39 5 50 5 C61 5 63 19 75 18 C87 17 89 4 100 4"/></svg>
-        <i class="xbulb warm" style="left:6%;top:4px"></i>
-        <i class="xbulb red" style="left:23%;top:13px"></i>
-        <i class="xbulb mint" style="left:38%;top:16px"></i>
-        <i class="xbulb warm" style="left:52%;top:5px"></i>
-        <i class="xbulb blue" style="left:68%;top:16px"></i>
-        <i class="xbulb red" style="left:84%;top:12px"></i>
-        <i class="xbulb mint" style="left:96%;top:4px"></i>
+        <svg class="wire" viewBox="0 0 100 24" preserveAspectRatio="none"><path d="M0 3 C14 3 16 17 28 18 C40 19 40 5 50 5 C60 5 60 19 72 18 C84 17 86 4 100 4"/></svg>
+        <i class="xbulb warm" style="left:5%;top:4px"></i>
+        <i class="xbulb red" style="left:27%;top:14px"></i>
+        <i class="xbulb warm" style="left:50%;top:16px"></i>
+        <i class="xbulb mint" style="left:73%;top:14px"></i>
+        <i class="xbulb warm" style="left:95%;top:4px"></i>
       </div>
       <div class="hero-top">
         <div class="hero-headline" id="status-headline">Доступ к VPN</div>
@@ -600,7 +648,7 @@ function appIconMarkup(app){
   };
   if(generic[app.icon])return generic[app.icon].replace("<svg","<svg fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"");
   const suffix=app.icon==="hiddify"?".svg":".png";
-  const source=app.icon==="bymevpn"?"/app/assets/bymevpn-mascot.webp?v=20261227.2":"/app/assets/"+app.icon+suffix;
+  const source=app.icon==="bymevpn"?"/app/assets/bymevpn-logo.png?v=20261229.1":"/app/assets/"+app.icon+suffix;
   return '<img src="'+esc(source)+'" alt="" width="24" height="24" loading="lazy" decoding="async">';
 }
 
@@ -754,8 +802,15 @@ function renderDevices(){
   list.querySelectorAll(".device-row").forEach(row=>{
     const idx=Number(row.dataset.index),d=devices[idx];
     const ask=row.querySelector('[data-act="ask"]'),cancel=row.querySelector('[data-act="cancel"]'),del=row.querySelector('[data-act="delete"]');
-    if(ask)ask.addEventListener("click",()=>{ask.hidden=true;cancel.hidden=false;del.hidden=false});
-    if(cancel)cancel.addEventListener("click",()=>{ask.hidden=false;cancel.hidden=true;del.hidden=true});
+    const actions=row.querySelector(".device-actions");
+    if(ask)ask.addEventListener("click",()=>{
+      ask.hidden=true;cancel.hidden=false;del.hidden=false;
+      if(actions)actions.classList.add("is-confirming");
+    });
+    if(cancel)cancel.addEventListener("click",()=>{
+      ask.hidden=false;cancel.hidden=true;del.hidden=true;
+      if(actions)actions.classList.remove("is-confirming");
+    });
     if(del)del.addEventListener("click",async()=>{
       if(!d.delete_ticket)return;
       const deviceId=Number(d.id);
@@ -788,13 +843,13 @@ function renderDevices(){
 /* ---------- Apps ---------- */
 let platform=/Android/i.test(navigator.userAgent)?"android":/iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Macintosh/i.test(navigator.userAgent)&&navigator.maxTouchPoints>1)?"ios":/Windows/i.test(navigator.userAgent)?"windows":/Macintosh/i.test(navigator.userAgent)?"macos":/Linux/i.test(navigator.userAgent)?"linux":"";
 let platformManual=false;
-let selectedClient="happ";
+let selectedClient=platform==="android"?"bymevpn":"happ";
 function currentApps(){return apps[platform]||apps.android||[]}
 function renderPlatforms(){
   $("detected-platform").textContent=platformManual?"Выбрано вручную":(platformLabels[platform]||"Выберите устройство");
   $("platform-hint").hidden=Boolean(platform);
   $("platforms").innerHTML=Object.keys(platformLabels).map(k=>'<button class="platform" type="button" data-platform="'+k+'" aria-pressed="'+(k===platform)+'" aria-label="'+esc(platformLabels[k])+'">'+osSvg[platformIcons[k]]+'<span class="platform-label">'+esc(platformShort[k])+'</span></button>').join("");
-  $("platforms").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{platform=b.dataset.platform;platformManual=true;selectedClient="happ";renderPlatforms();renderClients()}));
+  $("platforms").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{platform=b.dataset.platform;platformManual=true;selectedClient=platform==="android"?"bymevpn":"happ";renderPlatforms();renderClients()}));
 }
 function renderClients(){
   const panel=$("recommendation-panel");
@@ -802,7 +857,7 @@ function renderClients(){
   if(!platform)return;
 
   const list=currentApps();
-  const primaryNames=platform==="windows"?["happ","v2raytun"]:["happ","incy"];
+  const primaryNames=platform==="android"?["bymevpn","v2raytun"]:platform==="windows"?["happ","v2raytun"]:["happ","incy"];
   const preferred=list.filter(a=>primaryNames.indexOf(a.name.toLowerCase())>=0)
     .sort((a,b)=>primaryNames.indexOf(a.name.toLowerCase())-primaryNames.indexOf(b.name.toLowerCase()));
   if(!list.some(a=>a.name.toLowerCase()===selectedClient)){
@@ -827,16 +882,25 @@ function renderClients(){
     ?"Рекомендуем":"Выбрано: "+app.name;
 
   const download=$("download-action");
+  const isByMeVPN=app.name.toLowerCase()==="bymevpn";
   download.href=app.download||"#";
-  const downloadUrl=String(app.download||"");
-  const downloadSource=downloadUrl.includes("play.google.com")?"Google Play":
-    downloadUrl.includes("apps.apple.com")?"App Store":"Скачать";
-  download.textContent=downloadSource+" · "+app.name;
+  if(isByMeVPN){
+    download.removeAttribute("target");
+    download.removeAttribute("rel");
+    download.textContent="Скачать APK";
+  }else{
+    download.target="_blank";
+    download.rel="noopener noreferrer";
+    const downloadUrl=String(app.download||"");
+    const downloadSource=downloadUrl.includes("play.google.com")?"Google Play":
+      downloadUrl.includes("apps.apple.com")?"App Store":"Скачать";
+    download.textContent=downloadSource+" · "+app.name;
+  }
 
   const connect=$("connect-action");
   if(app.deep&&!app.manual){
     connect.href=app.deep;
-    connect.textContent="Добавить в "+app.name;
+    connect.textContent="Добавить";
     connect.onclick=null;
   }else{
     connect.href="#copy-subscription";
@@ -999,30 +1063,41 @@ function initSnowfall(){
     return {
       x:random(0,width),
       y:randomY?random(0,height):-random(18,110),
-      radius:.45+depth*3.4,
-      speed:10+depth*29,
-      drift:2.2+depth*9.5,
+      radius:.55+depth*2.7,
+      speed:8+depth*25,
+      drift:1.6+depth*8.2,
       windFactor:.3+depth*.85,
       phase:random(0,Math.PI*2),
       phaseSpeed:random(.28,.72),
       rotation:random(0,Math.PI*2),
       rotationSpeed:random(-.42,.42),
-      opacity:.3+depth*.57
+      opacity:.48+depth*.46
     };
   }
   function resize(){
-    width=Math.max(1,window.innerWidth);
-    height=Math.max(1,window.innerHeight);
-    const baseCount=lowPower?(coarse?72:80):(coarse?96:108);
-    count=Math.min(lowPower?112:190,Math.max(baseCount,Math.round(width*height/(lowPower?9500:7400))));
+    const nextWidth=Math.max(1,window.innerWidth);
+    const nextHeight=Math.max(1,window.innerHeight);
+    if(nextWidth===width&&nextHeight===height&&canvas.width===nextWidth&&canvas.height===nextHeight)return;
+    const previousWidth=width;
+    width=nextWidth;
+    height=nextHeight;
+    const baseCount=lowPower?(coarse?58:64):(coarse?76:88);
+    const targetCount=Math.min(lowPower?72:104,Math.max(baseCount,Math.round(width*height/(lowPower?14000:11500))));
     canvas.width=width;
     canvas.height=height;
     ctx.setTransform(1,0,0,1,0,0);
-    flakes.length=0;
-    for(let i=0;i<count;i++)flakes.push(makeFlake(true));
+    if(!flakes.length){
+      for(let i=0;i<targetCount;i++)flakes.push(makeFlake(true));
+    }else{
+      if(previousWidth>0){
+        for(const flake of flakes)flake.x=(flake.x/previousWidth)*width;
+      }
+      while(flakes.length<targetCount)flakes.push(makeFlake(true));
+      if(flakes.length>targetCount)flakes.length=targetCount;
+    }
+    count=flakes.length;
     canvas.dataset.flakeCount=String(count);
     canvas.dataset.ready="false";
-    lastDraw=0;
   }
   function draw(delta,now){
     const wind=Math.sin(now*.00014)*6+Math.sin(now*.000053)*3;
@@ -1077,7 +1152,7 @@ function initSnowfall(){
     ctx.globalAlpha=1;
   }
   function tick(now){
-    if(document.hidden){frame=0;lastDraw=0;return}
+    if(document.hidden){frame=0;return}
     if(!lastDraw||now-lastDraw>=frameInterval){
       const delta=lastDraw?Math.min((now-lastDraw)/1000,.09):frameInterval/1000;
       lastDraw=now;
@@ -1087,7 +1162,7 @@ function initSnowfall(){
     frame=window.requestAnimationFrame(tick);
   }
   function start(){if(!frame&&!document.hidden)frame=window.requestAnimationFrame(tick)}
-  function stop(){if(frame)window.cancelAnimationFrame(frame);frame=0;lastDraw=0}
+  function stop(){if(frame)window.cancelAnimationFrame(frame);frame=0}
   function scheduleResize(){window.clearTimeout(resizeTimer);resizeTimer=window.setTimeout(resize,100)}
   resize();
   window.addEventListener("resize",scheduleResize,{passive:true});
