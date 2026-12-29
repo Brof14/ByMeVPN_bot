@@ -108,3 +108,42 @@ class TestNotificationMarketing(unittest.IsolatedAsyncioTestCase):
             992, 12347, delay_seconds=3600, require_provider_cancellation=True,
         )
         self.assertIn("Счёт отменён или истёк", bot.send_message.await_args.args[1])
+
+    async def test_autorenew_lookup_failure_does_not_offer_manual_checkout(self):
+        from notifications import (
+            NotificationPreflightError,
+            _send_urgent_notification,
+        )
+
+        bot = SimpleNamespace(send_message=AsyncMock())
+        item = {
+            "user_id": 903,
+            "key_id": 44,
+            "expiry": int(time.time()) + 2 * 86400,
+        }
+        with patch(
+            "database.get_auto_renew_subscription",
+            new=AsyncMock(side_effect=OSError("database unavailable")),
+        ):
+            with self.assertRaises(NotificationPreflightError):
+                await _send_urgent_notification(bot, item)
+
+        bot.send_message.assert_not_awaited()
+
+    async def test_autorenew_payment_method_title_is_html_escaped(self):
+        from notifications import _send_autorenew_upcoming
+
+        bot = SimpleNamespace(send_message=AsyncMock())
+        item = {"user_id": 904, "key_id": 45, "expiry": int(time.time()) + 86400}
+        sub = {
+            "key_id": 45,
+            "amount_rub": 119,
+            "days": 30,
+            "devices": 2,
+            "payment_method_title": "<Card & wallet>",
+        }
+        await _send_autorenew_upcoming(bot, item, sub)
+
+        text = bot.send_message.await_args.args[1]
+        self.assertIn("&lt;Card &amp; wallet&gt;", text)
+        self.assertNotIn("<Card & wallet>", text)
