@@ -188,7 +188,7 @@ async def cb_ad_program(callback: CallbackQuery, bot: Bot, state: FSMContext):
         logger.debug("ad offer analytics failed: %s", exc)
 
     text = (
-        "📣 <b>VPN за рекламу</b>\n\n"
+        "📣 <b>VPN за рекламу</b>\n"
         "<blockquote>Перешлите официальный пост @ByMeVPN в свой канал без изменений.\n"
         "Оставьте пост в канале на 30 дней.</blockquote>\n\n"
         "🎁 До 12 месяцев VPN в подарок после проверки."
@@ -251,7 +251,7 @@ async def cb_ad_check_channel(callback: CallbackQuery, bot: Bot, state: FSMConte
         return
 
     text = (
-        "<b>Укажите канал</b>\n\n"
+        "<b>Укажите канал</b>\n"
         "Отправьте @username, ссылку на канал или ссылку-приглашение для закрытого канала."
     )
     kb = InlineKeyboardMarkup(inline_keyboard=[
