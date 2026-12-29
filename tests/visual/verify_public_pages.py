@@ -219,6 +219,13 @@ def test_connection(browser, *, name, width, height, ua, selected):
     )
     page.locator('[data-tab="connection"]').click()
     assert page.locator("#page-connection").is_visible()
+    page.wait_for_function("""() => {
+      const page = document.querySelector("#page-connection");
+      const toast = document.querySelector("#toast");
+      return page && getComputedStyle(page).opacity === "1" &&
+        page.getAnimations().every(animation => animation.playState !== "running") &&
+        (!toast || toast.hidden);
+    }""")
     assert page.locator("#support-footer").count() == 0
     assert page.locator("#share-panel").is_visible()
     if width <= 430:
