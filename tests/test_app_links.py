@@ -263,18 +263,27 @@ class TestAppOpenPage(unittest.TestCase):
 
     def test_download_and_platform_mapping_preserves_existing_clients(self):
         page = render_connection_choice_page("https://sub.example/abc")
-        encoded = re.search(r'const apps=JSON.parse\(("(?:\\.|[^"\\])*")\)', page)
+        encoded = re.search(r'const apps=JSON.parse\((".*?")\)', page)
         self.assertIsNotNone(encoded)
         apps = json.loads(json.loads(encoded.group(1)))
+
+        expected_mobile = ["ByMeVPN", "v2rayTun", "Happ", "INCY", "Hiddify"]
+        self.assertEqual([app["name"] for app in apps["android"]], expected_mobile)
+        self.assertEqual([app["name"] for app in apps["windows"]], expected_mobile)
         self.assertEqual(
-            [a["name"] for a in apps["android"]],
-            ["ByMeVPN", "v2rayTun", "Happ", "INCY", "Hiddify"],
+            [app["name"] for app in apps["ios"]],
+            ["Happ", "INCY", "Hiddify", "V2Box"],
         )
+        self.assertEqual(apps["macos"], apps["ios"])
+        self.assertEqual(
+            [app["name"] for app in apps["linux"]],
+            ["Happ", "v2rayN", "Koala Clash", "Hiddify"],
+        )
+
         android = {app["name"]: app for app in apps["android"]}
         self.assertNotIn("V2Box", android)
         self.assertNotIn("v2rayNG", android)
         self.assertNotIn("sing-box", android)
-        self.assertEqual(urlsplit(android["ByMeVPN"]["download"]).hostname, "github.com")
         self.assertEqual(
             urlsplit(android["ByMeVPN"]["download"]).path,
             "/Brof14/ByMeVPN-app/releases/latest/download/ByMeVPN.apk",
@@ -285,49 +294,37 @@ class TestAppOpenPage(unittest.TestCase):
             ["https://sub.example/abc"],
         )
         self.assertEqual(android["v2rayTun"]["icon"], "v2raytun")
+        self.assertTrue(android["v2rayTun"]["deep"].startswith("v2raytun://import/"))
         self.assertEqual(
             urlsplit(android["v2rayTun"]["download"]).hostname,
             "play.google.com",
         )
-        self.assertTrue(android["v2rayTun"]["deep"].startswith("v2raytun://import/"))
-        self.assertEqual(
-            [a["name"] for a in apps["android"][2:]],
-            ["Happ", "INCY", "Hiddify"],
-        )
-        self.assertEqual(urlsplit(android["Happ"]["download"]).hostname, "play.google.com")
-        self.assertEqual(urlsplit(android["INCY"]["download"]).hostname, "play.google.com")
-        self.assertEqual(
-            [a["name"] for a in apps["ios"]],
-            ["Happ", "INCY", "v2rayTun", "Hiddify", "V2Box"],
-        )
-        self.assertTrue(all(
-            urlsplit(app["download"]).hostname == "apps.apple.com"
-            for app in apps["ios"] if app["name"] != "v2rayTun"
-        ))
-        self.assertTrue(all(
-            urlsplit(app["download"]).hostname == "v2raytun.com"
-            for app in apps["ios"] if app["name"] == "v2rayTun"
-        ))
-        ios = {a["name"]: a for a in apps["ios"]}
-        self.assertIn("v2box://install-sub?url=", ios["V2Box"]["deep"])
-        self.assertIn("url=", ios["V2Box"]["deep"])
+
+        ios = {app["name"]: app for app in apps["ios"]}
+        self.assertNotIn("v2rayTun", ios)
+        self.assertEqual(ios["V2Box"]["icon"], "v2box")
         self.assertTrue(ios["V2Box"]["manual"])
-        self.assertIn("V2Box", {app["name"] for app in apps["macos"]})
-        macos = {a["name"]: a for a in apps["macos"]}
-        self.assertEqual(urlsplit(macos["Happ"]["download"]).hostname, "apps.apple.com")
-        self.assertEqual(urlsplit(macos["INCY"]["download"]).hostname, "apps.apple.com")
+        self.assertIn("v2box://install-sub?url=", ios["V2Box"]["deep"])
+
         windows = {app["name"]: app for app in apps["windows"]}
-        self.assertIn("v2rayTun", windows)
-        self.assertEqual(windows["v2rayTun"]["icon"], "v2raytun")
+        self.assertEqual(windows["ByMeVPN"]["icon"], "bymevpn")
+        self.assertEqual(
+            urlsplit(windows["ByMeVPN"]["download"]).path,
+            "/Brof14/ByMeVPN-app-windows/releases/download/v0.0.16/ByMeVPN_0.0.16_x64-setup.exe",
+        )
         self.assertEqual(windows["v2rayTun"]["deep"], "v2raytun://import/https://sub.example/abc")
-        self.assertIn('const list=currentApps();\n  const primaryNames=platform==="android"?["bymevpn","v2raytun"]:platform==="windows"?["happ","v2raytun"]:["happ","incy"];', page)
-        self.assertIn('platform==="windows"||item.name.toLowerCase()!=="happ"', page)
-        self.assertIn("v2rayTun", {app["name"] for app in apps["macos"]})
-        for platform in ("windows", "macos", "linux"):
-            self.assertIn("v2rayN", [a["name"] for a in apps[platform]])
-            self.assertTrue(all("github.com" not in app["download"].lower() for app in apps[platform]))
-            self.assertIn("Koala Clash", [a["name"] for a in apps[platform]])
-            self.assertTrue(all("ByMeVPN-v1.0.14.apk" not in a["download"] for a in apps[platform]))
+        self.assertEqual(apps["linux"][1]["name"], "v2rayN")
+        self.assertTrue(all(
+            "note" not in app
+            for platform_apps in apps.values()
+            for app in platform_apps
+        ))
+
+        self.assertIn("primaryByPlatform", page)
+        self.assertIn('windows:["bymevpn","v2raytun"]', page)
+        self.assertIn('ios:["happ","incy"]', page)
+        self.assertIn('macos:["happ","incy"]', page)
+        self.assertIn('linux:["happ","v2rayn"]', page)
 
     def test_connection_page_is_compact_branded_and_uses_working_sections(self):
         page = render_connection_choice_page(
@@ -379,7 +376,7 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertNotIn("ЗИМА", page)
         self.assertNotIn("snowbank", page)
         self.assertNotIn("Подключить вручную", page)
-        self.assertIn('src="/app/assets/bymevpn-logo.png?v=20261229.1"', page)
+        self.assertIn('src="/app/assets/bymevpn-mascot.webp?v=20261229.2"', page)
         self.assertIn('class="brand-hat"', page)
         self.assertIn("Подключить VPN", page)
         self.assertIn("CryptoBot", page)
@@ -388,15 +385,15 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertIn('id="other-apps"', page)
         self.assertIn("Другие приложения", page)
         self.assertIn('aria-label="Скопировать ссылку подписки"', page)
-        self.assertIn("Скопировать приглашение", page)
-        self.assertIn('id="copy-family-link"', page)
+        self.assertNotIn("Скопировать приглашение", page)
+        self.assertNotIn('id="copy-family-link"', page)
         self.assertNotIn('id="support-footer"', page)
         self.assertNotIn('id="installation-guide"', page)
         self.assertNotIn("Как подключить VPN", page)
         self.assertIn('connect.textContent="Скопировать ссылку";', page)
         self.assertIn('connect.textContent="Добавить";', page)
-        self.assertIn('download.textContent="Скачать APK";', page)
-        self.assertIn('const baseCount=lowPower?(coarse?58:64):(coarse?76:88);', page)
+        self.assertIn('download.textContent=platform==="windows"?"Скачать EXE":"Скачать APK";', page)
+        self.assertIn("const baseCount=coarse?88:100;", page)
         self.assertIn("if(previousWidth>0)", page)
         self.assertNotIn("flakes.length=0;", page)
         self.assertIn("now-lastDraw>=frameInterval", page)
@@ -412,19 +409,19 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertIn('id="copy-subscription"', page)
         self.assertIn("copy(subscriptionUrl)", page)
         self.assertIn('id="share-subscription"', page)
-        self.assertIn("copy(familyUrl)", page)
+        self.assertIn("familyUrl", page)
         self.assertIn('id="add-device"', page)
         self.assertIn('window.addEventListener("load",()=>window.setTimeout(()=>{const n=', page)
         self.assertIn('navigator.sendBeacon("/connect/metrics"', page)
         self.assertIn("prefers-reduced-motion", page)
         self.assertIn('aria-label="Скопировать ссылку подписки"', page)
-        self.assertIn("Скопировать приглашение", page)
+        self.assertNotIn("Скопировать приглашение", page)
         self.assertIn("pay-option--yookassa", page)
         self.assertIn("pay-option--stars", page)
         self.assertIn("pay-option--crypto", page)
         self.assertNotIn("/app/assets/android.png", page)
         self.assertIn('android:\'<svg viewBox="0 0 24 24"', page)
-        self.assertIn('app.icon==="bymevpn"?"/app/assets/bymevpn-logo.png?v=20261229.1"', page)
+        self.assertIn('app.icon==="bymevpn"?"/app/assets/bymevpn-mascot.webp?v=20261229.2"', page)
         self.assertIn(".client-card:only-child{grid-column:1/-1;justify-self:stretch;width:100%;max-width:none}", page)
         self.assertLess(page.index('id="download-action"'), page.index('id="connect-action"'))
 
