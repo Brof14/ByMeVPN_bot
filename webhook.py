@@ -956,8 +956,8 @@ async def app_brand_asset(asset_name: str):
     from fastapi.responses import FileResponse
 
     allowed = {
-        "android.png", "apple.png", "bymevpn-logo.png", "bymevpn-mascot.webp", "happ.png", "incy.png",
-        "koala.png", "linux.png", "v2raytun.png", "hiddify.png",
+        "android.png", "apple.png", "bymevpn-logo.png", "photo_2026-12-29_19-38-29.jpg", "unnamed.webp", "happ.png", "incy.png",
+        "koala.png", "linux.png", "hiddify.png",
         "hiddify.svg", "v2rayn.png", "windows.png",
     }
     root = (Path(__file__).resolve().parent / "static" / "app" / "assets").resolve()
@@ -966,9 +966,9 @@ async def app_brand_asset(asset_name: str):
         raise HTTPException(status_code=404, detail="Файл не найден")
     media_type = (
         "image/svg+xml" if asset_name.endswith(".svg")
-        else "image/webp" if asset_name.endswith(".webp") else "image/png"
+        else "image/webp" if asset_name.endswith(".webp") else "image/jpeg" if asset_name.endswith((".jpg", ".jpeg")) else "image/png"
     )
-    cache_control = "public, max-age=31536000, immutable" if asset_name in {"bymevpn-logo.png", "bymevpn-mascot.webp"} else "public, max-age=86400"
+    cache_control = "public, max-age=31536000, immutable" if asset_name in {"bymevpn-logo.png", "photo_2026-12-29_19-38-29.jpg", "unnamed.webp"} else "public, max-age=86400"
     return FileResponse(path, media_type=media_type, headers={
         "Cache-Control": cache_control, "X-Content-Type-Options": "nosniff",
     })
@@ -2346,8 +2346,8 @@ async def start_connection_tls_server() -> None:
     logo_path = Path(__file__).resolve().parent / "static" / "bymevpn-mark.png"
     asset_root = Path(__file__).resolve().parent / "static" / "app" / "assets"
     icon_assets = frozenset({
-        "android.png", "apple.png", "bymevpn-logo.png", "bymevpn-mascot.webp", "happ.png", "incy.png", "koala.png", "linux.png",
-        "v2raytun.png", "v2rayn.png", "windows.png",
+        "android.png", "apple.png", "bymevpn-logo.png", "photo_2026-12-29_19-38-29.jpg", "unnamed.webp", "happ.png", "incy.png", "koala.png", "linux.png",
+        "v2rayn.png", "windows.png",
         "hiddify.svg",
     })
 
@@ -2371,9 +2371,9 @@ async def start_connection_tls_server() -> None:
             raise HTTPException(status_code=404, detail="Файл не найден")
         media_type = (
             "image/svg+xml" if asset_name.endswith(".svg")
-            else "image/webp" if asset_name.endswith(".webp") else "image/png"
+            else "image/webp" if asset_name.endswith(".webp") else "image/jpeg" if asset_name.endswith((".jpg", ".jpeg")) else "image/png"
         )
-        cache_control = "public, max-age=31536000, immutable" if asset_name in {"bymevpn-logo.png", "bymevpn-mascot.webp"} else "public, max-age=86400"
+        cache_control = "public, max-age=31536000, immutable" if asset_name in {"bymevpn-logo.png", "photo_2026-12-29_19-38-29.jpg", "unnamed.webp"} else "public, max-age=86400"
         return FileResponse(
             path,
             media_type=media_type,

@@ -44,15 +44,20 @@ class ConnectionTlsAssetTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(logo.headers["x-content-type-options"], "nosniff")
 
         for name in (
-            "android.png", "apple.png", "bymevpn-logo.png", "happ.png", "incy.png", "koala.png", "linux.png",
+            "android.png", "apple.png", "bymevpn-logo.png",
+            "photo_2026-12-29_19-38-29.jpg", "unnamed.webp",
+            "happ.png", "incy.png", "koala.png", "linux.png",
             "v2rayn.png", "windows.png",
         ):
             with self.subTest(name=name):
                 response = client.get(f"/app/assets/{name}")
                 self.assertEqual(response.status_code, 200)
-                expected_type = "image/webp" if name.endswith(".webp") else "image/png"
+                expected_type = ("image/jpeg" if name.endswith(".jpg") else
+                                 "image/webp" if name.endswith(".webp") else "image/png")
                 self.assertEqual(response.headers["content-type"], expected_type)
-                expected_cache = "public, max-age=31536000, immutable" if name == "bymevpn-logo.png" else "public, max-age=86400"
+                expected_cache = ("public, max-age=31536000, immutable"
+                                  if name in {"bymevpn-logo.png", "photo_2026-12-29_19-38-29.jpg", "unnamed.webp"}
+                                  else "public, max-age=86400")
                 self.assertEqual(response.headers["cache-control"], expected_cache)
 
         self.assertEqual(client.get("/app/assets/unknown.png").status_code, 404)

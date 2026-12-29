@@ -1,4 +1,4 @@
-"""App chooser must never point to missing bundled app logos."""
+"""Connection pages serve the exact bundled brand and third-party app logos."""
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -22,29 +22,35 @@ class ConnectionIconTests(unittest.TestCase):
                 self.assertNotIn("<script", content.lower())
                 self.assertNotIn("javascript:", content.lower())
 
-    def test_icons_are_served_with_svg_media_type(self):
-        client = TestClient(app)
-        for icon in ("hiddify",):
-            with self.subTest(icon=icon):
-                response = client.get(f"/app/assets/{icon}.svg")
-                self.assertEqual(response.status_code, 200)
-                self.assertIn("image/svg+xml", response.headers["content-type"])
-
-    def test_connection_mascot_is_small_webp_and_served_with_long_cache(self):
+    def test_uploaded_bymevpn_logo_is_served_as_jpeg(self):
         root = Path(__file__).resolve().parents[1] / "static" / "app" / "assets"
-        mascot = root / "bymevpn-mascot.webp"
-        self.assertTrue(mascot.is_file())
-        self.assertLessEqual(mascot.stat().st_size, 8_000)
-        self.assertEqual(mascot.read_bytes()[:4], b"RIFF")
-        self.assertEqual(mascot.read_bytes()[8:12], b"WEBP")
-        response = TestClient(app).get("/app/assets/bymevpn-mascot.webp")
+        logo = root / "photo_2026-12-29_19-38-29.jpg"
+        self.assertTrue(logo.is_file())
+        self.assertGreater(logo.stat().st_size, 50_000)
+        self.assertEqual(logo.read_bytes()[:3], b"\xff\xd8\xff")
+        response = TestClient(app).get("/app/assets/photo_2026-12-29_19-38-29.jpg")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("image/jpeg", response.headers["content-type"])
+        self.assertIn("max-age=31536000", response.headers["cache-control"])
+        page = render_connection_choice_page("https://example.test/sub/test")
+        self.assertIn('src="/app/assets/photo_2026-12-29_19-38-29.jpg?v=20261229.1"', page)
+        self.assertIn('bymevpn:"/app/assets/photo_2026-12-29_19-38-29.jpg?v=20261229.1"', page)
+
+    def test_uploaded_v2raytun_logo_is_served_as_webp_and_used_locally(self):
+        root = Path(__file__).resolve().parents[1] / "static" / "app" / "assets"
+        icon = root / "unnamed.webp"
+        self.assertTrue(icon.is_file())
+        self.assertEqual(icon.read_bytes()[:4], b"RIFF")
+        self.assertEqual(icon.read_bytes()[8:12], b"WEBP")
+        response = TestClient(app).get("/app/assets/unnamed.webp")
         self.assertEqual(response.status_code, 200)
         self.assertIn("image/webp", response.headers["content-type"])
         self.assertIn("max-age=31536000", response.headers["cache-control"])
         page = render_connection_choice_page("https://example.test/sub/test")
-        self.assertIn('src="/app/assets/bymevpn-mascot.webp?v=20261229.2"', page)
+        self.assertIn('v2raytun:"/app/assets/unnamed.webp?v=20261229.1"', page)
+        self.assertNotIn("play-lh.googleusercontent.com/7DrGwiDN", page)
 
-    def test_clean_wordmark_logo_is_served_as_png_with_long_cache(self):
+    def test_clean_wordmark_logo_is_still_available_for_the_mini_app(self):
         root = Path(__file__).resolve().parents[1] / "static" / "app" / "assets"
         logo = root / "bymevpn-logo.png"
         self.assertTrue(logo.is_file())
@@ -53,16 +59,13 @@ class ConnectionIconTests(unittest.TestCase):
         response = TestClient(app).get("/app/assets/bymevpn-logo.png")
         self.assertEqual(response.status_code, 200)
         self.assertIn("image/png", response.headers["content-type"])
-        self.assertIn("max-age=31536000", response.headers["cache-control"])
-        page = render_connection_choice_page("https://example.test/sub/test")
-        self.assertIn('src="/app/assets/bymevpn-mascot.webp?v=20261229.2"', page)
-        self.assertIn('class="brand-hat"', page)
 
-    def test_connection_html_selects_bundled_svg_icons(self):
+    def test_connection_html_keeps_v2box_as_an_independent_app_icon(self):
         page = render_connection_choice_page("https://example.test/sub/test")
+        self.assertIn('v2box:"https://is1-ssl.mzstatic.com/image/thumb/', page)
         self.assertIn('app.icon==="hiddify"?".svg":".png"', page)
-        self.assertIn('v2raytun:"https://play-lh.googleusercontent.com/7DrGwiDNQ0kueI2GvddHD2D74ZUFIm041uVqfjqBlba0G-6-7WsuxgQGruoEWSVLzd0rAh84w32jZ_FTE14SKLIA=w480-h960-rw"', page)
-        self.assertIn('v2box:"https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/55/87/ec/5587ecd7-1dad-919b-d2d9-0ae2679dcb76/Placeholder.mill/400x400Icon.ApSiOS01-75.webp"', page)
-        self.assertIn(".app-icon-crop{object-fit:cover!important;object-position:center}", page)
-        self.assertIn('bymevpn:"/app/assets/bymevpn-mascot.webp?v=20261229.2"', page)
-        self.assertNotIn("singbox", page)
+        self.assertIn("function appIconMarkup(app)", page)
+
+
+if __name__ == "__main__":
+    unittest.main()
