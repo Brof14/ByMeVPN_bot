@@ -232,6 +232,16 @@ def test_connection(browser, *, name, width, height, ua, selected):
         download_top = page.locator("#download-action").bounding_box()["y"]
         connect_top = page.locator("#connect-action").bounding_box()["y"]
         assert download_top < connect_top, (name, download_top, connect_top)
+    if 700 <= width < 900:
+        tablet = page.evaluate("""() => ({
+          shellWidth: document.querySelector("#app").getBoundingClientRect().width,
+          tabsPosition: getComputedStyle(document.querySelector("#main-tabs")).position,
+          pageDisplay: getComputedStyle(document.querySelector("#page-connection")).display,
+        })""")
+        assert tablet["shellWidth"] >= 650, tablet
+        assert tablet["tabsPosition"] == "static", tablet
+        assert tablet["pageDisplay"] == "block", tablet
+
     if width >= 900:
         desktop = page.evaluate("""() => {
           const hero = document.querySelector("#page-connection .hero-wrap").getBoundingClientRect();
