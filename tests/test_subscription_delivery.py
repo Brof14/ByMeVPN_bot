@@ -158,7 +158,7 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
                 bot, 123, 123, "ByMeVPN_123", 30, target_key_id=42,
             )
         self.assertTrue(result)
-        self.assertEqual(provision.await_args.args[-1], 42)
+        self.assertEqual(provision.await_args.args[-2], 42)
 
     async def test_selected_renewal_key_must_belong_to_user(self):
         key = {"id": 7, "key": "https://example.test/sub", "expiry": int(time.time()) + 3600, "limit_ip": 2}
