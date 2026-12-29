@@ -44,6 +44,12 @@ class ConnectionPagePolishTests(unittest.TestCase):
             self.assertIn(".other-app-reveal-inner{min-height:0;overflow:hidden}", page)
             self.assertIn("#page-connection.page.active{display:grid", page)
 
+    def test_tablet_layout_uses_wide_single_column_and_top_navigation(self):
+        for page in (PAGE, SUB_PAGE):
+            self.assertIn("@media(min-width:700px) and (max-width:899px)", page)
+            self.assertIn(".shell{width:min(760px,calc(100% - 48px))", page)
+            self.assertIn(".tabs{position:static", page)
+
     def test_snowfall_density_is_increased_with_device_aware_limits(self):
         for page in (PAGE, SUB_PAGE):
             self.assertIn("const baseCount=coarse?96:156", page)
