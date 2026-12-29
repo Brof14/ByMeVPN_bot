@@ -820,7 +820,7 @@ def _get_payment_methods_text(
     active = bool(card_title and sub and sub.get("status") == "active")
     if not active:
         return (
-            "<b>Автопродление</b>\n\n"
+            "<b>Автопродление</b>\n"
             "<blockquote><b>Выключено</b></blockquote>\n\n"
             "Автопродление включается при оплате через ЮKassa с сохранением способа оплаты."
         )
