@@ -42,7 +42,7 @@ class ConnectionIconTests(unittest.TestCase):
         self.assertIn("image/webp", response.headers["content-type"])
         self.assertIn("max-age=31536000", response.headers["cache-control"])
         page = render_connection_choice_page("https://example.test/sub/test")
-        self.assertIn('src="/app/assets/bymevpn-logo.png?v=20261229.1"', page)
+        self.assertIn('src="/app/assets/bymevpn-mascot.webp?v=20261229.2"', page)
 
     def test_clean_wordmark_logo_is_served_as_png_with_long_cache(self):
         root = Path(__file__).resolve().parents[1] / "static" / "app" / "assets"
@@ -55,11 +55,14 @@ class ConnectionIconTests(unittest.TestCase):
         self.assertIn("image/png", response.headers["content-type"])
         self.assertIn("max-age=31536000", response.headers["cache-control"])
         page = render_connection_choice_page("https://example.test/sub/test")
-        self.assertIn('src="/app/assets/bymevpn-logo.png?v=20261229.1"', page)
+        self.assertIn('src="/app/assets/bymevpn-mascot.webp?v=20261229.2"', page)
         self.assertIn('class="brand-hat"', page)
 
     def test_connection_html_selects_bundled_svg_icons(self):
         page = render_connection_choice_page("https://example.test/sub/test")
         self.assertIn('app.icon==="hiddify"?".svg":".png"', page)
-        self.assertIn('app.icon==="bymevpn"?"/app/assets/bymevpn-logo.png?v=20261229.1"', page)
+        self.assertIn('v2raytun:"https://play-lh.googleusercontent.com/7DrGwiDNQ0kueI2GvddHD2D74ZUFIm041uVqfjqBlba0G-6-7WsuxgQGruoEWSVLzd0rAh84w32jZ_FTE14SKLIA=w480-h960-rw"', page)
+        self.assertIn('v2box:"https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/55/87/ec/5587ecd7-1dad-919b-d2d9-0ae2679dcb76/Placeholder.mill/400x400Icon.ApSiOS01-75.webp"', page)
+        self.assertIn(".app-icon-crop{object-fit:cover!important;object-position:center}", page)
+        self.assertIn('bymevpn:"/app/assets/bymevpn-mascot.webp?v=20261229.2"', page)
         self.assertNotIn("singbox", page)
