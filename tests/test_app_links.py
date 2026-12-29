@@ -310,7 +310,7 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertEqual(windows["ByMeVPN"]["icon"], "bymevpn")
         self.assertEqual(
             urlsplit(windows["ByMeVPN"]["download"]).path,
-            "/Brof14/ByMeVPN-app-windows/releases/download/v0.0.16/ByMeVPN_0.0.16_x64-setup.exe",
+            "/Brof14/ByMeVPN-app-windows/releases/latest",
         )
         self.assertEqual(windows["v2rayTun"]["deep"], "v2raytun://import/https://sub.example/abc")
         self.assertEqual(apps["linux"][1]["name"], "v2rayN")
@@ -373,7 +373,7 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertIn("familyUrl", page)
         self.assertIn('id="add-device"', page)
         self.assertIn('connect.textContent="Скопировать ссылку";', page)
-        self.assertIn('connect.textContent="Добавить";', page)
+        self.assertIn('connect.textContent="Добавить подписку";', page)
         self.assertIn('download.textContent="Скачать";', page)
         self.assertIn("const shown=preferred.slice(0,2);", page)
         self.assertNotIn("const shown=[app,...preferred", page)
