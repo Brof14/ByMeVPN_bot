@@ -228,6 +228,13 @@ def test_connection(browser, *, name, width, height, ua, selected):
     }""")
     assert page.locator("#support-footer").count() == 0
     assert page.locator("#share-panel").is_visible()
+    if width <= 350:
+        choices = page.locator("#client-choices")
+        assert len(choices.evaluate("(el) => getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean)")) == 1
+        assert choices.locator(".client-meta strong").evaluate_all(
+            "(items) => items.every(el => getComputedStyle(el).whiteSpace === 'nowrap' && el.scrollWidth <= el.clientWidth)"
+        )
+
     if width <= 430:
         download_top = page.locator("#download-action").bounding_box()["y"]
         connect_top = page.locator("#connect-action").bounding_box()["y"]
