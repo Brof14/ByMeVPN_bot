@@ -1414,12 +1414,8 @@ async def build_subscription_page_data(key: dict) -> dict:
         build_connection_apps,
         build_connection_devices,
         build_connection_tariffs,
-        build_connection_whitelist,
-        build_connection_whitelist_usage,
         build_family_connect_page_url,
-        build_whitelist_checkout_url,
     )
-    from constants import WHITELIST_PACKAGES
 
     from urllib.parse import urlsplit
 
@@ -1435,75 +1431,23 @@ async def build_subscription_page_data(key: dict) -> dict:
         return_path = ""
     device_limit = 0
     devices: List[Dict[str, Any]] = []
+    devices_available = False
     try:
         from xui_client import get_xui_devices
 
         info = await get_xui_devices(user_id)
-        devices = list((info or {}).get("devices") or [])[:10]
+        raw_devices = info.get("devices") if isinstance(info, dict) else None
+        if not isinstance(raw_devices, list):
+            raise RuntimeError("invalid device-list response")
+        devices = raw_devices[:10]
+        devices_available = True
         device_limit = max(
-            0, int((info or {}).get("limit_hwid") or (info or {}).get("limit_ip") or 0),
+            0, int(info.get("limit_hwid") or info.get("limit_ip") or 0),
         )
     except Exception as exc:
         logger.warning("Subscription page could not read devices (%s)", type(exc).__name__)
     if int(key.get("limit_ip") or 0) > 0:
         device_limit = int(key["limit_ip"])
-
-    whitelist_links: List[Dict[str, Any]] = []
-    if expires_at > now:
-        for package_gb, price in WHITELIST_PACKAGES.items():
-            providers = []
-            for provider, label in (
-                ("yookassa", "ЮKassa"),
-                ("stars", "Stars"),
-                ("cryptobot", "CryptoBot"),
-            ):
-                try:
-                    providers.append({
-                        "provider": provider,
-                        "label": label,
-                        "url": build_whitelist_checkout_url(
-                            user_id, int(package_gb), provider,
-                            return_path=return_path,
-                        ),
-                    })
-                except Exception:
-                    logger.warning("Could not prepare white-list URL for %s / %s", package_gb, provider)
-            whitelist_links.append({
-                "gb": int(package_gb), "price": int(price), "urls": providers,
-            })
-    whitelist_packages, links_by_gb = build_connection_whitelist(whitelist_links)
-
-    usage_raw: List[Dict[str, Any]] = []
-    if expires_at > now:
-        try:
-            from whitelist_packages import (
-                get_latest_fulfilled_order_for_user,
-                get_latest_paid_package_for_user,
-            )
-            from xui_client import get_xui_client_traffic_by_email
-
-            latest_package = await get_latest_fulfilled_order_for_user(user_id)
-            latest_paid_package = await get_latest_paid_package_for_user(user_id)
-            panel_email = str((latest_package or {}).get("panel_email") or "")
-            if panel_email:
-                traffic = await get_xui_client_traffic_by_email(panel_email)
-                quota_gb = int((traffic or {}).get("limit_gb") or 0)
-                renewal_gb = int((latest_paid_package or {}).get("package_gb") or 0)
-                if quota_gb > 0 and renewal_gb in {10, 20, 50, 100}:
-                    used_bytes = max(0, int(traffic.get("used_bytes") or 0))
-                    total_bytes = quota_gb * (1024 ** 3)
-                    remaining_bytes = max(0, total_bytes - used_bytes)
-                    usage_raw.append({
-                        "gb": quota_gb,
-                        "renew_gb": renewal_gb,
-                        "used_gb": round(used_bytes / (1024 ** 3), 3),
-                        "remaining_gb": round(remaining_bytes / (1024 ** 3), 3),
-                        "remaining_percent": round(remaining_bytes / total_bytes * 100),
-                        "enabled": bool(traffic.get("enable")),
-                    })
-        except Exception as exc:
-            logger.warning("Subscription page could not read white-list usage (%s)", type(exc).__name__)
-    whitelist_usage = build_connection_whitelist_usage(usage_raw, links_by_gb)
 
     family_url = ""
     if expires_at > now:
@@ -1548,12 +1492,11 @@ async def build_subscription_page_data(key: dict) -> dict:
         "tariffs": build_connection_tariffs(user_id, return_path),
         "expiresAt": expires_at,
         "deviceLimit": device_limit,
+        "devicesAvailable": devices_available,
         "familyMode": False,
         "inviterName": "",
         "familyUrl": family_url,
         "userId": user_id,
-        "whitelist": whitelist_packages,
-        "whitelistUsage": whitelist_usage,
     }
 
 

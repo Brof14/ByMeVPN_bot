@@ -91,8 +91,6 @@ class SubscriptionPageDataTests(unittest.IsolatedAsyncioTestCase):
             })),
             patch("database.find_user_by_id", new=AsyncMock(return_value={"username": "owner"})),
             patch("database.get_or_create_connect_link_seed", new=AsyncMock(return_value="a" * 64)),
-            patch("whitelist_packages.get_latest_fulfilled_order_for_user", new=AsyncMock(return_value=None)),
-            patch("whitelist_packages.get_latest_paid_package_for_user", new=AsyncMock(return_value=None)),
             patch.object(app_links, "APP_CONNECT_PAGE_URL", "https://bymevpn.duckdns.org"),
         ):
             response = await json_subscription.subscription_page_data(TOKEN, _request(f"/sub/{TOKEN}/data"))
@@ -102,20 +100,38 @@ class SubscriptionPageDataTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(payload["subscriptionUrl"], KEY_URL)
         self.assertEqual(payload["deviceLimit"], 2)
         self.assertEqual(len(payload["devices"]), 1)
+        self.assertTrue(payload["devicesAvailable"])
         self.assertTrue(payload["devices"][0]["delete_ticket"])
         self.assertTrue(payload["tariffs"])
         self.assertTrue(all(t["url"].startswith("/connect/checkout?ticket=") for t in payload["tariffs"]))
         self.assertIn("/connect?f=1&", payload["familyUrl"])
         self.assertNotIn("uuid", payload)
         self.assertNotIn("panel_email", payload)
-        from urllib.parse import parse_qs, unquote, urlsplit
-        from app_links import read_connect_checkout_ticket, read_whitelist_checkout_ticket
+        self.assertNotIn("whitelist", payload)
+        self.assertNotIn("whitelistUsage", payload)
+        from urllib.parse import parse_qs, urlsplit
+        from app_links import read_connect_checkout_ticket
 
         ticket = parse_qs(urlsplit(payload["tariffs"][0]["url"]).query)["ticket"][0]
         self.assertEqual(read_connect_checkout_ticket(ticket)["return_path"], f"/yay/{TOKEN}")
-        whitelist_url = payload["whitelist"][0]["urls"][0]["url"]
-        wl_ticket = parse_qs(urlsplit(whitelist_url).query)["ticket"][0]
-        self.assertEqual(read_whitelist_checkout_ticket(wl_ticket)["return_path"], f"/yay/{TOKEN}")
+
+    async def test_data_marks_device_list_unavailable_when_panel_read_fails(self):
+        key = {"id": 7, "user_id": 42, "key": KEY_URL, "expiry": 2_000_000_000, "limit_ip": 2}
+        with (
+            patch("database.get_key_by_subscription_token", new=AsyncMock(return_value=key)),
+            patch("database.is_account_tombstoned", new=AsyncMock(return_value=False)),
+            patch("xui_client.get_xui_devices", new=AsyncMock(side_effect=RuntimeError("panel offline"))),
+            patch("database.find_user_by_id", new=AsyncMock(return_value={"username": "owner"})),
+            patch("database.get_or_create_connect_link_seed", new=AsyncMock(return_value="a" * 64)),
+            patch.object(app_links, "APP_CONNECT_PAGE_URL", "https://bymevpn.duckdns.org"),
+        ):
+            response = await json_subscription.subscription_page_data(TOKEN, _request(f"/sub/{TOKEN}/data"))
+        self.assertEqual(response.status_code, 200)
+        import json
+        payload = json.loads(response.body)
+        self.assertFalse(payload["devicesAvailable"])
+        self.assertEqual(payload["devices"], [])
+        self.assertEqual(payload["deviceLimit"], 2)
 
     def test_return_path_allows_only_connection_and_token_pages(self):
         self.assertEqual(app_links._safe_return_path("/connect?u=1"), "/connect?u=1")
