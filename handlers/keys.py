@@ -817,7 +817,7 @@ def _get_payment_methods_text(
     expiry_str: str = "",
 ) -> str:
     """Explain renewal state, next charge and what disabling it changes."""
-    active = bool(sub and sub.get("status") == "active")
+    active = bool(card_title and sub and sub.get("status") == "active")
     if not active:
         return (
             "<b>Автопродление</b>\n\n"

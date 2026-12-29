@@ -64,7 +64,6 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
         f"📊 Приглашено: <b>{registrations}</b> · Оплатили: <b>{paid_referrals}</b>\n"
         f"💰 Баланс: <b>{balance_rub} ₽</b>"
         "</blockquote>"
-        f"{notes_block}"
     )
     await send_with_photo(bot, callback, text, partner_main_kb(link), photo=REFERRALS)
 

@@ -180,7 +180,7 @@ def _payment_method_text(data: dict) -> str:
         "🔑 Безлимитный VPN-трафик"
     ]
     if whitelist_bonus_gb:
-        order_lines.append(f"🌐 {whitelist_bonus_gb} ГБ трафика для белых списков в подарок")
+        order_lines.append(f"🌐 {whitelist_bonus_gb} ГБ белых списков в подарок")
     original = int(data.get("original_price") or price_rub)
     if original > price_rub:
         order_lines.append(f"Промокод: −{original - price_rub} ₽")
@@ -206,7 +206,7 @@ def _payment_method_text(data: dict) -> str:
         billing_text = "\n\nРазовая оплата · без автосписаний."
 
     legal_text = (
-        "🧾 <a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>Оферта</a> · "
+        "Оплачивая подписку, вы соглашаетесь с 🧾 <a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>Оферта</a> · "
         "<a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>Политика конфиденциальности</a>"
     )
     return order_text + billing_text + "\n\n" + legal_text
@@ -2433,7 +2433,7 @@ async def _show_whitelist_invoice(
 async def cb_whitelist_view(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
-        "🌐 <b>Белые списки</b>\n"
+        "🌐 <b>Белые списки</b>\n\n"
         "<blockquote>Обход глушилок и белых списков, иностранный трафик работает везде.\n\n"
         "🔑 Основной VPN-трафик безлимитный.</blockquote>\n\n"
         "Дополнительные пакеты трафика можно приобрести только при активной подписке ByMeVPN."
