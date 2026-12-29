@@ -1855,20 +1855,10 @@ async def _process_payment(bot: Bot, payment_id: str, verified_payment: Optional
                 )
 
             if is_autorenew:
+                # deliver_key() already sent the renewal confirmation together
+                # with the updated connection controls. Keep one customer
+                # message and include the actual charge in that confirmation.
                 await update_auto_renew_charge_success_by_user_key(user_id, key_id, days, amount_rub)
-                try:
-                    await bot.send_message(
-                        chat_id=user_id,
-                        text=(
-                            f"🔄 <b>Автопродление выполнено успешно!</b>\n\n"
-                            f"Сумма: <b>{amount_rub} ₽</b>\n"
-                            f"Подписка продлена на: <b>{days} дней</b> ({devices} устр.)\n\n"
-                            f"VPN продолжает работать без перебоев!"
-                        ),
-                        parse_mode="HTML",
-                    )
-                except Exception as notify_e:
-                    logger.debug("Failed to send autorenew notification to user %d: %s", user_id, notify_e)
             else:
                 pm = payment.get("payment_method") or {}
                 recurring_terms = _recurring_terms_for_saved_method(
