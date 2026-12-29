@@ -52,7 +52,8 @@ class ConnectionTlsAssetTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(response.status_code, 200)
                 expected_type = "image/webp" if name.endswith(".webp") else "image/png"
                 self.assertEqual(response.headers["content-type"], expected_type)
-                self.assertEqual(response.headers["cache-control"], "public, max-age=86400")
+                expected_cache = "public, max-age=31536000, immutable" if name == "bymevpn-logo.png" else "public, max-age=86400"
+                self.assertEqual(response.headers["cache-control"], expected_cache)
 
         self.assertEqual(client.get("/app/assets/unknown.png").status_code, 404)
         self.assertEqual(client.get("/app/assets/../update.json").status_code, 404)
