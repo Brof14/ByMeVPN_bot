@@ -625,6 +625,7 @@ body{background:radial-gradient(ellipse at 50% 0%,rgba(28,108,155,.13),transpare
 .alternatives-toggle svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .46s cubic-bezier(.22,1,.36,1)}
 .alternatives-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
 .other-app-reveal{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .48s cubic-bezier(.22,1,.36,1),opacity .3s ease}
+.other-app-reveal-inner{min-height:0;overflow:hidden}
 .alternatives.is-open .other-app-reveal{grid-template-rows:1fr;opacity:1}
 .other-app-grid{min-height:0;overflow:hidden}
 .alternatives[hidden]{display:none!important}
@@ -712,7 +713,9 @@ body{background:radial-gradient(ellipse at 50% 0%,rgba(28,108,155,.13),transpare
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
       </button>
       <div class="other-app-reveal" id="other-apps-wrap" inert>
-        <div class="other-app-grid" id="other-apps"></div>
+        <div class="other-app-reveal-inner">
+          <div class="other-app-grid" id="other-apps"></div>
+        </div>
       </div>
     </section>
       </div>
