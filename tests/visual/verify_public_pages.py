@@ -53,7 +53,7 @@ def dispatch(route):
             return route.abort()
         src = ROOT / "static" / "app" / "assets" / filename
         if src.is_file():
-            kind = {".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/png"}.get(src.suffix, "application/octet-stream")
+            kind = {".svg": "image/svg+xml", ".webp": "image/webp", ".jpg": "image/jpeg", ".png": "image/png"}.get(src.suffix, "application/octet-stream")
             return route.fulfill(status=200, content_type=kind, body=src.read_bytes())
     return route.abort()
 
@@ -78,17 +78,20 @@ def test_connection(browser, *, name, width, height, ua, selected):
     page.goto("http://bymevpn.local/connect", wait_until="load")
     page.wait_for_selector("#app:not([hidden])")
     assert page.locator("h1").inner_text() == "Подключение VPN"
-    assert page.locator("#snow-canvas").count() == 1
+    assert page.locator("#snow-canvas").count() == 0
     assert page.locator("#santa-flight").count() == 0
     assert page.locator(".santa-hat").count() == 0
-    assert page.locator("#newyear-countdown").count() == 1
+    assert page.locator("#newyear-countdown").count() == 0
     assert page.locator("#installation-guide").count() == 0
     assert page.locator("#guide-body").count() == 0
     assert page.get_by_text("Как подключить VPN", exact=False).count() == 0
     assert page.locator("#support-footer").count() == 0
     assert page.get_by_text("Поддержка в Telegram", exact=True).count() == 0
-    assert page.locator(".brand-hat").count() == 1
-    assert page.locator(".brand img").get_attribute("src") == "/app/assets/bymevpn-mascot.webp?v=20261229.2"
+    assert page.locator(".brand-hat").count() == 0
+    assert page.locator(".brand img").get_attribute("src") == "/app/assets/photo_2026-12-29_19-38-29.jpg?v=20261229.1"
+    assert page.locator("#snow-canvas").count() == 0
+    assert page.locator("#newyear-countdown").count() == 0
+    assert page.locator(".garland").count() == 0
     assert page.locator("#detected-platform").count() == 0
     assert page.locator("#plan-device-line").count() == 0
     assert page.locator("#device-summary").is_visible()
@@ -96,15 +99,6 @@ def test_connection(browser, *, name, width, height, ua, selected):
     assert page.locator("#page-traffic").count() == 0
     assert page.locator('[data-tab="traffic"]').count() == 0
     assert page.locator('[data-tab="connection"]').is_visible()
-    page.wait_for_function(
-        """() => {
-          const canvas = document.querySelector('#snow-canvas');
-          const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-          return canvas && canvas.width === Math.round(window.innerWidth * dpr) &&
-            canvas.height === Math.round(window.innerHeight * dpr) && canvas.getContext('2d') !== null &&
-            canvas.dataset.ready === "true" && Number(canvas.dataset.flakeCount) >= 42;
-        }"""
-    )
     if selected:
         platform_button = page.locator(f'[data-platform="{selected}"]')
         assert platform_button.count() == 1, {
@@ -127,12 +121,20 @@ def test_connection(browser, *, name, width, height, ua, selected):
     if android_selected:
         assert page.locator("#client-choices .client-card").nth(0).locator("strong").inner_text() == "ByMeVPN"
         assert page.locator("#client-choices .client-card").nth(1).locator("strong").inner_text() == "v2rayTun"
+        assert page.locator("#client-choices .client-card").nth(1).locator("img").get_attribute("src") == "/app/assets/unnamed.webp?v=20261229.1"
         assert page.locator("#download-action").get_attribute("href") == "https://github.com/Brof14/ByMeVPN-app/releases/latest/download/ByMeVPN.apk"
         assert page.locator("#download-action").get_attribute("target") is None
+        assert page.locator("#download-action").inner_text() == "Скачать"
         assert page.locator("#connect-action").get_attribute("href").startswith("bymevpn://login?sub=")
+        page.locator("#client-choices .client-card").nth(1).click()
+        assert [page.locator("#client-choices .client-card").nth(i).locator("strong").inner_text() for i in range(2)] == ["ByMeVPN", "v2rayTun"]
+        assert page.locator("#client-choices .client-card").nth(1).get_attribute("aria-pressed") == "true"
+        assert page.locator("#download-action").get_attribute("href") == "https://play.google.com/store/apps/details?id=com.v2raytun.android"
+        assert page.locator("#connect-action").get_attribute("href").startswith("v2raytun://import/")
     elif selected == "windows":
         assert page.locator("#download-action").get_attribute("href") == "https://github.com/Brof14/ByMeVPN-app-windows/releases/download/v0.0.16/ByMeVPN_0.0.16_x64-setup.exe"
         assert page.locator("#download-action").get_attribute("target") is None
+        assert page.locator("#download-action").inner_text() == "Скачать"
         assert page.locator("#connect-action").get_attribute("href").startswith("bymevpn://login?sub=")
     else:
         assert page.locator("#connect-action").get_attribute("href").startswith("happ://add/")
@@ -169,14 +171,14 @@ def test_connection(browser, *, name, width, height, ua, selected):
         expected_icon = first_app.locator(".other-app-icon").inner_html()
         expected_download = first_app.locator(".other-app-actions a").get_attribute("href")
         first_app.locator(".other-app-actions button").click()
-        selected_card = page.locator("#client-choices .client-card").first
         assert page.locator("#recommend-tag").inner_text() == "Выбрано: " + first_app_name
-        assert selected_card.locator("strong").inner_text() == first_app_name
-        assert selected_card.locator("small").inner_text() == "Выбрано"
-        assert selected_card.get_attribute("aria-pressed") == "true"
-        assert selected_card.locator(".client-ico").inner_html() == expected_icon
+        assert [page.locator("#client-choices .client-card").nth(i).locator("strong").inner_text() for i in range(2)] == ["ByMeVPN", "v2rayTun"]
+        assert page.locator("#client-choices .client-card").nth(0).get_attribute("aria-pressed") == "false"
+        assert page.locator("#client-choices .client-card").nth(1).get_attribute("aria-pressed") == "false"
+        selected_other = page.locator("#other-apps .other-app").filter(has_text=first_app_name)
+        assert selected_other.count() == 1
+        assert selected_other.locator(".other-app-actions button").get_attribute("aria-pressed") == "true"
         assert page.locator("#download-action").get_attribute("href") == expected_download
-        assert page.locator("#other-apps .other-app").filter(has_text=first_app_name).count() == 0
     if selected == "android" or (selected is None and name == "unknown"):
         assert page.locator("#other-apps .other-app").filter(has_text="v2rayNG").count() == 0
         assert page.locator("#other-apps .other-app").filter(has_text="sing-box").count() == 0

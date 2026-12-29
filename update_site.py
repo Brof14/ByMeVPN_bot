@@ -17,10 +17,8 @@ ROOT = Path(os.getenv("BYMEVPN_UPDATE_ROOT", Path(__file__).parent / "static" / 
 PAGE = Path(__file__).parent / "static" / "app" / "index.html"
 ASSETS = Path(__file__).parent / "static" / "app" / "assets"
 ICON_ASSETS = frozenset({
-    "android.png", "apple.png", "bymevpn-logo.png", "bymevpn-mascot.webp", "happ.png", "incy.png", "koala.png", "linux.png",
-        "v2raytun.png",
-    "v2rayn.png", "windows.png",
-    "hiddify.svg",
+    "bymevpn-logo.png", "photo_2026-12-29_19-38-29.jpg", "unnamed.webp",
+    "happ.png", "incy.png", "koala.png", "v2rayn.png", "hiddify.svg",
 })
 ORIGIN = "https://bymevpn.duckdns.org"
 APK_NAME = re.compile(r"^ByMeVPN-v(\d+\.\d+\.\d+)\.apk$")
@@ -133,8 +131,8 @@ async def app_brand_asset(asset_name: str):
     path = (ASSETS / asset_name).resolve()
     if path.parent != ASSETS.resolve() or not path.is_file():
         raise HTTPException(status_code=404, detail="Файл не найден")
-    media_type = "image/svg+xml" if asset_name.endswith(".svg") else "image/webp" if asset_name.endswith(".webp") else "image/png"
-    cache_control = "public, max-age=31536000, immutable" if asset_name in {"bymevpn-logo.png", "bymevpn-mascot.webp"} else "public, max-age=86400"
+    media_type = ("image/svg+xml" if asset_name.endswith(".svg") else "image/webp" if asset_name.endswith(".webp") else "image/jpeg" if asset_name.endswith((".jpg", ".jpeg")) else "image/png")
+    cache_control = "public, max-age=31536000, immutable" if asset_name in {"bymevpn-logo.png", "photo_2026-12-29_19-38-29.jpg", "unnamed.webp"} else "public, max-age=86400"
     return FileResponse(
         path,
         media_type=media_type,

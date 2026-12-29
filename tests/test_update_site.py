@@ -23,6 +23,7 @@ class UpdateSiteTests(unittest.TestCase):
             payload = (
                 b'<svg xmlns="http://www.w3.org/2000/svg"/>' if icon.endswith(".svg")
                 else b"RIFF\x04\x00\x00\x00WEBP" if icon.endswith(".webp")
+                else b"\xff\xd8\xff\xe0" + icon.encode() if icon.endswith(".jpg")
                 else b"\x89PNG\r\n\x1a\n" + icon.encode()
             )
             (self.assets / icon).write_bytes(payload)
@@ -47,16 +48,22 @@ class UpdateSiteTests(unittest.TestCase):
                 expected = (
                     b'<svg xmlns="http://www.w3.org/2000/svg"/>' if icon.endswith(".svg")
                     else b"RIFF\x04\x00\x00\x00WEBP" if icon.endswith(".webp")
+                    else b"\xff\xd8\xff\xe0" + icon.encode() if icon.endswith(".jpg")
                     else b"\x89PNG\r\n\x1a\n" + icon.encode()
                 )
                 expected_type = ("image/svg+xml" if icon.endswith(".svg") else
-                                 "image/webp" if icon.endswith(".webp") else "image/png")
-                expected_cache = ("public, max-age=31536000, immutable" if icon in {"bymevpn-logo.png", "bymevpn-mascot.webp"}
+                                 "image/webp" if icon.endswith(".webp") else
+                                 "image/jpeg" if icon.endswith(".jpg") else "image/png")
+                expected_cache = ("public, max-age=31536000, immutable"
+                                  if icon in {"bymevpn-logo.png", "photo_2026-12-29_19-38-29.jpg", "unnamed.webp"}
                                   else "public, max-age=86400")
                 self.assertEqual(response.content, expected)
                 self.assertEqual(response.headers["content-type"], expected_type)
                 self.assertEqual(response.headers["cache-control"], expected_cache)
                 self.assertEqual(response.headers["x-content-type-options"], "nosniff")
+        for removed in ("android.png", "apple.png", "linux.png", "windows.png", "v2raytun.png", "bymevpn-mascot.webp"):
+            with self.subTest(removed=removed):
+                self.assertEqual(self.client.get(f"/app/assets/{removed}").status_code, 404)
         self.assertEqual(self.client.get("/app/assets/unknown.png").status_code, 404)
         self.assertEqual(self.client.get("/app/assets/../update.json").status_code, 404)
 
