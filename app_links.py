@@ -667,22 +667,20 @@ def build_connection_apps(subscription_url: str) -> dict:
     """Return the per-platform app chooser matrix for one subscription URL."""
     encoded_sub = quote(subscription_url, safe="")
     tun = {
-        "name": "v2rayTun", "icon": "v2raytun",
+        "name": "v2rayTun",
+        "icon": "v2raytun",
         "deep": "v2raytun://import/" + subscription_url,
         "download": "https://v2raytun.com/",
-        "note": "Импортируйте ссылку подписки — v2RayTun поддерживает VLESS и другие протоколы Xray.",
     }
     tun_android = {
-        "name": tun["name"], "icon": tun["icon"],
-        "deep": tun["deep"],
+        **tun,
         "download": "https://play.google.com/store/apps/details?id=com.v2raytun.android",
-        "note": "Импортируйте ссылку подписки — v2RayTun поддерживает VLESS и другие протоколы Xray.",
     }
     hiddify = {
-        "name": "Hiddify", "icon": "hiddify",
+        "name": "Hiddify",
+        "icon": "hiddify",
         "deep": "hiddify://install-sub?url=" + encoded_sub + "#ByMeVPN",
         "download": "https://hiddify.com/",
-        "note": "Откройте ссылку и подтвердите добавление профиля.",
     }
     hiddify_android = {
         **hiddify,
@@ -693,29 +691,39 @@ def build_connection_apps(subscription_url: str) -> dict:
         "download": "https://apps.apple.com/us/app/hiddify-proxy-vpn/id6596777532",
     }
     v2box = {
-        "name": "V2Box", "icon": "v2box", "manual": True,
-        "note": "Скопируйте ссылку. В V2Box откройте Configs → + → Add Subscription и вставьте её.",
+        "name": "V2Box",
+        "icon": "v2box",
+        "manual": True,
         "deep": "v2box://install-sub?url=" + encoded_sub + "#ByMeVPN",
         "download": "https://apps.apple.com/us/app/v2box-v2ray-client/id6446814690",
     }
     v2rayn = {
-        "name": "v2rayN", "icon": "v2rayn", "manual": True,
-        "note": "Скопируйте ссылку и добавьте её в разделе «Подписки» v2rayN.",
+        "name": "v2rayN",
+        "icon": "v2rayn",
+        "manual": True,
         "download": "https://2dust.org/en/",
     }
     koala = {
-        "name": "Koala Clash", "icon": "koala", "manual": True,
-        "note": "Скопируйте ссылку и добавьте её как профиль подписки в Koala Clash.",
+        "name": "Koala Clash",
+        "icon": "koala",
+        "manual": True,
         "download": "https://koalaclash.com/download",
+    }
+    bymevpn_android = {
+        "name": "ByMeVPN",
+        "icon": "bymevpn",
+        "deep": build_app_login_url(subscription_url),
+        "download": "https://github.com/Brof14/ByMeVPN-app/releases/latest/download/ByMeVPN.apk",
+    }
+    bymevpn_windows = {
+        "name": "ByMeVPN",
+        "icon": "bymevpn",
+        "deep": build_app_login_url(subscription_url),
+        "download": "https://github.com/Brof14/ByMeVPN-app-windows/releases/download/v0.0.16/ByMeVPN_0.0.16_x64-setup.exe",
     }
     apps = {
         "android": [
-            {
-                "name": "ByMeVPN", "icon": "bymevpn",
-                "deep": build_app_login_url(subscription_url),
-                "download": "https://github.com/Brof14/ByMeVPN-app/releases/latest/download/ByMeVPN.apk",
-                "note": "Установите ByMeVPN. Затем нажмите «Добавить», чтобы открыть подписку в приложении.",
-            },
+            bymevpn_android,
             tun_android,
             {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://play.google.com/store/apps/details?id=com.happproxy"},
             {"name": "INCY", "icon": "incy", "deep": "incy://import/" + subscription_url, "download": "https://play.google.com/store/apps/details?id=llc.itdev.incy"},
@@ -724,23 +732,19 @@ def build_connection_apps(subscription_url: str) -> dict:
         "ios": [
             {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://apps.apple.com/us/app/happ-proxy-utility/id6504287215"},
             {"name": "INCY", "icon": "incy", "deep": "incy://import/" + subscription_url, "download": "https://apps.apple.com/us/app/incy/id6756943388"},
-            tun,
             hiddify_ios,
             v2box,
         ],
         "windows": [
-            {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://happ.info/"},
-            v2rayn,
-            koala,
+            bymevpn_windows,
             tun,
+            {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://happ.info/"},
+            {"name": "INCY", "icon": "incy", "deep": "incy://import/" + subscription_url, "download": "https://incy.app/"},
             hiddify,
         ],
         "macos": [
             {"name": "Happ", "icon": "happ", "deep": "happ://add/" + subscription_url, "download": "https://apps.apple.com/us/app/happ-proxy-utility/id6504287215?platform=mac"},
             {"name": "INCY", "icon": "incy", "deep": "incy://import/" + subscription_url, "download": "https://apps.apple.com/us/app/incy/id6756943388?platform=mac"},
-            v2rayn,
-            koala,
-            tun,
             hiddify,
             v2box,
         ],
@@ -752,7 +756,6 @@ def build_connection_apps(subscription_url: str) -> dict:
         ],
     }
     return apps
-
 
 def build_connection_devices(devices: list[dict] | None, owner_id: int) -> list[dict]:
     safe_devices = []

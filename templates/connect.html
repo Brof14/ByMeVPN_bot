@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#040a12">
-<link rel="preload" as="image" href="/app/assets/bymevpn-logo.png?v=20261229.1" fetchpriority="high">
+<link rel="preload" as="image" href="/app/assets/bymevpn-mascot.webp?v=20261229.2" fetchpriority="high">
 <title>ByMeVPN · Подключение VPN</title>
 <style>
 :root{color-scheme:dark;--bg:#040a12;--surface:#0c1826;--surface2:#102438;--line:rgba(130,200,255,.14);--line-strong:rgba(130,200,255,.28);--ink:#eef7ff;--muted:#91a7ba;--quiet:#6f8699;--mint:#3ee6a8;--cyan:#42b9f5;--gold:#ffcf7a;--red:#ff8b84;--radius:20px;--font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -472,6 +472,32 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 .snow-layer{opacity:.96;contain:strict}
 @media(max-width:350px){.brand img{width:48px;height:48px}.brand-name{font-size:23px}.brand-hat{width:18px;top:-10px}.platform-choice{gap:2px;padding:3px}.platform{min-height:52px;padding:4px 1px!important}.platform[aria-pressed=true]{padding:4px 1px!important}.platform-label{font-size:8px}.download-row a{min-height:54px;padding:10px 12px}}
 @media(prefers-reduced-motion:reduce){.page.active,.page.active .hero,.page.active .apps,.page.active #share-panel,.alternatives[open] .other-app-grid,#client-choices .client-card{animation:none!important}.device-actions.is-confirming .danger-btn{animation:none!important}}
+
+/* Refined app chooser and foreground snowfall */
+.snow-layer{z-index:12;opacity:.98;mix-blend-mode:screen}
+.client-card{min-height:70px;padding:11px 12px;gap:12px}
+.client-ico{width:44px;height:44px;border-radius:12px}
+.client-ico img{width:38px;height:38px;object-fit:contain}
+.client-meta strong{font-size:14px;line-height:1.25}
+.other-app-grid{gap:9px}
+.other-app{padding:11px 12px;column-gap:12px}
+.other-app-main{gap:10px}
+.other-app-icon{width:42px;height:42px;border-radius:11px}
+.other-app-icon img{width:34px;height:34px;object-fit:contain}
+.other-app-copy strong{font-size:13px;font-weight:760}
+.other-app-copy small{display:none}
+.other-app-actions button,.other-app-actions a{min-height:39px;min-width:72px;padding:7px 10px;font-size:11px;border-radius:9px}
+.share{padding:13px 14px 12px;gap:8px}
+.share p{font-size:11px;line-height:1.35;margin-top:3px}
+.share-actions{grid-template-columns:1fr;gap:6px}
+.share-actions .primary{min-height:38px;padding:7px 12px;font-size:12px;border-radius:10px}
+@media(max-width:370px){
+  .other-app{grid-template-columns:minmax(0,1fr);row-gap:9px}
+  .other-app-actions{justify-content:flex-start;padding-left:52px}
+  .client-card{padding:9px;gap:8px}
+  .client-ico{width:40px;height:40px}
+  .client-ico img{width:35px;height:35px}
+}
 </style>
 </head>
 <body>
@@ -479,7 +505,7 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 <main id="app" class="shell">
 <header>
   <div class="brand">
-    <img src="/app/assets/bymevpn-logo.png?v=20261229.1" alt="Логотип ByMeVPN" width="56" height="56" fetchpriority="high" decoding="async">
+    <img src="/app/assets/bymevpn-mascot.webp?v=20261229.2" alt="Логотип ByMeVPN" width="56" height="56" fetchpriority="high" decoding="async">
     <div class="brand-name">ByMe<span class="brand-accent">VPN<svg class="brand-hat" viewBox="0 0 32 24" aria-hidden="true"><path d="M5 17C8 8 15 3 26 5L23 16Z" fill="#c84943"/><path d="M6 15.8C12 14.2 19 13.9 25 15.8L26 19C19.5 17.1 12 17.6 6 20Z" fill="#f4eadc"/><path d="M11 11.5C14 7 19 5 24 6" fill="none" stroke="#f08c7e" stroke-width="1.2" stroke-linecap="round"/><circle cx="27" cy="5" r="3" fill="#f4eadc"/></svg></span></div>
   </div>
 </header>
@@ -541,7 +567,7 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
           <a class="download" id="download-action" href="#" target="_blank" rel="noopener noreferrer">Скачать</a>
           <a class="open-app" id="connect-action" href="#">Подключиться</a>
         </div>
-        <p class="note" id="client-note"></p>
+        
         <details class="alternatives" id="alternatives" hidden>
           <summary><span>Другие приложения</span></summary>
           <div class="other-app-grid" id="other-apps"></div>
@@ -557,11 +583,10 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
   <section class="panel share" id="share-panel" aria-labelledby="share-title">
     <div>
       <h2 id="share-title">Пригласить близких</h2>
-      <p>Отправьте ссылку на эту страницу. По ней откроется инструкция для устройства; адрес вашей подписки не передаётся.</p>
+      <p>Отправьте ссылку на эту страницу — близкие подключатся самостоятельно.</p>
     </div>
     <div class="share-actions">
       <button class="primary" id="share-subscription" type="button">Поделиться</button>
-      <button class="secondary" id="copy-family-link" type="button">Скопировать приглашение</button>
     </div>
   </section>
 </section>
@@ -643,13 +668,14 @@ async function copy(value){
   return copied;
 }
 function appIconMarkup(app){
-  const generic={
-    v2box:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="7" height="7" rx="1.5"/><rect x="13" y="12" width="7" height="7" rx="1.5"/><path d="M11 8.5h2M8 12v4h5M16.5 12V9"/></svg>'
+  const suppliedIcons={
+    bymevpn:"/app/assets/bymevpn-mascot.webp?v=20261229.2",
+    v2raytun:"https://play-lh.googleusercontent.com/7DrGwiDNQ0kueI2GvddHD2D74ZUFIm041uVqfjqBlba0G-6-7WsuxgQGruoEWSVLzd0rAh84w32jZ_FTE14SKLIA=w480-h960-rw",
+    v2box:"https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/55/87/ec/5587ecd7-1dad-919b-d2d9-0ae2679dcb76/Placeholder.mill/400x400Icon.ApSiOS01-75.webp"
   };
-  if(generic[app.icon])return generic[app.icon].replace("<svg","<svg fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"");
   const suffix=app.icon==="hiddify"?".svg":".png";
-  const source=app.icon==="bymevpn"?"/app/assets/bymevpn-logo.png?v=20261229.1":"/app/assets/"+app.icon+suffix;
-  return '<img src="'+esc(source)+'" alt="" width="24" height="24" loading="lazy" decoding="async">';
+  const source=suppliedIcons[app.icon]||("/app/assets/"+app.icon+suffix);
+  return '<img src="'+esc(source)+'" alt="" width="40" height="40" loading="lazy" decoding="async">';
 }
 
 /* ---------- Payment sheet ---------- */
@@ -843,13 +869,13 @@ function renderDevices(){
 /* ---------- Apps ---------- */
 let platform=/Android/i.test(navigator.userAgent)?"android":/iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Macintosh/i.test(navigator.userAgent)&&navigator.maxTouchPoints>1)?"ios":/Windows/i.test(navigator.userAgent)?"windows":/Macintosh/i.test(navigator.userAgent)?"macos":/Linux/i.test(navigator.userAgent)?"linux":"";
 let platformManual=false;
-let selectedClient=platform==="android"?"bymevpn":"happ";
+let selectedClient=(platform==="android"||platform==="windows")?"bymevpn":"happ";
 function currentApps(){return apps[platform]||apps.android||[]}
 function renderPlatforms(){
   $("detected-platform").textContent=platformManual?"Выбрано вручную":(platformLabels[platform]||"Выберите устройство");
   $("platform-hint").hidden=Boolean(platform);
   $("platforms").innerHTML=Object.keys(platformLabels).map(k=>'<button class="platform" type="button" data-platform="'+k+'" aria-pressed="'+(k===platform)+'" aria-label="'+esc(platformLabels[k])+'">'+osSvg[platformIcons[k]]+'<span class="platform-label">'+esc(platformShort[k])+'</span></button>').join("");
-  $("platforms").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{platform=b.dataset.platform;platformManual=true;selectedClient=platform==="android"?"bymevpn":"happ";renderPlatforms();renderClients()}));
+  $("platforms").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{platform=b.dataset.platform;platformManual=true;selectedClient=(platform==="android"||platform==="windows")?"bymevpn":"happ";renderPlatforms();renderClients()}));
 }
 function renderClients(){
   const panel=$("recommendation-panel");
@@ -857,7 +883,14 @@ function renderClients(){
   if(!platform)return;
 
   const list=currentApps();
-  const primaryNames=platform==="android"?["bymevpn","v2raytun"]:platform==="windows"?["happ","v2raytun"]:["happ","incy"];
+  const primaryByPlatform={
+    android:["bymevpn","v2raytun"],
+    windows:["bymevpn","v2raytun"],
+    ios:["happ","incy"],
+    macos:["happ","incy"],
+    linux:["happ","v2rayn"]
+  };
+  const primaryNames=primaryByPlatform[platform]||["happ","incy"];
   const preferred=list.filter(a=>primaryNames.indexOf(a.name.toLowerCase())>=0)
     .sort((a,b)=>primaryNames.indexOf(a.name.toLowerCase())-primaryNames.indexOf(b.name.toLowerCase()));
   if(!list.some(a=>a.name.toLowerCase()===selectedClient)){
@@ -865,7 +898,7 @@ function renderClients(){
   }
   const app=list.find(a=>a.name.toLowerCase()===selectedClient)||preferred[0]||list[0];
   if(!app)return;
-  const shown=[app,...preferred.filter(item=>item.name.toLowerCase()!==selectedClient&&(platform==="windows"||item.name.toLowerCase()!=="happ"||selectedClient==="happ"||selectedClient==="incy"))].slice(0,2);
+  const shown=[app,...preferred.filter(item=>item.name.toLowerCase()!==selectedClient)].slice(0,2);
 
   $("client-choices").innerHTML=shown.map(item=>{
     const id=item.name.toLowerCase(),chosen=id===selectedClient;
@@ -887,13 +920,14 @@ function renderClients(){
   if(isByMeVPN){
     download.removeAttribute("target");
     download.removeAttribute("rel");
-    download.textContent="Скачать APK";
+    download.textContent=platform==="windows"?"Скачать EXE":"Скачать APK";
   }else{
     download.target="_blank";
     download.rel="noopener noreferrer";
     const downloadUrl=String(app.download||"");
     const downloadSource=downloadUrl.includes("play.google.com")?"Google Play":
-      downloadUrl.includes("apps.apple.com")?"App Store":"Скачать";
+      downloadUrl.includes("apps.apple.com")?"App Store":
+      downloadUrl.toLowerCase().endsWith(".exe")?"Скачать EXE":"Скачать";
     download.textContent=downloadSource+" · "+app.name;
   }
 
@@ -911,9 +945,6 @@ function renderClients(){
       else toast("Не удалось скопировать ссылку",true);
     };
   }
-  $("client-note").textContent=app.note||(
-    "Нажмите «Добавить в "+app.name+"». После импорта включите VPN в приложении."
-  );
 
   const alternatives=$("alternatives"),host=$("other-apps");
   const others=list.filter(item=>!shown.some(primary=>primary.name===item.name));
@@ -923,12 +954,12 @@ function renderClients(){
       const id=item.name.toLowerCase(),chosen=id===selectedClient;
       const downloadHref=esc(item.download||"#");
       const actionLabel=downloadHref.includes("play.google.com")?"Google Play":
-        downloadHref.includes("apps.apple.com")?"App Store":"Скачать";
-      const note=item.note||"Импортируйте ссылку подписки в приложении.";
+        downloadHref.includes("apps.apple.com")?"App Store":
+        downloadHref.toLowerCase().endsWith(".exe")?"EXE":"Скачать";
       return '<article class="other-app">'+
         '<div class="other-app-main">'+
           '<span class="other-app-icon">'+appIconMarkup(item)+'</span>'+
-          '<span class="other-app-copy"><strong>'+esc(item.name)+'</strong><small>'+esc(note)+'</small></span>'+
+          '<span class="other-app-copy"><strong>'+esc(item.name)+'</strong></span>'+
         '</div>'+
         '<div class="other-app-actions">'+
           '<button type="button" data-client="'+esc(id)+'" aria-pressed="'+chosen+'">'+(chosen?"Выбрано":"Выбрать")+'</button>'+
@@ -986,10 +1017,6 @@ $("share-subscription").addEventListener("click",shareSubscription);
 $("copy-subscription").addEventListener("click",async()=>{
   if(await copy(subscriptionUrl))toast("Ссылка подписки скопирована");
   else toast("Не удалось скопировать ссылку",true);
-});
-$("copy-family-link").addEventListener("click",async()=>{
-  if(familyUrl&&await copy(familyUrl))toast("Ссылка-приглашение скопирована");
-  else toast("Ссылка-приглашение недоступна",true);
 });
 $("pay-close").addEventListener("click",closePayModal);
 $("pay-modal").addEventListener("click",e=>{if(e.target===$("pay-modal"))closePayModal()});
@@ -1055,37 +1082,41 @@ function initSnowfall(){
 
   const flakes=[];
   const frameInterval=lowPower?1000/24:1000/30;
-  let width=1,height=1,count=0,lastDraw=0,frame=0,resizeTimer=0;
+  const dpr=Math.min(window.devicePixelRatio||1,1.5);
+  let width=1,height=1,lastDraw=0,frame=0,resizeTimer=0;
   const random=(min,max)=>min+Math.random()*(max-min);
 
   function makeFlake(randomY){
     const depth=Math.random();
     return {
       x:random(0,width),
-      y:randomY?random(0,height):-random(18,110),
-      radius:.55+depth*2.7,
-      speed:8+depth*25,
-      drift:1.6+depth*8.2,
-      windFactor:.3+depth*.85,
+      y:randomY?random(0,height):-random(18,100),
+      radius:.65+Math.pow(depth,1.45)*3.05,
+      speed:12+depth*34,
+      drift:2+depth*9.5,
+      windFactor:.28+depth*.82,
       phase:random(0,Math.PI*2),
-      phaseSpeed:random(.28,.72),
-      rotation:random(0,Math.PI*2),
-      rotationSpeed:random(-.42,.42),
-      opacity:.48+depth*.46
+      phaseSpeed:random(.3,.78),
+      rotation:random(-.6,.6),
+      rotationSpeed:random(-.28,.28),
+      opacity:.5+depth*.44,
+      depth
     };
   }
   function resize(){
     const nextWidth=Math.max(1,window.innerWidth);
     const nextHeight=Math.max(1,window.innerHeight);
-    if(nextWidth===width&&nextHeight===height&&canvas.width===nextWidth&&canvas.height===nextHeight)return;
+    const pixelWidth=Math.round(nextWidth*dpr);
+    const pixelHeight=Math.round(nextHeight*dpr);
+    if(nextWidth===width&&nextHeight===height&&canvas.width===pixelWidth&&canvas.height===pixelHeight)return;
     const previousWidth=width;
     width=nextWidth;
     height=nextHeight;
-    const baseCount=lowPower?(coarse?58:64):(coarse?76:88);
-    const targetCount=Math.min(lowPower?72:104,Math.max(baseCount,Math.round(width*height/(lowPower?14000:11500))));
-    canvas.width=width;
-    canvas.height=height;
-    ctx.setTransform(1,0,0,1,0,0);
+    canvas.width=pixelWidth;
+    canvas.height=pixelHeight;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    const baseCount=coarse?88:100;
+    const targetCount=Math.min(lowPower?104:148,Math.max(baseCount,Math.round(width*height/(coarse?5600:7000))));
     if(!flakes.length){
       for(let i=0;i<targetCount;i++)flakes.push(makeFlake(true));
     }else{
@@ -1095,61 +1126,42 @@ function initSnowfall(){
       while(flakes.length<targetCount)flakes.push(makeFlake(true));
       if(flakes.length>targetCount)flakes.length=targetCount;
     }
-    count=flakes.length;
-    canvas.dataset.flakeCount=String(count);
+    canvas.dataset.flakeCount=String(flakes.length);
     canvas.dataset.ready="false";
   }
   function draw(delta,now){
-    const wind=Math.sin(now*.00014)*6+Math.sin(now*.000053)*3;
+    const wind=Math.sin(now*.00014)*5.5+Math.sin(now*.000051)*2.5;
     ctx.clearRect(0,0,width,height);
-    ctx.fillStyle="#f5f9ff";
+    ctx.fillStyle="#f7fbff";
     for(const flake of flakes){
       flake.phase+=delta*flake.phaseSpeed;
       flake.rotation+=delta*flake.rotationSpeed;
       flake.x+=(Math.sin(flake.phase)*flake.drift+wind*flake.windFactor)*delta;
       flake.y+=flake.speed*delta;
-      if(flake.y>height+14)Object.assign(flake,makeFlake(false));
-      if(flake.x<-16)flake.x=width+12;
-      else if(flake.x>width+16)flake.x=-12;
+      if(flake.y>height+16)Object.assign(flake,makeFlake(false));
+      if(flake.x<-18)flake.x=width+14;
+      else if(flake.x>width+18)flake.x=-14;
 
-      ctx.globalAlpha=flake.opacity*(.93+Math.sin(flake.phase*1.6)*.07);
-      if(flake.radius>=2.65){
-        ctx.shadowColor="rgba(239,247,255,.55)";
-        ctx.shadowBlur=flake.radius>3.3?3:2;
-        ctx.save();
-        ctx.translate(flake.x,flake.y);
-        ctx.rotate(flake.rotation);
-        ctx.lineWidth=Math.max(.45,flake.radius*.2);
-        ctx.lineCap="round";
-        ctx.strokeStyle="#f5f9ff";
+      ctx.save();
+      ctx.globalAlpha=flake.opacity*(.94+Math.sin(flake.phase*1.3)*.06);
+      ctx.translate(flake.x,flake.y);
+      ctx.rotate(flake.rotation);
+      ctx.shadowColor="rgba(226,241,255,.62)";
+      ctx.shadowBlur=flake.depth>.72?4.2:flake.depth>.34?2.5:1.2;
+      ctx.beginPath();
+      ctx.ellipse(0,0,flake.radius*.9,flake.radius*1.08,0,0,Math.PI*2);
+      ctx.fill();
+      if(flake.radius>2.35){
+        ctx.shadowBlur=0;
+        ctx.globalAlpha*=.24;
         ctx.beginPath();
-        for(let arm=0;arm<6;arm++){
-          const angle=arm*Math.PI/3;
-          const dx=Math.cos(angle),dy=Math.sin(angle);
-          const length=flake.radius*1.65;
-          ctx.moveTo(0,0);
-          ctx.lineTo(dx*length,dy*length);
-          const branchX=dx*length*.68,branchY=dy*length*.68;
-          const branch=flake.radius*.4;
-          for(const side of [-1,1]){
-            ctx.moveTo(branchX,branchY);
-            ctx.lineTo(
-              branchX-Math.cos(angle+side*.78)*branch,
-              branchY-Math.sin(angle+side*.78)*branch
-            );
-          }
-        }
-        ctx.stroke();
-        ctx.restore();
-      }else{
-        ctx.shadowBlur=flake.radius>1.55?1.5:0;
-        ctx.beginPath();
-        ctx.arc(flake.x,flake.y,flake.radius,0,Math.PI*2);
+        ctx.ellipse(-flake.radius*.25,-flake.radius*.34,flake.radius*.23,flake.radius*.16,-.35,0,Math.PI*2);
         ctx.fill();
       }
-      ctx.shadowBlur=0;
+      ctx.restore();
     }
     ctx.globalAlpha=1;
+    ctx.shadowBlur=0;
   }
   function tick(now){
     if(document.hidden){frame=0;return}
