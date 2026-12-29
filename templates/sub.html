@@ -550,57 +550,6 @@ body{background:radial-gradient(ellipse at 50% 0%,rgba(28,108,155,.13),transpare
 @media(max-width:350px){.brand img{width:52px;height:52px}.brand-name{font-size:24px}}
 @media(prefers-reduced-motion:reduce){.page.active,.app-choice.app-switch-enter .client-card,.download-row.app-switch-enter a{animation:none!important}.client-card,.other-app,.platform,.download-row a{transition:none!important}}
 
-/* Desktop layout: use the available width instead of scaling up the mobile card. */
-@media(min-width:900px){
-  body{padding-bottom:32px}
-  .shell{width:min(1180px,calc(100% - 64px));max-width:1180px;padding:30px 0 48px}
-  header{display:flex;align-items:center;margin-bottom:12px}
-  .brand{gap:13px;margin:0}.brand img{width:58px;height:58px}.brand-name{font-size:28px}
-  .page-title{font-size:34px;line-height:1.12;margin:0 0 18px;letter-spacing:-.035em}
-  .family-note{margin:0 0 14px}
-  .tabs{position:static;left:auto;right:auto;transform:none;width:auto;display:flex;justify-content:flex-start;gap:8px;margin:0 0 22px;padding:0;border:0;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
-  .tabs button{flex-direction:row;gap:9px;min-height:42px;padding:8px 14px;border:1px solid transparent;border-radius:10px;font-size:13px}
-  .tabs button[aria-current=page]{background:rgba(40,124,203,.13);border-color:rgba(85,167,242,.2);color:#c8e3f8}.tabs svg{width:18px;height:18px}
-  #page-connection.page.active{display:grid;grid-template-columns:minmax(320px,.82fr) minmax(0,1.18fr);grid-template-areas:"hero apps" "share apps";align-items:start;gap:18px 24px}
-  #page-connection>.hero-wrap{grid-area:hero;min-width:0}
-  #page-connection>#apps{grid-area:apps;min-width:0;margin-top:0}
-  #page-connection>#share-panel{grid-area:share;margin:0;align-self:start;padding:17px 19px}
-  #page-connection .hero{padding:43px 24px 22px!important;border-radius:18px}
-  #page-connection .remaining{font-size:46px}
-  #page-connection .apps{padding:22px;border-radius:18px}
-  #page-connection .section-head{margin-bottom:10px}#page-connection .section-head h2{font-size:18px}
-  #page-connection .platform-choice{gap:7px;padding:6px;border-radius:12px}
-  #page-connection .platform{min-height:70px;gap:7px;font-size:12px}
-  #page-connection .platform svg{width:23px;height:23px}
-  #page-connection .platform-label{font-size:12px;line-height:1.1}
-  #page-connection .app-choice{gap:10px}
-  #page-connection .client-card{min-height:76px;padding:13px 14px;border-radius:12px}
-  #page-connection .client-meta strong{font-size:15px}#page-connection .client-meta small{font-size:11px}
-  #page-connection .download-row{gap:10px;margin-top:14px}
-  #page-connection .download-row a{min-height:52px;font-size:14px}
-  #page-connection .copy-link-button{min-height:48px}#page-connection .manual-import-note{font-size:12px}
-  #page-connection .alternatives{margin-top:14px;padding-top:12px}
-  #page-connection .alternatives-toggle{min-height:46px;padding:0 12px;font-size:14px}
-  #page-connection .other-app-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:10px}
-  #page-connection .other-app{min-width:0;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:11px;border-radius:12px}
-  #page-connection .other-app-main{gap:8px}#page-connection .other-app-icon{width:34px;height:34px}
-  #page-connection .other-app-icon img{width:28px;height:28px}
-  #page-connection .other-app-copy strong{font-size:12px}
-  #page-connection .other-app-actions{gap:5px}
-  #page-connection .other-app-actions button,#page-connection .other-app-actions a{min-width:0;min-height:36px;padding:6px 9px;font-size:11px}
-  #page-connection .share h2{font-size:16px}#page-connection .share p{font-size:12px;line-height:1.5}
-  #page-devices.page.active{display:block;max-width:980px}
-  #page-devices .panel.card{padding:24px;border-radius:18px}
-  #page-devices .device-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-  #page-devices .device-row{min-height:68px;padding:12px}#page-devices .note{font-size:13px;margin-top:14px}
-}
-@media(min-width:900px) and (max-width:1120px){
-  #page-connection.page.active{grid-template-columns:minmax(290px,.78fr) minmax(0,1.22fr);gap:16px}
-  #page-connection .apps{padding:18px}#page-connection .other-app-grid{grid-template-columns:minmax(0,1fr)}
-}
-@media(min-width:900px) and (max-width:1040px){
-  #page-connection .platform-label{font-size:10px}#page-connection .platform{gap:5px}
-}
 /* Clear surfaces and predictable motion; keep animation to useful state changes. */
 .brand-name{text-shadow:none}.brand-name span,.brand-accent{color:#55a7f2!important}
 .panel{box-shadow:none;background:#0d1d2b;border-color:rgba(145,176,201,.17)}
@@ -624,9 +573,9 @@ body{background:radial-gradient(ellipse at 50% 0%,rgba(28,108,155,.13),transpare
 .alternatives-toggle:focus-visible{outline:2px solid #78bdf1;outline-offset:3px}
 .alternatives-toggle svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .46s cubic-bezier(.22,1,.36,1)}
 .alternatives-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
-.other-app-reveal{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .48s cubic-bezier(.22,1,.36,1),opacity .3s ease}
-.other-app-reveal-inner{min-height:0;overflow:hidden}
-.alternatives.is-open .other-app-reveal{grid-template-rows:1fr;opacity:1}
+
+
+.alternatives.is-open 
 .other-app-grid{min-height:0;overflow:hidden}
 .alternatives[hidden]{display:none!important}
 .page.active,.page.active .hero,.page.active .apps,.page.active #share-panel{animation:pageSoftEnter .3s cubic-bezier(.22,1,.36,1) both!important}
@@ -641,35 +590,8 @@ body{background:radial-gradient(ellipse at 50% 0%,rgba(28,108,155,.13),transpare
 @media(max-width:430px){.snow-layer{opacity:.74}}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
-  .other-app-reveal{grid-template-rows:0fr;opacity:0}.alternatives.is-open .other-app-reveal{grid-template-rows:1fr;opacity:1}
+  .alternatives.is-open 
   .snow-layer{opacity:.68}
-}
-
-/* Tablet and narrow desktop: widen the single-column layout before switching to two columns. */
-@media(min-width:700px) and (max-width:899px){
-  body{padding-bottom:24px}
-  .shell{width:min(760px,calc(100% - 48px));max-width:760px;padding:24px 0 36px}
-  header{display:flex;align-items:center;margin-bottom:10px}
-  .brand{gap:12px;margin:0}
-  .brand img{width:56px;height:56px}
-  .brand-name{font-size:27px}
-  .page-title{font-size:30px;line-height:1.12;margin:0 0 16px}
-  .tabs{position:static;left:auto;right:auto;transform:none;width:auto;display:flex;justify-content:flex-start;gap:8px;margin:0 0 18px;padding:0;border:0;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
-  .tabs button{flex-direction:row;gap:9px;min-height:42px;padding:8px 13px;border:1px solid transparent;border-radius:10px;font-size:13px}
-  .tabs button[aria-current=page]{background:rgba(40,124,203,.13);border-color:rgba(85,167,242,.2);color:#c8e3f8}
-  .tabs svg{width:18px;height:18px}
-  #page-connection .hero{padding:42px 20px 20px!important;border-radius:18px}
-  #page-connection .apps{margin-top:16px;padding:20px;border-radius:18px}
-  #page-connection .platform-choice{gap:6px;padding:6px}
-  #page-connection .platform{min-height:64px;font-size:11px}
-  #page-connection .platform svg{width:21px;height:21px}
-  #page-connection .platform-label{font-size:11px}
-  #page-connection .client-card{min-height:70px;padding:11px 13px}
-  #page-connection .download-row{gap:9px;margin-top:12px}
-  #page-connection .download-row a{min-height:50px}
-  #page-connection .share{margin-top:16px;padding:16px 18px}
-  #page-devices .panel.card{padding:20px}
-  #page-devices .device-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 }
 
 @media(max-width:350px){
@@ -690,6 +612,85 @@ body{background:radial-gradient(ellipse at 50% 0%,rgba(28,108,155,.13),transpare
   .other-app-actions button,.other-app-actions a{min-width:0;min-height:44px;padding:8px;font-size:11px}
   .other-app-copy strong{font-size:12px}
 }
+
+/* Desktop and tablet: one centered composition, no split-column dashboard. */
+@media(min-width:700px){
+ body{padding-bottom:32px}
+ .shell{width:min(840px,calc(100% - 64px));max-width:840px;padding:28px 0 42px}
+ header{display:flex;align-items:center;margin-bottom:10px}
+ .brand{gap:13px;margin:0}.brand img{width:58px;height:58px}.brand-name{font-size:28px}
+ .page-title{font-size:32px;line-height:1.12;margin:0 0 16px;letter-spacing:-.035em}
+ .tabs{position:static;inset:auto;left:auto;right:auto;transform:none;width:auto;display:flex;justify-content:flex-start;gap:8px;margin:0 0 18px;padding:0;border:0;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
+ .tabs button{flex-direction:row;gap:9px;min-height:44px;padding:8px 14px;border:1px solid transparent;border-radius:10px;font-size:13px}
+ .tabs button[aria-current=page]{background:rgba(40,124,203,.13);border-color:rgba(85,167,242,.2);color:#c8e3f8}.tabs svg{width:18px;height:18px}
+ #page-connection.page.active{display:block;max-width:none;margin:0}
+ #page-connection>.hero-wrap{margin:0 0 14px}
+ #page-connection .hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(220px,.8fr);grid-template-areas:"top top" "main primary" "bottom primary" "foot foot";align-items:center;gap:0 28px;padding:25px 28px 21px!important;border-radius:20px}
+ #page-connection .hero-top{grid-area:top;align-items:center;margin-bottom:15px}
+ #page-connection .hero-headline{max-width:none;font-size:16px}
+ #page-connection .hero-main{grid-area:main;margin:0;gap:18px;align-items:flex-end}
+ #page-connection .remaining{font-size:48px}
+ #page-connection .date-box{max-width:210px}
+ #page-connection .hero-bottom{grid-area:bottom;margin-top:12px;padding-top:11px}
+ #page-connection #connect-primary{grid-area:primary;align-self:center;min-height:56px;margin:0;font-size:15px}
+ #page-connection .hero-foot{grid-area:foot;justify-content:flex-start;margin-top:7px}
+ #page-connection #apps{margin:0}
+ #page-connection .apps{padding:23px 26px;border-radius:18px}
+ #page-connection .section-head{margin-bottom:11px}
+ #page-connection .section-head h2{font-size:18px}
+ #page-connection .platform-choice{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;padding:6px;border-radius:13px}
+ #page-connection .platform{display:flex;flex-direction:column;min-width:0;min-height:70px;gap:7px;padding:8px 6px;font-size:12px}
+ #page-connection .platform svg{width:22px;height:22px}
+ #page-connection .platform-label{display:block!important;white-space:normal;font-size:12px;line-height:1.1}
+ #page-connection .app-choice{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+ #page-connection .client-card{min-height:72px;padding:12px 14px;border-radius:13px}
+ #page-connection .client-meta strong{font-size:15px}#page-connection .client-meta small{font-size:11px}
+ #page-connection .download-row{gap:10px;margin-top:13px}
+ #page-connection .download-row a{min-height:50px;font-size:14px}
+ #page-connection .alternatives{margin-top:14px;padding-top:12px}
+ #page-connection .alternatives-toggle{min-height:46px;padding:0 12px;font-size:14px}
+ #page-connection .other-app-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:10px}
+ #page-connection .other-app{min-width:0;grid-template-columns:minmax(0,1fr) auto;gap:9px;padding:11px;border-radius:12px}
+ #page-connection .other-app-main{gap:9px}#page-connection .other-app-icon{width:36px;height:36px}
+ #page-connection .other-app-icon img{width:30px;height:30px}
+ #page-connection .other-app-copy strong{font-size:12px}
+ #page-connection .other-app-actions{gap:5px}
+ #page-connection .other-app-actions button,#page-connection .other-app-actions a{min-width:0;min-height:38px;padding:6px 10px;font-size:11px}
+ #page-connection #share-panel{margin:14px 0 0}
+ #page-connection .share{display:grid;grid-template-columns:minmax(0,1fr) 190px;align-items:center;gap:22px;padding:19px 23px}
+ #page-connection .share h2{font-size:16px}#page-connection .share p{font-size:12px;line-height:1.5}
+ #page-connection .share-actions{grid-template-columns:1fr}
+ #page-connection .share-actions .primary{min-height:44px}
+ #page-devices.page.active{display:block;max-width:none}
+ #page-devices .panel.card{padding:23px;border-radius:18px}
+ #page-devices .device-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ #page-devices .device-row{min-height:68px;padding:12px}
+ #page-devices .note{font-size:13px;margin-top:14px}
+}
+@media(min-width:700px) and (max-width:760px){
+ .shell{width:min(calc(100% - 40px),840px)}
+ #page-connection .hero{grid-template-columns:minmax(0,1.1fr) minmax(190px,.8fr);gap:0 18px;padding:23px 22px 19px!important}
+ #page-connection .apps{padding:20px}
+ #page-connection .other-app-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media(min-width:900px){.shell{width:min(840px,calc(100% - 80px))}}
+
+/* Motion budget: animate only opacity/transform; never interpolate layout tracks. */
+.page.active,.page.active .hero,.page.active .apps,.page.active #share-panel,#client-choices .client-card{animation:none!important}
+:where(button,a,.panel,.client-card,.platform,.device-row,.pay-option,.other-app,.other-app-actions button,.other-app-actions a){transition-duration:140ms!important;transition-timing-function:ease-out!important}
+.primary,.open-app,.secondary,.client-card,.platform,.icon-btn,.tabs button,.pay-option,.other-app,.other-app-actions button,.other-app-actions a{transition-property:background-color,border-color,color,opacity,transform!important}
+#connect-primary:hover,.other-app-actions button:hover,.other-app-actions a:hover{transform:translateY(-1px)}
+#connect-primary:active,.other-app-actions button:active,.other-app-actions a:active{transform:translateY(0)}
+@media(hover:none){#connect-primary:hover,.other-app-actions button:hover,.other-app-actions a:hover{transform:none}}
+.other-app-reveal{display:block;opacity:0;transform:translateY(-4px);transition:opacity 140ms ease-out,transform 140ms ease-out}
+.other-app-reveal[hidden]{display:none!important}
+.alternatives.is-open .other-app-reveal{opacity:1;transform:none}
+.other-app-reveal-inner{min-height:0;overflow:visible}
+.other-app-grid{min-height:0;overflow:visible}
+.alternatives-toggle svg{transition:transform 140ms ease-out}
+.snow-layer{opacity:.52!important;mix-blend-mode:normal!important;contain:paint}
+@media(max-width:700px){.snow-layer{opacity:.42!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -757,7 +758,7 @@ body{background:radial-gradient(ellipse at 50% 0%,rgba(28,108,155,.13),transpare
         <span>Другие приложения</span>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
       </button>
-      <div class="other-app-reveal" id="other-apps-wrap" inert>
+      <div class="other-app-reveal" id="other-apps-wrap" inert hidden>
         <div class="other-app-reveal-inner">
           <div class="other-app-grid" id="other-apps"></div>
         </div>
@@ -1162,19 +1163,34 @@ function renderPlatforms(){
   $("platforms").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{platform=b.dataset.platform;selectedClient=(platform==="android"||platform==="windows")?"bymevpn":"happ";renderPlatforms();renderClients()}));
 }
 let alternativesExpanded=false;
+let alternativesCloseTimer=0;
 function setAlternativesExpanded(expanded){
   const section=$("alternatives"),button=$("alternatives-toggle"),panel=$("other-apps-wrap");
   if(!section||!button||!panel)return;
-  alternativesExpanded=Boolean(expanded)&&!section.hidden;
-  section.classList.toggle("is-open",alternativesExpanded);
-  button.setAttribute("aria-expanded",String(alternativesExpanded));
-  panel.inert=!alternativesExpanded;
+  const next=Boolean(expanded)&&!section.hidden;
+  if(alternativesCloseTimer){window.clearTimeout(alternativesCloseTimer);alternativesCloseTimer=0;}
+  alternativesExpanded=next;
+  button.setAttribute("aria-expanded",String(next));
+  panel.inert=!next;
+  if(next){
+    panel.hidden=false;
+    window.requestAnimationFrame(()=>{if(alternativesExpanded)section.classList.add("is-open")});
+  }else{
+    section.classList.remove("is-open");
+    if(!panel.hidden){
+      const reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      alternativesCloseTimer=window.setTimeout(()=>{
+        alternativesCloseTimer=0;
+        if(!alternativesExpanded)panel.hidden=true;
+      },reduced?0:150);
+    }
+  }
 }
 const alternativesToggle=$("alternatives-toggle");
 if(alternativesToggle)alternativesToggle.addEventListener("click",()=>setAlternativesExpanded(!alternativesExpanded));
 setAlternativesExpanded(false);
 
-let renderedClient="";
+let renderedAlternativesKey="";
 function renderClients(){
   const panel=$("recommendation-panel");
   panel.hidden=!platform||dataLoading||dataLoadError;
@@ -1248,43 +1264,51 @@ function renderClients(){
   const others=list.filter(item=>!shown.some(primary=>primary.name===item.name));
   if(alternatives&&host){
     alternatives.hidden=!others.length;
-    if(others.length)setAlternativesExpanded(alternativesExpanded);
-    else setAlternativesExpanded(false);
-    host.innerHTML=others.map(item=>{
-      const id=item.name.toLowerCase(),chosen=id===selectedClient;
-      const downloadHref=esc(item.download||"#");
-      const actionLabel=downloadHref.includes("play.google.com")?"Google Play":
-        downloadHref.includes("apps.apple.com")?"App Store":
-        downloadHref.toLowerCase().endsWith(".exe")?"EXE":"Скачать";
-      return '<article class="other-app">'+
-        '<div class="other-app-main">'+
-          '<span class="other-app-icon">'+appIconMarkup(item)+'</span>'+
-          '<span class="other-app-copy"><strong>'+esc(item.name)+'</strong></span>'+
-        '</div>'+
-        '<div class="other-app-actions">'+
-          '<button type="button" data-client="'+esc(id)+'" aria-label="'+(chosen?"Выбрано приложение ":"Выбрать приложение ")+esc(item.name)+'" aria-pressed="'+chosen+'">'+(chosen?"Выбрано":"Выбрать")+'</button>'+
-          '<a href="'+downloadHref+'" target="_blank" rel="noopener noreferrer">'+actionLabel+'</a>'+
-        '</div>'+
-      '</article>';
-    }).join("");
-    host.querySelectorAll("[data-client]").forEach(button=>{
-      button.addEventListener("click",()=>{
-        selectedClient=button.dataset.client;
-        renderClients();
+    if(others.length){
+      const alternativesKey=platform+"|"+others.map(item=>item.name.toLowerCase()).join("|");
+      if(alternativesKey!==renderedAlternativesKey){
+        host.innerHTML=others.map(item=>{
+          const id=item.name.toLowerCase(),chosen=id===selectedClient;
+          const downloadHref=esc(item.download||"#");
+          const actionLabel=downloadHref.includes("play.google.com")?"Google Play":
+            downloadHref.includes("apps.apple.com")?"App Store":
+            downloadHref.toLowerCase().endsWith(".exe")?"EXE":"Скачать";
+          return '<article class="other-app">'+
+            '<div class="other-app-main">'+
+              '<span class="other-app-icon">'+appIconMarkup(item)+'</span>'+
+              '<span class="other-app-copy"><strong>'+esc(item.name)+'</strong></span>'+
+            '</div>'+
+            '<div class="other-app-actions">'+
+              '<button type="button" data-client="'+esc(id)+'" aria-label="'+(chosen?"Выбрано приложение ":"Выбрать приложение ")+esc(item.name)+'" aria-pressed="'+chosen+'">'+(chosen?"Выбрано":"Выбрать")+'</button>'+
+              '<a href="'+downloadHref+'" target="_blank" rel="noopener noreferrer">'+actionLabel+'</a>'+
+            '</div>'+
+          '</article>';
+        }).join("");
+        renderedAlternativesKey=alternativesKey;
+      }
+      host.querySelectorAll("button[data-client]").forEach(button=>{
+        const chosen=button.dataset.client===selectedClient;
+        const appName=button.closest(".other-app").querySelector(".other-app-copy strong").textContent;
+        button.setAttribute("aria-pressed",String(chosen));
+        button.setAttribute("aria-label",(chosen?"Выбрано приложение ":"Выбрать приложение ")+appName);
+        button.textContent=chosen?"Выбрано":"Выбрать";
       });
-    });
+      setAlternativesExpanded(alternativesExpanded);
+    }else{
+      renderedAlternativesKey="";
+      host.innerHTML="";
+      setAlternativesExpanded(false);
+    }
   }
-  const choiceRow=$("client-choices");
-  const actionRow=download.parentElement;
-  choiceRow.classList.remove("app-switch-enter");
-  actionRow.classList.remove("app-switch-enter");
-  if(renderedClient&&renderedClient!==selectedClient){
-    void choiceRow.offsetWidth;
-    choiceRow.classList.add("app-switch-enter");
-    actionRow.classList.add("app-switch-enter");
-  }
-  renderedClient=selectedClient;
 }
+
+const alternativeAppsHost=$("other-apps");
+if(alternativeAppsHost)alternativeAppsHost.addEventListener("click",event=>{
+  const target=event.target instanceof Element?event.target.closest("button[data-client]"):null;
+  if(!target||!alternativeAppsHost.contains(target))return;
+  selectedClient=target.dataset.client;
+  renderClients();
+});
 
 /* ---------- Navigation & actions ---------- */
 function showPage(name,anchor){
@@ -1350,26 +1374,21 @@ function initSnowfall(){
   if(!canvas)return;
   const reduce=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const coarse=window.matchMedia&&window.matchMedia("(pointer: coarse)").matches;
+  const mobile=coarse||window.innerWidth<=700;
   const memory=Number(navigator.deviceMemory||8);
   const lowPower=Number(navigator.hardwareConcurrency||8)<=4||memory<=4;
   const ctx=canvas.getContext("2d",{alpha:true,desynchronized:true});
   if(!ctx){canvas.dataset.ready="true";canvas.dataset.flakeCount="0";return;}
-  const flakes=[];
-  const frameInterval=lowPower?1000/24:1000/30;
-  const dpr=Math.min(window.devicePixelRatio||1,1.5);
-  let width=1,height=1,lastDraw=0,frame=0,resizeTimer=0;
+  const flakes=[],buckets=[[],[],[],[]],bucketAlpha=[.22,.35,.48,.62];
+  const frameInterval=mobile?1000/18:(lowPower?1000/20:1000/24);
+  const dpr=Math.min(window.devicePixelRatio||1,mobile?1:(lowPower?1:1.25));
+  let width=1,height=1,lastDraw=0,raf=0,frameTimer=0,resizeTimer=0;
   const random=(min,max)=>min+Math.random()*(max-min);
   function makeFlake(randomY){
     const depth=Math.random();
-    return {
-      x:random(0,width),y:randomY?random(0,height):-random(14,110),
-      radius:.42+Math.pow(depth,1.7)*2.2,
-      speed:10+Math.pow(depth,1.55)*38,
-      drift:.8+depth*7.2,windFactor:.24+depth*.96,
-      phase:random(0,Math.PI*2),phaseSpeed:random(.32,.82),
-      rotation:random(-.5,.5),rotationSpeed:random(-.18,.18),
-      opacity:.16+depth*.43,stretch:.9+depth*.42,depth
-    };
+    return {x:random(0,width),y:randomY?random(0,height):-random(10,70),radius:.45+depth*1.55,
+      speed:12+depth*27,drift:1+depth*5.5,phase:random(0,Math.PI*2),
+      phaseSpeed:random(.28,.72),opacity:.16+depth*.48,stretch:.82+depth*.42,depth};
   }
   function resize(){
     const nextWidth=Math.max(1,window.innerWidth),nextHeight=Math.max(1,window.innerHeight);
@@ -1377,8 +1396,8 @@ function initSnowfall(){
     if(nextWidth===width&&nextHeight===height&&canvas.width===pixelWidth&&canvas.height===pixelHeight)return;
     const previousWidth=width;width=nextWidth;height=nextHeight;
     canvas.width=pixelWidth;canvas.height=pixelHeight;ctx.setTransform(dpr,0,0,dpr,0,0);
-    const baseCount=coarse?96:156,density=coarse?8200:6200;
-    const limit=lowPower?(coarse?112:178):(coarse?148:250);
+    const isMobile=coarse||width<=700,baseCount=isMobile?42:84,density=isMobile?17000:9000;
+    const limit=isMobile?56:(lowPower?84:120);
     const targetCount=Math.min(limit,Math.max(baseCount,Math.round(width*height/density)));
     if(!flakes.length){for(let i=0;i<targetCount;i++)flakes.push(makeFlake(true));}
     else{
@@ -1389,43 +1408,47 @@ function initSnowfall(){
     canvas.dataset.flakeCount=String(flakes.length);canvas.dataset.ready="false";
   }
   function draw(delta,now){
-    const wind=Math.sin(now*.000036)*7+Math.sin(now*.00012)*2.8;
-    ctx.clearRect(0,0,width,height);ctx.fillStyle="#edf5fc";
+    const wind=Math.sin(now*.000036)*5+Math.sin(now*.00012)*2;
+    for(const bucket of buckets)bucket.length=0;
     for(const flake of flakes){
-      flake.phase+=delta*flake.phaseSpeed;flake.rotation+=delta*flake.rotationSpeed;
-      flake.x+=(Math.sin(flake.phase)*flake.drift+wind*flake.windFactor)*delta;
+      flake.phase+=delta*flake.phaseSpeed;
+      flake.x+=(Math.sin(flake.phase)*flake.drift+wind)*delta;
       flake.y+=flake.speed*delta;
-      if(flake.y>height+18)Object.assign(flake,makeFlake(false));
-      if(flake.x<-20)flake.x=width+16;else if(flake.x>width+20)flake.x=-16;
-      ctx.save();ctx.globalAlpha=flake.opacity*(.96+Math.sin(flake.phase*1.25)*.04);
-      ctx.translate(flake.x,flake.y);ctx.rotate(flake.rotation);
-      ctx.shadowColor="rgba(218,236,250,.3)";ctx.shadowBlur=flake.depth>.8?1.8:flake.depth>.48?.7:0;
-      ctx.beginPath();ctx.ellipse(0,0,flake.radius*.82,flake.radius*flake.stretch,0,0,Math.PI*2);ctx.fill();
-      if(flake.depth>.86){
-        ctx.shadowBlur=0;ctx.globalAlpha*=.32;ctx.strokeStyle="#edf5fc";ctx.lineWidth=.55;
-        ctx.beginPath();ctx.moveTo(0,-flake.radius*2.1);ctx.lineTo(0,flake.radius*.6);ctx.stroke();
-      }
-      ctx.restore();
+      if(flake.y>height+10)Object.assign(flake,makeFlake(false));
+      if(flake.x<-12)flake.x=width+8;else if(flake.x>width+12)flake.x=-8;
+      buckets[Math.min(3,Math.floor(flake.opacity*4))].push(flake);
     }
+    ctx.clearRect(0,0,width,height);ctx.fillStyle="#edf5fc";
+    for(let i=0;i<buckets.length;i++){
+      const group=buckets[i];if(!group.length)continue;
+      ctx.globalAlpha=bucketAlpha[i];ctx.beginPath();
+      for(const flake of group){
+        ctx.moveTo(flake.x+flake.radius,flake.y);
+        ctx.ellipse(flake.x,flake.y,flake.radius,flake.radius*flake.stretch,0,0,Math.PI*2);
+      }
+      ctx.fill();
+    }
+    ctx.globalAlpha=1;
   }
   resize();
   if(reduce){draw(0,0);canvas.dataset.ready="true";return;}
   function tick(now){
-    if(document.hidden){frame=0;return;}
-    if(!lastDraw||now-lastDraw>=frameInterval){
-      const delta=lastDraw?Math.min((now-lastDraw)/1000,.09):frameInterval/1000;
-      lastDraw=now;draw(delta,now);canvas.dataset.ready="true";
-    }
-    frame=window.requestAnimationFrame(tick);
+    raf=0;if(document.hidden)return;
+    const delta=lastDraw?Math.min((now-lastDraw)/1000,.12):frameInterval/1000;
+    lastDraw=now;draw(delta,now);canvas.dataset.ready="true";
+    frameTimer=window.setTimeout(()=>{frameTimer=0;if(!document.hidden)raf=window.requestAnimationFrame(tick)},frameInterval);
   }
-  function start(){if(!frame&&!document.hidden)frame=window.requestAnimationFrame(tick);}
-  function stop(){if(frame)window.cancelAnimationFrame(frame);frame=0;}
-  function scheduleResize(){window.clearTimeout(resizeTimer);resizeTimer=window.setTimeout(resize,100);}
+  function start(){if(!raf&&!frameTimer&&!document.hidden)raf=window.requestAnimationFrame(tick)}
+  function stop(){
+    if(raf)window.cancelAnimationFrame(raf);
+    if(frameTimer)window.clearTimeout(frameTimer);
+    raf=0;frameTimer=0;
+  }
+  function scheduleResize(){window.clearTimeout(resizeTimer);resizeTimer=window.setTimeout(resize,120)}
   window.addEventListener("resize",scheduleResize,{passive:true});
-  document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();else start();});
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();else{lastDraw=0;start()}});
   start();
 }
-
 function scheduleSnowfall(){
   const start=()=>window.requestAnimationFrame(()=>window.requestAnimationFrame(initSnowfall));
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start,{once:true});

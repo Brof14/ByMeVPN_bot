@@ -35,20 +35,29 @@ class ConnectionPagePolishTests(unittest.TestCase):
             self.assertNotIn(".qr-panel{", page)
             self.assertNotIn(".newyear-countdown{", page)
 
-    def test_desktop_layout_and_accessible_alternatives_disclosure(self):
+    def test_desktop_uses_a_centered_single_column_layout(self):
         for page in (PAGE, SUB_PAGE):
-            self.assertIn("@media(min-width:900px)", page)
+            self.assertIn("@media(min-width:700px)", page)
+            self.assertIn(".shell{width:min(840px,calc(100% - 64px))", page)
+            self.assertIn("#page-connection.page.active{display:block", page)
+            self.assertNotIn('grid-template-areas:"hero apps"', page)
             self.assertIn('aria-controls="other-apps-wrap"', page)
             self.assertIn('id="alternatives-toggle"', page)
-            self.assertIn(".other-app-reveal{display:grid;grid-template-rows:0fr", page)
-            self.assertIn(".other-app-reveal-inner{min-height:0;overflow:hidden}", page)
-            self.assertIn("#page-connection.page.active{display:grid", page)
 
-    def test_tablet_layout_uses_wide_single_column_and_top_navigation(self):
+    def test_alternatives_open_without_layout_track_animation(self):
         for page in (PAGE, SUB_PAGE):
-            self.assertIn("@media(min-width:700px) and (max-width:899px)", page)
-            self.assertIn(".shell{width:min(760px,calc(100% - 48px))", page)
+            self.assertIn("transition:opacity 140ms ease-out,transform 140ms ease-out", page)
+            self.assertNotIn("grid-template-rows .48s", page)
+            self.assertNotIn("grid-template-rows:0fr", page)
+            self.assertIn("panel.hidden=false;", page)
+            self.assertIn("alternativesCloseTimer=window.setTimeout", page)
+            self.assertIn("panel.inert=!next;", page)
+    def test_tablet_layout_uses_centered_single_column_and_top_navigation(self):
+        for page in (PAGE, SUB_PAGE):
+            self.assertIn("@media(min-width:700px)", page)
+            self.assertIn(".shell{width:min(840px,calc(100% - 64px))", page)
             self.assertIn(".tabs{position:static", page)
+            self.assertIn("#page-connection.page.active{display:block", page)
 
     def test_narrow_phones_stack_client_cards_without_wrapping_names(self):
         for page in (PAGE, SUB_PAGE):
@@ -56,14 +65,15 @@ class ConnectionPagePolishTests(unittest.TestCase):
             self.assertIn("#page-connection .app-choice{grid-template-columns:minmax(0,1fr)}", page)
             self.assertIn("#page-connection .client-meta strong{white-space:nowrap;overflow-wrap:normal}", page)
 
-    def test_snowfall_density_is_increased_with_device_aware_limits(self):
+    def test_snowfall_uses_a_lower_particle_budget_and_batched_canvas_paths(self):
         for page in (PAGE, SUB_PAGE):
-            self.assertIn("const baseCount=coarse?96:156", page)
-            self.assertIn("const limit=lowPower?(coarse?112:178):(coarse?148:250)", page)
+            self.assertIn("baseCount=isMobile?42:84", page)
+            self.assertIn("limit=isMobile?56:(lowPower?84:120)", page)
+            self.assertIn("frameInterval=mobile?1000/18", page)
+            self.assertIn("buckets[Math.min(3,Math.floor(flake.opacity*4))].push(flake)", page)
+            self.assertIn("ctx.ellipse(flake.x,flake.y", page)
+            self.assertNotIn("ctx.shadowBlur=", page)
             self.assertIn('canvas.dataset.flakeCount=String(flakes.length)', page)
-            self.assertIn("flake.stretch", page)
-            self.assertIn("const wind=Math.sin(now*.000036)*7", page)
-
     def test_device_count_is_never_fabricated_and_family_mode_only_shows_capacity(self):
         for page in (PAGE, SUB_PAGE):
             self.assertIn("devicesAvailable", page)
@@ -115,13 +125,12 @@ class ConnectionPagePolishTests(unittest.TestCase):
         self.assertNotIn("const shown=[app,...preferred", PAGE)
         self.assertIn('selectedClient=button.dataset.client;', PAGE)
 
-    def test_switching_apps_uses_a_short_reduced_motion_aware_transition(self):
-        self.assertIn('let renderedClient="";', PAGE)
-        self.assertIn('actionRow.classList.add("app-switch-enter")', PAGE)
-        self.assertIn('choiceRow.classList.add("app-switch-enter")', PAGE)
-        self.assertIn(".download-row.app-switch-enter a{animation:appActionEnter .28s", PAGE)
-        self.assertIn("@media(prefers-reduced-motion:reduce)", PAGE)
-
+    def test_app_switching_does_not_force_layout_or_rebuild_alternatives(self):
+        self.assertNotIn('let renderedClient=""', PAGE)
+        self.assertNotIn("void choiceRow.offsetWidth", PAGE)
+        self.assertIn('let renderedAlternativesKey=""', PAGE)
+        self.assertIn('host.querySelectorAll("button[data-client]").forEach(button=>{', PAGE)
+        self.assertIn('const alternativeAppsHost=$("other-apps")', PAGE)
     def test_bymevpn_download_button_has_no_file_extension(self):
         self.assertIn('download.textContent="Скачать";', PAGE)
         self.assertNotIn('download.textContent=platform==="windows"?"Скачать EXE":"Скачать APK";', PAGE)

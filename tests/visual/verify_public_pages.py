@@ -92,7 +92,7 @@ def test_connection(browser, *, name, width, height, ua, selected):
     assert page.locator("#snow-canvas").count() == 1
     assert page.locator("#newyear-countdown").count() == 0
     assert page.locator(".garland").count() == 1
-    expected_flakes = 150 if width > 430 else 96
+    expected_flakes = 84 if width > 430 else 42
     page.wait_for_function(f"""() => {{ const canvas = document.querySelector("#snow-canvas"); return canvas && canvas.dataset.ready === "true" && Number(canvas.dataset.flakeCount) >= {expected_flakes}; }}""")
     assert page.locator("#detected-platform").count() == 0
     assert page.locator("#plan-device-line").count() == 0
@@ -158,10 +158,10 @@ def test_connection(browser, *, name, width, height, ua, selected):
     alternatives_toggle.click()
     assert alternatives_toggle.get_attribute("aria-expanded") == "true"
     page.wait_for_function("document.querySelector(\"#other-apps-wrap\").getBoundingClientRect().height > 0")
-    assert "0.48s" in reveal.evaluate("(el) => getComputedStyle(el).transitionDuration")
+    assert "0.14s" in reveal.evaluate("(el) => getComputedStyle(el).transitionDuration")
     alternatives_toggle.click()
     assert alternatives_toggle.get_attribute("aria-expanded") == "false"
-    page.wait_for_function("document.querySelector(\"#other-apps-wrap\").getBoundingClientRect().height < 1")
+    page.wait_for_function("document.querySelector(\"#other-apps-wrap\").hidden === true")
     alternatives_toggle.click()
     page.wait_for_function("document.querySelector(\"#other-apps-wrap\").getBoundingClientRect().height > 0")
     assert page.locator("#other-apps .other-app").count() >= 2
@@ -256,19 +256,25 @@ def test_connection(browser, *, name, width, height, ua, selected):
         desktop = page.evaluate("""() => {
           const hero = document.querySelector("#page-connection .hero-wrap").getBoundingClientRect();
           const apps = document.querySelector("#page-connection #apps").getBoundingClientRect();
+          const shell = document.querySelector("#app").getBoundingClientRect();
           return {
             display: getComputedStyle(document.querySelector("#page-connection")).display,
             tabsPosition: getComputedStyle(document.querySelector("#main-tabs")).position,
-            shellWidth: document.querySelector("#app").getBoundingClientRect().width,
-            heroRight: hero.right,
-            appsLeft: apps.left,
+            shellWidth: shell.width,
+            shellLeft: shell.left,
+            shellRight: shell.right,
+            heroBottom: hero.bottom,
+            appsTop: apps.top,
             appWidth: apps.width,
           };
         }""")
-        assert desktop["display"] == "grid", desktop
+        assert desktop["display"] == "block", desktop
         assert desktop["tabsPosition"] == "static", desktop
-        assert desktop["shellWidth"] >= 1000, desktop
-        assert desktop["appsLeft"] > desktop["heroRight"], desktop
+        assert 780 <= desktop["shellWidth"] <= 840, desktop
+        assert desktop["appWidth"] == desktop["shellWidth"], desktop
+        assert desktop["appsTop"] > desktop["heroBottom"], desktop
+        assert desktop["shellLeft"] > 150, desktop
+        assert desktop["shellRight"] < width - 150, desktop
 
     min_height = page.locator(".platform").first.bounding_box()["height"]
     assert min_height >= 44, (name, min_height)
