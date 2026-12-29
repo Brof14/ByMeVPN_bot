@@ -82,10 +82,12 @@ class ConnectionPageOptimizationTests(unittest.TestCase):
         self.assertNotIn("const shown=[app,...preferred", self.page)
 
     def test_switch_animation_is_short_and_honors_reduced_motion(self):
-        self.assertIn('actionRow.classList.add("app-switch-enter")', self.page)
-        self.assertIn(".download-row.app-switch-enter a", self.page)
-        self.assertIn(".app-choice.app-switch-enter .client-card", self.page)
-        self.assertIn("@media(prefers-reduced-motion:reduce)", self.page)
+        self.assertIn("transition:opacity 140ms ease-out,transform 140ms ease-out", self.page)
+        self.assertNotIn("grid-template-rows:0fr", self.page)
+        self.assertNotIn("grid-template-rows .48s", self.page)
+        self.assertNotIn("void choiceRow.offsetWidth", self.page)
+        self.assertIn("panel.inert=!next;", self.page)
+        self.assertIn("prefers-reduced-motion: reduce", self.page)
 
     def test_own_app_download_has_a_simple_label(self):
         self.assertIn('download.textContent="Скачать";', self.page)
