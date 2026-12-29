@@ -393,7 +393,7 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertIn('connect.textContent="Скопировать ссылку";', page)
         self.assertIn('connect.textContent="Добавить";', page)
         self.assertIn('download.textContent=platform==="windows"?"Скачать EXE":"Скачать APK";', page)
-        self.assertIn("const baseCount=coarse?88:100;", page)
+        self.assertIn("const baseCount=coarse?42:52;", page)
         self.assertIn("if(previousWidth>0)", page)
         self.assertNotIn("flakes.length=0;", page)
         self.assertIn("now-lastDraw>=frameInterval", page)
