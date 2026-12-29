@@ -113,7 +113,7 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
     devices = validate_device_limit(devices)
     bonus_by_months = WHITELIST_SUBSCRIPTION_BONUS_GB_BY_DEVICES[devices]
     text = (
-        "<b>Выберите срок</b>\n\n"
+        "<b>Выберите срок</b>\n"
         "<blockquote>"
         f"🔑 Безлимитный VPN · до {devices} устройств\n\n"
         "🎁 Трафик для белых списков в подарок:\n"
@@ -206,7 +206,7 @@ def _payment_method_text(data: dict) -> str:
         billing_text = "\n\nРазовая оплата · без автосписаний."
 
     legal_text = (
-        "Оплачивая подписку, вы соглашаетесь с 🧾 <a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>Оферта</a> · "
+        "Оплачивая подписку, вы соглашаетесь с <a href='https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-ByMeVPN-10-25'>Оферта</a> · "
         "<a href='https://telegra.ph/Politika-v-otnoshenii-obrabotki-personalnyh-dannyh-ByMeVPN-10-25'>Политика конфиденциальности</a>"
     )
     return order_text + billing_text + "\n\n" + legal_text
@@ -2356,7 +2356,7 @@ async def receive_promo_code(message: Message, state: FSMContext):
 async def _show_whitelist_gate(bot: Bot, callback: CallbackQuery) -> None:
     await send_with_photo(
         bot, callback,
-        "🌐 <b>Белые списки</b>\n\n"
+        "🌐 <b>Белые списки</b>\n"
         "<blockquote>Обход глушилок и белых списков, иностранный трафик работает везде.\n\n"
         "🔑 Основной VPN-трафик безлимитный.</blockquote>\n\n"
         "Дополнительные пакеты трафика можно приобрести только при активной подписке ByMeVPN.",
@@ -2410,7 +2410,7 @@ async def _show_whitelist_invoice(
         provider_icon = ICON_IDS["card"]
 
     text = (
-        f"🌐 <b>Белые списки · {int(order['package_gb'])} ГБ</b>\n\n"
+        f"🌐 <b>Белые списки · {int(order['package_gb'])} ГБ</b>\n"
         f"<b>К оплате: {amount_label}</b>\n"
         "💳 Выберите способ оплаты."
     )
@@ -2433,7 +2433,7 @@ async def _show_whitelist_invoice(
 async def cb_whitelist_view(callback: CallbackQuery, bot: Bot):
     await safe_answer(callback)
     text = (
-        "🌐 <b>Белые списки</b>\n\n"
+        "🌐 <b>Белые списки</b>\n"
         "<blockquote>Обход глушилок и белых списков, иностранный трафик работает везде.\n\n"
         "🔑 Основной VPN-трафик безлимитный.</blockquote>\n\n"
         "Дополнительные пакеты трафика можно приобрести только при активной подписке ByMeVPN."
@@ -2472,7 +2472,7 @@ async def cb_whitelist_buy(callback: CallbackQuery, bot: Bot):
         return
 
     text = (
-        f"🌐 <b>Белые списки · {gb} ГБ</b>\n\n"
+        f"🌐 <b>Белые списки · {gb} ГБ</b>\n"
         f"<b>К оплате: {price} ₽</b>\n"
         "💳 Выберите способ оплаты."
     )
