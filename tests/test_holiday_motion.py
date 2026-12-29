@@ -49,18 +49,18 @@ class ConnectionPageOptimizationTests(unittest.TestCase):
 
     def test_seasonal_effects_are_preserved_with_lightweight_snowfall(self):
         self.assertIn('id="newyear-countdown"', self.page)
-        self.assertIn('src="/app/assets/bymevpn-logo.png?v=20261229.1"', self.page)
+        self.assertIn('src="/app/assets/bymevpn-mascot.webp?v=20261229.2"', self.page)
         self.assertIn('class="brand-hat"', self.page)
         self.assertIn('id="snow-canvas"', self.page)
         self.assertIn('class="garland garland-drape garland-top"', self.page)
-        self.assertIn('const baseCount=lowPower?(coarse?58:64):(coarse?76:88);', self.page)
-        self.assertIn('const targetCount=Math.min(lowPower?72:104,Math.max(baseCount,Math.round(width*height/(lowPower?14000:11500))));', self.page)
+        self.assertIn('const baseCount=coarse?88:100;', self.page)
+        self.assertIn('const targetCount=Math.min(lowPower?104:148,Math.max(baseCount,Math.round(width*height/(coarse?5600:7000))));', self.page)
         self.assertIn("if(previousWidth>0)", self.page)
         self.assertNotIn("flakes.length=0;", self.page)
-        self.assertIn("opacity:.48+depth*.46", self.page)
+        self.assertIn("opacity:.5+depth*.44", self.page)
         self.assertIn('function stop(){if(frame)window.cancelAnimationFrame(frame);frame=0}', self.page)
         self.assertIn('const frameInterval=lowPower?1000/24:1000/30;', self.page)
-        self.assertIn(".snow-layer{opacity:.96;contain:strict}", self.page)
+        self.assertIn(".snow-layer{z-index:12;opacity:.98;mix-blend-mode:screen}", self.page)
         self.assertIn("grid-template-columns:repeat(5,minmax(0,1fr))", self.page)
         self.assertIn('now-lastDraw>=frameInterval', self.page)
         self.assertIn('window.requestAnimationFrame(()=>window.requestAnimationFrame(initSnowfall))', self.page)
@@ -75,13 +75,14 @@ class ConnectionPageOptimizationTests(unittest.TestCase):
         self.assertIn('transition:none!important', self.page)
 
     def test_selecting_an_alternative_app_promotes_it_to_the_main_card(self):
-        self.assertIn('const shown=[app,...preferred.filter(item=>item.name.toLowerCase()!==selectedClient&&(platform==="windows"||item.name.toLowerCase()!=="happ"||selectedClient==="happ"||selectedClient==="incy"))].slice(0,2);', self.page)
+        self.assertIn('const shown=[app,...preferred.filter(item=>item.name.toLowerCase()!==selectedClient)].slice(0,2);', self.page)
         self.assertIn("selectedClient=button.dataset.client;", self.page)
         self.assertIn("renderClients();", self.page)
         self.assertIn("appIconMarkup(item)", self.page)
         self.assertIn('download.href=app.download||"#"', self.page)
         self.assertIn("connect.href=app.deep", self.page)
-        self.assertIn('$("client-note").textContent=app.note||(', self.page)
+        self.assertNotIn("client-note", self.page)
+        self.assertNotIn("note", self.page[self.page.index("function renderClients()"):self.page.index("/* ---------- Navigation & actions ---------- */")])
 
 
 if __name__ == "__main__":
