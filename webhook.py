@@ -387,15 +387,13 @@ async def connection_choice_page(request: Request, ticket: str = "", u: int = 0,
         APP_LOGIN_CONTENT_SECURITY_POLICY, read_connect_ticket,
         render_connection_choice_page, verify_permanent_connect_token,
         verify_family_connect_token, build_family_connect_page_url,
-        build_whitelist_checkout_url,
     )
     error_code = "invalid_link"
     expires_at = 0
     resolved_user_id = 0
     page_devices = []
+    devices_available = True
     device_limit = 0
-    whitelist_links = []
-    whitelist_usage = []
     return_path = ""
     family_url = ""
     family_mode = f == 1
@@ -512,12 +510,17 @@ async def connection_choice_page(request: Request, ticket: str = "", u: int = 0,
                 try:
                     from xui_client import get_xui_devices
                     device_info = await get_xui_devices(resolved_user_id)
-                    page_devices = list(device_info.get("devices") or [])[:10]
+                    raw_devices = device_info.get("devices") if isinstance(device_info, dict) else None
+                    if not isinstance(raw_devices, list):
+                        raise RuntimeError("invalid device-list response")
+                    page_devices = raw_devices[:10]
+                    devices_available = True
                     device_limit = max(
                         0,
                         int(device_info.get("limit_hwid") or device_info.get("limit_ip") or 0),
                     )
                 except Exception:
+                    devices_available = False
                     logger.warning("Connection page could not read device list for user %s", resolved_user_id, exc_info=True)
                     device_info = {}
                 if chosen and int(chosen.get("limit_ip") or 0) > 0:
@@ -556,78 +559,6 @@ async def connection_choice_page(request: Request, ticket: str = "", u: int = 0,
                     logger.warning("Could not prepare family connection link for user %s", resolved_user_id, exc_info=True)
                     family_url = ""
 
-            # White lists stay visible to everyone, but checkout is prepared
-            # only while the regular VPN subscription is active (trial counts).
-            eligible_for_white_lists = bool(resolved_user_id and expires_at > now and not family_mode)
-            if eligible_for_white_lists:
-                try:
-                    from constants import WHITELIST_PACKAGES
-                    for package_gb, price in WHITELIST_PACKAGES.items():
-                        providers = []
-                        for provider, label in (
-                            ("yookassa", "ЮKassa"),
-                            ("stars", "Stars"),
-                            ("cryptobot", "CryptoBot"),
-                        ):
-                            try:
-                                providers.append({
-                                    "provider": provider,
-                                    "label": label,
-                                    "url": build_whitelist_checkout_url(
-                                        resolved_user_id, int(package_gb), provider,
-                                        return_path=return_path,
-                                    ),
-                                })
-                            except Exception:
-                                logger.warning("Could not prepare white-list URL for %s / %s", package_gb, provider)
-                        whitelist_links.append({
-                            "gb": int(package_gb),
-                            "price": int(price),
-                            "urls": providers,
-                        })
-                except Exception:
-                    logger.warning("Connection page could not prepare white-list packages", exc_info=True)
-        if resolved_user_id and not family_mode:
-            try:
-                from whitelist_packages import (
-                    get_latest_fulfilled_order_for_user,
-                    get_latest_paid_package_for_user,
-                )
-                from xui_client import get_xui_client_traffic_by_email
-                # The latest fulfilled row identifies the current profile and
-                # may be a free bonus; the paid row supplies the correct renewal
-                # package size for the connection-page action.
-                latest_package = await get_latest_fulfilled_order_for_user(resolved_user_id)
-                latest_paid_package = await get_latest_paid_package_for_user(resolved_user_id)
-                panel_email = str((latest_package or {}).get("panel_email") or "")
-                if panel_email:
-                    traffic = await get_xui_client_traffic_by_email(panel_email)
-                    quota_gb = int((traffic or {}).get("limit_gb") or 0)
-                    renewal_gb = int((latest_paid_package or {}).get("package_gb") or 0)
-                    if quota_gb > 0 and renewal_gb in {10, 20, 50, 100}:
-                        used_bytes = max(0, int(traffic.get("used_bytes") or 0))
-                        total_bytes = quota_gb * (1024 ** 3)
-                        remaining_bytes = max(0, total_bytes - used_bytes)
-                        renewal_links = next(
-                            (
-                                item.get("urls", [])
-                                for item in whitelist_links
-                                if int(item.get("gb") or 0) == renewal_gb
-                            ),
-                            [],
-                        )
-                        whitelist_usage.append({
-                            "gb": quota_gb,
-                            "renew_gb": renewal_gb,
-                            "used_gb": round(used_bytes / (1024 ** 3), 3),
-                            "remaining_gb": round(remaining_bytes / (1024 ** 3), 3),
-                            "remaining_percent": round(remaining_bytes / total_bytes * 100),
-                            "enabled": bool(traffic.get("enable")),
-                            "urls": renewal_links,
-                        })
-            except Exception:
-                logger.warning("Connection page could not read white-list package usage", exc_info=True)
-
         page = render_connection_choice_page(
             payload["subscription_url"],
             payload["user_name"],
@@ -635,8 +566,7 @@ async def connection_choice_page(request: Request, ticket: str = "", u: int = 0,
             user_id=resolved_user_id,
             device_limit=device_limit,
             devices=page_devices,
-            whitelist_links=whitelist_links,
-            whitelist_usage=whitelist_usage,
+            devices_available=devices_available,
             return_path=return_path,
             family_mode=family_mode,
             inviter_name=family_inviter_name if family_mode else "",
