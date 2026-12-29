@@ -134,7 +134,7 @@ def test_connection(browser, *, name, width, height, ua, selected):
         assert page.locator("#download-action").get_attribute("href") == "https://play.google.com/store/apps/details?id=com.v2raytun.android"
         assert page.locator("#connect-action").get_attribute("href").startswith("v2raytun://import/")
     elif selected == "windows":
-        assert page.locator("#download-action").get_attribute("href") == "https://github.com/Brof14/ByMeVPN-app-windows/releases/download/v0.0.16/ByMeVPN_0.0.16_x64-setup.exe"
+        assert page.locator("#download-action").get_attribute("href") == "https://github.com/Brof14/ByMeVPN-app-windows/releases/latest"
         assert page.locator("#download-action").get_attribute("target") is None
         assert page.locator("#download-action").inner_text() == "Скачать"
         assert page.locator("#connect-action").get_attribute("href").startswith("bymevpn://login?sub=")
@@ -176,8 +176,11 @@ def test_connection(browser, *, name, width, height, ua, selected):
     first_app = page.locator("#other-apps .other-app").first
     assert first_app.locator(".other-app-actions button").is_visible()
     assert first_app.locator(".other-app-actions a").is_visible()
-    assert first_app.locator(".other-app-actions").evaluate("(el) => getComputedStyle(el).display") == "flex"
-    assert first_app.locator(".other-app-actions").evaluate("(el) => getComputedStyle(el).flexDirection") == "row"
+    if width <= 390:
+        assert first_app.locator(".other-app-actions").evaluate("(el) => getComputedStyle(el).display") == "grid"
+    else:
+        assert first_app.locator(".other-app-actions").evaluate("(el) => getComputedStyle(el).display") == "flex"
+        assert first_app.locator(".other-app-actions").evaluate("(el) => getComputedStyle(el).flexDirection") == "row"
     if android_selected:
         first_app_name = first_app.locator(".other-app-copy strong").inner_text()
         expected_icon = first_app.locator(".other-app-icon").inner_html()
@@ -269,6 +272,15 @@ def test_connection(browser, *, name, width, height, ua, selected):
 
     min_height = page.locator(".platform").first.bounding_box()["height"]
     assert min_height >= 44, (name, min_height)
+    if width <= 390:
+        platform_columns = page.locator("#platforms").evaluate("(el) => getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length")
+        assert platform_columns == 3, (name, platform_columns)
+        platform_font = page.locator(".platform-label").first.evaluate("(el) => parseFloat(getComputedStyle(el).fontSize)")
+        assert platform_font >= 12, (name, platform_font)
+        actions = page.locator("#other-apps .other-app-actions").first
+        assert actions.evaluate("(el) => getComputedStyle(el).display") == "grid"
+        assert actions.locator("button").evaluate("(el) => parseFloat(getComputedStyle(el).fontSize)") >= 11
+        assert actions.locator("button").bounding_box()["height"] >= 44
     no_horizontal_overflow(page, name)
     page.screenshot(path=str(ARTIFACTS / f"connect-{name}-{width}.png"), full_page=True)
     if name == "ios":
