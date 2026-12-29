@@ -301,9 +301,7 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
             await whitelist_packages.get_fulfilled_package_quota_for_profile(profile["email"]),
             23,
         )
-        self.assertEqual(bot.send_message.await_count, 2)
-        self.assertIn("+3 ГБ в подарок", bot.send_message.await_args_list[0].args[1])
-        self.assertIn("+20 ГБ в подарок", bot.send_message.await_args_list[1].args[1])
+        bot.send_message.assert_not_awaited()
 
     async def test_existing_payment_grant_keeps_its_original_amount_after_policy_change(self):
         grant_id = "wlbonus_legacy_policy_retry"
@@ -380,11 +378,10 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         with patch("xui_client.create_xui_data_package", new=AsyncMock()) as create:
             self.assertEqual(await whitelist_packages.retry_pending_bonus_grants(bot), 1)
         create.assert_not_awaited()
-        bot.send_message.assert_awaited_once()
-        self.assertIn("+3 ГБ в подарок", bot.send_message.await_args.args[1])
-        self.assertEqual(
+        bot.send_message.assert_not_awaited()
+                self.assertEqual(
             (await whitelist_packages.get_bonus_grant(grant_id))["notification_status"],
-            "sent",
+            "suppressed",
         )
         self.assertEqual(await whitelist_packages.get_due_bonus_grants(), [])
 
@@ -522,14 +519,14 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         ):
             await cb_whitelist_view(callback, object())
         text = send.await_args.args[2]
-        self.assertIn("Доступ к разрешённым сервисам при ограничениях мобильного интернета.", text)
+        self.assertIn("Обход глушилок и белых списков, иностранный трафик работает везде.", text)
         self.assertIn("🔑 Основной VPN-трафик безлимитный.", text)
         self.assertIn("<blockquote>", text)
         self.assertNotIn("10 ГБ", text)
         self.assertNotIn("39 ₽", text)
         self.assertNotIn("100 ГБ", text)
         self.assertNotIn("249 ₽", text)
-        self.assertIn("Дополнительные пакеты трафика можно приобрести при активной подписке.", text)
+        self.assertIn("Дополнительные пакеты трафика можно приобрести только при активной подписке ByMeVPN.", text)
         self.assertIn("whitelist_buy:100", _button_callbacks(send.await_args.args[3]))
 
     async def test_buy_requires_active_subscription_and_never_starts_invoice(self):
@@ -545,7 +542,7 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
         ):
             await cb_whitelist_buy(callback, object())
         create.assert_not_awaited()
-        self.assertIn("Дополнительные пакеты трафика можно приобрести при активной подписке.", send.await_args.args[2])
+        self.assertIn("Дополнительные пакеты трафика можно приобрести только при активной подписке ByMeVPN.", send.await_args.args[2])
 
     async def test_package_selection_offers_three_payment_providers_without_creating_invoice(self):
         from handlers.buy import cb_whitelist_buy
