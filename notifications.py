@@ -8,6 +8,7 @@ import asyncio
 import io
 import logging
 from contextlib import closing
+from html import escape
 import sqlite3
 import tempfile
 import time
@@ -35,6 +36,10 @@ from bot_style import themed_button as InlineKeyboardButton
 logger = logging.getLogger(__name__)
 
 
+class NotificationPreflightError(RuntimeError):
+    """A required eligibility check failed before any customer message was sent."""
+
+
 def get_day_word(days: int) -> str:
     """Return correct form of 'day' word in Russian."""
     if days % 10 == 1 and days % 100 != 11:
@@ -56,8 +61,17 @@ async def _get_active_autorenew(user_id: int, key_id: int | None) -> dict | None
             return None
         if sub and sub.get("status") == "active" and (sub.get("payment_method_id") or "").strip():
             return sub
-    except Exception as e:
-        logger.debug("autorenew lookup failed for %s: %s", user_id, e)
+    except Exception as exc:
+        # Do not silently fall back to a manual-renewal CTA when the billing
+        # state is unknown: that could invite a duplicate purchase.
+        logger.warning(
+            "Auto-renew eligibility unavailable for user %s/key %s (%s); "
+            "suppressing renewal reminder",
+            user_id, key_id, type(exc).__name__,
+        )
+        raise NotificationPreflightError(
+            "Auto-renew eligibility could not be verified"
+        ) from exc
     return None
 
 
@@ -69,10 +83,10 @@ async def _send_autorenew_upcoming(bot: Bot, item: dict, sub: dict) -> bool:
     amount = sub.get("amount_rub")
     charge_label = f"{amount} ₽" if isinstance(amount, (int, float)) and amount > 0 else "уточняется"
     devices = int(sub.get("devices") or 2)
-    pm_title = sub.get("payment_method_title") or {
+    pm_title = escape(str(sub.get("payment_method_title") or {
         "sbp": "счёт СБП",
         "bank_card": "банковская карта",
-    }.get((sub.get("payment_method_type") or "").lower(), "сохранённый способ оплаты")
+    }.get((sub.get("payment_method_type") or "").lower(), "сохранённый способ оплаты")))
     period_days = int(sub.get("days") or 30)
     text = (
         "🔄 <b>Предстоящее списание</b>\n"
@@ -253,6 +267,14 @@ async def _send_expiry_notifications(bot: Bot) -> None:
             status = "sent" if sent else "skipped"
             if sent:
                 await update_key_last_notification(user_id, item["expiry"])
+        except NotificationPreflightError as exc:
+            # This is a safe retry: Telegram was never called, so delivery is
+            # known not to have happened and must not be marked uncertain.
+            status = "failed"
+            logger.warning(
+                "Expiry reminder deferred before delivery: user=%d bucket=%s (%s)",
+                user_id, bucket, type(exc).__name__,
+            )
         except TelegramForbiddenError:
             status = "blocked"
             logger.info("Expiry reminder blocked by user %d", user_id)
@@ -509,7 +531,18 @@ async def _connection_reminder_pass(bot: Bot) -> None:
         if item["expiry"] <= int(time.time()):
             await update_connection_reminder(key_id, "expired")
             continue
-        panel_user = await get_xui_user(item["user_id"])
+        try:
+            panel_user = await get_xui_user(item["user_id"])
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            # An individual 3x-ui lookup failure must not starve later users
+            # in this five-minute batch. Retry this key on the next pass.
+            logger.warning(
+                "Deferring first-connection reminder for key %s (%s)",
+                key_id, type(exc).__name__,
+            )
+            continue
         if panel_user is None or panel_user.get("used_traffic") is None:
             logger.warning("Deferring first-connection reminder: 3x-ui stats unavailable for key %s", key_id)
             continue
