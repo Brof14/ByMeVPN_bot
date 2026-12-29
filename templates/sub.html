@@ -424,7 +424,7 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 }
 
 /* Final connection-page polish: crisp branding, fitted controls and lightweight motion. */
-.brand img{width:52px;height:52px;flex:none;object-fit:contain;border-radius:11px;padding:2px;background:transparent;box-shadow:none}
+.brand img{width:54px;height:54px;flex:none;object-fit:contain;object-position:center;border:0;border-radius:0;padding:0;background:transparent;box-shadow:none;filter:none}
 .brand-name{padding-right:0}
 .brand-accent{position:relative;display:inline-block;color:#62df92}
 .brand-hat{position:absolute;right:-2px;top:-11px;width:20px;height:17px;overflow:visible;transform:rotate(8deg);pointer-events:none}
@@ -474,16 +474,16 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 @media(prefers-reduced-motion:reduce){.page.active,.page.active .hero,.page.active .apps,.page.active #share-panel,.alternatives[open] .other-app-grid,#client-choices .client-card{animation:none!important}.device-actions.is-confirming .danger-btn{animation:none!important}}
 
 /* Refined app chooser and foreground snowfall */
-.snow-layer{z-index:12;opacity:.98;mix-blend-mode:screen}
+.snow-layer{z-index:0;opacity:.62;mix-blend-mode:screen;contain:strict}
 .client-card{min-height:70px;padding:11px 12px;gap:12px}
-.client-ico{width:44px;height:44px;border-radius:12px}
-.client-ico img{width:38px;height:38px;object-fit:contain}
+.client-ico{width:46px;height:46px;border-radius:0;background:transparent!important}
+.client-ico img{width:42px;height:42px;object-fit:contain;border-radius:0;background:transparent}
 .client-meta strong{font-size:14px;line-height:1.25}
 .other-app-grid{gap:9px}
 .other-app{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:11px 12px}
 .other-app-main{display:flex;align-items:center;gap:12px;min-width:0}
-.other-app-icon{width:42px;height:42px;border-radius:11px}
-.other-app-icon img{width:34px;height:34px;object-fit:contain}
+.other-app-icon{width:44px;height:44px;border-radius:0;background:transparent!important}
+.other-app-icon img{width:42px;height:42px;object-fit:contain;border-radius:0;background:transparent}
 .app-icon-crop{object-fit:cover!important;object-position:center}
 .other-app-copy strong{font-size:13px;font-weight:760}
 .other-app-copy small{display:none}
@@ -551,7 +551,7 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
           <strong id="expiry-date">Проверяем срок</strong>
         </div>
       </div>
-      <div class="hero-bottom"><span>Лимит</span><b id="plan-device-line">Устройства</b><span aria-hidden="true">·</span><span id="device-summary">Подключено</span></div>
+      <div class="hero-bottom"><span class="device-summary-label">Устройства</span><b id="device-summary">Подключено</b></div>
       <a class="primary" id="connect-primary" href="#apps">Подключить VPN</a>
       <div class="hero-foot"><button class="link-btn" id="renew-options" type="button" hidden>Продлить</button></div>
       </div>
@@ -559,7 +559,7 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 
   <div id="apps">
     <section class="section panel apps">
-      <div class="section-head"><h2>Подключение</h2><span class="quiet small" id="detected-platform">Выберите устройство</span></div>
+      <div class="section-head"><h2>Подключение</h2></div>
       <div class="platform-choice" id="platforms" aria-label="Выберите устройство"></div>
       <p class="note" id="platform-hint">Выберите платформу, чтобы увидеть приложение.</p>
       <div id="recommendation-panel" hidden>
@@ -849,7 +849,6 @@ function deviceMark(d){
 function renderDevices(){
   const count=devices.length,limit=deviceLimit||0;
   $("device-summary").textContent=limit?count+" из "+limit+" устройств":"Устройства";
-  $("plan-device-line").textContent=limit?limit+" "+plural(limit,"устройство","устройства","устройств"):"ByMeVPN";
   $("device-count-label").textContent=limit?count+" / "+limit:"";
   $("device-count-value").textContent=limit?count+" из "+limit:"—";
   const bar=$("device-progress");if(bar)bar.style.width=(limit?Math.min(100,Math.round(count/limit*100)):0)+"%";
@@ -907,7 +906,6 @@ let platformManual=false;
 let selectedClient=(platform==="android"||platform==="windows")?"bymevpn":"happ";
 function currentApps(){return apps[platform]||apps.android||[]}
 function renderPlatforms(){
-  $("detected-platform").textContent=platformManual?"Выбрано вручную":(platformLabels[platform]||"Выберите устройство");
   $("platform-hint").hidden=Boolean(platform);
   $("platforms").innerHTML=Object.keys(platformLabels).map(k=>'<button class="platform" type="button" data-platform="'+k+'" aria-pressed="'+(k===platform)+'" aria-label="'+esc(platformLabels[k])+'">'+osSvg[platformIcons[k]]+'<span class="platform-label">'+esc(platformShort[k])+'</span></button>').join("");
   $("platforms").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{platform=b.dataset.platform;platformManual=true;selectedClient=(platform==="android"||platform==="windows")?"bymevpn":"happ";renderPlatforms();renderClients()}));
@@ -1126,15 +1124,15 @@ function initSnowfall(){
     return {
       x:random(0,width),
       y:randomY?random(0,height):-random(18,100),
-      radius:.65+Math.pow(depth,1.45)*3.05,
-      speed:12+depth*34,
-      drift:2+depth*9.5,
+      radius:.42+Math.pow(depth,1.35)*1.75,
+      speed:8+depth*21,
+      drift:1+depth*4.8,
       windFactor:.28+depth*.82,
       phase:random(0,Math.PI*2),
       phaseSpeed:random(.3,.78),
       rotation:random(-.6,.6),
       rotationSpeed:random(-.28,.28),
-      opacity:.5+depth*.44,
+      opacity:.24+depth*.34,
       depth
     };
   }
@@ -1150,8 +1148,8 @@ function initSnowfall(){
     canvas.width=pixelWidth;
     canvas.height=pixelHeight;
     ctx.setTransform(dpr,0,0,dpr,0,0);
-    const baseCount=coarse?88:100;
-    const targetCount=Math.min(lowPower?104:148,Math.max(baseCount,Math.round(width*height/(coarse?5600:7000))));
+    const baseCount=coarse?42:52;
+    const targetCount=Math.min(lowPower?58:76,Math.max(baseCount,Math.round(width*height/(coarse?11800:14500))));
     if(!flakes.length){
       for(let i=0;i<targetCount;i++)flakes.push(makeFlake(true));
     }else{
@@ -1165,7 +1163,7 @@ function initSnowfall(){
     canvas.dataset.ready="false";
   }
   function draw(delta,now){
-    const wind=Math.sin(now*.00014)*5.5+Math.sin(now*.000051)*2.5;
+    const wind=Math.sin(now*.00011)*2.8+Math.sin(now*.000043)*1.2;
     ctx.clearRect(0,0,width,height);
     ctx.fillStyle="#f7fbff";
     for(const flake of flakes){
@@ -1181,12 +1179,12 @@ function initSnowfall(){
       ctx.globalAlpha=flake.opacity*(.94+Math.sin(flake.phase*1.3)*.06);
       ctx.translate(flake.x,flake.y);
       ctx.rotate(flake.rotation);
-      ctx.shadowColor="rgba(226,241,255,.62)";
-      ctx.shadowBlur=flake.depth>.72?4.2:flake.depth>.34?2.5:1.2;
+      ctx.shadowColor="rgba(226,241,255,.28)";
+      ctx.shadowBlur=flake.depth>.72?1.4:flake.depth>.34?.8:0;
       ctx.beginPath();
       ctx.ellipse(0,0,flake.radius*.9,flake.radius*1.08,0,0,Math.PI*2);
       ctx.fill();
-      if(flake.radius>2.35){
+      if(flake.radius>1.75){
         ctx.shadowBlur=0;
         ctx.globalAlpha*=.24;
         ctx.beginPath();
@@ -1239,3 +1237,27 @@ window.addEventListener("load",()=>window.setTimeout(()=>{const n=performance.ge
 <noscript><main class="shell"><h2>Подключение ByMeVPN</h2><p>Для интерактивного выбора приложения и обновления QR-кода включите JavaScript. Используйте ссылку подписки из бота.</p></main></noscript>
 </body>
 </html>
+
+/* ByMeVPN brand accents and restrained motion. */
+.brand-name{letter-spacing:-.052em;text-shadow:0 1px 18px rgba(85,167,242,.12)}
+.brand-accent{color:#55a7f2}
+.hero{background:radial-gradient(125% 115% at 100% 0%,rgba(85,167,242,.12),transparent 58%),linear-gradient(145deg,#172635 0%,#131f2b 62%,#111b26 100%)!important;border-color:rgba(85,167,242,.24)!important;box-shadow:0 16px 34px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.045)!important}
+.hero::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 0 56%,rgba(85,167,242,.035) 100%)}
+.hero .hero-top,.hero .hero-main,.hero .hero-bottom,.hero .primary,.hero .hero-foot{position:relative;z-index:1}
+.hero-bottom{border-top-color:rgba(85,167,242,.18);color:#9eafbf}
+.device-summary-label{color:var(--quiet);font-size:11px;font-weight:650}
+#connect-primary{position:relative;overflow:hidden;isolation:isolate;box-shadow:0 8px 20px rgba(40,124,203,.2);transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s ease,background-color .22s ease}
+#connect-primary::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(105deg,transparent 20%,rgba(255,255,255,.13) 48%,transparent 76%);transform:translateX(-115%);transition:transform .55s cubic-bezier(.2,.8,.2,1)}
+#connect-primary:hover{transform:translateY(-1px);box-shadow:0 12px 25px rgba(40,124,203,.28)}
+#connect-primary:hover::after{transform:translateX(115%)}
+#connect-primary:active{transform:scale(.985)}
+.client-card,.other-app,.other-app-actions button,.other-app-actions a{transition:transform .22s cubic-bezier(.2,.8,.2,1),border-color .22s ease,background-color .22s ease,box-shadow .22s ease}
+.client-card[aria-pressed=true]{background:linear-gradient(110deg,rgba(40,124,203,.13),rgba(85,167,242,.055));border-color:rgba(85,167,242,.46);box-shadow:inset 0 0 0 1px rgba(85,167,242,.12)}
+.other-app{background:linear-gradient(110deg,rgba(40,124,203,.045),rgba(255,255,255,.012));border-color:rgba(193,210,226,.13)}
+.other-app-actions button:hover,.other-app-actions a:hover{transform:translateY(-1px);border-color:rgba(85,167,242,.42);background:rgba(40,124,203,.12)}
+.alternatives>summary{transition:color .2s ease}
+.alternatives[open]>summary{color:#c8e3f8}
+.alternatives[open] .other-app-grid{animation:otherAppsSoft .26s cubic-bezier(.2,.8,.2,1) both}
+@keyframes otherAppsSoft{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+@media(hover:none){#connect-primary:hover,.other-app-actions button:hover,.other-app-actions a:hover{transform:none}}
+@media(prefers-reduced-motion:reduce){#connect-primary::after{display:none}#connect-primary,.client-card,.other-app,.other-app-actions button,.other-app-actions a{transition:none!important}}
