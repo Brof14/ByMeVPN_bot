@@ -59,7 +59,7 @@ async def cb_partner(callback: CallbackQuery, bot: Bot):
         "💰 50% от первой оплаты друга — вам на баланс в рублях и на карту."
         "</blockquote>\n"
         "🔗 <b>Ваша ссылка</b>\n"
-        f"<code>{link}</code>\n\n"
+        f"<code>{link}</code>\n"
         "<blockquote>"
         f"📊 Приглашено: <b>{registrations}</b> · Оплатили: <b>{paid_referrals}</b>\n"
         f"💰 Баланс: <b>{balance_rub} ₽</b>"
@@ -272,7 +272,7 @@ async def cb_partner_withdraw(callback: CallbackQuery, bot: Bot):
         payout_history = []
     text = (
         "💼 <b>Баланс и выплаты</b>\n"
-        f"💰 Доступно к выводу: <b>{max(0, available)} ₽</b>\n\n"
+        f"💰 Доступно к выводу: <b>{max(0, available)} ₽</b>\n"
         "<blockquote>Вывод доступен от <b>200 ₽</b>.</blockquote>"
     )
     rows = []
