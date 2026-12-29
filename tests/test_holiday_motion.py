@@ -50,18 +50,32 @@ class ConnectionPageOptimizationTests(unittest.TestCase):
         self.assertNotIn("v2raytun.png", self.page)
         self.assertNotIn("play-lh.googleusercontent.com/7DrGwiDN", self.page)
 
-    def test_seasonal_decorations_were_removed_from_connection_page(self):
+    def test_winter_snow_and_garland_are_present_without_new_year_countdown(self):
         for token in (
             'id="newyear-countdown"',
-            'id="snow-canvas"',
-            'class="garland garland-drape garland-top"',
             "function initNewYearCountdown()",
-            "function initSnowfall()",
         ):
             self.assertNotIn(token, self.page)
+        for token in (
+            '<canvas class="snow-layer" id="snow-canvas" aria-hidden="true"></canvas>',
+            'class="garland garland-drape garland-top"',
+            "function initSnowfall()",
+            "function scheduleSnowfall()",
+        ):
+            self.assertIn(token, self.page)
+        self.assertNotIn('.snow-layer,.garland,.newyear-countdown,.brand-hat{display:none!important}', self.page)
+        self.assertNotIn('class="brand-hat"', self.page)
         self.assertIn("--bg:#06121e", self.page)
         self.assertIn("--cyan:#44b9ed", self.page)
         self.assertIn("--mint:#48d6b1", self.page)
+
+    def test_subscription_template_also_keeps_winter_details(self):
+        page = (ROOT / "templates" / "sub.html").read_text(encoding="utf-8")
+        self.assertIn('<canvas class="snow-layer" id="snow-canvas" aria-hidden="true"></canvas>', page)
+        self.assertIn('class="garland garland-drape garland-top"', page)
+        self.assertIn("function initSnowfall()", page)
+        self.assertIn("scheduleSnowfall();", page)
+        self.assertNotIn('.snow-layer,.garland,.newyear-countdown,.brand-hat{display:none!important}', page)
 
     def test_recommended_cards_keep_their_original_positions(self):
         self.assertIn("const shown=preferred.slice(0,2);", self.page)

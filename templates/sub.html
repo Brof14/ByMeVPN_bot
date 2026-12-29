@@ -258,7 +258,7 @@ body{background:var(--bg)}
 .link-btn{font-size:12px}
 .tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:350px){.garland-top{left:10px;right:10px}.garland-top .xbulb{width:6px;height:9px;margin-left:-3px}}
-@media(prefers-reduced-motion:reduce){.snow-layer{display:none}.garland-top .xbulb{animation:none}}
+@media(prefers-reduced-motion:reduce){.garland-top .xbulb{animation:none}}
 
 
 /* Refined motion and New Year details */
@@ -565,7 +565,6 @@ body{background:radial-gradient(ellipse at 50% 0%,rgba(28,108,155,.13),transpare
 .family-note{color:#9fd7ec}
 .tabs button[aria-current=page]{background:rgba(57,163,216,.14);color:#a9e3fa}
 .tabs svg{opacity:.9}
-.snow-layer,.garland,.newyear-countdown,.brand-hat{display:none!important}
 .page.active{animation:connectionPageEnter .28s cubic-bezier(.2,.8,.2,1) both}
 @keyframes connectionPageEnter{from{opacity:.72;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
 .app-choice.app-switch-enter .client-card{animation:clientChoiceEnter .28s cubic-bezier(.2,.8,.2,1) both}
@@ -579,6 +578,7 @@ body{background:radial-gradient(ellipse at 50% 0%,rgba(28,108,155,.13),transpare
 </style>
 </head>
 <body>
+<canvas class="snow-layer" id="snow-canvas" aria-hidden="true"></canvas>
 <main id="app" class="shell">
 <header>
   <div class="brand">
@@ -592,6 +592,14 @@ body{background:radial-gradient(ellipse at 50% 0%,rgba(28,108,155,.13),transpare
 <section class="page active" id="page-connection" aria-labelledby="connection-title">
   <div class="hero-wrap">
     <div class="hero">
+      <div class="garland garland-drape garland-top" aria-hidden="true">
+        <svg class="wire" viewBox="0 0 100 24" preserveAspectRatio="none"><path d="M0 3 C14 3 16 17 28 18 C40 19 40 5 50 5 C60 5 60 19 72 18 C84 17 86 4 100 4"/></svg>
+        <i class="xbulb warm" style="left:5%;top:4px"></i>
+        <i class="xbulb red" style="left:27%;top:14px"></i>
+        <i class="xbulb warm" style="left:50%;top:16px"></i>
+        <i class="xbulb mint" style="left:73%;top:14px"></i>
+        <i class="xbulb warm" style="left:95%;top:4px"></i>
+      </div>
       <div class="hero-top">
         <div class="hero-headline" id="status-headline">Доступ к VPN</div>
         <span class="pill" id="status-pill"><i class="dot"></i><span id="status-label">Проверяем</span></span>
@@ -1123,6 +1131,129 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closePayModal()});
 
 
 
+/* ---------- Live snowfall ---------- */
+function initSnowfall(){
+  const canvas=$("snow-canvas");
+  if(!canvas)return;
+  const reduce=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const coarse=window.matchMedia&&window.matchMedia("(pointer: coarse)").matches;
+  const lowPower=Number(navigator.hardwareConcurrency||8)<=4;
+  const ctx=canvas.getContext("2d",{alpha:true,desynchronized:true});
+  if(!ctx)return;
+
+  const flakes=[];
+  const frameInterval=lowPower?1000/24:1000/30;
+  const dpr=Math.min(window.devicePixelRatio||1,1.5);
+  let width=1,height=1,lastDraw=0,frame=0,resizeTimer=0;
+  const random=(min,max)=>min+Math.random()*(max-min);
+
+  function makeFlake(randomY){
+    const depth=Math.random();
+    return {
+      x:random(0,width),
+      y:randomY?random(0,height):-random(18,100),
+      radius:.42+Math.pow(depth,1.35)*1.75,
+      speed:8+depth*21,
+      drift:1+depth*4.8,
+      windFactor:.28+depth*.82,
+      phase:random(0,Math.PI*2),
+      phaseSpeed:random(.3,.78),
+      rotation:random(-.6,.6),
+      rotationSpeed:random(-.28,.28),
+      opacity:.24+depth*.34,
+      depth
+    };
+  }
+  function resize(){
+    const nextWidth=Math.max(1,window.innerWidth);
+    const nextHeight=Math.max(1,window.innerHeight);
+    const pixelWidth=Math.round(nextWidth*dpr);
+    const pixelHeight=Math.round(nextHeight*dpr);
+    if(nextWidth===width&&nextHeight===height&&canvas.width===pixelWidth&&canvas.height===pixelHeight)return;
+    const previousWidth=width;
+    width=nextWidth;
+    height=nextHeight;
+    canvas.width=pixelWidth;
+    canvas.height=pixelHeight;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    const baseCount=coarse?42:52;
+    const targetCount=Math.min(lowPower?58:76,Math.max(baseCount,Math.round(width*height/(coarse?11800:14500))));
+    if(!flakes.length){
+      for(let i=0;i<targetCount;i++)flakes.push(makeFlake(true));
+    }else{
+      if(previousWidth>0){
+        for(const flake of flakes)flake.x=(flake.x/previousWidth)*width;
+      }
+      while(flakes.length<targetCount)flakes.push(makeFlake(true));
+      if(flakes.length>targetCount)flakes.length=targetCount;
+    }
+    canvas.dataset.flakeCount=String(flakes.length);
+    canvas.dataset.ready="false";
+  }
+  function draw(delta,now){
+    const wind=Math.sin(now*.00011)*2.8+Math.sin(now*.000043)*1.2;
+    ctx.clearRect(0,0,width,height);
+    ctx.fillStyle="#f7fbff";
+    for(const flake of flakes){
+      flake.phase+=delta*flake.phaseSpeed;
+      flake.rotation+=delta*flake.rotationSpeed;
+      flake.x+=(Math.sin(flake.phase)*flake.drift+wind*flake.windFactor)*delta;
+      flake.y+=flake.speed*delta;
+      if(flake.y>height+16)Object.assign(flake,makeFlake(false));
+      if(flake.x<-18)flake.x=width+14;
+      else if(flake.x>width+18)flake.x=-14;
+
+      ctx.save();
+      ctx.globalAlpha=flake.opacity*(.94+Math.sin(flake.phase*1.3)*.06);
+      ctx.translate(flake.x,flake.y);
+      ctx.rotate(flake.rotation);
+      ctx.shadowColor="rgba(226,241,255,.28)";
+      ctx.shadowBlur=flake.depth>.72?1.4:flake.depth>.34?.8:0;
+      ctx.beginPath();
+      ctx.ellipse(0,0,flake.radius*.9,flake.radius*1.08,0,0,Math.PI*2);
+      ctx.fill();
+      if(flake.radius>1.75){
+        ctx.shadowBlur=0;
+        ctx.globalAlpha*=.24;
+        ctx.beginPath();
+        ctx.ellipse(-flake.radius*.25,-flake.radius*.34,flake.radius*.23,flake.radius*.16,-.35,0,Math.PI*2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    ctx.globalAlpha=1;
+    ctx.shadowBlur=0;
+  }
+  if(reduce){
+    resize();
+    draw(0,0);
+    canvas.dataset.ready="true";
+    return;
+  }
+  function tick(now){
+    if(document.hidden){frame=0;return}
+    if(!lastDraw||now-lastDraw>=frameInterval){
+      const delta=lastDraw?Math.min((now-lastDraw)/1000,.09):frameInterval/1000;
+      lastDraw=now;
+      draw(delta,now);
+      canvas.dataset.ready="true";
+    }
+    frame=window.requestAnimationFrame(tick);
+  }
+  function start(){if(!frame&&!document.hidden)frame=window.requestAnimationFrame(tick)}
+  function stop(){if(frame)window.cancelAnimationFrame(frame);frame=0}
+  function scheduleResize(){window.clearTimeout(resizeTimer);resizeTimer=window.setTimeout(resize,100)}
+  resize();
+  window.addEventListener("resize",scheduleResize,{passive:true});
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();else start()});
+  start();
+}
+function scheduleSnowfall(){
+  const start=()=>window.requestAnimationFrame(()=>window.requestAnimationFrame(initSnowfall));
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start,{once:true});
+  else start();
+}
+scheduleSnowfall();
 renderExpiry();renderDevices();renderPlatforms();renderClients();
 })();
 window.addEventListener("load",()=>window.setTimeout(()=>{const n=performance.getEntriesByType("navigation")[0];if(!n)return;try{navigator.sendBeacon("/connect/metrics",new Blob([JSON.stringify({type:"connect_page",ttfb:n.responseStart,dom:n.domContentLoadedEventEnd,load:n.loadEventEnd})],{type:"application/json"}))}catch(_){}},0));
