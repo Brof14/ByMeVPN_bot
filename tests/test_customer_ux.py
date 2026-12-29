@@ -358,7 +358,7 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         buttons = [button for row in markup.inline_keyboard for button in row]
         self.assertIn("<b>Бонусные дни</b>", text)
         self.assertIn("<blockquote>", text)
-        self.assertIn("Получайте дополнительные дни за приглашения, рекламу и подписку на канал.", text)
+        self.assertIn("Получайте бесплатные дни VPN за приглашения друзей, рекламу в ТГК и подписку на канал @ByMeVPN.", text)
         self.assertNotIn("Ежемесячный конкурс приглашений", text)
         self.assertIn("Подпишитесь на канал ByMeVPN и получите +15 дней.", text)
         self.assertNotIn("+5 дней за друга", text)
@@ -519,10 +519,10 @@ class TestCustomerMenus(unittest.IsolatedAsyncioTestCase):
         text = send.call_args.args[2]
         self.assertIn("<b>Партнёрская программа</b>", text)
         self.assertIn("Друг впервые запускает бота по вашей ссылке — вам +5 дней.", text)
-        self.assertIn("50% от первой оплаты обычной подписки друга в рублях — на баланс.", text)
+        self.assertIn("50% от первой оплаты друга — вам на баланс в рублях и на карту.", text)
         self.assertNotIn("Пробный период не учитывается.", text)
         self.assertNotIn("+30 дней за первую оплату", text)
-        self.assertIn("<blockquote>📊 Приглашено: <b>1</b> · оплатили: <b>1</b>\n💰 Баланс: <b>0 ₽</b></blockquote>", text)
+        self.assertIn("<blockquote>📊 Приглашено: <b>1</b> · Оплатили: <b>1</b>\n💰 Баланс: <b>0 ₽</b></blockquote>", text)
         self.assertNotIn("Баланс можно использовать для продления или вывести", text)
         self.assertIn("<b>Ваша ссылка</b>\n<code>https://t.me/ByMeVPNbot?start=123</code>", text)
         buttons = [b for row in send.call_args.args[3].inline_keyboard for b in row]
