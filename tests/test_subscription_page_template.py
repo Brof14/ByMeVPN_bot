@@ -129,11 +129,11 @@ class SubscriptionPageDataTests(unittest.IsolatedAsyncioTestCase):
 class SubscriptionTemplateTests(unittest.TestCase):
     def test_subscription_link_template_uses_clean_logo_snowfall_and_compact_spacing(self):
         page = (Path(__file__).resolve().parents[1] / "templates" / "sub.html").read_text(encoding="utf-8")
-        self.assertIn('<link rel="preload" as="image" href="/app/assets/bymevpn-logo.png?v=20261229.1" fetchpriority="high">', page)
-        self.assertIn('src="/app/assets/bymevpn-logo.png?v=20261229.1" alt="Логотип ByMeVPN" width="56" height="56"', page)
-        self.assertIn('app.icon==="bymevpn"?"/app/assets/bymevpn-logo.png?v=20261229.1"', page)
+        self.assertIn('<link rel="preload" as="image" href="/app/assets/bymevpn-mascot.webp?v=20261229.2" fetchpriority="high">', page)
+        self.assertIn('src="/app/assets/bymevpn-mascot.webp?v=20261229.2" alt="Логотип ByMeVPN" width="56" height="56"', page)
+        self.assertIn('bymevpn:"/app/assets/bymevpn-mascot.webp?v=20261229.2"', page)
         self.assertIn('class="brand-hat"', page)
-        self.assertIn("Math.min(lowPower?72:104", page)
+        self.assertIn("Math.min(lowPower?104:148", page)
         self.assertIn("now-lastDraw>=frameInterval", page)
         self.assertIn("if(previousWidth>0)", page)
         self.assertNotIn("flakes.length=0;", page)
