@@ -924,7 +924,15 @@ const tariffProviders=[
 function regularOptions(plan){
   return tariffProviders.map(p=>({name:p.name,sub:p.sub(plan.price),url:plan.url+"&provider="+p.id,provider:p.id,newTab:Boolean(p.newTab)}));
 }
+let payModalOpener=null;
+function modalFocusableElements(){
+  const modal=$("pay-modal");
+  if(!modal)return [];
+  return Array.from(modal.querySelectorAll('a[href],button:not([disabled]),[tabindex]:not([tabindex="-1"])'))
+    .filter(el=>!el.hidden&&el.getAttribute("aria-hidden")!=="true"&&el.getClientRects().length>0);
+}
 function openPayModal(title,summary,options,message,actionUrl){
+  payModalOpener=document.activeElement instanceof HTMLElement?document.activeElement:null;
   $("pay-title").textContent=title;
   $("pay-summary").textContent=summary||"";
   const box=$("pay-options");
@@ -939,6 +947,8 @@ function openPayModal(title,summary,options,message,actionUrl){
   const m=$("pay-modal");
   m.hidden=false;
   document.body.classList.add("modal-open");
+  const appRoot=$("app");
+  if(appRoot&&!appRoot.contains(m))appRoot.inert=true;
   $("pay-close").focus();
 }
 function closePayModal(){
@@ -946,6 +956,11 @@ function closePayModal(){
   if(!m||m.hidden)return;
   m.hidden=true;
   document.body.classList.remove("modal-open");
+  const appRoot=$("app");
+  if(appRoot&&!appRoot.contains(m))appRoot.inert=false;
+  const opener=payModalOpener;
+  payModalOpener=null;
+  if(opener&&opener.isConnected&&typeof opener.focus==="function")opener.focus({preventScroll:true});
 }
 function openPlanModal(plan){
   if(!plan||!plan.url){
@@ -1314,7 +1329,17 @@ $("copy-subscription").addEventListener("click",async()=>{
 });
 $("pay-close").addEventListener("click",closePayModal);
 $("pay-modal").addEventListener("click",e=>{if(e.target===$("pay-modal"))closePayModal()});
-document.addEventListener("keydown",e=>{if(e.key==="Escape")closePayModal()});
+document.addEventListener("keydown",e=>{
+  const modal=$("pay-modal");
+  if(!modal||modal.hidden)return;
+  if(e.key==="Escape"){e.preventDefault();closePayModal();return}
+  if(e.key!=="Tab")return;
+  const focusable=modalFocusableElements();
+  if(!focusable.length){e.preventDefault();$("pay-close").focus();return}
+  const first=focusable[0],last=focusable[focusable.length-1],active=document.activeElement;
+  if(e.shiftKey&&(active===first||!modal.contains(active))){e.preventDefault();last.focus()}
+  else if(!e.shiftKey&&(active===last||!modal.contains(active))){e.preventDefault();first.focus()}
+});
 
 
 
