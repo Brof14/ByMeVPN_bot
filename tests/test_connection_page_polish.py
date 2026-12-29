@@ -64,6 +64,42 @@ class ConnectionPagePolishTests(unittest.TestCase):
             self.assertIn("flake.stretch", page)
             self.assertIn("const wind=Math.sin(now*.000036)*7", page)
 
+    def test_device_count_is_never_fabricated_and_family_mode_only_shows_capacity(self):
+        for page in (PAGE, SUB_PAGE):
+            self.assertIn("devicesAvailable", page)
+            self.assertIn("if(!devicesAvailable){", page)
+            self.assertIn("if(familyMode){", page)
+            self.assertIn('label.textContent="Лимит"', page)
+            self.assertIn('summary.textContent=limit?"до "+limit:"—"', page)
+
+    def test_subscription_data_failure_remains_visible_with_retry(self):
+        self.assertIn("let dataLoadError=false;", SUB_PAGE)
+        self.assertIn("let dataLoading=true;", SUB_PAGE)
+        self.assertIn("if(dataLoadError){", SUB_PAGE)
+        self.assertIn('id="retry-data"', SUB_PAGE)
+        self.assertIn("panel.hidden=!platform||dataLoading||dataLoadError;", SUB_PAGE)
+        self.assertIn("controller.abort(),10000", SUB_PAGE)
+
+    def test_payment_modal_traps_focus_and_restores_its_opener(self):
+        for page in (PAGE, SUB_PAGE):
+            self.assertIn("let payModalOpener=null;", page)
+            self.assertIn("function modalFocusableElements()", page)
+            self.assertIn('if(e.key!=="Tab")return;', page)
+            self.assertIn("payModalOpener=null;", page)
+            self.assertIn("opener.focus({preventScroll:true})", page)
+
+    def test_mobile_app_choices_remain_readable_and_touchable(self):
+        for page in (PAGE, SUB_PAGE):
+            self.assertIn("@media(max-width:390px)", page)
+            self.assertIn("grid-template-columns:repeat(3,minmax(0,1fr))", page)
+            self.assertIn(".platform-label{font-size:12px", page)
+            self.assertIn("min-height:44px;padding:8px;font-size:11px", page)
+
+    def test_unused_white_list_work_is_not_prepared_for_connection_pages(self):
+        self.assertNotIn("__WHITELIST__", PAGE)
+        self.assertNotIn("__WHITELIST_USAGE__", PAGE)
+        self.assertNotIn('"whitelistUsage": whitelist_usage', SUB_PAGE)
+
     def test_visual_system_uses_flat_surfaces_without_sheen_effects(self):
         self.assertIn(".hero{background:#102536!important", PAGE)
         self.assertIn(".hero::after,#connect-primary::after{display:none!important}", PAGE)
