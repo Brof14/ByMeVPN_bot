@@ -51,7 +51,7 @@ class UpdateSiteTests(unittest.TestCase):
                 )
                 expected_type = ("image/svg+xml" if icon.endswith(".svg") else
                                  "image/webp" if icon.endswith(".webp") else "image/png")
-                expected_cache = ("public, max-age=31536000, immutable" if icon == "bymevpn-mascot.webp"
+                expected_cache = ("public, max-age=31536000, immutable" if icon in {"bymevpn-logo.png", "bymevpn-mascot.webp"}
                                   else "public, max-age=86400")
                 self.assertEqual(response.content, expected)
                 self.assertEqual(response.headers["content-type"], expected_type)
