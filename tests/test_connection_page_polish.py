@@ -5,6 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = (ROOT / "templates" / "connect.html").read_text(encoding="utf-8")
+SUB_PAGE = (ROOT / "templates" / "sub.html").read_text(encoding="utf-8")
 
 
 class ConnectionPagePolishTests(unittest.TestCase):
@@ -19,13 +20,20 @@ class ConnectionPagePolishTests(unittest.TestCase):
         self.assertIn("--bg:#06121e", PAGE)
         self.assertIn("--cyan:#44b9ed", PAGE)
         self.assertIn("--mint:#48d6b1", PAGE)
-        self.assertIn(".hero{padding:16px!important", PAGE)
+        self.assertIn(".hero{padding:39px 16px 16px!important", PAGE)
         self.assertIn('<canvas class="snow-layer" id="snow-canvas" aria-hidden="true"></canvas>', PAGE)
         self.assertIn('class="garland garland-drape garland-top"', PAGE)
         self.assertIn("function initSnowfall()", PAGE)
         self.assertIn("scheduleSnowfall();", PAGE)
         self.assertNotIn('id="newyear-countdown"', PAGE)
         self.assertNotIn("function initNewYearCountdown()", PAGE)
+
+    def test_hero_reserves_space_for_garland_on_both_connection_pages(self):
+        for page in (PAGE, SUB_PAGE):
+            self.assertIn("padding:39px 16px 16px!important", page)
+            self.assertIn("@media(min-width:520px){.hero{padding:39px 20px 20px!important}}", page)
+            self.assertNotIn(".qr-panel{", page)
+            self.assertNotIn(".newyear-countdown{", page)
 
     def test_v2raytun_uses_the_bundled_uploaded_icon(self):
         self.assertIn('v2raytun:"/app/assets/unnamed.webp?v=20261229.1"', PAGE)
