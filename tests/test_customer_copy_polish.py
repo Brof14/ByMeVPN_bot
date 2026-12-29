@@ -78,7 +78,7 @@ class CheckoutPolishTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("<blockquote>", text)
         self.assertIn("Безлимитный VPN", text)
         self.assertNotIn("90 дней · безлимитный трафик", text)
-        self.assertIn("🌐 80 ГБ трафика для белых списков в подарок", text)
+        self.assertIn("🌐 80 ГБ белых списков в подарок", text)
         self.assertIn("🧾 <a href=", text)
         self.assertIn(">Оферта</a>", text)
         self.assertIn(">Политика конфиденциальности</a>", text)
