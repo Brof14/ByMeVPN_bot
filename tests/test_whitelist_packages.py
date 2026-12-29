@@ -379,7 +379,7 @@ class WhitelistHandlerTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await whitelist_packages.retry_pending_bonus_grants(bot), 1)
         create.assert_not_awaited()
         bot.send_message.assert_not_awaited()
-                self.assertEqual(
+        self.assertEqual(
             (await whitelist_packages.get_bonus_grant(grant_id))["notification_status"],
             "suppressed",
         )
