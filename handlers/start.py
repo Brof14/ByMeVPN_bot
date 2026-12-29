@@ -1013,7 +1013,7 @@ async def _render_free_vpn(callback: CallbackQuery, bot: Bot):
     text = (
         "🎁 <b>Бонусные дни</b>\n"
         "<blockquote>Получайте бесплатные дни VPN за приглашения друзей, рекламу в ТГК и подписку на канал @ByMeVPN.</blockquote>\n"
-        "🎉 Розыгрыши — в новостном канале.\n\n"
+        "🎉 Розыгрыши — в новостном канале.\n"
         f"{channel_line}"
     )
     rows = [
