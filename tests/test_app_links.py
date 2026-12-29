@@ -237,7 +237,9 @@ class TestAppOpenPage(unittest.TestCase):
         self.assertIn("Koala Clash", page)
         self.assertIn("v2rayN", page)
         self.assertIn("koalaclash.com/download", page)
-        self.assertIn("play.google.com/store/apps/details?id=dev.hexasoftware.v2box", page)
+        self.assertIn("releases/latest/download/ByMeVPN.apk", page)
+        self.assertIn("play.google.com/store/apps/details?id=com.v2raytun.android", page)
+        self.assertNotIn("play.google.com/store/apps/details?id=dev.hexasoftware.v2box", page)
         self.assertIn("play.google.com/store/apps/details?id=llc.itdev.incy", page)
         self.assertIn("play.google.com/store/apps/details?id=com.happproxy", page)
 
