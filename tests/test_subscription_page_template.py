@@ -133,7 +133,7 @@ class SubscriptionTemplateTests(unittest.TestCase):
         self.assertIn('src="/app/assets/bymevpn-mascot.webp?v=20261229.2" alt="Логотип ByMeVPN" width="56" height="56"', page)
         self.assertIn('bymevpn:"/app/assets/bymevpn-mascot.webp?v=20261229.2"', page)
         self.assertIn('class="brand-hat"', page)
-        self.assertIn("Math.min(lowPower?104:148", page)
+        self.assertIn("Math.min(lowPower?58:76", page)
         self.assertIn("now-lastDraw>=frameInterval", page)
         self.assertIn("if(previousWidth>0)", page)
         self.assertNotIn("flakes.length=0;", page)
@@ -142,6 +142,10 @@ class SubscriptionTemplateTests(unittest.TestCase):
         self.assertIn(".device-list{gap:6px;margin-top:8px}", page)
         self.assertIn("grid-template-columns:repeat(5,minmax(0,1fr))", page)
         self.assertIn("Скачать APK", page)
+        self.assertNotIn('id="detected-platform"', page)
+        self.assertNotIn('id="plan-device-line"', page)
+        self.assertIn('id="device-summary"', page)
+        self.assertIn(".brand img{width:54px;height:54px;flex:none;object-fit:contain;object-position:center;border:0;border-radius:0;padding:0;background:transparent;box-shadow:none;filter:none}", page)
 
     def test_template_uses_go_context_and_token_relative_data(self):
         page = (Path(__file__).resolve().parents[1] / "templates" / "sub.html").read_text(encoding="utf-8")
