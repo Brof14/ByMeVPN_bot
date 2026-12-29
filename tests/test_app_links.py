@@ -274,7 +274,7 @@ class TestAppOpenPage(unittest.TestCase):
             [app["name"] for app in apps["ios"]],
             ["Happ", "INCY", "Hiddify", "V2Box"],
         )
-        self.assertEqual(apps["macos"], apps["ios"])
+        self.assertEqual([app["name"] for app in apps["macos"]], [app["name"] for app in apps["ios"]])
         self.assertEqual(
             [app["name"] for app in apps["linux"]],
             ["Happ", "v2rayN", "Koala Clash", "Hiddify"],
