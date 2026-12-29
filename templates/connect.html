@@ -550,6 +550,100 @@ body{background:radial-gradient(ellipse at 50% 0%,rgba(28,108,155,.13),transpare
 @media(max-width:350px){.brand img{width:52px;height:52px}.brand-name{font-size:24px}}
 @media(prefers-reduced-motion:reduce){.page.active,.app-choice.app-switch-enter .client-card,.download-row.app-switch-enter a{animation:none!important}.client-card,.other-app,.platform,.download-row a{transition:none!important}}
 
+/* Desktop layout: use the available width instead of scaling up the mobile card. */
+@media(min-width:900px){
+  body{padding-bottom:32px}
+  .shell{width:min(1180px,calc(100% - 64px));max-width:1180px;padding:30px 0 48px}
+  header{display:flex;align-items:center;margin-bottom:12px}
+  .brand{gap:13px;margin:0}.brand img{width:58px;height:58px}.brand-name{font-size:28px}
+  .page-title{font-size:34px;line-height:1.12;margin:0 0 18px;letter-spacing:-.035em}
+  .family-note{margin:0 0 14px}
+  .tabs{position:static;left:auto;right:auto;transform:none;width:auto;display:flex;justify-content:flex-start;gap:8px;margin:0 0 22px;padding:0;border:0;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
+  .tabs button{flex-direction:row;gap:9px;min-height:42px;padding:8px 14px;border:1px solid transparent;border-radius:10px;font-size:13px}
+  .tabs button[aria-current=page]{background:rgba(40,124,203,.13);border-color:rgba(85,167,242,.2);color:#c8e3f8}.tabs svg{width:18px;height:18px}
+  #page-connection.page.active{display:grid;grid-template-columns:minmax(320px,.82fr) minmax(0,1.18fr);grid-template-areas:"hero apps" "share apps";align-items:start;gap:18px 24px}
+  #page-connection>.hero-wrap{grid-area:hero;min-width:0}
+  #page-connection>#apps{grid-area:apps;min-width:0;margin-top:0}
+  #page-connection>#share-panel{grid-area:share;margin:0;align-self:start;padding:17px 19px}
+  #page-connection .hero{padding:43px 24px 22px!important;border-radius:18px}
+  #page-connection .remaining{font-size:46px}
+  #page-connection .apps{padding:22px;border-radius:18px}
+  #page-connection .section-head{margin-bottom:10px}#page-connection .section-head h2{font-size:18px}
+  #page-connection .platform-choice{gap:7px;padding:6px;border-radius:12px}
+  #page-connection .platform{min-height:70px;gap:7px;font-size:12px}
+  #page-connection .platform svg{width:23px;height:23px}
+  #page-connection .platform-label{font-size:12px;line-height:1.1}
+  #page-connection .app-choice{gap:10px}
+  #page-connection .client-card{min-height:76px;padding:13px 14px;border-radius:12px}
+  #page-connection .client-meta strong{font-size:15px}#page-connection .client-meta small{font-size:11px}
+  #page-connection .download-row{gap:10px;margin-top:14px}
+  #page-connection .download-row a{min-height:52px;font-size:14px}
+  #page-connection .copy-link-button{min-height:48px}#page-connection .manual-import-note{font-size:12px}
+  #page-connection .alternatives{margin-top:14px;padding-top:12px}
+  #page-connection .alternatives-toggle{min-height:46px;padding:0 12px;font-size:14px}
+  #page-connection .other-app-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:10px}
+  #page-connection .other-app{min-width:0;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:11px;border-radius:12px}
+  #page-connection .other-app-main{gap:8px}#page-connection .other-app-icon{width:34px;height:34px}
+  #page-connection .other-app-icon img{width:28px;height:28px}
+  #page-connection .other-app-copy strong{font-size:12px}
+  #page-connection .other-app-actions{gap:5px}
+  #page-connection .other-app-actions button,#page-connection .other-app-actions a{min-width:0;min-height:36px;padding:6px 9px;font-size:11px}
+  #page-connection .share h2{font-size:16px}#page-connection .share p{font-size:12px;line-height:1.5}
+  #page-devices.page.active{display:block;max-width:980px}
+  #page-devices .panel.card{padding:24px;border-radius:18px}
+  #page-devices .device-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #page-devices .device-row{min-height:68px;padding:12px}#page-devices .note{font-size:13px;margin-top:14px}
+}
+@media(min-width:900px) and (max-width:1120px){
+  #page-connection.page.active{grid-template-columns:minmax(290px,.78fr) minmax(0,1.22fr);gap:16px}
+  #page-connection .apps{padding:18px}#page-connection .other-app-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media(min-width:900px) and (max-width:1040px){
+  #page-connection .platform-label{font-size:10px}#page-connection .platform{gap:5px}
+}
+/* Clear surfaces and predictable motion; keep animation to useful state changes. */
+.brand-name{text-shadow:none}.brand-name span,.brand-accent{color:#55a7f2!important}
+.panel{box-shadow:none;background:#0d1d2b;border-color:rgba(145,176,201,.17)}
+.hero{background:#102536!important;border-color:rgba(125,170,201,.22)!important;box-shadow:none!important}
+.hero::before{background:#287ccb;opacity:.72}.hero::after,#connect-primary::after{display:none!important}
+.primary,.open-app{background:#287ccb;color:#fff;box-shadow:none}
+.primary:hover,.open-app:hover{background:#3489d2;filter:none}
+.download{background:rgba(255,255,255,.025);border-color:rgba(145,176,201,.3);color:#d7e4ee}
+.share{background:#0d1d2b;border-color:rgba(145,176,201,.18);box-shadow:none}
+.other-app{background:#0b1b29;border-color:rgba(145,176,201,.16);box-shadow:none}
+.other-app-actions button,.other-app-actions a{border-color:rgba(145,176,201,.23);background:rgba(255,255,255,.025);color:#d8e6f0}
+.other-app-actions button:hover,.other-app-actions a:hover{transform:none;background:rgba(40,124,203,.11);border-color:rgba(85,167,242,.42)}
+.primary,.open-app,.secondary,.client-card,.platform,.icon-btn,.tabs button,.pay-option,.other-app,.other-app-actions button,.other-app-actions a{
+  transition:background-color .24s cubic-bezier(.22,1,.36,1),border-color .24s cubic-bezier(.22,1,.36,1),color .24s cubic-bezier(.22,1,.36,1),box-shadow .24s cubic-bezier(.22,1,.36,1),transform .24s cubic-bezier(.22,1,.36,1)!important
+}
+.primary:hover,.open-app:hover,.secondary:hover,.client-card:hover,.platform:hover,.other-app:hover{transform:none}
+.primary:active,.open-app:active,.secondary:active,.client-card:active,.platform:active,.other-app:active{transform:scale(.99)}
+.alternatives{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.alternatives-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:#dce7ef;text-align:left;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.alternatives-toggle:hover{background:rgba(255,255,255,.035);color:#fff}
+.alternatives-toggle:focus-visible{outline:2px solid #78bdf1;outline-offset:3px}
+.alternatives-toggle svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .46s cubic-bezier(.22,1,.36,1)}
+.alternatives-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
+.other-app-reveal{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .48s cubic-bezier(.22,1,.36,1),opacity .3s ease}
+.alternatives.is-open .other-app-reveal{grid-template-rows:1fr;opacity:1}
+.other-app-grid{min-height:0;overflow:hidden}
+.alternatives[hidden]{display:none!important}
+.page.active,.page.active .hero,.page.active .apps,.page.active #share-panel{animation:pageSoftEnter .3s cubic-bezier(.22,1,.36,1) both!important}
+@keyframes pageSoftEnter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+.page.active .hero,.page.active .apps,.page.active #share-panel{animation-delay:0s!important}
+#client-choices .client-card,.alternatives .other-app-grid,.alternatives .other-app{animation:none!important}
+.app-choice.app-switch-enter .client-card{animation:choiceChange .32s cubic-bezier(.22,1,.36,1) both}
+.download-row.app-switch-enter a{animation:actionChange .32s cubic-bezier(.22,1,.36,1) both}
+@keyframes choiceChange{from{opacity:.72;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+@keyframes actionChange{from{opacity:.75;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+.snow-layer{opacity:.8;mix-blend-mode:screen}.garland-top .xbulb{box-shadow:0 0 3px var(--g);animation-duration:6s}
+@media(max-width:430px){.snow-layer{opacity:.74}}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+  .other-app-reveal{grid-template-rows:0fr;opacity:0}.alternatives.is-open .other-app-reveal{grid-template-rows:1fr;opacity:1}
+  .snow-layer{opacity:.68}
+}
+
 </style>
 </head>
 <body>
@@ -564,6 +658,10 @@ body{background:radial-gradient(ellipse at 50% 0%,rgba(28,108,155,.13),transpare
 <h1 class="page-title" id="connection-title">Подключение VPN</h1>
 <p class="family-note" id="family-note" hidden></p>
 
+<nav class="tabs" id="main-tabs" aria-label="Навигация">
+  <button type="button" data-tab="connection" aria-current="page"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v5c0 5 3.5 8.5 8 10 4.5-1.5 8-5 8-10V6z"/><path d="m9 12 2 2 4-4"/></svg>Подключение</button>
+  <button type="button" data-tab="devices"><svg viewBox="0 0 24 24"><rect x="6" y="2.8" width="12" height="18.4" rx="2.1"/><path d="M10 18h4"/></svg>Устройства</button>
+</nav>
 <section class="page active" id="page-connection" aria-labelledby="connection-title">
   <div class="hero-wrap">
     <div class="hero">
@@ -608,10 +706,15 @@ body{background:radial-gradient(ellipse at 50% 0%,rgba(28,108,155,.13),transpare
           <a class="open-app" id="connect-action" href="#">Подключиться</a>
         </div>
         
-        <details class="alternatives" id="alternatives" hidden>
-          <summary><span>Другие приложения</span></summary>
-          <div class="other-app-grid" id="other-apps"></div>
-        </details>
+        <section class="alternatives" id="alternatives" hidden>
+      <button class="alternatives-toggle" id="alternatives-toggle" type="button" aria-expanded="false" aria-controls="other-apps-wrap">
+        <span>Другие приложения</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div class="other-app-reveal" id="other-apps-wrap" inert>
+        <div class="other-app-grid" id="other-apps"></div>
+      </div>
+    </section>
       </div>
       <div class="link-copy-row">
         <button class="primary copy-link-button" id="copy-subscription" type="button" aria-label="Скопировать ссылку подписки">Скопировать ссылку</button>
@@ -642,10 +745,7 @@ body{background:radial-gradient(ellipse at 50% 0%,rgba(28,108,155,.13),transpare
   </div>
 </section>
 </main>
-<nav class="tabs" id="main-tabs" aria-label="Навигация">
-  <button type="button" data-tab="connection" aria-current="page"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v5c0 5 3.5 8.5 8 10 4.5-1.5 8-5 8-10V6z"/><path d="m9 12 2 2 4-4"/></svg>Подключение</button>
-  <button type="button" data-tab="devices"><svg viewBox="0 0 24 24"><rect x="6" y="2.8" width="12" height="18.4" rx="2.1"/><path d="M10 18h4"/></svg>Устройства</button>
-</nav>
+
 <div class="sheet-backdrop" id="pay-modal" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pay-title">
     <div class="sheet-head">
@@ -916,6 +1016,19 @@ function renderPlatforms(){
   $("platforms").innerHTML=Object.keys(platformLabels).map(k=>'<button class="platform" type="button" data-platform="'+k+'" aria-pressed="'+(k===platform)+'" aria-label="'+esc(platformLabels[k])+'">'+osSvg[platformIcons[k]]+'<span class="platform-label">'+esc(platformShort[k])+'</span></button>').join("");
   $("platforms").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{platform=b.dataset.platform;platformManual=true;selectedClient=(platform==="android"||platform==="windows")?"bymevpn":"happ";renderPlatforms();renderClients()}));
 }
+let alternativesExpanded=false;
+function setAlternativesExpanded(expanded){
+  const section=$("alternatives"),button=$("alternatives-toggle"),panel=$("other-apps-wrap");
+  if(!section||!button||!panel)return;
+  alternativesExpanded=Boolean(expanded)&&!section.hidden;
+  section.classList.toggle("is-open",alternativesExpanded);
+  button.setAttribute("aria-expanded",String(alternativesExpanded));
+  panel.inert=!alternativesExpanded;
+}
+const alternativesToggle=$("alternatives-toggle");
+if(alternativesToggle)alternativesToggle.addEventListener("click",()=>setAlternativesExpanded(!alternativesExpanded));
+setAlternativesExpanded(false);
+
 let renderedClient="";
 function renderClients(){
   const panel=$("recommendation-panel");
@@ -990,6 +1103,8 @@ function renderClients(){
   const others=list.filter(item=>!shown.some(primary=>primary.name===item.name));
   if(alternatives&&host){
     alternatives.hidden=!others.length;
+    if(others.length)setAlternativesExpanded(alternativesExpanded);
+    else setAlternativesExpanded(false);
     host.innerHTML=others.map(item=>{
       const id=item.name.toLowerCase(),chosen=id===selectedClient;
       const downloadHref=esc(item.download||"#");
@@ -1002,7 +1117,7 @@ function renderClients(){
           '<span class="other-app-copy"><strong>'+esc(item.name)+'</strong></span>'+
         '</div>'+
         '<div class="other-app-actions">'+
-          '<button type="button" data-client="'+esc(id)+'" aria-pressed="'+chosen+'">'+(chosen?"Выбрано":"Выбрать")+'</button>'+
+          '<button type="button" data-client="'+esc(id)+'" aria-label="'+(chosen?"Выбрано приложение ":"Выбрать приложение ")+esc(item.name)+'" aria-pressed="'+chosen+'">'+(chosen?"Выбрано":"Выбрать")+'</button>'+
           '<a href="'+downloadHref+'" target="_blank" rel="noopener noreferrer">'+actionLabel+'</a>'+
         '</div>'+
       '</article>';
@@ -1080,117 +1195,82 @@ function initSnowfall(){
   if(!canvas)return;
   const reduce=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const coarse=window.matchMedia&&window.matchMedia("(pointer: coarse)").matches;
-  const lowPower=Number(navigator.hardwareConcurrency||8)<=4;
+  const memory=Number(navigator.deviceMemory||8);
+  const lowPower=Number(navigator.hardwareConcurrency||8)<=4||memory<=4;
   const ctx=canvas.getContext("2d",{alpha:true,desynchronized:true});
-  if(!ctx)return;
-
+  if(!ctx){canvas.dataset.ready="true";canvas.dataset.flakeCount="0";return;}
   const flakes=[];
   const frameInterval=lowPower?1000/24:1000/30;
   const dpr=Math.min(window.devicePixelRatio||1,1.5);
   let width=1,height=1,lastDraw=0,frame=0,resizeTimer=0;
   const random=(min,max)=>min+Math.random()*(max-min);
-
   function makeFlake(randomY){
     const depth=Math.random();
     return {
-      x:random(0,width),
-      y:randomY?random(0,height):-random(18,100),
-      radius:.42+Math.pow(depth,1.35)*1.75,
-      speed:8+depth*21,
-      drift:1+depth*4.8,
-      windFactor:.28+depth*.82,
-      phase:random(0,Math.PI*2),
-      phaseSpeed:random(.3,.78),
-      rotation:random(-.6,.6),
-      rotationSpeed:random(-.28,.28),
-      opacity:.24+depth*.34,
-      depth
+      x:random(0,width),y:randomY?random(0,height):-random(14,110),
+      radius:.42+Math.pow(depth,1.7)*2.2,
+      speed:10+Math.pow(depth,1.55)*38,
+      drift:.8+depth*7.2,windFactor:.24+depth*.96,
+      phase:random(0,Math.PI*2),phaseSpeed:random(.32,.82),
+      rotation:random(-.5,.5),rotationSpeed:random(-.18,.18),
+      opacity:.16+depth*.43,stretch:.9+depth*.42,depth
     };
   }
   function resize(){
-    const nextWidth=Math.max(1,window.innerWidth);
-    const nextHeight=Math.max(1,window.innerHeight);
-    const pixelWidth=Math.round(nextWidth*dpr);
-    const pixelHeight=Math.round(nextHeight*dpr);
+    const nextWidth=Math.max(1,window.innerWidth),nextHeight=Math.max(1,window.innerHeight);
+    const pixelWidth=Math.round(nextWidth*dpr),pixelHeight=Math.round(nextHeight*dpr);
     if(nextWidth===width&&nextHeight===height&&canvas.width===pixelWidth&&canvas.height===pixelHeight)return;
-    const previousWidth=width;
-    width=nextWidth;
-    height=nextHeight;
-    canvas.width=pixelWidth;
-    canvas.height=pixelHeight;
-    ctx.setTransform(dpr,0,0,dpr,0,0);
-    const baseCount=coarse?42:52;
-    const targetCount=Math.min(lowPower?58:76,Math.max(baseCount,Math.round(width*height/(coarse?11800:14500))));
-    if(!flakes.length){
-      for(let i=0;i<targetCount;i++)flakes.push(makeFlake(true));
-    }else{
-      if(previousWidth>0){
-        for(const flake of flakes)flake.x=(flake.x/previousWidth)*width;
-      }
+    const previousWidth=width;width=nextWidth;height=nextHeight;
+    canvas.width=pixelWidth;canvas.height=pixelHeight;ctx.setTransform(dpr,0,0,dpr,0,0);
+    const baseCount=coarse?96:156,density=coarse?8200:6200;
+    const limit=lowPower?(coarse?112:178):(coarse?148:250);
+    const targetCount=Math.min(limit,Math.max(baseCount,Math.round(width*height/density)));
+    if(!flakes.length){for(let i=0;i<targetCount;i++)flakes.push(makeFlake(true));}
+    else{
+      if(previousWidth>0)for(const flake of flakes)flake.x=(flake.x/previousWidth)*width;
       while(flakes.length<targetCount)flakes.push(makeFlake(true));
       if(flakes.length>targetCount)flakes.length=targetCount;
     }
-    canvas.dataset.flakeCount=String(flakes.length);
-    canvas.dataset.ready="false";
+    canvas.dataset.flakeCount=String(flakes.length);canvas.dataset.ready="false";
   }
   function draw(delta,now){
-    const wind=Math.sin(now*.00011)*2.8+Math.sin(now*.000043)*1.2;
-    ctx.clearRect(0,0,width,height);
-    ctx.fillStyle="#f7fbff";
+    const wind=Math.sin(now*.000036)*7+Math.sin(now*.00012)*2.8;
+    ctx.clearRect(0,0,width,height);ctx.fillStyle="#edf5fc";
     for(const flake of flakes){
-      flake.phase+=delta*flake.phaseSpeed;
-      flake.rotation+=delta*flake.rotationSpeed;
+      flake.phase+=delta*flake.phaseSpeed;flake.rotation+=delta*flake.rotationSpeed;
       flake.x+=(Math.sin(flake.phase)*flake.drift+wind*flake.windFactor)*delta;
       flake.y+=flake.speed*delta;
-      if(flake.y>height+16)Object.assign(flake,makeFlake(false));
-      if(flake.x<-18)flake.x=width+14;
-      else if(flake.x>width+18)flake.x=-14;
-
-      ctx.save();
-      ctx.globalAlpha=flake.opacity*(.94+Math.sin(flake.phase*1.3)*.06);
-      ctx.translate(flake.x,flake.y);
-      ctx.rotate(flake.rotation);
-      ctx.shadowColor="rgba(226,241,255,.28)";
-      ctx.shadowBlur=flake.depth>.72?1.4:flake.depth>.34?.8:0;
-      ctx.beginPath();
-      ctx.ellipse(0,0,flake.radius*.9,flake.radius*1.08,0,0,Math.PI*2);
-      ctx.fill();
-      if(flake.radius>1.75){
-        ctx.shadowBlur=0;
-        ctx.globalAlpha*=.24;
-        ctx.beginPath();
-        ctx.ellipse(-flake.radius*.25,-flake.radius*.34,flake.radius*.23,flake.radius*.16,-.35,0,Math.PI*2);
-        ctx.fill();
+      if(flake.y>height+18)Object.assign(flake,makeFlake(false));
+      if(flake.x<-20)flake.x=width+16;else if(flake.x>width+20)flake.x=-16;
+      ctx.save();ctx.globalAlpha=flake.opacity*(.96+Math.sin(flake.phase*1.25)*.04);
+      ctx.translate(flake.x,flake.y);ctx.rotate(flake.rotation);
+      ctx.shadowColor="rgba(218,236,250,.3)";ctx.shadowBlur=flake.depth>.8?1.8:flake.depth>.48?.7:0;
+      ctx.beginPath();ctx.ellipse(0,0,flake.radius*.82,flake.radius*flake.stretch,0,0,Math.PI*2);ctx.fill();
+      if(flake.depth>.86){
+        ctx.shadowBlur=0;ctx.globalAlpha*=.32;ctx.strokeStyle="#edf5fc";ctx.lineWidth=.55;
+        ctx.beginPath();ctx.moveTo(0,-flake.radius*2.1);ctx.lineTo(0,flake.radius*.6);ctx.stroke();
       }
       ctx.restore();
     }
-    ctx.globalAlpha=1;
-    ctx.shadowBlur=0;
   }
-  if(reduce){
-    resize();
-    draw(0,0);
-    canvas.dataset.ready="true";
-    return;
-  }
+  resize();
+  if(reduce){draw(0,0);canvas.dataset.ready="true";return;}
   function tick(now){
-    if(document.hidden){frame=0;return}
+    if(document.hidden){frame=0;return;}
     if(!lastDraw||now-lastDraw>=frameInterval){
       const delta=lastDraw?Math.min((now-lastDraw)/1000,.09):frameInterval/1000;
-      lastDraw=now;
-      draw(delta,now);
-      canvas.dataset.ready="true";
+      lastDraw=now;draw(delta,now);canvas.dataset.ready="true";
     }
     frame=window.requestAnimationFrame(tick);
   }
-  function start(){if(!frame&&!document.hidden)frame=window.requestAnimationFrame(tick)}
-  function stop(){if(frame)window.cancelAnimationFrame(frame);frame=0}
-  function scheduleResize(){window.clearTimeout(resizeTimer);resizeTimer=window.setTimeout(resize,100)}
-  resize();
+  function start(){if(!frame&&!document.hidden)frame=window.requestAnimationFrame(tick);}
+  function stop(){if(frame)window.cancelAnimationFrame(frame);frame=0;}
+  function scheduleResize(){window.clearTimeout(resizeTimer);resizeTimer=window.setTimeout(resize,100);}
   window.addEventListener("resize",scheduleResize,{passive:true});
-  document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();else start()});
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();else start();});
   start();
 }
+
 function scheduleSnowfall(){
   const start=()=>window.requestAnimationFrame(()=>window.requestAnimationFrame(initSnowfall));
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start,{once:true});
