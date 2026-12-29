@@ -14,10 +14,10 @@ class ConnectionPagePolishTests(unittest.TestCase):
         self.assertEqual(PAGE.count("<details "), PAGE.count("</details>"))
 
     def test_clean_logo_and_new_year_hat_are_used_in_the_wordmark(self):
-        self.assertIn('src="/app/assets/bymevpn-logo.png?v=20261229.1"', PAGE)
+        self.assertIn('src="/app/assets/bymevpn-mascot.webp?v=20261229.2"', PAGE)
         self.assertIn('alt="Логотип ByMeVPN"', PAGE)
         self.assertIn('width="56" height="56" fetchpriority="high" decoding="async"', PAGE)
-        self.assertIn('<link rel="preload" as="image" href="/app/assets/bymevpn-logo.png?v=20261229.1" fetchpriority="high">', PAGE)
+        self.assertIn('<link rel="preload" as="image" href="/app/assets/bymevpn-mascot.webp?v=20261229.2" fetchpriority="high">', PAGE)
         self.assertIn('class="brand-hat"', PAGE)
         self.assertIn(".brand img{width:52px;height:52px", PAGE)
         self.assertIn("object-fit:contain", PAGE)
@@ -62,15 +62,21 @@ class ConnectionPagePolishTests(unittest.TestCase):
         self.assertIn("@keyframes appChoiceReveal", PAGE)
 
     def test_snowfall_has_more_depth_and_motion_than_static_dots(self):
-        self.assertIn("coarse?58:64", PAGE)
-        self.assertIn("coarse?76:88", PAGE)
-        self.assertIn("Math.min(lowPower?72:104", PAGE)
+        self.assertIn("coarse?88:100", PAGE)
+        self.assertIn("Math.round(width*height/(coarse?5600:7000))", PAGE)
+        self.assertIn("Math.min(lowPower?104:148", PAGE)
         self.assertIn("now-lastDraw>=frameInterval", PAGE)
         self.assertIn("if(previousWidth>0)", PAGE)
         self.assertNotIn("flakes.length=0;", PAGE)
-        self.assertIn("opacity:.48+depth*.46", PAGE)
+        self.assertIn("opacity:.5+depth*.44", PAGE)
         self.assertIn("window.requestAnimationFrame(()=>window.requestAnimationFrame(initSnowfall))", PAGE)
-        for token in ("windFactor", "rotationSpeed", "shadowBlur", "Math.PI/3"):
+        self.assertIn("z-index:12;opacity:.98;mix-blend-mode:screen", PAGE)
+        self.assertIn("Math.min(window.devicePixelRatio||1,1.5)", PAGE)
+        self.assertIn(".other-app-icon{width:42px;height:42px", PAGE)
+        self.assertIn(".other-app-copy strong{font-size:13px", PAGE)
+        self.assertNotIn("copy-family-link", PAGE)
+        self.assertNotIn("client-note", PAGE)
+        for token in ("windFactor", "rotationSpeed", "shadowBlur", "ctx.ellipse"):
             self.assertIn(token, PAGE)
 
 
