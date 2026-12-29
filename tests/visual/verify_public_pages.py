@@ -78,10 +78,10 @@ def test_connection(browser, *, name, width, height, ua, selected):
     page.goto("http://bymevpn.local/connect", wait_until="load")
     page.wait_for_selector("#app:not([hidden])")
     assert page.locator("h1").inner_text() == "Подключение VPN"
-    assert page.locator("#snow-canvas").count() == 1
+    assert page.locator("#snow-canvas").count() == 0
     assert page.locator("#santa-flight").count() == 0
     assert page.locator(".santa-hat").count() == 0
-    assert page.locator("#newyear-countdown").count() == 1
+    assert page.locator("#newyear-countdown").count() == 0
     assert page.locator("#installation-guide").count() == 0
     assert page.locator("#guide-body").count() == 0
     assert page.get_by_text("Как подключить VPN", exact=False).count() == 0

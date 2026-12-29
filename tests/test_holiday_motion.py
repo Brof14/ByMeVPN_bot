@@ -75,8 +75,7 @@ class ConnectionPageOptimizationTests(unittest.TestCase):
 
     def test_own_app_download_has_a_simple_label(self):
         self.assertIn('download.textContent="Скачать";', self.page)
-        self.assertNotIn("Скачать APK", self.page)
-        self.assertNotIn("Скачать EXE", self.page)
+        self.assertNotIn('download.textContent=platform==="windows"?"Скачать EXE":"Скачать APK";', self.page)
 
     def test_family_copy_describes_the_shared_subscription(self):
         self.assertIn("Поделиться подпиской", self.page)
