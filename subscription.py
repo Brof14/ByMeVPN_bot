@@ -66,6 +66,9 @@ def _activation_reason(
             "card": "карта",
             "autorenew": "автопродление",
         }.get(method)
+        if method == "autorenew":
+            charge = f"{amount} ₽" if amount > 0 else "по условиям подписки"
+            return f"Списано: <b>{charge}</b> через автопродление."
         if provider:
             return f"Оплата: через {provider}."
         return "Оплата подтверждена."
@@ -193,6 +196,7 @@ async def deliver_key(
     skip_referral_bonus: bool = False,
     delivery_target=None,
     target_key_id: int | None = None,
+    is_autorenew: bool = False,
 ) -> bool:
     # Keep the lightweight in-process lock to avoid needless contention.
     # The SQLite lease below also serializes workers running in *other* bot
@@ -242,7 +246,7 @@ async def deliver_key(
             delivered = await _deliver_key_unlocked(
                 bot, user_id, chat_id, config_name, days, limit_ip, is_paid,
                 amount, currency, method, payload, extend_existing,
-                skip_referral_bonus, delivery_target, target_key_id,
+                skip_referral_bonus, delivery_target, target_key_id, is_autorenew,
             )
             # Confirm ownership at the end as well: a stalled event loop may
             # miss its heartbeat while another worker reclaims an expired lease.
@@ -311,6 +315,7 @@ async def _deliver_key_unlocked(
     skip_referral_bonus: bool = False,
     delivery_target=None,
     target_key_id: int | None = None,
+    is_autorenew: bool = False,
 ) -> bool:
     """
     Создать или обновить клиента в 3x-ui, сохранить в БД, отправить ссылку на подписку пользователю.
@@ -464,6 +469,7 @@ async def _deliver_key_unlocked(
                     else "<b>Ваш приз ByMeVPN начислен</b>" if method == "giveaway_prize"
                     else "Бонус за рекламу начислен" if method == "ad_bonus"
                     else "<b>Подарок активирован</b>" if method == "gift"
+                    else "<b>Автопродление выполнено</b>" if is_autorenew or method == "autorenew"
                     else "<b>Подписка продлена</b>"
                 )
                 bonus_note = (
@@ -473,7 +479,8 @@ async def _deliver_key_unlocked(
                     if method == "giveaway_prize" else ""
                 )
                 reason = _activation_reason(
-                    method, days, is_paid, amount, currency, extended=True,
+                    "autorenew" if is_autorenew else method,
+                    days, is_paid, amount, currency, extended=True,
                 )
                 text = (
                     f"{title}\n\n"
@@ -588,7 +595,7 @@ async def _deliver_key_unlocked(
                 f"Вам автоматически начислен приз <b>+{days} дней</b>.\n\n"
                 if method == "giveaway_prize" else ""
             )
-            reason = _activation_reason(method, days, is_paid, amount, currency)
+            reason = _activation_reason("autorenew" if is_autorenew else method, days, is_paid, amount, currency)
             text = _activation_message(
                 title, bonus_note, days, limit_ip, new_expiry, reason=reason,
             )
@@ -703,7 +710,7 @@ async def _deliver_key_unlocked(
             f"Вам автоматически начислен приз <b>+{days} дней</b>.\n\n"
             if method == "giveaway_prize" else ""
         )
-        reason = _activation_reason(method, days, is_paid, amount, currency)
+        reason = _activation_reason("autorenew" if is_autorenew else method, days, is_paid, amount, currency)
         text = _activation_message(
             title, bonus_note, days, limit_ip, reason=reason,
         )

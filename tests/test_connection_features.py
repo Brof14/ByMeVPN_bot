@@ -158,5 +158,30 @@ class TestConnectionReminderWorker(unittest.IsolatedAsyncioTestCase):
         update.assert_not_awaited()
 
 
+    async def test_one_xui_lookup_failure_does_not_starve_later_users(self):
+        bot = SimpleNamespace(send_message=AsyncMock())
+        first = {**self._item(), "key_id": 17, "user_id": 1001}
+        second = {**self._item(), "key_id": 18, "user_id": 1002}
+        with (
+            patch(
+                "notifications.get_due_connection_reminders",
+                new=AsyncMock(return_value=[first, second]),
+            ),
+            patch("notifications.update_connection_reminder", new=AsyncMock()) as update,
+            patch(
+                "xui_client.get_xui_user",
+                new=AsyncMock(side_effect=[RuntimeError("panel timeout"), {"used_traffic": 0}]),
+            ),
+            patch(
+                "xui_client.get_xui_connection_info",
+                new=AsyncMock(return_value={"is_online": False, "ips": []}),
+            ),
+        ):
+            await notifications._connection_reminder_pass(bot)
+
+        bot.send_message.assert_awaited_once()
+        self.assertEqual(bot.send_message.await_args.args[0], 1002)
+        update.assert_awaited_once_with(18, "sent")
+
 if __name__ == "__main__":
     unittest.main()

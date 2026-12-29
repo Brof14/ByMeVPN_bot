@@ -158,7 +158,7 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
                 bot, 123, 123, "ByMeVPN_123", 30, target_key_id=42,
             )
         self.assertTrue(result)
-        self.assertEqual(provision.await_args.args[-1], 42)
+        self.assertEqual(provision.await_args.args[-2], 42)
 
     async def test_selected_renewal_key_must_belong_to_user(self):
         key = {"id": 7, "key": "https://example.test/sub", "expiry": int(time.time()) + 3600, "limit_ip": 2}
@@ -478,6 +478,42 @@ class TestSubscriptionDelivery(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Оплата: через ЮKassa.", caption)
         self.assertIn("Настраивать VPN заново не нужно.", caption)
 
+
+    async def test_recurring_payment_context_is_forwarded_without_changing_provider(self):
+        with patch(
+            "subscription._deliver_key_unlocked",
+            new=AsyncMock(return_value=True),
+        ) as delivery:
+            result = await subscription.deliver_key(
+                MagicMock(),
+                123,
+                123,
+                "ByMeVPN_123",
+                30,
+                is_paid=True,
+                amount=89,
+                method="yookassa",
+                payload="autorenew-payment-1",
+                is_autorenew=True,
+            )
+
+        self.assertTrue(result)
+        delivery.assert_awaited_once()
+        self.assertEqual(delivery.await_args.args[9], "yookassa")
+        self.assertTrue(delivery.await_args.args[-1])
+
+    def test_autorenew_confirmation_contains_charge_in_the_single_delivery_copy(self):
+        reason = subscription._activation_reason(
+            "autorenew", 30, True, 89, "RUB", extended=True,
+        )
+        text = (
+            "<b>Автопродление выполнено</b>\n\n"
+            + reason
+            + "\nДоступ продлён на <b>30 дней</b>."
+        )
+
+        self.assertIn("Списано: <b>89 ₽</b> через автопродление.", text)
+        self.assertIn("Автопродление выполнено", text)
 
 if __name__ == "__main__":
     unittest.main()
