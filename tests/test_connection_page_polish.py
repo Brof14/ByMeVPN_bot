@@ -50,6 +50,12 @@ class ConnectionPagePolishTests(unittest.TestCase):
             self.assertIn(".shell{width:min(760px,calc(100% - 48px))", page)
             self.assertIn(".tabs{position:static", page)
 
+    def test_narrow_phones_stack_client_cards_without_wrapping_names(self):
+        for page in (PAGE, SUB_PAGE):
+            self.assertIn("@media(max-width:350px){", page)
+            self.assertIn("#page-connection .app-choice{grid-template-columns:minmax(0,1fr)}", page)
+            self.assertIn("#page-connection .client-meta strong{white-space:nowrap;overflow-wrap:normal}", page)
+
     def test_snowfall_density_is_increased_with_device_aware_limits(self):
         for page in (PAGE, SUB_PAGE):
             self.assertIn("const baseCount=coarse?96:156", page)
