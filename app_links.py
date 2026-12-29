@@ -719,7 +719,7 @@ def build_connection_apps(subscription_url: str) -> dict:
         "name": "ByMeVPN",
         "icon": "bymevpn",
         "deep": build_app_login_url(subscription_url),
-        "download": "https://github.com/Brof14/ByMeVPN-app-windows/releases/download/v0.0.16/ByMeVPN_0.0.16_x64-setup.exe",
+        "download": "https://github.com/Brof14/ByMeVPN-app-windows/releases/latest",
     }
     apps = {
         "android": [
@@ -900,6 +900,7 @@ def render_connection_choice_page(
     user_id: int | None = None,
     device_limit: int = 0,
     devices: list[dict] | None = None,
+    devices_available: bool = True,
     partner_balance: int = 0,
     invited_count: int = 0,
     paid_referrals: int = 0,
@@ -916,7 +917,6 @@ def render_connection_choice_page(
 
     sub = _js_string(subscription_url)
     expiry = max(0, int(expires_at or 0))
-    now = int(time.time())
     # Family pages are read-only: do not embed owner checkout or device controls.
     owner_id = 0 if family_mode else max(0, int(user_id or 0))
     try:
@@ -928,17 +928,8 @@ def render_connection_choice_page(
         [] if family_mode else devices, owner_id,
     )
     tariffs = [] if family_mode else build_connection_tariffs(owner_id, safe_return_path)
-    whitelist_packages, links_by_gb = build_connection_whitelist(
-        whitelist_links, family_mode=family_mode,
-    )
-    safe_whitelist_usage = build_connection_whitelist_usage(
-        whitelist_usage, links_by_gb, family_mode=family_mode,
-    )
-
     apps_json = _js_string(json.dumps(apps, ensure_ascii=False))
     devices_json = _js_string(json.dumps(safe_devices, ensure_ascii=False))
-    whitelist_json = _js_string(json.dumps(whitelist_packages, ensure_ascii=False))
-    whitelist_usage_json = _js_string(json.dumps(safe_whitelist_usage, ensure_ascii=False))
     tariffs_json = _js_string(json.dumps(tariffs, ensure_ascii=False))
     user_label = escape(str(user_name or "").strip()[:80], quote=True)
     safe_inviter_name = "".join(
@@ -956,12 +947,11 @@ def render_connection_choice_page(
         _connection_page_template()
         .replace("__APPS__", apps_json, 1)
         .replace("__DEVICES__", devices_json, 1)
-        .replace("__WHITELIST__", whitelist_json, 1)
-        .replace("__WHITELIST_USAGE__", whitelist_usage_json, 1)
         .replace("__TARIFFS__", tariffs_json, 1)
         .replace("__USER_NAME__", user_label, 1)
         .replace("__EXPIRES_AT__", str(expiry), 1)
         .replace("__DEVICE_LIMIT__", str(max(0, int(device_limit or 0))), 1)
+        .replace("__DEVICES_AVAILABLE__", "true" if devices_available and not family_mode else "false", 1)
         .replace("__DEVICE_COUNT__", str(len(safe_devices)), 1)
         .replace("__USER_ID__", str(owner_id), 1)
         .replace("__FAMILY_MODE__", "true" if family_mode else "false", 1)
