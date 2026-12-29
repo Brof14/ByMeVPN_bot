@@ -1804,6 +1804,7 @@ async def _process_payment(bot: Bot, payment_id: str, verified_payment: Optional
             payload=payment_id,
             extend_existing=True,
             target_key_id=target_key_id,
+            is_autorenew=is_autorenew,
         )
 
         if success:
