@@ -61,6 +61,9 @@ class UpdateSiteTests(unittest.TestCase):
                 self.assertEqual(response.headers["content-type"], expected_type)
                 self.assertEqual(response.headers["cache-control"], expected_cache)
                 self.assertEqual(response.headers["x-content-type-options"], "nosniff")
+        for removed in ("android.png", "apple.png", "linux.png", "windows.png", "v2raytun.png", "bymevpn-mascot.webp"):
+            with self.subTest(removed=removed):
+                self.assertEqual(self.client.get(f"/app/assets/{removed}").status_code, 404)
         self.assertEqual(self.client.get("/app/assets/unknown.png").status_code, 404)
         self.assertEqual(self.client.get("/app/assets/../update.json").status_code, 404)
 

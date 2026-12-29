@@ -44,10 +44,8 @@ class ConnectionTlsAssetTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(logo.headers["x-content-type-options"], "nosniff")
 
         for name in (
-            "android.png", "apple.png", "bymevpn-logo.png",
-            "photo_2026-12-29_19-38-29.jpg", "unnamed.webp",
-            "happ.png", "incy.png", "koala.png", "linux.png",
-            "v2rayn.png", "windows.png",
+            "bymevpn-logo.png", "photo_2026-12-29_19-38-29.jpg", "unnamed.webp",
+            "happ.png", "incy.png", "koala.png", "v2rayn.png",
         ):
             with self.subTest(name=name):
                 response = client.get(f"/app/assets/{name}")
@@ -60,6 +58,9 @@ class ConnectionTlsAssetTests(unittest.IsolatedAsyncioTestCase):
                                   else "public, max-age=86400")
                 self.assertEqual(response.headers["cache-control"], expected_cache)
 
+        for removed in ("android.png", "apple.png", "linux.png", "windows.png", "v2raytun.png", "bymevpn-mascot.webp"):
+            with self.subTest(removed=removed):
+                self.assertEqual(client.get(f"/app/assets/{removed}").status_code, 404)
         self.assertEqual(client.get("/app/assets/unknown.png").status_code, 404)
         self.assertEqual(client.get("/app/assets/../update.json").status_code, 404)
 

@@ -956,9 +956,8 @@ async def app_brand_asset(asset_name: str):
     from fastapi.responses import FileResponse
 
     allowed = {
-        "android.png", "apple.png", "bymevpn-logo.png", "photo_2026-12-29_19-38-29.jpg", "unnamed.webp", "happ.png", "incy.png",
-        "koala.png", "linux.png", "hiddify.png",
-        "hiddify.svg", "v2rayn.png", "windows.png",
+        "bymevpn-logo.png", "photo_2026-12-29_19-38-29.jpg", "unnamed.webp",
+        "happ.png", "incy.png", "koala.png", "hiddify.svg", "v2rayn.png",
     }
     root = (Path(__file__).resolve().parent / "static" / "app" / "assets").resolve()
     path = (root / asset_name).resolve()
@@ -2346,9 +2345,8 @@ async def start_connection_tls_server() -> None:
     logo_path = Path(__file__).resolve().parent / "static" / "bymevpn-mark.png"
     asset_root = Path(__file__).resolve().parent / "static" / "app" / "assets"
     icon_assets = frozenset({
-        "android.png", "apple.png", "bymevpn-logo.png", "photo_2026-12-29_19-38-29.jpg", "unnamed.webp", "happ.png", "incy.png", "koala.png", "linux.png",
-        "v2rayn.png", "windows.png",
-        "hiddify.svg",
+        "bymevpn-logo.png", "photo_2026-12-29_19-38-29.jpg", "unnamed.webp",
+        "happ.png", "incy.png", "koala.png", "v2rayn.png", "hiddify.svg",
     })
 
     @secure_app.get("/app/logo", include_in_schema=False)
