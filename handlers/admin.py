@@ -1169,7 +1169,10 @@ async def receive_expense_amount(message: Message, state: FSMContext):
     await state.set_state(AdminFlow.expense_description)
     await message.answer(
         "За что именно расход?\n"
-        "Напишите короткое описание, например: «VPS · декабрь»."
+        "Напишите короткое описание, например: «VPS · декабрь».",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="Отмена", callback_data="admin_expense_cancel")],
+        ]),
     )
 
 

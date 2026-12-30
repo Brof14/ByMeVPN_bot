@@ -68,6 +68,25 @@ async def send_weekly_finance_report(bot: Bot, *, start_ts: int | None = None, e
         delivered += 1
     if failed:
         raise RuntimeError(f"Weekly finance report delivery failed for {failed} admin(s)")
+
+    # A previous process may have crashed after claiming a delivery but before
+    # recording the Telegram result. Do not mark the whole week complete while
+    # any admin still has a sending/pending row; the scheduler will retry.
+    from database import get_db
+    db = await get_db()
+    unfinished = []
+    for admin_id in admin_ids:
+        row = await (await db.execute(
+            "SELECT status FROM finance_report_deliveries WHERE week_start=? AND admin_id=?",
+            (start, admin_id),
+        )).fetchone()
+        if not row or row[0] != "sent":
+            unfinished.append(admin_id)
+    if unfinished:
+        raise RuntimeError(
+            "Weekly finance report still has unfinished deliveries: "
+            + ", ".join(str(admin_id) for admin_id in unfinished)
+        )
     return delivered
 
 
