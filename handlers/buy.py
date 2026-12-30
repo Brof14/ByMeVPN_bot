@@ -2332,17 +2332,9 @@ async def _activate_promo_code(\n    bot: Bot, target, state: FSMContext, code: 
     promo_type = str(promo_info.get("promo_type") or "percent")
     discount_value = int(promo_info.get("discount_value") or 0)
     if force_tariff_selection:
-        previous_data = await state.get_data()
-        renew_key_id = previous_data.get("renew_key_id")
-        renew_devices = (
-            validate_device_limit(previous_data.get("devices", DEFAULT_DEVICE_LIMIT))
-            if renew_key_id else None
-        )
+        # A campaign deep link starts a fresh offer flow. Do not reuse a prior
+        # tariff or renewal choice retained in FSM memory.
         await state.clear()
-        if renew_key_id:
-            await _state_update_data(
-                state, renew_key_id=renew_key_id, devices=renew_devices,
-            )
     current_data = await state.get_data()
     selected_months = current_data.get("months")
     binding = promo_info.get("tariff_binding")
