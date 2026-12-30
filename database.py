@@ -350,6 +350,25 @@ CREATE TABLE IF NOT EXISTS referral_events (
 CREATE INDEX IF NOT EXISTS idx_referral_events_referrer ON referral_events(referrer_id);
 CREATE INDEX IF NOT EXISTS idx_referral_events_created ON referral_events(created);
 
+-- Financial ledger for first-payment referral commissions. Keep it in the
+-- base schema so weekly reports work on a clean install before referrals run.
+CREATE TABLE IF NOT EXISTS referral_commissions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    referrer_id INTEGER NOT NULL,
+    referred_id INTEGER NOT NULL,
+    provider TEXT NOT NULL,
+    payment_ref TEXT NOT NULL,
+    gross_rub INTEGER NOT NULL,
+    commission_rub INTEGER NOT NULL,
+    reversed_rub INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL DEFAULT (strftime('%s','now')),
+    UNIQUE(provider, payment_ref)
+);
+CREATE INDEX IF NOT EXISTS idx_referral_commissions_referrer
+    ON referral_commissions(referrer_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_referral_commissions_referred
+    ON referral_commissions(referred_id);
+
 -- YooKassa: idempotency guard — one row per payment_id, inserted before key delivery
 CREATE TABLE IF NOT EXISTS yookassa_processed (
     payment_id  TEXT PRIMARY KEY,
