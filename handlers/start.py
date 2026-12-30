@@ -639,60 +639,26 @@ async def cmd_start(
         )
         return
 
-    # Promo deep link: https://t.me/<bot>?start=promo_CODE
-    # Telegram opens the bot with /start promo_CODE; it cannot send /promo CODE
-    # directly from an inline URL button.
+    # Promo deep link: validate the code and open the discounted tariff list
+    # immediately. There is no separate "promo activated" confirmation screen.
     if len(args) > 1 and args[1].strip().lower().startswith("promo_"):
         code = args[1].strip()[6:].strip().upper()
         if not code or len(code) > 64:
-            await message.answer("Промокод в ссылке указан неверно. Проверьте ссылку и попробуйте ещё раз.")
+            await message.answer("Ссылка на предложение некорректна. Откройте актуальную ссылку и попробуйте ещё раз.")
             return
         try:
-            from database import validate_promo_code, has_user_used_promo
-            promo = await validate_promo_code(code)
-            if not promo:
-                await message.answer(
-                    "<b>Промокод недействителен</b>\n\n"
-                    "Возможно, срок действия закончился или исчерпан лимит использований.",
-                    parse_mode="HTML",
-                )
-                return
-            if await has_user_used_promo(code, user_id):
-                await message.answer(
-                    "<b>Промокод уже использован</b>\n\nКаждый промокод можно применить один раз.",
-                    parse_mode="HTML",
-                )
-                return
-
-            from handlers.buy import _promo_purchase_keyboard
-            promo_type = promo.get("promo_type", "percent")
-            discount_value = promo.get("discount_value", 0)
-            if promo_type == "percent":
-                discount_text, promo_discount = f"{discount_value}%", discount_value
-            elif promo_type == "fixed_rub":
-                discount_text, promo_discount = f"{discount_value} ₽", 0
-            elif promo_type == "free_days":
-                discount_text, promo_discount = f"+{discount_value} дней", 0
-            else:
-                discount_text, promo_discount = str(discount_value), 0
-
-            await state.update_data(promo_info=promo, promo_code=code, promo_discount=promo_discount)
-            logger.info("Promo code %s activated via deep link for user %d", code, user_id)
-            await message.answer(
-                "<b>Промокод активирован</b>\n"
-                "<blockquote>"
-                f"Код: <code>{code}</code>\n"
-                f"Бонус: <b>{discount_text}</b>"
-                "</blockquote>\n"
-                "Бонус применится автоматически при следующей покупке.",
-                parse_mode="HTML",
-                reply_markup=_promo_purchase_keyboard(),
-            )
+            from handlers.buy import _activate_promo_code
+            await _activate_promo_code(bot, message, state, code)
         except Exception:
-            logger.exception("Could not activate promo deep link for user %d", user_id)
-            await message.answer("Не удалось проверить промокод. Попробуйте ещё раз или введите /promo КОД.")
+            logger.exception("Could not open promo offer for user %d", user_id)
+            await message.answer(
+                "Не удалось загрузить предложение. Откройте ссылку ещё раз или перейдите к тарифам.",
+                reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+                    InlineKeyboardButton(text="Посмотреть тарифы", callback_data="buy_vpn", style="primary"),
+                ]]),
+            )
         return
-    
+
     if len(args) > 1:
         param = args[1].strip()
 
