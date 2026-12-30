@@ -183,23 +183,51 @@ def authorized_user_menu() -> InlineKeyboardMarkup:
 def tariff_selection_kb(
     devices: int = DEFAULT_DEVICE_LIMIT, discount_percent: int = 0,
     promo_tariff_months: int | None = None,
+    promo_info: dict | None = None,
 ) -> InlineKeyboardMarkup:
-    """Show monthly-equivalent and total prices; device allowance is adjustable at checkout."""
+    """Show final tariff prices, including the exact promotion applied at checkout."""
     devices = validate_device_limit(devices)
 
     kb = InlineKeyboardBuilder()
     for months in (1, 3, 6, 12):
-        total_price, _ = get_price_for_months(months, devices)
-        applies = discount_percent > 0 and (
-            promo_tariff_months is None or promo_tariff_months == months
-        )
-        if applies:
-            total_price = round(total_price * (100 - discount_percent) / 100)
+        base_price, _ = get_price_for_months(months, devices)
+        total_price = base_price
+        suffix = ""
+
+        if promo_info:
+            binding = promo_info.get("tariff_binding")
+            try:
+                applies = binding is None or int(binding) == months
+                promo_value = int(promo_info.get("discount_value") or 0)
+            except (TypeError, ValueError):
+                applies = False
+                promo_value = 0
+
+            promo_type = str(promo_info.get("promo_type") or "percent")
+            if applies and promo_value > 0 and promo_type == "percent":
+                total_price = round(base_price * (100 - promo_value) / 100)
+            elif applies and promo_value > 0 and promo_type == "fixed_rub":
+                total_price = max(0, base_price - promo_value)
+            elif applies and promo_value > 0 and promo_type == "free_days":
+                suffix = f" · +{promo_value} дней"
+            else:
+                applies = False
+
+            if applies and total_price < base_price:
+                base_label = f"{base_price:,}".replace(",", " ")
+                suffix = f" вместо {base_label} ₽"
+        else:
+            applies = discount_percent > 0 and (
+                promo_tariff_months is None or promo_tariff_months == months
+            )
+            if applies:
+                total_price = round(base_price * (100 - discount_percent) / 100)
+                suffix = " по промокоду"
+
         total_label = f"{total_price:,}".replace(",", " ")
         monthly_price = total_price // months
         monthly_label = f"{monthly_price:,}".replace(",", " ")
         period_label = {1: "1 месяц", 3: "3 месяца", 6: "6 месяцев", 12: "12 месяцев"}[months]
-        suffix = " по промокоду" if applies else ""
         if months == 1:
             label = f"{period_label} · {total_label} ₽{suffix}"
         else:
