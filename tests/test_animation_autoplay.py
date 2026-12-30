@@ -97,7 +97,7 @@ class AnimationAutoplayTests(unittest.IsolatedAsyncioTestCase):
         message = SimpleNamespace(
             chat=SimpleNamespace(id=12),
             message_id=34,
-            animation=SimpleNamespace(file_name="welcome_v3.mp4", file_id="old-id"),
+            animation=SimpleNamespace(file_name="new_year_v3.mp4", file_id="old-id"),
         )
         edited = SimpleNamespace(message_id=34, animation=object())
         bot = SimpleNamespace(
