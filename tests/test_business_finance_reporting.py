@@ -173,10 +173,10 @@ class BusinessFinanceReportingTests(unittest.IsolatedAsyncioTestCase):
         text = format_weekly_finance_report(data)
         self.assertIn("ЮKassa", text)
         self.assertIn("Telegram Stars", text)
-        self.assertIn("December VPS invoice", text) is False
+        self.assertNotIn("December VPS invoice", text)
         self.assertIn("Расчётная прибыль", text)
         self.assertIn("XTR", text)
-        self.assertNotIn("\\\\n", text)
+        self.assertNotIn("\\n", text)
 
     async def test_weekly_report_delivery_claim_is_idempotent_and_retryable(self):
         week_start = 1_798_000_000
