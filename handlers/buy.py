@@ -2300,7 +2300,7 @@ async def _process_successful_stars_payment(
 # Promo Code Callback Handler (for button activation)
 # ---------------------------------------------------------------------------
 
-async def _activate_promo_code(bot: Bot, target, state: FSMContext, code: str) -> bool:
+async def _activate_promo_code(\n    bot: Bot, target, state: FSMContext, code: str, *, force_tariff_selection: bool = False,\n) -> bool:
     """Validate a promotion and immediately continue to tariff choice or checkout."""
     code = code.strip().upper()
     user_id = target.from_user.id
@@ -2331,6 +2331,18 @@ async def _activate_promo_code(bot: Bot, target, state: FSMContext, code: str) -
     promo_info = {**promo, "code": code}
     promo_type = str(promo_info.get("promo_type") or "percent")
     discount_value = int(promo_info.get("discount_value") or 0)
+    if force_tariff_selection:
+        previous_data = await state.get_data()
+        renew_key_id = previous_data.get("renew_key_id")
+        renew_devices = (
+            validate_device_limit(previous_data.get("devices", DEFAULT_DEVICE_LIMIT))
+            if renew_key_id else None
+        )
+        await state.clear()
+        if renew_key_id:
+            await _state_update_data(
+                state, renew_key_id=renew_key_id, devices=renew_devices,
+            )
     current_data = await state.get_data()
     selected_months = current_data.get("months")
     binding = promo_info.get("tariff_binding")
