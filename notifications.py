@@ -779,6 +779,12 @@ async def start_notification_scheduler(bot: Bot) -> None:
 
     from background_tasks import spawn_supervised
     spawn_supervised("giveaway_scheduler", giveaway_scheduler, bot)
+    from finance_reporting import weekly_finance_report_scheduler
+    spawn_supervised(
+        "weekly_finance_report_scheduler",
+        lambda: weekly_finance_report_scheduler(bot),
+        bot,
+    )
     spawn_supervised(
         "connection_reminder_scheduler",
         lambda: _connection_reminder_scheduler(bot),

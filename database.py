@@ -285,6 +285,29 @@ CREATE TABLE IF NOT EXISTS payments (
 CREATE INDEX IF NOT EXISTS idx_payments_user    ON payments(user_id);
 CREATE INDEX IF NOT EXISTS idx_payments_created ON payments(created);
 
+CREATE TABLE IF NOT EXISTS business_expenses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    amount_rub INTEGER NOT NULL CHECK(amount_rub > 0),
+    category TEXT NOT NULL CHECK(category IN ('vps','marketing','processing','staff','other')),
+    description TEXT NOT NULL CHECK(length(trim(description)) BETWEEN 1 AND 240),
+    occurred_at INTEGER NOT NULL,
+    created_by INTEGER NOT NULL,
+    created_at INTEGER NOT NULL DEFAULT (strftime('%s','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_business_expenses_date
+    ON business_expenses(occurred_at);
+CREATE INDEX IF NOT EXISTS idx_business_expenses_category_date
+    ON business_expenses(category, occurred_at);
+
+CREATE TABLE IF NOT EXISTS finance_report_deliveries (
+    week_start INTEGER NOT NULL,
+    admin_id INTEGER NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('sending','sent','pending')),
+    attempted_at INTEGER NOT NULL,
+    sent_at INTEGER,
+    PRIMARY KEY(week_start, admin_id)
+);
+
 CREATE TABLE IF NOT EXISTS referrals (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     referrer_id INTEGER NOT NULL,
@@ -5531,7 +5554,186 @@ async def get_referred_users_list(referrer_id: int) -> list[dict]:
     ]
 
 # ---------------------------------------------------------------------------
+
+
+# ---------------------------------------------------------------------------
+# Operating expense ledger and weekly finance report delivery
+# ---------------------------------------------------------------------------
+
+BUSINESS_EXPENSE_CATEGORIES = frozenset({"vps", "marketing", "processing", "staff", "other"})
+
+
+async def add_business_expense(
+    amount_rub: int,
+    category: str,
+    description: str,
+    created_by: int,
+    *,
+    occurred_at: int | None = None,
+) -> int:
+    """Persist one operator-entered expense in whole RUB."""
+    amount = int(amount_rub)
+    category = str(category or "").strip().lower()
+    note = str(description or "").strip()
+    actor = int(created_by)
+    if amount <= 0 or amount > 1_000_000_000:
+        raise ValueError("Expense amount must be between 1 and 1,000,000,000 RUB")
+    if category not in BUSINESS_EXPENSE_CATEGORIES:
+        raise ValueError("Unsupported expense category")
+    if not note or len(note) > 240:
+        raise ValueError("Expense description must contain 1-240 characters")
+    if actor <= 0:
+        raise ValueError("Invalid expense author")
+    when = int(time.time() if occurred_at is None else occurred_at)
+    if when <= 0:
+        raise ValueError("Invalid expense date")
+
+    db = await get_db()
+    async with _db_semaphore:
+        cur = await db.execute(
+            "INSERT INTO business_expenses(amount_rub,category,description,occurred_at,created_by) "
+            "VALUES(?,?,?,?,?)",
+            (amount, category, note, when, actor),
+        )
+        await db.commit()
+    return int(cur.lastrowid)
+
+
+async def get_business_expenses(
+    start_ts: int = 0,
+    end_ts: int | None = None,
+    *,
+    category: str | None = None,
+    limit: int = 20,
+) -> list[dict]:
+    """Return expenses in reverse chronological order."""
+    start = max(0, int(start_ts))
+    end = int(time.time()) + 1 if end_ts is None else int(end_ts)
+    page_size = max(1, min(int(limit), 100))
+    if end <= start:
+        return []
+    if category is not None:
+        category = str(category).strip().lower()
+        if category not in BUSINESS_EXPENSE_CATEGORIES:
+            raise ValueError("Unsupported expense category")
+    db = await get_db()
+    if category:
+        cur = await db.execute(
+            "SELECT id,amount_rub,category,description,occurred_at,created_by,created_at "
+            "FROM business_expenses WHERE occurred_at>=? AND occurred_at<? AND category=? "
+            "ORDER BY occurred_at DESC,id DESC LIMIT ?",
+            (start, end, category, page_size),
+        )
+    else:
+        cur = await db.execute(
+            "SELECT id,amount_rub,category,description,occurred_at,created_by,created_at "
+            "FROM business_expenses WHERE occurred_at>=? AND occurred_at<? "
+            "ORDER BY occurred_at DESC,id DESC LIMIT ?",
+            (start, end, page_size),
+        )
+    rows = await cur.fetchall()
+    fields = ("id", "amount_rub", "category", "description", "occurred_at", "created_by", "created_at")
+    return [dict(zip(fields, row)) for row in rows]
+
+
+async def get_business_expense_totals(
+    start_ts: int,
+    end_ts: int,
+) -> dict[str, int]:
+    """Return RUB expense totals for every category and the overall sum."""
+    start, end = int(start_ts), int(end_ts)
+    totals = {category: 0 for category in BUSINESS_EXPENSE_CATEGORIES}
+    if end <= start:
+        totals["total"] = 0
+        return totals
+    db = await get_db()
+    cur = await db.execute(
+        "SELECT category,COALESCE(SUM(amount_rub),0) FROM business_expenses "
+        "WHERE occurred_at>=? AND occurred_at<? GROUP BY category",
+        (start, end),
+    )
+    for category, amount in await cur.fetchall():
+        if category in totals:
+            totals[category] = int(amount or 0)
+    totals["total"] = sum(totals.values())
+    return totals
+
+
+async def delete_business_expense(expense_id: int) -> bool:
+    """Delete one explicitly selected expense entry."""
+    expense_id = int(expense_id)
+    if expense_id <= 0:
+        return False
+    db = await get_db()
+    async with _db_semaphore:
+        cur = await db.execute("DELETE FROM business_expenses WHERE id=?", (expense_id,))
+        await db.commit()
+    return cur.rowcount == 1
+
+
+async def claim_finance_report_delivery(
+    week_start: int,
+    admin_id: int,
+    *,
+    now: int | None = None,
+    stale_after: int = 900,
+) -> bool:
+    """Acquire a per-admin weekly report delivery lease, with retry after a stale attempt."""
+    start, admin = int(week_start), int(admin_id)
+    clock = int(time.time() if now is None else now)
+    if start <= 0 or admin <= 0:
+        return False
+    db = await get_db()
+    async with _db_semaphore:
+        await db.execute("BEGIN IMMEDIATE")
+        try:
+            row = await (await db.execute(
+                "SELECT status,attempted_at FROM finance_report_deliveries "
+                "WHERE week_start=? AND admin_id=?",
+                (start, admin),
+            )).fetchone()
+            if row and row[0] == "sent":
+                await db.commit()
+                return False
+            if row and row[0] == "sending" and clock - int(row[1]) < max(60, int(stale_after)):
+                await db.commit()
+                return False
+            await db.execute(
+                "INSERT INTO finance_report_deliveries(week_start,admin_id,status,attempted_at,sent_at) "
+                "VALUES(?,?,'sending',?,NULL) "
+                "ON CONFLICT(week_start,admin_id) DO UPDATE SET "
+                "status='sending',attempted_at=excluded.attempted_at,sent_at=NULL",
+                (start, admin, clock),
+            )
+            await db.commit()
+            return True
+        except Exception:
+            await db.rollback()
+            raise
+
+
+async def finish_finance_report_delivery(
+    week_start: int,
+    admin_id: int,
+    *,
+    success: bool,
+    now: int | None = None,
+) -> None:
+    """Mark a report as sent, or return it to the retry queue after a failure."""
+    db = await get_db()
+    clock = int(time.time() if now is None else now)
+    await db.execute(
+        "UPDATE finance_report_deliveries SET status=?,sent_at=? "
+        "WHERE week_start=? AND admin_id=? AND status='sending'",
+        ("sent" if success else "pending", clock if success else None, int(week_start), int(admin_id)),
+    )
+    await db.commit()
+
+
+# ---------------------------------------------------------------------------
 # Admin Functions
+# ---------------------------------------------------------------------------
+
 # ---------------------------------------------------------------------------
 
 async def get_admin_stats() -> dict:

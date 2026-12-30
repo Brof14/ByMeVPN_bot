@@ -43,7 +43,9 @@ class AdminFlow(StatesGroup):
     giveaway_title = State()     # waiting for giveaway title
     giveaway_prize = State()     # waiting for prize days
     giveaway_winners = State()   # waiting for winner count
-    giveaway_duration = State()  # waiting for duration in hours
+    giveaway_duration = State()
+    expense_amount = State()       # waiting for expense amount in whole RUB
+    expense_description = State()  # waiting for expense description  # waiting for duration in hours
 
 
 class EmailAuth(StatesGroup):
