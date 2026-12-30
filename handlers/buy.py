@@ -147,11 +147,16 @@ def _promo_tariff_intro(devices: int, promo_info: dict) -> str:
         if binding is not None and str(binding).isdigit() and int(binding) in (1, 3, 6, 12)
         else ""
     )
+    next_step = (
+        "Выберите срок — бонусные дни будут учтены автоматически."
+        if promo_type == "free_days"
+        else "Выберите срок — итоговая цена уже пересчитана."
+    )
     return (
         f"🎁 <b>{benefit}</b>\n\n"
         f"Безлимитный VPN · до {devices} устройств.\n\n"
         f"{binding_text}"
-        "Выберите срок — итоговая цена уже пересчитана."
+        f"{next_step}"
     )
 
 
