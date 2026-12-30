@@ -22,7 +22,12 @@ class PromoCommandFlowTests(unittest.IsolatedAsyncioTestCase):
         from handlers.buy import receive_promo_code
         from states import PromoFlow
 
-        state = SimpleNamespace(update_data=AsyncMock(), set_state=AsyncMock(), get_data=AsyncMock(return_value={}))
+        state = SimpleNamespace(
+            clear=AsyncMock(),
+            update_data=AsyncMock(),
+            set_state=AsyncMock(),
+            get_data=AsyncMock(return_value={}),
+        )
         message = SimpleNamespace(
             text=" save20 ", bot=object(), from_user=SimpleNamespace(id=123), answer=AsyncMock(),
         )
@@ -35,11 +40,22 @@ class PromoCommandFlowTests(unittest.IsolatedAsyncioTestCase):
             await receive_promo_code(message, state)
 
         validate.assert_awaited_once_with("SAVE20")
-        state.update_data.assert_awaited_once_with(
-            promo_info=promo, promo_code="SAVE20", promo_discount=20,
-        )
-        state.set_state.assert_awaited_once_with(None)
-        self.assertIn("Промокод применён", send.await_args.args[2])
+        stored = state.update_data.await_args.kwargs
+        self.assertEqual(stored["promo_info"]["code"], "SAVE20")
+        self.assertEqual(stored["promo_info"]["discount_value"], 20)
+        self.assertEqual(stored["promo_code"], "SAVE20")
+        self.assertEqual(stored["promo_discount"], 20)
+        state.clear.assert_awaited_once()
+        state.set_state.assert_awaited_once_with(__import__("states").BuyFlow.choosing_period)
+        text = send.await_args.args[2]
+        self.assertIn("Скидка 20% уже учтена", text)
+        self.assertIn("итоговая цена уже пересчитана", text)
+        markup = send.await_args.args[3]
+        labels = {
+            button.callback_data: button.text
+            for row in markup.inline_keyboard for button in row
+        }
+        self.assertIn("262 ₽ вместо 327 ₽", labels["tariff_3_2"])
 
     async def test_invalid_code_keeps_entry_open_for_retry(self):
         from handlers.buy import receive_promo_code
@@ -53,7 +69,7 @@ class PromoCommandFlowTests(unittest.IsolatedAsyncioTestCase):
             patch("handlers.buy.send_with_photo", new=AsyncMock()) as send,
         ):
             await receive_promo_code(message, state)
-        self.assertIn("Не удалось применить", send.await_args.args[2])
+        self.assertIn("Промокод не найден или больше не действует", send.await_args.args[2])
         state.set_state.assert_not_awaited()
 
     async def test_cancel_leaves_promo_state(self):
