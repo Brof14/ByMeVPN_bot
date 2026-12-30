@@ -648,7 +648,7 @@ async def cmd_start(
             return
         try:
             from handlers.buy import _activate_promo_code
-            await _activate_promo_code(bot, message, state, code)
+            await _activate_promo_code(bot, message, state, code, force_tariff_selection=True)
         except Exception:
             logger.exception("Could not open promo offer for user %d", user_id)
             await message.answer(
