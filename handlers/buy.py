@@ -2300,7 +2300,7 @@ async def _process_successful_stars_payment(
 # Promo Code Callback Handler (for button activation)
 # ---------------------------------------------------------------------------
 
-async def _activate_promo_code(\n    bot: Bot, target, state: FSMContext, code: str, *, force_tariff_selection: bool = False,\n) -> bool:
+async def _activate_promo_code(bot: Bot, target, state: FSMContext, code: str, *, force_tariff_selection: bool = False) -> bool:
     """Validate a promotion and immediately continue to tariff choice or checkout."""
     code = code.strip().upper()
     user_id = target.from_user.id
