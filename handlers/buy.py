@@ -143,13 +143,13 @@ def _promo_tariff_intro(devices: int, promo_info: dict) -> str:
 
     binding = promo_info.get("tariff_binding")
     binding_text = (
-        f"Действует на тариф {int(binding)} мес.\\n\\n"
+        f"Действует на тариф {int(binding)} мес.\n\n"
         if binding is not None and str(binding).isdigit() and int(binding) in (1, 3, 6, 12)
         else ""
     )
     return (
-        f"🎁 <b>{benefit}</b>\\n\\n"
-        f"Безлимитный VPN · до {devices} устройств.\\n\\n"
+        f"🎁 <b>{benefit}</b>\n\n"
+        f"Безлимитный VPN · до {devices} устройств.\n\n"
         f"{binding_text}"
         "Выберите срок — итоговая цена уже пересчитана."
     )
@@ -2308,7 +2308,7 @@ async def _activate_promo_code(bot: Bot, target, state: FSMContext, code: str) -
     if not promo:
         await send_with_photo(
             bot, target,
-            "<b>Промокод не найден или больше не действует</b>\\n\\n"
+            "<b>Промокод не найден или больше не действует</b>\n\n"
             "Проверьте ссылку или выберите тариф без скидки.",
             InlineKeyboardMarkup(inline_keyboard=[[
                 InlineKeyboardButton(text="Посмотреть тарифы", callback_data="buy_vpn", style="primary"),
@@ -2319,7 +2319,7 @@ async def _activate_promo_code(bot: Bot, target, state: FSMContext, code: str) -
     if await has_user_used_promo(code, user_id):
         await send_with_photo(
             bot, target,
-            "<b>Этот промокод уже использован</b>\\n\\n"
+            "<b>Этот промокод уже использован</b>\n\n"
             "Для аккаунта доступна обычная покупка подписки.",
             InlineKeyboardMarkup(inline_keyboard=[[
                 InlineKeyboardButton(text="Посмотреть тарифы", callback_data="buy_vpn", style="primary"),
