@@ -106,6 +106,54 @@ class CustomerUxFollowthroughTests(unittest.IsolatedAsyncioTestCase):
         sent.assert_not_awaited()
         state.update_data.assert_awaited_once()
 
+    async def test_promo_deep_link_goes_straight_to_promo_activation(self):
+        from handlers.start import cmd_start
+
+        user = SimpleNamespace(
+            id=1001, username="customer", full_name="Customer", first_name="Customer",
+        )
+        message = SimpleNamespace(
+            text="/start promo_NY2027",
+            from_user=user,
+            answer=AsyncMock(),
+        )
+        bot = object()
+        state = object()
+        with (
+            patch("database.is_account_tombstoned", new=AsyncMock(return_value=False)),
+            patch("handlers.start.ensure_user", new=AsyncMock()),
+            patch("handlers.buy._activate_promo_code", new=AsyncMock(return_value=True)) as activate,
+            patch("handlers.start._send_main_menu", new=AsyncMock()) as main_menu,
+        ):
+            await cmd_start(message, bot, state, is_new_user=False)
+
+        activate.assert_awaited_once_with(bot, message, state, "NY2027")
+        main_menu.assert_not_awaited()
+        message.answer.assert_not_awaited()
+
+    def test_promo_tariff_labels_match_fixed_and_free_day_bonuses(self):
+        fixed = {
+            "code": "SAVE40", "promo_type": "fixed_rub", "discount_value": 40,
+        }
+        free_days = {
+            "code": "DAYS7", "promo_type": "free_days", "discount_value": 7,
+            "tariff_binding": 3,
+        }
+        fixed_labels = {
+            button.callback_data: button.text
+            for row in tariff_selection_kb(devices=2, promo_info=fixed).inline_keyboard
+            for button in row
+        }
+        free_labels = {
+            button.callback_data: button.text
+            for row in tariff_selection_kb(devices=2, promo_info=free_days).inline_keyboard
+            for button in row
+        }
+        self.assertIn("79 ₽ вместо 119 ₽", fixed_labels["tariff_1_2"])
+        self.assertIn("119 ₽", free_labels["tariff_1_2"])
+        self.assertNotIn("+7 дней", free_labels["tariff_1_2"])
+        self.assertIn("+7 дней", free_labels["tariff_3_2"])
+
     async def test_promo_without_selected_term_opens_discounted_tariffs_directly(self):
         state = SimpleNamespace(
             get_data=AsyncMock(return_value={}),
