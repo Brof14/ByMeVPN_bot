@@ -157,10 +157,10 @@ def _promo_tariff_intro(devices: int, promo_info: dict) -> str:
 
 async def _show_promo_tariffs(bot: Bot, target, state: FSMContext, promo_info: dict, code: str) -> None:
     """Replace promo confirmation with the actual discounted tariff selection screen."""
-    current = await state.get_data()
-    renew_key_id = current.get("renew_key_id")
+    current_data = await state.get_data()
+    renew_key_id = current_data.get("renew_key_id")
     devices = (
-        validate_device_limit(current.get("devices", DEFAULT_DEVICE_LIMIT))
+        validate_device_limit(current_data.get("devices", DEFAULT_DEVICE_LIMIT))
         if renew_key_id else DEFAULT_DEVICE_LIMIT
     )
     normalized_promo = {**promo_info, "code": code}
@@ -316,6 +316,81 @@ async def _show_checkout(
 async def cb_enter_promo(callback: CallbackQuery, bot: Bot, state: FSMContext):
     await safe_answer(callback)
     data = await state.get_data()
+    months = data.get("months")
+    devices = validate_device_limit(data.get("devices", DEFAULT_DEVICE_LIMIT))
+    back = f"tariff_{months}_{devices}" if months in (1, 3, 6, 12) else "buy_vpn"
+    await state.set_state(PromoFlow.waiting_code)
+    await send_with_photo(
+        bot, callback,
+        "<b>Промокод</b>\n\nОтправьте код следующим сообщением.",
+        InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(
+                text="← К оплате" if months in (1, 3, 6, 12) else "← К тарифам",
+                callback_data=back,
+            ),
+        ]]),
+        photo=PROMO_CODE,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Step 1: Choose plan type & devices
+# ---------------------------------------------------------------------------
+
+@router.callback_query(F.data == "buy_vpn")
+async def cb_buy_vpn(callback: CallbackQuery, bot: Bot, state: FSMContext):
+    await safe_answer(callback)
+    try:
+        from growth_experiments import record_trial_cta_click
+        await record_trial_cta_click(int(callback.from_user.id), target="tariffs")
+    except Exception as exc:
+        logger.debug("Tariff CTA experiment analytics unavailable (%s)", type(exc).__name__)
+    if await _block_unresolved_access_payment(callback, bot):
+        return
+    await state.set_state(BuyFlow.choosing_period)
+
+    # Keep an activated promotion visible when the customer returns to tariffs.
+    data = await state.get_data()
+    promo_info = data.get("promo_info") or {}
+    promo_discount = data.get("promo_discount", 0)
+    promo_binding = promo_info.get("tariff_binding")
+    renew_key_id = data.get("renew_key_id")
+    devices = (
+        validate_device_limit(data.get("devices", DEFAULT_DEVICE_LIMIT))
+        if renew_key_id else DEFAULT_DEVICE_LIMIT
+    )
+    await _state_update_data(state, devices=devices)
+    from database import log_analytics_event
+    await log_analytics_event(callback.from_user.id, "tariffs_viewed", devices=devices)
+
+    text = (
+        _promo_tariff_intro(devices, promo_info)
+        if promo_info else _tariff_intro(devices, renewal=bool(renew_key_id), promo_binding=promo_binding)
+    )
+    await send_with_photo(
+        bot, callback,
+        text,
+        tariff_selection_kb(
+            devices=devices,
+            discount_percent=promo_discount,
+            promo_tariff_months=promo_binding,
+            promo_info=promo_info or None,
+        ),
+        photo=RENEWAL if renew_key_id else PLANS,
+    )
+
+
+@router.callback_query(F.data.startswith("devtier_"))
+async def cb_select_devtier(callback: CallbackQuery, bot: Bot, state: FSMContext):
+    """Switch device tier (2, 5, 10 devices)."""
+    await safe_answer(callback)
+    try:
+        devices = int(callback.data.split("_")[1])
+    except (IndexError, ValueError):
+        devices = DEFAULT_DEVICE_LIMIT
+    devices = validate_device_limit(devices)
+
+    data = await state.get_data()
     promo_info = data.get("promo_info") or {}
     promo_discount = data.get("promo_discount", 0)
     promo_binding = promo_info.get("tariff_binding")
@@ -337,12 +412,7 @@ async def cb_enter_promo(callback: CallbackQuery, bot: Bot, state: FSMContext):
         ),
         photo=RENEWAL if renew_key_id else PLANS,
     )
-}
 
-
-# ---------------------------------------------------------------------------
-# Step 2: Choose period
-# ---------------------------------------------------------------------------
 
 @router.callback_query(F.data.startswith("tariff_"))
 async def cb_select_tariff(callback: CallbackQuery, bot: Bot, state: FSMContext):
@@ -2261,8 +2331,8 @@ async def _activate_promo_code(bot: Bot, target, state: FSMContext, code: str) -
     promo_info = {**promo, "code": code}
     promo_type = str(promo_info.get("promo_type") or "percent")
     discount_value = int(promo_info.get("discount_value") or 0)
-    current = await state.get_data()
-    selected_months = current.get("months")
+    current_data = await state.get_data()
+    selected_months = current_data.get("months")
     binding = promo_info.get("tariff_binding")
 
     binding_matches = False
@@ -2274,7 +2344,7 @@ async def _activate_promo_code(bot: Bot, target, state: FSMContext, code: str) -
 
     if selected_months in (1, 3, 6, 12) and binding_matches:
         months = int(selected_months)
-        devices = validate_device_limit(current.get("devices", DEFAULT_DEVICE_LIMIT))
+        devices = validate_device_limit(current_data.get("devices", DEFAULT_DEVICE_LIMIT))
         original_price, days = get_price_for_months(months, devices)
         price_rub = original_price
         if promo_type == "percent":
@@ -2288,7 +2358,7 @@ async def _activate_promo_code(bot: Bot, target, state: FSMContext, code: str) -
             return True
 
         display = {
-            **current,
+            **current_data,
             "months": months,
             "devices": devices,
             "price_rub": price_rub,
