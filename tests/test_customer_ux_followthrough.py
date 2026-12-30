@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, patch
 from handlers.buy import _activate_promo_code, _tariff_intro
 from handlers.partner import cb_partner_referrals_list
 from handlers.start import _render_free_vpn
-from keyboards import main_menu_active
+from keyboards import main_menu_active, tariff_selection_kb
 
 
 def button_actions(markup):
@@ -83,7 +83,7 @@ class CustomerUxFollowthroughTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("автопродления", copy.lower())
         self.assertNotIn("Полная сумма", copy)
 
-    async def test_promo_preview_uses_selected_term_and_discount(self):
+    async def test_promo_with_selected_term_opens_checkout_without_confirmation(self):
         state = SimpleNamespace(
             get_data=AsyncMock(return_value={"months": 3, "devices": 2}),
             update_data=AsyncMock(), set_state=AsyncMock(),
@@ -93,13 +93,48 @@ class CustomerUxFollowthroughTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch("handlers.buy.validate_promo_code", new=AsyncMock(return_value=promo)),
             patch("handlers.buy.has_user_used_promo", new=AsyncMock(return_value=False)),
+            patch("handlers.buy._show_checkout", new=AsyncMock()) as checkout,
             patch("handlers.buy.send_with_photo", new=AsyncMock()) as sent,
         ):
             self.assertTrue(await _activate_promo_code(object(), event, state, "sale20"))
-        text = sent.await_args.args[2]
-        self.assertIn("262 ₽", text)
-        self.assertIn("90 дней", text)
+
+        checkout.assert_awaited_once()
+        order = checkout.await_args.args[3]
+        self.assertEqual(order["original_price"], 327)
+        self.assertEqual(order["price_rub"], 262)
+        self.assertEqual(order["days"], 90)
+        sent.assert_not_awaited()
         state.update_data.assert_awaited_once()
+
+    async def test_promo_without_selected_term_opens_discounted_tariffs_directly(self):
+        state = SimpleNamespace(
+            get_data=AsyncMock(return_value={}),
+            update_data=AsyncMock(),
+            clear=AsyncMock(),
+            set_state=AsyncMock(),
+        )
+        promo = {"code": "NY2027", "promo_type": "percent", "discount_value": 30}
+        event = self.callback()
+        with (
+            patch("handlers.buy.validate_promo_code", new=AsyncMock(return_value=promo)),
+            patch("handlers.buy.has_user_used_promo", new=AsyncMock(return_value=False)),
+            patch("handlers.buy.send_with_photo", new=AsyncMock()) as sent,
+        ):
+            self.assertTrue(await _activate_promo_code(object(), event, state, "ny2027"))
+
+        text = sent.await_args.args[2]
+        markup = sent.await_args.args[3]
+        self.assertIn("Скидка 30% уже учтена", text)
+        self.assertIn("итоговая цена уже пересчитана", text)
+        self.assertNotIn("Промокод активирован", text)
+        self.assertNotIn("Проверить заказ", [button.text for row in markup.inline_keyboard for button in row])
+        labels = {
+            button.callback_data: button.text
+            for row in markup.inline_keyboard for button in row
+        }
+        self.assertIn("83 ₽ вместо 119 ₽", labels["tariff_1_2"])
+        self.assertIn("229 ₽ вместо 327 ₽", labels["tariff_3_2"])
+        state.clear.assert_awaited_once()
 
     async def test_free_bonus_reserved_state_has_no_manual_check_action(self):
         with (
