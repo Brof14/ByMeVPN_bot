@@ -20,7 +20,7 @@ class PromoCommandFlowTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_plain_code_is_validated_and_applied_without_command_prefix(self):
         from handlers.buy import receive_promo_code
-        from states import PromoFlow
+        from states import BuyFlow, PromoFlow
 
         state = SimpleNamespace(
             clear=AsyncMock(),
@@ -46,7 +46,7 @@ class PromoCommandFlowTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(stored["promo_code"], "SAVE20")
         self.assertEqual(stored["promo_discount"], 20)
         state.clear.assert_awaited_once()
-        state.set_state.assert_awaited_once_with(__import__("states").BuyFlow.choosing_period)
+        state.set_state.assert_awaited_once_with(BuyFlow.choosing_period)
         text = send.await_args.args[2]
         self.assertIn("Скидка 20% уже учтена", text)
         self.assertIn("итоговая цена уже пересчитана", text)
