@@ -128,6 +128,71 @@ def _tariff_intro(devices: int, *, renewal: bool = False, promo_binding: int | N
         text += f"\nПромокод: тариф {promo_binding} мес."
     return text
 
+
+def _promo_tariff_intro(devices: int, promo_info: dict) -> str:
+    """Lead with the customer's actual benefit and move directly to plan choice."""
+    devices = validate_device_limit(devices)
+    promo_type = str(promo_info.get("promo_type") or "percent")
+    value = int(promo_info.get("discount_value") or 0)
+    if promo_type == "percent":
+        benefit = f"Скидка {value}% уже учтена"
+    elif promo_type == "fixed_rub":
+        benefit = f"Скидка {value:,} ₽ уже учтена".replace(",", " ")
+    else:
+        benefit = f"Бонус +{value} дней уже учтён"
+
+    binding = promo_info.get("tariff_binding")
+    binding_text = (
+        f"Действует на тариф {int(binding)} мес.\\n\\n"
+        if binding is not None and str(binding).isdigit() and int(binding) in (1, 3, 6, 12)
+        else ""
+    )
+    return (
+        f"🎁 <b>{benefit}</b>\\n\\n"
+        f"Безлимитный VPN · до {devices} устройств.\\n\\n"
+        f"{binding_text}"
+        "Выберите срок — итоговая цена уже пересчитана."
+    )
+
+
+async def _show_promo_tariffs(bot: Bot, target, state: FSMContext, promo_info: dict, code: str) -> None:
+    """Replace promo confirmation with the actual discounted tariff selection screen."""
+    current = await state.get_data()
+    renew_key_id = current.get("renew_key_id")
+    devices = (
+        validate_device_limit(current.get("devices", DEFAULT_DEVICE_LIMIT))
+        if renew_key_id else DEFAULT_DEVICE_LIMIT
+    )
+    normalized_promo = {**promo_info, "code": code}
+
+    # Start a clean purchase flow. Preserve only an explicitly selected
+    # renewal context; stale prices and tariff choices must never leak in.
+    await state.clear()
+    await state.set_state(BuyFlow.choosing_period)
+    await _state_update_data(
+        state,
+        renew_key_id=renew_key_id,
+        devices=devices,
+        promo_info=normalized_promo,
+        promo_code=code,
+        promo_discount=(
+            int(normalized_promo.get("discount_value") or 0)
+            if normalized_promo.get("promo_type") == "percent" else 0
+        ),
+        months=None,
+        price_rub=None,
+        days=None,
+        original_price=None,
+        promo_mismatch=False,
+    )
+    await send_with_photo(
+        bot,
+        target,
+        _promo_tariff_intro(devices, normalized_promo),
+        tariff_selection_kb(devices=devices, promo_info=normalized_promo),
+        photo=RENEWAL if renew_key_id else PLANS,
+    )
+
 def _checkout_summary_text(data: dict) -> str:
     """Compact order summary shown before any payment invoice is created."""
     months = int(data["months"])
@@ -251,86 +316,28 @@ async def _show_checkout(
 async def cb_enter_promo(callback: CallbackQuery, bot: Bot, state: FSMContext):
     await safe_answer(callback)
     data = await state.get_data()
-    months = data.get("months")
-    devices = validate_device_limit(data.get("devices", DEFAULT_DEVICE_LIMIT))
-    back = f"tariff_{months}_{devices}" if months in (1, 3, 6, 12) else "buy_vpn"
-    await state.set_state(PromoFlow.waiting_code)
-    await send_with_photo(
-        bot, callback,
-        "<b>Промокод</b>\n\nОтправьте код следующим сообщением.",
-        InlineKeyboardMarkup(inline_keyboard=[[
-            InlineKeyboardButton(
-                text="← К оплате" if months in (1, 3, 6, 12) else "← К тарифам",
-                callback_data=back,
-            ),
-        ]]),
-        photo=PROMO_CODE,
-    )
-
-
-# ---------------------------------------------------------------------------
-# Step 1: Choose plan type & devices
-# ---------------------------------------------------------------------------
-
-@router.callback_query(F.data == "buy_vpn")
-async def cb_buy_vpn(callback: CallbackQuery, bot: Bot, state: FSMContext):
-    await safe_answer(callback)
-    try:
-        from growth_experiments import record_trial_cta_click
-        await record_trial_cta_click(int(callback.from_user.id), target="tariffs")
-    except Exception as exc:
-        logger.debug("Tariff CTA experiment analytics unavailable (%s)", type(exc).__name__)
-    if await _block_unresolved_access_payment(callback, bot):
-        return
-    await state.set_state(BuyFlow.choosing_period)
-    
-    # Check if user has active promo code
-    data = await state.get_data()
+    promo_info = data.get("promo_info") or {}
     promo_discount = data.get("promo_discount", 0)
-    promo_binding = (data.get("promo_info") or {}).get("tariff_binding")
-    renew_key_id = data.get("renew_key_id")
-    # New purchases always start with the standard two-device tariff. A renewal
-    # keeps the allowance already attached to the subscription being renewed.
-    devices = (
-        validate_device_limit(data.get("devices", DEFAULT_DEVICE_LIMIT))
-        if renew_key_id else DEFAULT_DEVICE_LIMIT
-    )
-    await _state_update_data(state, devices=devices)
-    from database import log_analytics_event
-    await log_analytics_event(callback.from_user.id, "tariffs_viewed", devices=devices)
-    
-    text = _tariff_intro(devices, renewal=bool(renew_key_id), promo_binding=promo_binding)
-    await send_with_photo(
-        bot, callback,
-        text,
-        tariff_selection_kb(devices=devices, discount_percent=promo_discount, promo_tariff_months=promo_binding),
-        photo=RENEWAL if renew_key_id else PLANS,
-    )
-
-
-@router.callback_query(F.data.startswith("devtier_"))
-async def cb_select_devtier(callback: CallbackQuery, bot: Bot, state: FSMContext):
-    """Switch device tier (2, 5, 10 devices)."""
-    await safe_answer(callback)
-    try:
-        devices = int(callback.data.split("_")[1])
-    except (IndexError, ValueError):
-        devices = DEFAULT_DEVICE_LIMIT
-    devices = validate_device_limit(devices)
-
-    data = await state.get_data()
-    promo_discount = data.get("promo_discount", 0)
-    promo_binding = (data.get("promo_info") or {}).get("tariff_binding")
+    promo_binding = promo_info.get("tariff_binding")
     await _state_update_data(state, devices=devices)
 
     renew_key_id = data.get("renew_key_id")
-    text = _tariff_intro(devices, renewal=bool(renew_key_id), promo_binding=promo_binding)
+    text = (
+        _promo_tariff_intro(devices, promo_info)
+        if promo_info else _tariff_intro(devices, renewal=bool(renew_key_id), promo_binding=promo_binding)
+    )
     await send_with_photo(
         bot, callback,
         text,
-        tariff_selection_kb(devices=devices, discount_percent=promo_discount, promo_tariff_months=promo_binding),
+        tariff_selection_kb(
+            devices=devices,
+            discount_percent=promo_discount,
+            promo_tariff_months=promo_binding,
+            promo_info=promo_info or None,
+        ),
         photo=RENEWAL if renew_key_id else PLANS,
     )
+}
 
 
 # ---------------------------------------------------------------------------
@@ -2224,77 +2231,84 @@ async def _process_successful_stars_payment(
 # ---------------------------------------------------------------------------
 
 async def _activate_promo_code(bot: Bot, target, state: FSMContext, code: str) -> bool:
-    """Validate and attach a promo to the next checkout without consuming it."""
+    """Validate a promotion and immediately continue to tariff choice or checkout."""
     code = code.strip().upper()
     user_id = target.from_user.id
     promo = await validate_promo_code(code)
     if not promo:
         await send_with_photo(
             bot, target,
-            "<b>Не удалось применить промокод</b>\n\n"
-            "Проверьте код: возможно, он истёк или закончились активации.",
+            "<b>Промокод не найден или больше не действует</b>\\n\\n"
+            "Проверьте ссылку или выберите тариф без скидки.",
+            InlineKeyboardMarkup(inline_keyboard=[[
+                InlineKeyboardButton(text="Посмотреть тарифы", callback_data="buy_vpn", style="primary"),
+            ]]),
             photo=PROMO_CODE,
         )
         return False
     if await has_user_used_promo(code, user_id):
         await send_with_photo(
             bot, target,
-            "<b>Промокод уже использован</b>\n\nКаждый код можно применить один раз.",
+            "<b>Этот промокод уже использован</b>\\n\\n"
+            "Для аккаунта доступна обычная покупка подписки.",
+            InlineKeyboardMarkup(inline_keyboard=[[
+                InlineKeyboardButton(text="Посмотреть тарифы", callback_data="buy_vpn", style="primary"),
+            ]]),
             photo=PROMO_CODE,
         )
         return False
 
-    promo_type = promo["promo_type"]
-    discount_value = promo["discount_value"]
-    if promo_type == "percent":
-        discount_text, promo_discount = f"{discount_value}%", discount_value
-    elif promo_type == "fixed_rub":
-        discount_text, promo_discount = f"{discount_value} ₽", 0
-    elif promo_type == "free_days":
-        discount_text, promo_discount = f"+{discount_value} дней", 0
-    else:
-        discount_text, promo_discount = str(discount_value), 0
-
+    promo_info = {**promo, "code": code}
+    promo_type = str(promo_info.get("promo_type") or "percent")
+    discount_value = int(promo_info.get("discount_value") or 0)
     current = await state.get_data()
     selected_months = current.get("months")
-    preview = ""
+    binding = promo_info.get("tariff_binding")
+
+    binding_matches = False
     if selected_months in (1, 3, 6, 12):
+        try:
+            binding_matches = binding is None or int(binding) == int(selected_months)
+        except (TypeError, ValueError):
+            binding_matches = False
+
+    if selected_months in (1, 3, 6, 12) and binding_matches:
         months = int(selected_months)
-        binding = promo.get("tariff_binding")
-        if binding is None or int(binding) == months:
-            devices = validate_device_limit(current.get("devices", DEFAULT_DEVICE_LIMIT))
-            price, period_days = get_price_for_months(months, devices)
-            if promo_type == "percent":
-                price = round(price * (100 - discount_value) / 100)
-            elif promo_type == "fixed_rub":
-                price = max(0, price - discount_value)
-            elif promo_type == "free_days":
-                period_days += int(discount_value)
-            preview = (
-                f"\nДля выбранного срока: <b>{price} ₽</b>, "
-                f"<b>{period_days} дней</b>, до {devices} устройств.\n"
-            )
+        devices = validate_device_limit(current.get("devices", DEFAULT_DEVICE_LIMIT))
+        original_price, days = get_price_for_months(months, devices)
+        price_rub = original_price
+        if promo_type == "percent":
+            price_rub = round(price_rub * (100 - discount_value) / 100)
+        elif promo_type == "fixed_rub":
+            price_rub = max(0, price_rub - discount_value)
+        elif promo_type == "free_days":
+            days += discount_value
         else:
-            preview = "\nПромокод действует для другого срока: выберите подходящий тариф.\n"
-    await _state_update_data(state, promo_info=promo, promo_code=code, promo_discount=promo_discount)
-    await state.set_state(None)
-    logger.info("Promo activated for user %s (type=%s)", user_id, promo_type)
-    await send_with_photo(
-        bot, target,
-        f"<b>Промокод применён</b>\n\n"
-        f"Бонус: <b>{discount_text}</b>\n"
-        f"{preview}"
-        + ("Проверьте обновлённый заказ перед оплатой."
-           if preview and "Для выбранного срока:" in preview
-           else "Цена и срок пересчитаются при выборе тарифа."),
-        _promo_purchase_keyboard(
-            int(selected_months) if selected_months in (1, 3, 6, 12)
-            and (promo.get("tariff_binding") is None or int(promo["tariff_binding"]) == int(selected_months))
-            else None,
-            validate_device_limit(current.get("devices", DEFAULT_DEVICE_LIMIT)),
-        ),
-        photo=PROMO_CODE,
-    )
+            await _show_promo_tariffs(bot, target, state, promo_info, code)
+            return True
+
+        display = {
+            **current,
+            "months": months,
+            "devices": devices,
+            "price_rub": price_rub,
+            "days": days,
+            "original_price": original_price,
+            "promo_info": promo_info,
+            "promo_code": code,
+            "promo_discount": discount_value if promo_type == "percent" else 0,
+            "promo_mismatch": False,
+            "checkout_autorenew_disclosed": True,
+            "autorenew_enabled": True,
+        }
+        await state.set_state(BuyFlow.choosing_period)
+        await _state_update_data(state, **display)
+        logger.info("Promo %s applied directly to checkout for user %s", code, user_id)
+        await _show_checkout(bot, target, state, display)
+        return True
+
+    logger.info("Promo %s activated for user %s; opening discounted tariff selection", code, user_id)
+    await _show_promo_tariffs(bot, target, state, promo_info, code)
     return True
 
 
