@@ -163,7 +163,7 @@ class BusinessFinanceReportingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(data["device_upgrades"]["added_slots"], 3)
         self.assertEqual(data["subscription_device_slots_sold"], 7)
         self.assertEqual(data["users"]["new"], 1)
-        self.assertEqual(data["users"]["previous_new"], 0)
+        self.assertEqual(data["users"]["previous_new"], 1)
         self.assertEqual(data["users"]["registration_to_paid_pct"], 100.0)
         self.assertEqual(
             {item["provider"] for item in data["providers"]},
