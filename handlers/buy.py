@@ -2309,6 +2309,10 @@ async def _activate_promo_code(bot: Bot, target, state: FSMContext, code: str, *
     """Validate a promotion and immediately continue to tariff choice or checkout."""
     code = code.strip().upper()
     user_id = target.from_user.id
+    if force_tariff_selection:
+        # A campaign deep link starts a fresh offer flow even if the code is
+        # expired or already used; never let stale FSM discounts leak forward.
+        await state.clear()
     promo = await validate_promo_code(code)
     if not promo:
         await send_with_photo(
@@ -2336,10 +2340,6 @@ async def _activate_promo_code(bot: Bot, target, state: FSMContext, code: str, *
     promo_info = {**promo, "code": code}
     promo_type = str(promo_info.get("promo_type") or "percent")
     discount_value = int(promo_info.get("discount_value") or 0)
-    if force_tariff_selection:
-        # A campaign deep link starts a fresh offer flow. Do not reuse a prior
-        # tariff or renewal choice retained in FSM memory.
-        await state.clear()
     current_data = await state.get_data()
     selected_months = current_data.get("months")
     binding = promo_info.get("tariff_binding")
