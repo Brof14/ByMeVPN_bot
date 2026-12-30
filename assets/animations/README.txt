@@ -1,16 +1,12 @@
 ByMeVPN Telegram animations
 
-Four silent MP4/H.264 clips are sent with Telegram's sendAnimation API so Telegram
-clients autoplay and loop them. The original uploaded media is stored unchanged.
+Three silent MP4/H.264 clips are sent with Telegram's sendAnimation API so
+Telegram clients autoplay and loop them. The animation set is intentionally
+limited to the three customer-facing states below.
 
-Technical properties shared by all four clips:
-- H.264 video, 640x360, 25 fps, yuv420p
-- 3 seconds each, no audio stream
-- Total payload: 709,456 bytes (about 693 KiB)
+- welcome_v3.mp4: shown only on the main menu for users who are new to ByMeVPN.
+- payment_v3.mp4: checkout, payment confirmation, renewals and payment settings.
+- new_year_v3.mp4: every other customer-facing screen, including the regular
+  main menu and all informational, support, referral and subscription screens.
 
-Versioned *_v3.mp4 names intentionally use fresh Telegram file_id cache keys.
-
-- default_v3.mp4: universal fallback for screens without dedicated animation.
-- partner_v3.mp4: partner and referral sections.
-- subscription_v3.mp4: plans, checkout, renewals, payment and promo-code screens.
-- about_v3.mp4: About service and legal section.
+The asset names are versioned so Telegram uses fresh file_id cache keys.

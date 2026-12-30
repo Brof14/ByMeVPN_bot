@@ -1,4 +1,4 @@
-"""Customer-facing screens use the universal or section-specific MP4 animation."""
+"""Customer-facing screens use the welcome, payment, or New Year MP4 animation."""
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -8,25 +8,32 @@ import bot_assets
 
 
 class TestSectionArtwork(unittest.IsolatedAsyncioTestCase):
-    def test_only_three_dedicated_clips_and_universal_fallback_are_used(self):
-        self.assertEqual(bot_assets.MENU, bot_assets.SUPPORT)
-        self.assertEqual(bot_assets.MENU, bot_assets.FREE_VPN)
-        self.assertEqual(bot_assets.MENU, bot_assets.KEY)
-        self.assertEqual(bot_assets.MENU, bot_assets.DEVICES)
-        self.assertEqual(bot_assets.MENU, bot_assets.CONNECTION)
-        self.assertEqual(bot_assets.MENU, bot_assets.LEGAL)
-        self.assertEqual(bot_assets.ABOUT, bot_assets.ABOUT)
-        self.assertEqual(bot_assets.REFERRALS, bot_assets.AD_PROGRAM)
-        self.assertEqual(bot_assets.REFERRALS, bot_assets.MY_INVITATIONS)
-        self.assertEqual(bot_assets.PLANS, bot_assets.PAYMENT)
-        self.assertEqual(bot_assets.PLANS, bot_assets.RENEWAL)
-        self.assertEqual(bot_assets.PLANS, bot_assets.PROMO_CODE)
-        self.assertEqual(bot_assets.PLANS, bot_assets.AUTO_RENEWAL)
-        self.assertEqual(bot_assets.display_animation("/tmp/not-a-section.gif"), bot_assets.MENU)
+    def test_only_three_approved_clips_are_routed(self):
+        self.assertEqual(bot_assets.MENU, bot_assets.NEW_YEAR)
+        self.assertEqual(bot_assets.ABOUT, bot_assets.NEW_YEAR)
+        self.assertEqual(bot_assets.SUPPORT, bot_assets.NEW_YEAR)
+        self.assertEqual(bot_assets.FREE_VPN, bot_assets.NEW_YEAR)
+        self.assertEqual(bot_assets.REFERRALS, bot_assets.NEW_YEAR)
+        self.assertEqual(bot_assets.AD_PROGRAM, bot_assets.NEW_YEAR)
+        self.assertEqual(bot_assets.MY_INVITATIONS, bot_assets.NEW_YEAR)
+        self.assertEqual(bot_assets.PLANS, bot_assets.NEW_YEAR)
+        self.assertEqual(bot_assets.KEY, bot_assets.NEW_YEAR)
+        self.assertEqual(bot_assets.DEVICES, bot_assets.NEW_YEAR)
+        self.assertEqual(bot_assets.CONNECTION, bot_assets.NEW_YEAR)
+        self.assertEqual(bot_assets.LEGAL, bot_assets.NEW_YEAR)
+        self.assertNotEqual(bot_assets.WELCOME, bot_assets.NEW_YEAR)
+        self.assertNotEqual(bot_assets.PAYMENT, bot_assets.NEW_YEAR)
+        self.assertEqual(bot_assets.RENEWAL, bot_assets.PAYMENT)
+        self.assertEqual(bot_assets.PROMO_CODE, bot_assets.PAYMENT)
+        self.assertEqual(bot_assets.AUTO_RENEWAL, bot_assets.PAYMENT)
+        self.assertEqual(bot_assets.display_animation(bot_assets.WELCOME), bot_assets.WELCOME)
+        self.assertEqual(bot_assets.display_animation(bot_assets.PAYMENT), bot_assets.PAYMENT)
+        self.assertEqual(bot_assets.display_animation("/tmp/not-a-section.gif"), bot_assets.NEW_YEAR)
+        self.assertEqual(bot_assets.display_animation(None), bot_assets.NEW_YEAR)
 
-    def test_all_animation_assets_exist_and_are_mp4(self):
-        names = {bot_assets.MENU, bot_assets.ABOUT, bot_assets.REFERRALS, bot_assets.PLANS}
-        self.assertEqual(len(names), 4)
+    def test_only_the_three_approved_animation_assets_exist(self):
+        names = {bot_assets.WELCOME, bot_assets.NEW_YEAR, bot_assets.PAYMENT}
+        self.assertEqual(len(names), 3)
         for value in names:
             path = Path(value)
             self.assertTrue(path.is_file(), path)
@@ -34,7 +41,25 @@ class TestSectionArtwork(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(data[4:8], b"ftyp")
             self.assertGreater(len(data), 1_000)
 
-    async def test_free_days_hub_uses_universal_animation(self):
+    async def test_new_user_main_menu_uses_welcome_animation(self):
+        from handlers.start import _send_main_menu
+        with (
+            patch("handlers.start._user_state", new=AsyncMock(return_value="new")),
+            patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
+        ):
+            await _send_main_menu(object(), SimpleNamespace(), 5, "New user")
+        self.assertEqual(send.call_args.kwargs["photo"], bot_assets.WELCOME)
+
+    async def test_existing_user_main_menu_uses_new_year_animation(self):
+        from handlers.start import _send_main_menu
+        with (
+            patch("handlers.start._user_state", new=AsyncMock(return_value="existing")),
+            patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
+        ):
+            await _send_main_menu(object(), SimpleNamespace(), 5, "Existing user")
+        self.assertEqual(send.call_args.kwargs["photo"], bot_assets.NEW_YEAR)
+
+    async def test_free_days_hub_uses_new_year_animation(self):
         from handlers.start import cb_free_vpn
         callback = SimpleNamespace(from_user=SimpleNamespace(id=5))
         with (
@@ -43,9 +68,9 @@ class TestSectionArtwork(unittest.IsolatedAsyncioTestCase):
             patch("handlers.start.send_with_photo", new=AsyncMock()) as send,
         ):
             await cb_free_vpn(callback, object())
-        self.assertEqual(send.call_args.kwargs["photo"], bot_assets.MENU)
+        self.assertEqual(send.call_args.kwargs["photo"], bot_assets.NEW_YEAR)
 
-    async def test_tariff_screen_uses_subscription_animation(self):
+    async def test_tariff_screen_uses_new_year_animation(self):
         from handlers.buy import cb_buy_vpn
         callback = SimpleNamespace(from_user=SimpleNamespace(id=5))
         state = SimpleNamespace(
@@ -59,10 +84,10 @@ class TestSectionArtwork(unittest.IsolatedAsyncioTestCase):
             patch("handlers.buy.send_with_photo", new=AsyncMock()) as send,
         ):
             await cb_buy_vpn(callback, object(), state)
-        self.assertEqual(send.call_args.kwargs["photo"], bot_assets.PLANS)
+        self.assertEqual(send.call_args.kwargs["photo"], bot_assets.NEW_YEAR)
         self.assertIn("Чем дольше срок, тем ниже цена за месяц.", send.call_args.args[2])
 
-    async def test_key_renewal_uses_subscription_animation(self):
+    async def test_key_renewal_uses_payment_animation(self):
         from handlers.keys import cb_key_renew
         import time
         key = {"id": 7, "user_id": 5, "expiry": int(time.time()) + 3600, "limit_ip": 5}
@@ -75,13 +100,13 @@ class TestSectionArtwork(unittest.IsolatedAsyncioTestCase):
             patch("handlers.keys.send_with_photo", new=AsyncMock()) as send,
         ):
             await cb_key_renew(callback, object(), state)
-        self.assertEqual(send.call_args.kwargs["photo"], bot_assets.PLANS)
+        self.assertEqual(send.call_args.kwargs["photo"], bot_assets.PAYMENT)
 
-    async def test_ad_program_uses_partner_animation(self):
+    async def test_ad_program_uses_new_year_animation(self):
         from handlers.ad_program import send_with_photo
         with patch("handlers.ad_program._send_with_photo", new=AsyncMock()) as send:
             await send_with_photo(object(), object(), "screen")
-        self.assertEqual(send.call_args.kwargs["photo"], bot_assets.REFERRALS)
+        self.assertEqual(send.call_args.kwargs["photo"], bot_assets.NEW_YEAR)
 
 
 if __name__ == "__main__":

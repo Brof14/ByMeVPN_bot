@@ -8,25 +8,29 @@ def _asset(name: str) -> str:
     return str(_ASSETS / f"{name}.mp4")
 
 
-# Versioned names intentionally invalidate Telegram's persistent file_id cache.
-MENU = _asset("default_v3")
-ABOUT = _asset("about_v3")
-REFERRALS = AD_PROGRAM = MY_INVITATIONS = _asset("partner_v3")
-PLANS = RENEWAL = PAYMENT = PROMO_CODE = AUTO_RENEWAL = _asset("subscription_v3")
+# The welcome clip is reserved for the first main-menu screen of new users.
+WELCOME = _asset("welcome_v3")
 
-# All other screens intentionally use the universal animation.
-SUPPORT = FREE_VPN = KEY = DEVICES = CONNECTION = LEGAL = MENU
-ANDROID = IPHONE = WINDOWS = LINUX = MENU
+# Holiday animation is the default for every non-payment customer screen.
+NEW_YEAR = _asset("new_year_v3")
+MENU = NEW_YEAR
+ABOUT = SUPPORT = FREE_VPN = NEW_YEAR
+REFERRALS = AD_PROGRAM = MY_INVITATIONS = NEW_YEAR
+PLANS = NEW_YEAR
+KEY = DEVICES = CONNECTION = LEGAL = NEW_YEAR
+IPHONE = WINDOWS = LINUX = NEW_YEAR
 
-_SECTION_ANIMATIONS = frozenset({MENU, ABOUT, REFERRALS, PLANS})
+# Payment-specific screens keep a dedicated animation throughout checkout.
+PAYMENT = _asset("payment_v3")
+RENEWAL = PROMO_CODE = AUTO_RENEWAL = PAYMENT
 
-# Explicit dimensions/duration keep Telegram clients from downgrading the
-# bundled silent clips to a generic video preview during send/edit requests.
+_SECTION_ANIMATIONS = frozenset({WELCOME, NEW_YEAR, PAYMENT})
+
+# Explicit metadata helps Telegram preserve animation rendering and autoplay.
 _ANIMATION_METADATA: dict[str, dict[str, int]] = {
-    "default_v3.mp4": {"width": 640, "height": 360, "duration": 3},
-    "about_v3.mp4": {"width": 640, "height": 360, "duration": 3},
-    "partner_v3.mp4": {"width": 640, "height": 360, "duration": 3},
-    "subscription_v3.mp4": {"width": 640, "height": 360, "duration": 3},
+    "welcome_v3.mp4": {"width": 640, "height": 360, "duration": 3},
+    "new_year_v3.mp4": {"width": 640, "height": 360, "duration": 3},
+    "payment_v3.mp4": {"width": 640, "height": 360, "duration": 3},
 }
 
 
@@ -38,8 +42,8 @@ def animation_metadata(animation: str | None) -> dict[str, int]:
 
 
 def display_animation(animation: str | None) -> str:
-    """Return a dedicated bundled animation or the universal fallback."""
-    return animation if animation in _SECTION_ANIMATIONS else MENU
+    """Return one of the three approved clips; otherwise use the New Year clip."""
+    return animation if animation in _SECTION_ANIMATIONS else NEW_YEAR
 
 
 # Backward-compatible name used by handlers that still pass photo=.

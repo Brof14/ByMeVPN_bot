@@ -42,7 +42,7 @@ from keyboards import (
 from utils import send_with_photo, safe_answer, get_cached_bot_info
 from async_utils import monitor_performance
 from bot_style import ICON_IDS, themed_button as InlineKeyboardButton
-from bot_assets import MENU, ABOUT, SUPPORT, FREE_VPN
+from bot_assets import MENU, ABOUT, SUPPORT, FREE_VPN, WELCOME
 
 logger = logging.getLogger(__name__)
 router = Router()
@@ -433,7 +433,7 @@ async def _send_main_menu(
         else:
             kb = main_menu_with_keys(trial_used=True)
 
-    await send_with_photo(bot, target, text, kb, photo=MENU)
+    await send_with_photo(bot, target, text, kb, photo=WELCOME if state == "new" else MENU)
 
 
 # ---------------------------------------------------------------------------
