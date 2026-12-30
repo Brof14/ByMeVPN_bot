@@ -42,6 +42,7 @@ async def send_weekly_finance_report(bot: Bot, *, start_ts: int | None = None, e
     data = await weekly_finance_overview(start, end)
     report = format_weekly_finance_report(data)
     delivered = 0
+    failed = 0
     admin_ids = sorted({int(uid) for uid in ADMIN_IDS if int(uid) > 0})
     for admin_id in admin_ids:
         claimed = await claim_finance_report_delivery(start, admin_id)
@@ -61,9 +62,12 @@ async def send_weekly_finance_report(bot: Bot, *, start_ts: int | None = None, e
                 type(exc).__name__,
             )
             await finish_finance_report_delivery(start, admin_id, success=False)
+            failed += 1
             continue
         await finish_finance_report_delivery(start, admin_id, success=True)
         delivered += 1
+    if failed:
+        raise RuntimeError(f"Weekly finance report delivery failed for {failed} admin(s)")
     return delivered
 
 

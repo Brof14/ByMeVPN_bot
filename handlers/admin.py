@@ -87,17 +87,16 @@ async def _fill_missing_usernames(bot: Bot, users: list[dict]) -> None:
 
 # ── keyboards ─────────────────────────────────────────────────────────────
 
-_ADMIN_HOME_TEXT = "<b>ByMeVPN · Управление</b>\n\nВыберите раздел."
+_ADMIN_HOME_TEXT = "<b>ByMeVPN · Админ-панель</b>\n\nОсновные показатели и управление."
 
 
 def _main_kb() -> InlineKeyboardMarkup:
-    """Compact dashboard with common destinations available immediately."""
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Обзор", callback_data="admin_stats"),
-         InlineKeyboardButton(text="Найти пользователя", callback_data="admin_search")],
-        [InlineKeyboardButton(text="Пользователи и подписки", callback_data="admin_clients_menu"),
-         InlineKeyboardButton(text="Платежи и финансы", callback_data="admin_finance_menu")],
-        [InlineKeyboardButton(text="Маркетинг", callback_data="admin_growth"),
+         InlineKeyboardButton(text="Клиенты", callback_data="admin_clients_menu")],
+        [InlineKeyboardButton(text="Финансы", callback_data="admin_finance_menu"),
+         InlineKeyboardButton(text="Рост", callback_data="admin_growth")],
+        [InlineKeyboardButton(text="Найти клиента", callback_data="admin_search"),
          InlineKeyboardButton(text="Система", callback_data="admin_ops_menu")],
     ])
 
@@ -106,7 +105,7 @@ def _clients_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Пользователи", callback_data="admin_users:0"),
          InlineKeyboardButton(text="Подписки", callback_data="admin_all_keys:0")],
-        [InlineKeyboardButton(text="Найти пользователя", callback_data="admin_search")],
+        [InlineKeyboardButton(text="Найти клиента", callback_data="admin_search")],
         [InlineKeyboardButton(text="Экспорт пользователей", callback_data="admin_export_users_csv")],
         [InlineKeyboardButton(text="← Главное меню", callback_data="admin_menu")],
     ])
@@ -114,11 +113,11 @@ def _clients_kb() -> InlineKeyboardMarkup:
 
 def _finances_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Недельный отчёт", callback_data="admin_finance"),
+         InlineKeyboardButton(text="Расходы", callback_data="admin_expenses")],
         [InlineKeyboardButton(text="Платежи", callback_data="admin_payments"),
          InlineKeyboardButton(text="Возвраты", callback_data="admin_refunds")],
-        [InlineKeyboardButton(text="Финансовый отчёт", callback_data="admin_finance")],
         [InlineKeyboardButton(text="Проблемные платежи", callback_data="admin_payment_incidents")],
-        [InlineKeyboardButton(text="Экспорт данных", callback_data="admin_export_csv")],
         [InlineKeyboardButton(text="← Главное меню", callback_data="admin_menu")],
     ])
 
@@ -378,33 +377,48 @@ async def cb_admin_payment_incidents(callback: CallbackQuery):
 
 def _growth_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="Промокоды", callback_data="admin_promo_codes"),
-         InlineKeyboardButton(text="Розыгрыши", callback_data="admin_giveaways")],
+        [InlineKeyboardButton(text="Воронка", callback_data="admin_funnel"),
+         InlineKeyboardButton(text="Промокоды", callback_data="admin_promo_codes")],
         [InlineKeyboardButton(text="Рефералы", callback_data="admin_referrals"),
          InlineKeyboardButton(text="Реклама", callback_data="ad_admin_list")],
-        [InlineKeyboardButton(text="Воронка", callback_data="admin_funnel"),
-         InlineKeyboardButton(text="Оплаты / конверсия", callback_data="admin_checkout_funnel")],
-        [InlineKeyboardButton(text="Органический рост", callback_data="admin_referral_funnel")],
-        [InlineKeyboardButton(text="Выручка по источникам", callback_data="admin_source_revenue")],
-        [InlineKeyboardButton(text="Экономика · 30 дней", callback_data="admin_economics")],
-        [InlineKeyboardButton(text="Причины ухода", callback_data="admin_churn_feedback")],
-        [InlineKeyboardButton(text="Проверка рефералов", callback_data="admin_referral_risk")],
-        [InlineKeyboardButton(text="Рассылки", callback_data="admin_broadcast")],
+        [InlineKeyboardButton(text="Розыгрыши", callback_data="admin_giveaways"),
+         InlineKeyboardButton(text="Рассылки", callback_data="admin_broadcast")],
+        [InlineKeyboardButton(text="Другие отчёты", callback_data="admin_growth_tools")],
         [InlineKeyboardButton(text="← Главное меню", callback_data="admin_menu")],
+    ])
+
+
+def _growth_tools_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Оплаты и конверсия", callback_data="admin_checkout_funnel"),
+         InlineKeyboardButton(text="Выручка по источникам", callback_data="admin_source_revenue")],
+        [InlineKeyboardButton(text="Органический рост", callback_data="admin_referral_funnel"),
+         InlineKeyboardButton(text="Причины ухода", callback_data="admin_churn_feedback")],
+        [InlineKeyboardButton(text="Проверка рефералов", callback_data="admin_referral_risk"),
+         InlineKeyboardButton(text="Экономика · 30 дней", callback_data="admin_economics")],
+        [InlineKeyboardButton(text="← К росту", callback_data="admin_growth")],
     ])
 
 
 def _operations_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="Сверить подписки", callback_data="admin_subscription_reconcile")],
         [InlineKeyboardButton(text="Статус системы", callback_data="admin_system"),
-         InlineKeyboardButton(text="Ошибки", callback_data="admin_key_errors:0")],
-        [InlineKeyboardButton(text="Логи", callback_data="admin_logs:0"),
-         InlineKeyboardButton(text="Очистка ключей", callback_data="admin_cleanup")],
-        [InlineKeyboardButton(text="Пробник всем", callback_data="admin_mass_trial"),
-         InlineKeyboardButton(text="Дни всем", callback_data="admin_mass_days")],
+         InlineKeyboardButton(text="Сверить подписки", callback_data="admin_subscription_reconcile")],
+        [InlineKeyboardButton(text="Ошибки", callback_data="admin_key_errors:0"),
+         InlineKeyboardButton(text="Логи", callback_data="admin_logs:0")],
+        [InlineKeyboardButton(text="Обслуживание", callback_data="admin_ops_tools")],
         [InlineKeyboardButton(text="Настройки", callback_data="admin_settings")],
         [InlineKeyboardButton(text="← Главное меню", callback_data="admin_menu")],
+    ])
+
+
+def _operations_tools_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Очистка ключей", callback_data="admin_cleanup")],
+        [InlineKeyboardButton(text="Пробник всем", callback_data="admin_mass_trial"),
+         InlineKeyboardButton(text="Дни всем", callback_data="admin_mass_days")],
+        [InlineKeyboardButton(text="Экспорт данных", callback_data="admin_export_csv")],
+        [InlineKeyboardButton(text="← К системе", callback_data="admin_ops_menu")],
     ])
 
 
@@ -535,6 +549,30 @@ async def cb_admin_finance_menu(callback: CallbackQuery):
     await callback.message.edit_text(
         "<b>Платежи и финансы</b>\n\nВыберите действие.",
         parse_mode="HTML", reply_markup=_finances_kb(),
+    )
+
+
+@router.callback_query(F.data == "admin_growth_tools")
+async def cb_admin_growth_tools(callback: CallbackQuery):
+    if not _is_admin(callback.from_user.id):
+        await safe_answer(callback, "Нет доступа.", alert=True)
+        return
+    await safe_answer(callback)
+    await callback.message.edit_text(
+        "<b>Дополнительная аналитика</b>\n\nИсточники, удержание и специальные проверки.",
+        parse_mode="HTML", reply_markup=_growth_tools_kb(),
+    )
+
+
+@router.callback_query(F.data == "admin_ops_tools")
+async def cb_admin_ops_tools(callback: CallbackQuery):
+    if not _is_admin(callback.from_user.id):
+        await safe_answer(callback, "Нет доступа.", alert=True)
+        return
+    await safe_answer(callback)
+    await callback.message.edit_text(
+        "<b>Обслуживание</b>\n\nРедкие и массовые операции.",
+        parse_mode="HTML", reply_markup=_operations_tools_kb(),
     )
 
 
@@ -963,6 +1001,312 @@ def _key_detail_kb(key_id: int, user_id: int, is_active: bool) -> InlineKeyboard
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
+
+
+# ── Operating expenses ─────────────────────────────────────────────────────
+
+_EXPENSE_CATEGORY_LABELS = {
+    "vps": "VPS",
+    "marketing": "Реклама",
+    "processing": "Комиссии",
+    "staff": "Команда",
+    "other": "Прочее",
+}
+
+
+def _expense_menu_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Добавить расход", callback_data="admin_expense_add"),
+         InlineKeyboardButton(text="История", callback_data="admin_expense_history:all")],
+        [InlineKeyboardButton(text="Расходы на VPS", callback_data="admin_expense_vps")],
+        [InlineKeyboardButton(text="← К финансам", callback_data="admin_finance_menu")],
+    ])
+
+
+def _expense_category_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="VPS", callback_data="admin_expense_category:vps"),
+         InlineKeyboardButton(text="Реклама", callback_data="admin_expense_category:marketing")],
+        [InlineKeyboardButton(text="Комиссии", callback_data="admin_expense_category:processing"),
+         InlineKeyboardButton(text="Команда", callback_data="admin_expense_category:staff")],
+        [InlineKeyboardButton(text="Прочее", callback_data="admin_expense_category:other")],
+        [InlineKeyboardButton(text="Отмена", callback_data="admin_expenses")],
+    ])
+
+
+def _expense_history_kb(items: list[dict], category: str = "all") -> InlineKeyboardMarkup:
+    rows = []
+    for item in items[:10]:
+        rows.append([InlineKeyboardButton(
+            text=f"Удалить #{int(item['id'])} · {int(item['amount_rub'])} ₽",
+            callback_data=f"admin_expense_delete_confirm:{int(item['id'])}",
+        )])
+    rows.append([
+        InlineKeyboardButton(text="Все расходы", callback_data="admin_expense_history:all"),
+        InlineKeyboardButton(text="Только VPS", callback_data="admin_expense_history:vps"),
+    ])
+    rows.append([InlineKeyboardButton(text="← К расходам", callback_data="admin_expenses")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+@router.callback_query(F.data == "admin_expenses")
+async def cb_admin_expenses(callback: CallbackQuery):
+    if not _is_admin(callback.from_user.id):
+        await safe_answer(callback, "Нет доступа.", alert=True)
+        return
+    await safe_answer(callback)
+    try:
+        from business_metrics import previous_completed_week_bounds
+        from database import get_business_expense_totals
+        start, end = previous_completed_week_bounds()
+        weekly = await get_business_expense_totals(start, end)
+        now = int(time.time())
+        month = await get_business_expense_totals(now - 30 * 86400, now + 1)
+        text = (
+            "<b>Расходы</b>\n\n"
+            f"Прошлая неделя: <b>{weekly['total']:,} ₽</b>\n"
+            f"Последние 30 дней: <b>{month['total']:,} ₽</b>\n\n"
+            "<b>За 30 дней</b>\n"
+            f"VPS: {month['vps']:,} ₽\n"
+            f"Реклама: {month['marketing']:,} ₽\n"
+            f"Комиссии: {month['processing']:,} ₽\n"
+            f"Команда: {month['staff']:,} ₽\n"
+            f"Прочее: {month['other']:,} ₽"
+        ).replace(",", " ")
+    except Exception as exc:
+        logger.warning("Admin expense overview unavailable (%s)", type(exc).__name__)
+        text = "<b>Расходы</b>\n\nНе удалось загрузить журнал."
+    await callback.message.edit_text(
+        text, parse_mode="HTML", reply_markup=_expense_menu_kb(),
+    )
+
+
+@router.callback_query(F.data == "admin_expense_vps")
+async def cb_admin_expense_vps(callback: CallbackQuery):
+    if not _is_admin(callback.from_user.id):
+        await safe_answer(callback, "Нет доступа.", alert=True)
+        return
+    await safe_answer(callback)
+    try:
+        now = int(time.time())
+        from database import get_business_expense_totals, get_business_expenses
+        totals = await get_business_expense_totals(now - 30 * 86400, now + 1)
+        items = await get_business_expenses(0, now + 1, category="vps", limit=8)
+        lines = [
+            "<b>Расходы на VPS</b>",
+            "",
+            f"Последние 30 дней: <b>{totals['vps']:,} ₽</b>".replace(",", " "),
+            "",
+        ]
+        for item in items:
+            date = datetime.fromtimestamp(int(item["occurred_at"])).strftime("%d.%m.%Y")
+            lines.append(
+                f"#{item['id']} · {date} · <b>{int(item['amount_rub']):,} ₽</b>".replace(",", " ")
+                + f"\n{escape(str(item['description']))}"
+            )
+        if not items:
+            lines.append("Записей пока нет.")
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="Добавить платёж VPS", callback_data="admin_expense_category:vps")],
+            [InlineKeyboardButton(text="История VPS", callback_data="admin_expense_history:vps")],
+            [InlineKeyboardButton(text="← Все расходы", callback_data="admin_expenses")],
+        ])
+        await callback.message.edit_text(
+            "\n".join(lines), parse_mode="HTML", reply_markup=keyboard,
+        )
+    except Exception as exc:
+        logger.warning("VPS expense view unavailable (%s)", type(exc).__name__)
+        await callback.message.edit_text(
+            "Не удалось загрузить расходы VPS.", reply_markup=_expense_menu_kb(),
+        )
+
+
+@router.callback_query(F.data == "admin_expense_add")
+async def cb_admin_expense_add(callback: CallbackQuery, state: FSMContext):
+    if not _is_admin(callback.from_user.id):
+        await safe_answer(callback, "Нет доступа.", alert=True)
+        return
+    await safe_answer(callback)
+    await state.clear()
+    await callback.message.edit_text(
+        "<b>Новый расход</b>\n\nВыберите категорию.",
+        parse_mode="HTML", reply_markup=_expense_category_kb(),
+    )
+
+
+@router.callback_query(F.data.startswith("admin_expense_category:"))
+async def cb_admin_expense_category(callback: CallbackQuery, state: FSMContext):
+    if not _is_admin(callback.from_user.id):
+        await safe_answer(callback, "Нет доступа.", alert=True)
+        return
+    category = callback.data.split(":", 1)[1]
+    if category not in _EXPENSE_CATEGORY_LABELS:
+        await safe_answer(callback, "Неизвестная категория.", alert=True)
+        return
+    await safe_answer(callback)
+    await state.clear()
+    await state.update_data(expense_category=category)
+    await state.set_state(AdminFlow.expense_amount)
+    await callback.message.edit_text(
+        f"<b>Новый расход · {_EXPENSE_CATEGORY_LABELS[category]}</b>\n\n"
+        "Введите сумму в рублях целым числом.",
+        parse_mode="HTML",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="Отмена", callback_data="admin_expense_cancel")],
+        ]),
+    )
+
+
+@router.message(StateFilter(AdminFlow.expense_amount))
+async def receive_expense_amount(message: Message, state: FSMContext):
+    if not _is_admin(message.from_user.id):
+        return
+    raw = str(message.text or "").strip().replace(" ", "")
+    if not raw.isdecimal() or len(raw) > 10 or int(raw) <= 0 or int(raw) > 1_000_000_000:
+        await message.answer("Введите целую сумму от 1 до 1 000 000 000 ₽.")
+        return
+    await state.update_data(expense_amount=int(raw))
+    await state.set_state(AdminFlow.expense_description)
+    await message.answer(
+        "За что именно расход?\n"
+        "Напишите короткое описание, например: «VPS · декабрь»."
+    )
+
+
+@router.message(StateFilter(AdminFlow.expense_description))
+async def receive_expense_description(message: Message, state: FSMContext):
+    if not _is_admin(message.from_user.id):
+        return
+    description = str(message.text or "").strip()
+    if not description or len(description) > 240:
+        await message.answer("Описание должно содержать от 1 до 240 символов.")
+        return
+    data = await state.get_data()
+    try:
+        from database import add_business_expense
+        expense_id = await add_business_expense(
+            amount_rub=int(data["expense_amount"]),
+            category=str(data["expense_category"]),
+            description=description,
+            created_by=int(message.from_user.id),
+        )
+    except Exception as exc:
+        logger.warning("Could not save admin expense (%s)", type(exc).__name__)
+        await state.clear()
+        await message.answer("Не удалось сохранить расход. Откройте /admin и повторите.")
+        return
+    await state.clear()
+    await message.answer(
+        f"<b>Расход записан</b>\n#{expense_id} · "
+        f"{_EXPENSE_CATEGORY_LABELS[str(data['expense_category'])]} · "
+        f"<b>{int(data['expense_amount']):,} ₽</b>\n"
+        f"{escape(description)}".replace(",", " "),
+        parse_mode="HTML",
+        reply_markup=_expense_menu_kb(),
+    )
+
+
+@router.callback_query(F.data == "admin_expense_cancel")
+async def cb_admin_expense_cancel(callback: CallbackQuery, state: FSMContext):
+    if not _is_admin(callback.from_user.id):
+        await safe_answer(callback, "Нет доступа.", alert=True)
+        return
+    await safe_answer(callback)
+    await state.clear()
+    await callback.message.edit_text(
+        "<b>Расходы</b>", parse_mode="HTML", reply_markup=_expense_menu_kb(),
+    )
+
+
+@router.callback_query(F.data.startswith("admin_expense_history:"))
+async def cb_admin_expense_history(callback: CallbackQuery):
+    if not _is_admin(callback.from_user.id):
+        await safe_answer(callback, "Нет доступа.", alert=True)
+        return
+    await safe_answer(callback)
+    category = callback.data.split(":", 1)[1]
+    if category not in {"all", "vps"}:
+        await callback.answer("Неизвестный фильтр.", show_alert=True)
+        return
+    try:
+        from database import get_business_expenses
+        items = await get_business_expenses(
+            0, int(time.time()) + 1,
+            category=None if category == "all" else "vps",
+            limit=10,
+        )
+        lines = ["<b>История расходов</b>" + (" · VPS" if category == "vps" else ""), ""]
+        for item in items:
+            date = datetime.fromtimestamp(int(item["occurred_at"])).strftime("%d.%m.%Y")
+            label = _EXPENSE_CATEGORY_LABELS.get(str(item["category"]), "Прочее")
+            lines.append(
+                f"#{item['id']} · {date} · {label} · "
+                f"<b>{int(item['amount_rub']):,} ₽</b>".replace(",", " ")
+                + f"\n{escape(str(item['description']))}"
+            )
+        if not items:
+            lines.append("Расходов пока нет.")
+        await callback.message.edit_text(
+            "\n".join(lines), parse_mode="HTML",
+            reply_markup=_expense_history_kb(items, category),
+        )
+    except Exception as exc:
+        logger.warning("Admin expense history unavailable (%s)", type(exc).__name__)
+        await callback.message.edit_text(
+            "Не удалось загрузить историю расходов.",
+            reply_markup=_expense_menu_kb(),
+        )
+
+
+@router.callback_query(F.data.startswith("admin_expense_delete_confirm:"))
+async def cb_admin_expense_delete_confirm(callback: CallbackQuery):
+    if not _is_admin(callback.from_user.id):
+        await safe_answer(callback, "Нет доступа.", alert=True)
+        return
+    await safe_answer(callback)
+    try:
+        expense_id = int(callback.data.split(":", 1)[1])
+        from database import get_business_expenses
+        records = await get_business_expenses(0, int(time.time()) + 1, limit=100)
+        item = next((entry for entry in records if int(entry["id"]) == expense_id), None)
+        if not item:
+            raise ValueError("not found")
+        text = (
+            "<b>Удалить запись расхода?</b>\n\n"
+            f"{_EXPENSE_CATEGORY_LABELS.get(item['category'], 'Прочее')} · "
+            f"<b>{int(item['amount_rub']):,} ₽</b>\n"
+            f"{escape(str(item['description']))}"
+        ).replace(",", " ")
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="Удалить", callback_data=f"admin_expense_delete:{expense_id}")],
+            [InlineKeyboardButton(text="Отмена", callback_data="admin_expense_history:all")],
+        ])
+        await callback.message.edit_text(text, parse_mode="HTML", reply_markup=keyboard)
+    except Exception:
+        await callback.message.edit_text(
+            "Запись не найдена.", reply_markup=_expense_menu_kb(),
+        )
+
+
+@router.callback_query(F.data.startswith("admin_expense_delete:"))
+async def cb_admin_expense_delete(callback: CallbackQuery):
+    if not _is_admin(callback.from_user.id):
+        await safe_answer(callback, "Нет доступа.", alert=True)
+        return
+    await safe_answer(callback)
+    try:
+        expense_id = int(callback.data.split(":", 1)[1])
+        from database import delete_business_expense
+        deleted = await delete_business_expense(expense_id)
+    except Exception as exc:
+        logger.warning("Admin expense deletion failed (%s)", type(exc).__name__)
+        deleted = False
+    await callback.message.edit_text(
+        "Запись расхода удалена." if deleted else "Запись не найдена.",
+        reply_markup=_expense_menu_kb(),
+    )
+
+
 # ── /admin ─────────────────────────────────────────────────────────────────
 
 @router.message(F.text.startswith("/admin"))
@@ -1008,22 +1352,22 @@ async def cb_stats(callback: CallbackQuery):
     await safe_answer(callback)
     try:
         s = await get_admin_stats()
+        details = await get_extended_stats()
         text = (
-            "⚡ <b>ByMeVPN — Статистика</b>\n"
-            "━━━━━━━━━━━━━━━\n\n"
-            "👥 <b>Пользователи:</b>\n"
-            f"  📊 Всего: <b>{s['total_users']}</b>\n"
-            f"  ✅ С действующим доступом: <b>{s['active_users']}</b>\n\n"
-            "💰 <b>Доходы:</b>\n"
-            f"  📅 Сегодня: <b>{s['today_revenue']} ₽</b>\n"
-            f"  📆 Неделя: <b>{s['week_revenue']} ₽</b>\n"
-            f"  📅 Месяц: <b>{s['month_revenue']} ₽</b>\n\n"
-            f"🤝 <b>Рефералов:</b> <code>{s['total_referrals']}</code>"
-        )
+            "<b>Обзор ByMeVPN</b>\n\n"
+            "<b>Пользователи</b>\n"
+            f"Всего: <b>{s['total_users']}</b> · активных: <b>{s['active_users']}</b>\n"
+            f"Новых за неделю: <b>{details['new_week']}</b>\n\n"
+            "<b>Выручка</b>\n"
+            f"За неделю: <b>{s['week_revenue']:,} ₽</b>\n"
+            f"За месяц: <b>{s['month_revenue']:,} ₽</b>"
+        ).replace(",", " ")
         kb = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="🔄 Обновить", callback_data="admin_stats"),
-             InlineKeyboardButton(text="📈 Подробнее", callback_data="admin_stats_ext")],
-            [InlineKeyboardButton(text="🔙 Главное меню", callback_data="admin_menu")],
+            [InlineKeyboardButton(text="Обновить", callback_data="admin_stats"),
+             InlineKeyboardButton(text="Подробнее", callback_data="admin_stats_ext")],
+            [InlineKeyboardButton(text="Клиенты", callback_data="admin_clients_menu"),
+             InlineKeyboardButton(text="Финансы", callback_data="admin_finance_menu")],
+            [InlineKeyboardButton(text="Главное меню", callback_data="admin_menu")],
         ])
         await callback.message.edit_text(text, parse_mode="HTML", reply_markup=kb)
     except Exception as e:
@@ -4789,36 +5133,23 @@ async def msg_add_days_value(message: Message, state: FSMContext):
 
 @router.callback_query(F.data == "admin_finance")
 async def cb_admin_finance(callback: CallbackQuery, bot: Bot):
-    """Show detailed finance statistics."""
     if not _is_admin(callback.from_user.id):
         await safe_answer(callback, "Нет доступа.", alert=True)
         return
-
     await safe_answer(callback)
-
-    stats = await get_admin_stats()
-    payment_stats = await get_payment_stats()
-    refund_stats = await get_refund_stats()
-    received_by_currency = payment_stats.get("total", {}).get("by_currency", {})
-
-    text = (
-        "💰 <b>Финансовая статистика</b>\n\n"
-        f"📊 <b>Общая выручка:</b> {stats['total_revenue']} ₽\n"
-        f"📅 <b>Выручка за сегодня:</b> {stats['today_revenue']} ₽\n"
-        f"⭐ <b>Получено Stars:</b> {received_by_currency.get('XTR', 0)} звёзд\n"
-        f"💳 <b>Всего платежей:</b> {stats['total_payments']}\n"
-        f"👥 <b>Всего пользователей:</b> {stats['total_users']}\n"
-        f"✅ <b>Активных пользователей:</b> {stats['active_users']}\n"
-        f"🗝 <b>Активных ключей:</b> {stats['active_keys']}\n\n"
-        f"💸 <b>Возвраты в журнале:</b> {_format_refund_breakdown(refund_stats, 'by_currency_total')}\n"
-        f"📈 <b>Записей возврата:</b> {refund_stats.get('count_total', 0)}\n"
-    )
-
-    kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="🔙 Главное меню", callback_data="admin_menu")]
-    ])
-
-    await callback.message.edit_text(text, reply_markup=kb)
+    try:
+        from business_metrics import weekly_finance_overview, format_weekly_finance_report
+        data = await weekly_finance_overview()
+        text = format_weekly_finance_report(data)
+        await callback.message.edit_text(
+            text, parse_mode="HTML", reply_markup=_finances_kb(),
+        )
+    except Exception as exc:
+        logger.exception("Weekly finance overview unavailable (%s)", type(exc).__name__)
+        await callback.message.edit_text(
+            "Не удалось сформировать недельный отчёт.",
+            reply_markup=_finances_kb(),
+        )
 
 
 # ---------------------------------------------------------------------------

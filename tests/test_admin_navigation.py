@@ -5,7 +5,8 @@ from unittest.mock import AsyncMock, patch
 
 from handlers.admin import (
     _main_kb, _clients_kb, _finances_kb, _growth_kb,
-    _operations_kb, cb_admin_clients_menu, _growth_focus,
+    _growth_tools_kb, _operations_kb, _operations_tools_kb,
+    cb_admin_clients_menu, _growth_focus,
 )
 
 
@@ -51,7 +52,7 @@ class AdminNavigationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(home.inline_keyboard), 3)
         self.assertEqual(
             actions(home),
-            ["admin_stats", "admin_search", "admin_clients_menu", "admin_finance_menu", "admin_growth", "admin_ops_menu"],
+            ["admin_stats", "admin_clients_menu", "admin_finance_menu", "admin_growth", "admin_search", "admin_ops_menu"],
         )
 
     def test_admin_home_places_six_actions_in_three_two_column_rows(self):
@@ -78,7 +79,7 @@ class AdminNavigationTests(unittest.IsolatedAsyncioTestCase):
 
     def test_all_previous_admin_actions_stay_reachable(self):
         available = set()
-        for menu in (_main_kb(), _clients_kb(), _finances_kb(), _growth_kb(), _operations_kb()):
+        for menu in (_main_kb(), _clients_kb(), _finances_kb(), _growth_kb(), _growth_tools_kb(), _operations_kb(), _operations_tools_kb()):
             available.update(actions(menu))
         required = {
             "admin_stats", "admin_users:0", "admin_all_keys:0", "admin_payments",
@@ -88,6 +89,18 @@ class AdminNavigationTests(unittest.IsolatedAsyncioTestCase):
             "admin_cleanup", "admin_settings", "admin_search",
         }
         self.assertFalse(required - available, required - available)
+
+    def test_expense_and_advanced_tools_are_reachable_without_cluttering_home(self):
+        finance_actions = set(actions(_finances_kb()))
+        self.assertIn("admin_expenses", finance_actions)
+        self.assertIn("admin_finance", finance_actions)
+        self.assertNotIn("admin_cleanup", finance_actions)
+        growth_actions = set(actions(_growth_kb()))
+        self.assertIn("admin_growth_tools", growth_actions)
+        self.assertNotIn("admin_source_revenue", growth_actions)
+        self.assertIn("admin_source_revenue", set(actions(_growth_tools_kb())))
+        self.assertIn("admin_ops_tools", set(actions(_operations_kb())))
+        self.assertIn("admin_cleanup", set(actions(_operations_tools_kb())))
 
     async def test_unauthorized_user_cannot_open_admin_sections(self):
         message = SimpleNamespace(edit_text=AsyncMock())
