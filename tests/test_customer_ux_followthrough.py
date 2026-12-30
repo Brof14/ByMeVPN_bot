@@ -127,7 +127,7 @@ class CustomerUxFollowthroughTests(unittest.IsolatedAsyncioTestCase):
         ):
             await cmd_start(message, bot, state, is_new_user=False)
 
-        activate.assert_awaited_once_with(bot, message, state, "NY2027")
+        activate.assert_awaited_once_with(bot, message, state, "NY2027", force_tariff_selection=True)
         main_menu.assert_not_awaited()
         message.answer.assert_not_awaited()
 
